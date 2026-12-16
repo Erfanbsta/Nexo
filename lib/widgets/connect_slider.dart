@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 class ConnectSlider extends StatefulWidget {
   final bool connected;
   final bool loading;
+  final bool disconnecting;
   final VoidCallback onComplete;
 
   const ConnectSlider({
     super.key,
     required this.connected,
     required this.loading,
+    required this.disconnecting,
     required this.onComplete,
   });
 
@@ -23,7 +25,8 @@ class _ConnectSliderState extends State<ConnectSlider> {
   void didUpdateWidget(covariant ConnectSlider oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.connected != widget.connected ||
-        oldWidget.loading != widget.loading) {
+        oldWidget.loading != widget.loading ||
+        oldWidget.disconnecting != widget.disconnecting) {
       _progress = 0;
     }
   }
@@ -36,14 +39,16 @@ class _ConnectSliderState extends State<ConnectSlider> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = widget.connected
+    final accent = widget.connected || widget.disconnecting
         ? const Color(0xFF39D6A2)
         : const Color(0xFF62A5FF);
-    final label = widget.loading
-        ? 'ESTABLISHING SECURE TUNNEL'
-        : widget.connected
-            ? 'SLIDE TO DISCONNECT'
-            : 'SLIDE TO CONNECT';
+    final label = widget.disconnecting
+        ? 'CLOSING SECURE TUNNEL'
+        : widget.loading
+            ? 'ESTABLISHING SECURE TUNNEL'
+            : widget.connected
+                ? 'SLIDE TO DISCONNECT'
+                : 'SLIDE TO CONNECT';
 
     return LayoutBuilder(
       builder: (context, constraints) {
