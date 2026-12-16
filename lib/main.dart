@@ -2035,113 +2035,164 @@ ${result.error ?? ''}
   // Settings screen
 
   Widget _buildSettings() {
+    final subscriptionCount = _servers
+        .where((server) => server.subscriptionUrl != null)
+        .map((server) => server.subscriptionUrl)
+        .toSet()
+        .length;
+    final connectionLabel = _connected
+        ? 'Protected'
+        : _connecting
+            ? 'Connecting'
+            : 'Disconnected';
+    final connectionColor = _connected ? green : blue;
+
     return ListView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(21, 23, 21, 30),
       children: [
         _pageIntro(
           'Settings',
-          'Application information and preferences.',
+          'Your Nexo workspace and application details.',
           icon: Icons.settings_rounded,
         ),
-
-        _panel(
-          padding: const EdgeInsets.fromLTRB(20, 25, 20, 23),
+        GlassPanel(
+          padding: const EdgeInsets.all(21),
+          radius: 28,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const NexoLogo(size: 76),
-              const SizedBox(height: 15),
-              const Text(
-                'Nexo VPN',
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.7,
-                ),
-              ),
-              const SizedBox(height: 7),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: paleBlue,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'VERSION 2.0.2',
-                  style: TextStyle(
-                    color: blue,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1,
+              Row(
+                children: [
+                  const NexoLogo(size: 62),
+                  const SizedBox(width: 15),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Nexo VPN',
+                          style: TextStyle(
+                            color: ink,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.7,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          'SECURE CONNECTION CLIENT',
+                          style: TextStyle(
+                            color: muted,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.15,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: paleBlue,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: blue.withValues(alpha: 0.2)),
+                    ),
+                    child: const Text(
+                      '2.0.2',
+                      style: TextStyle(
+                        color: blue,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Secure. Private. Connected.',
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 11,
-                ),
+              const SizedBox(height: 21),
+              Container(height: 1, color: line),
+              const SizedBox(height: 17),
+              Row(
+                children: [
+                  Expanded(
+                    child: _settingsMetric(
+                      Icons.dns_rounded,
+                      'CONFIGS',
+                      _servers.length.toString(),
+                      blue,
+                    ),
+                  ),
+                  Container(width: 1, height: 38, color: line),
+                  Expanded(
+                    child: _settingsMetric(
+                      Icons.rss_feed_rounded,
+                      'SUBSCRIPTIONS',
+                      subscriptionCount.toString(),
+                      const Color(0xFFC5A6FF),
+                    ),
+                  ),
+                  Container(width: 1, height: 38, color: line),
+                  Expanded(
+                    child: _settingsMetric(
+                      Icons.shield_rounded,
+                      'TUNNEL',
+                      connectionLabel,
+                      connectionColor,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
-
         const SizedBox(height: 25),
-
         _sectionLabel('Application'),
-
         const SizedBox(height: 13),
-
         _settingTile(
           Icons.info_outline_rounded,
           'App Version',
           '2.0.2',
-          'Latest application version',
+          'Current installed application version',
         ),
-
         _settingTile(
           Icons.security_rounded,
           'VPN Engine',
           'Xray Core',
           'Secure system tunnel',
         ),
-
         _settingTile(
           Icons.storage_rounded,
           'Storage',
-          'Local',
-          'Configurations stored on device',
+          'On device',
+          'Your configurations stay locally stored',
         ),
-
         _settingTile(
           Icons.palette_outlined,
-          'Appearance',
-          'Dark Glass',
-          'Current interface theme',
+          'Interface',
+          'Liquid Glass',
+          'Dark translucent visual style',
         ),
-
-        const SizedBox(height: 15),
-
-        _panel(
+        const SizedBox(height: 14),
+        GlassPanel(
           padding: const EdgeInsets.all(17),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: paleBlue,
+                  color: green.withValues(alpha: 0.11),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
                   Icons.verified_user_rounded,
                   color: green,
+                  size: 21,
                 ),
               ),
               const SizedBox(width: 12),
@@ -2150,19 +2201,20 @@ ${result.error ?? ''}
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Your privacy matters',
+                      'Privacy by design',
                       style: TextStyle(
                         color: ink,
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    SizedBox(height: 5),
                     Text(
-                      'Nexo VPN · Private connection',
+                      'Server profiles are stored on this device. Nexo does not require an account to manage your configurations.',
                       style: TextStyle(
                         color: muted,
                         fontSize: 10,
+                        height: 1.55,
                       ),
                     ),
                   ],
@@ -2171,21 +2223,58 @@ ${result.error ?? ''}
             ],
           ),
         ),
-
-        const SizedBox(height: 24),
-
+        const SizedBox(height: 23),
         const Center(
           child: Text(
-            'NEXO VPN  ·  2026',
+            'MADE FOR A MORE PRIVATE INTERNET',
             style: TextStyle(
               color: muted,
-              fontSize: 9,
-              letterSpacing: 1.2,
+              fontSize: 8,
+              letterSpacing: 1.15,
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _settingsMetric(
+    IconData icon,
+    String label,
+    String value,
+    Color color,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 17),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: ink,
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: muted,
+              fontSize: 7,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.55,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
