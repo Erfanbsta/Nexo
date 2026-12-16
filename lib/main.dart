@@ -233,7 +233,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                           ),
                           SizedBox(height: 3),
                           Text(
-                            'Import a server connection link',
+                            'Import links, subscriptions, JSON or YAML',
                             style: TextStyle(
                               color: muted,
                               fontSize: 10,
@@ -272,7 +272,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                     fontSize: 12,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Paste a supported server link here',
+                    hintText: 'Paste a link, subscription URL, base64, Xray JSON, Clash YAML or sing-box JSON',
                     hintStyle: const TextStyle(
                       color: muted,
                       fontSize: 11,
@@ -329,7 +329,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                 const SizedBox(height: 9),
                 const Center(
                   child: Text(
-                    'VLESS · VMess · Trojan · Shadowsocks · SOCKS · Hysteria2',
+                    'Links · Subscriptions · Xray JSON · Clash YAML · sing-box JSON',
                     style: TextStyle(
                       color: muted,
                       fontSize: 10,
@@ -348,24 +348,109 @@ class _NexoHomePageState extends State<NexoHomePage> {
     if (link == null || link.isEmpty) return;
 
     try {
-      final parsed = _configurationParser.parseShareLink(link);
-      final server = ServerModel.fromUri(
-        parsed.uri,
-        name: parsed.name,
-        protocol: parsed.protocol,
-      );
+      final inputUri = Uri.tryParse(link);
+      final isSubscriptionUrl = inputUri != null &&
+          inputUri.scheme.toLowerCase() == 'https' &&
+          inputUri.host.isNotEmpty &&
+          !link.contains(RegExp(r'\\s'));
+
+      final parsedProfiles = isSubscriptionUrl
+          ? await _configurationParser.fetchSubscription(inputUri)
+          : _configurationParser.parseMany(link);
+
+      final imported = parsedProfiles.map((parsed) {
+        return ServerModel.fromUri(
+          parsed.uri,
+          name: parsed.name,
+          protocol: parsed.protocol,
+          subscriptionUrl: parsed.subscriptionUrl,
+        );
+      }).toList();
+
+      if (imported.isEmpty) {
+        _showMessage('No supported configurations were found.');
+        return;
+      }
 
       setState(() {
-        _servers.add(server);
-        _selectedServerId = server.id;
+        _servers.addAll(imported);
+        _selectedServerId = imported.first.id;
       });
 
       await _saveData();
-      _showMessage('Configuration imported successfully.');
+      _showMessage('${imported.length} configuration(s) imported successfully.');
     } on FormatException catch (e) {
       _showMessage(e.message.toString());
     } catch (_) {
-      _showMessage('Could not import this configuration. Check the link and try again.');
+      _showMessage('Could not import these configurations. Check the input and try again.');
+    }
+  }
+
+
+  Future<void> _refreshSubscriptions() async {
+    final subscriptionUrls = _servers
+        .map((server) => server.subscriptionUrl)
+        .whereType<String>()
+        .toSet();
+
+    if (subscriptionUrls.isEmpty) {
+      _showMessage('No subscriptions to refresh.');
+      return;
+    }
+
+    if (_connected) {
+      _showMessage('Disconnect before refreshing subscriptions.');
+      return;
+    }
+
+    var updatedCount = 0;
+    var failedCount = 0;
+    final nextServers = List<ServerModel>.from(_servers);
+    var nextSelectedId = _selectedServerId;
+
+    for (final url in subscriptionUrls) {
+      try {
+        final parsedProfiles = await _configurationParser.fetchSubscription(Uri.parse(url));
+        final previous = nextServers.where((server) => server.subscriptionUrl == url).toList();
+        final previousByUri = <String, ServerModel>{
+          for (final server in previous) server.uri: server,
+        };
+        final refreshed = parsedProfiles.map((parsed) {
+          final old = previousByUri[parsed.uri];
+          return ServerModel.fromUri(
+            parsed.uri,
+            id: old?.id,
+            name: parsed.name,
+            protocol: parsed.protocol,
+            subscriptionUrl: url,
+          );
+        }).toList();
+
+        final selectedWasInGroup = previous.any((server) => server.id == nextSelectedId);
+        nextServers.removeWhere((server) => server.subscriptionUrl == url);
+        nextServers.addAll(refreshed);
+
+        if (selectedWasInGroup) {
+          final retained = refreshed.where((server) => server.id == nextSelectedId);
+          nextSelectedId = retained.isNotEmpty ? retained.first.id : refreshed.first.id;
+        }
+        updatedCount += refreshed.length;
+      } catch (_) {
+        failedCount++;
+      }
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _servers = nextServers;
+      _selectedServerId = nextSelectedId;
+    });
+    await _saveData();
+
+    if (failedCount == 0) {
+      _showMessage('Subscriptions refreshed: $updatedCount server(s).');
+    } else {
+      _showMessage('Updated $updatedCount server(s); $failedCount subscription(s) failed.');
     }
   }
 
@@ -1106,6 +1191,21 @@ ${result.error ?? ''}
           'Manage and select your VPN servers.',
           icon: Icons.dns_rounded,
         ),
+
+        if (_servers.any((server) => server.subscriptionUrl != null)) ...[
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _refreshSubscriptions,
+              icon: const Icon(Icons.sync_rounded, size: 18),
+              label: const Text(
+                'REFRESH SUBSCRIPTIONS',
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
 
         _panel(
           padding: const EdgeInsets.all(16),
