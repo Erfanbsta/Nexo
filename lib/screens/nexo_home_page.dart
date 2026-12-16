@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/server_model.dart';
 import '../services/storage_service.dart';
 import '../services/vpn_service.dart';
+import '../services/vpn_connection_controller.dart';
 import '../services/configuration_parser_service.dart';
 import '../services/subscription_reconciler.dart';
 import '../widgets/nexo_logo.dart';
@@ -22,7 +23,7 @@ class NexoHomePage extends StatefulWidget {
 
 class _NexoHomePageState extends State<NexoHomePage> {
   final StorageService _storage = StorageService();
-  final VpnService _vpn = VpnService();
+  final VpnConnectionController _connection = VpnConnectionController();
   final ConfigurationParserService _configurationParser =
       ConfigurationParserService();
 
@@ -43,13 +44,13 @@ class _NexoHomePageState extends State<NexoHomePage> {
     return null;
   }
 
-  bool get _disconnecting => _vpn.phase == VpnPhase.disconnecting;
+  bool get _disconnecting => _connection.phase == VpnPhase.disconnecting;
 
   @override
   void initState() {
     super.initState();
 
-    _vpn.addListener(_handleVpnStateChanged);
+    _connection.addListener(_handleVpnStateChanged);
     _handleVpnStateChanged();
 
     // Subscribe to native VPN status as soon as the app starts. This lets the
@@ -72,8 +73,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   @override
   void dispose() {
-    _vpn.removeListener(_handleVpnStateChanged);
-    _vpn.dispose();
+    _connection.removeListener(_handleVpnStateChanged);
+    _connection.dispose();
     super.dispose();
   }
 
