@@ -63,11 +63,13 @@ class GlassPanel extends StatelessWidget {
 class ConnectionOrb extends StatefulWidget {
   final bool connected;
   final bool connecting;
+  final bool disconnecting;
 
   const ConnectionOrb({
     super.key,
     required this.connected,
     required this.connecting,
+    required this.disconnecting,
   });
 
   @override
@@ -89,7 +91,7 @@ class _ConnectionOrbState extends State<ConnectionOrb>
 
   @override
   Widget build(BuildContext context) {
-    final accent = widget.connected
+    final accent = widget.connected || widget.disconnecting
         ? const Color(0xFF39D6A2)
         : const Color(0xFF62A5FF);
 
