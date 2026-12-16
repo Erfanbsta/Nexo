@@ -14,15 +14,22 @@ class ServerModel {
     required this.createdAt,
   });
 
-  factory ServerModel.fromUri(String uri) {
+  factory ServerModel.fromUri(
+    String uri, {
+    String? name,
+    String? protocol,
+  }) {
     final value = uri.trim();
-    final protocol = value.split('://').first.toUpperCase();
+    final detectedProtocol = value.split('://').first.toUpperCase();
+    final resolvedProtocol = protocol ?? detectedProtocol;
 
     return ServerModel(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
-      name: 'New $protocol Server',
+      name: name?.trim().isNotEmpty == true
+          ? name!.trim()
+          : 'New $resolvedProtocol Server',
       uri: value,
-      protocol: protocol,
+      protocol: resolvedProtocol,
       createdAt: DateTime.now(),
     );
   }
