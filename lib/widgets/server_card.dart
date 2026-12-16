@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import '../models/server_model.dart';
 
@@ -25,8 +27,12 @@ class ServerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     const accent = Color(0xFF62A5FF);
     const muted = Color(0xFF9AAEC5);
-    return Material(
-      color: Colors.transparent,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+        child: Material(
+          color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(22),
@@ -176,6 +182,8 @@ class ServerCard extends StatelessWidget {
                 ),
               ),
             ],
+              ),
+            ),
           ),
         ),
       ),
