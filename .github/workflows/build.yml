@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
+    branches: [main]
     tags:
       - "v*"
   workflow_dispatch:
@@ -47,6 +48,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: "3.50.3"
           cache: true
 
       - name: Generate Android project
@@ -142,6 +144,102 @@ jobs:
             --platform android \
             --vpn \
             --non-interactive
+
+      - name: Configure Android release signing
+        env:
+          NEXO_UPLOAD_KEYSTORE_BASE64: ${{ secrets.NEXO_UPLOAD_KEYSTORE_BASE64 }}
+          NEXO_KEYSTORE_PASSWORD: ${{ secrets.NEXO_KEYSTORE_PASSWORD }}
+          NEXO_KEY_ALIAS: ${{ secrets.NEXO_KEY_ALIAS }}
+          NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            for secret_name in NEXO_UPLOAD_KEYSTORE_BASE64 NEXO_KEYSTORE_PASSWORD NEXO_KEY_ALIAS NEXO_KEY_PASSWORD; do
+              if [[ -z "${!secret_name}" ]]; then
+                echo "::error::Missing required GitHub Actions secret: ${secret_name}"
+                exit 1
+              fi
+            done
+
+            printf '%s' "$NEXO_UPLOAD_KEYSTORE_BASE64" | base64 --decode > android/app/nexo-upload-keystore.jks
+            STORE_PASSWORD="$NEXO_KEYSTORE_PASSWORD"
+            KEY_PASSWORD="$NEXO_KEY_PASSWORD"
+            KEY_ALIAS="$NEXO_KEY_ALIAS"
+            STORE_FILE="nexo-upload-keystore.jks"
+          else
+            # Non-release builds use an ephemeral CI-only key to exercise the
+            # exact same Gradle signing configuration without exposing secrets.
+            STORE_PASSWORD="ci-only-password"
+            KEY_PASSWORD="ci-only-password"
+            KEY_ALIAS="nexo-ci"
+            STORE_FILE="nexo-ci-keystore.jks"
+            keytool -genkeypair -v \
+              -keystore "android/app/$STORE_FILE" \
+              -storepass "$STORE_PASSWORD" \
+              -keypass "$KEY_PASSWORD" \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 2 \
+              -dname "CN=Nexo CI,O=Nexo,C=US"
+          fi
+
+          cat > android/key.properties <<EOF
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=$STORE_FILE
+          EOF
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          gradle = Path("android/app/build.gradle.kts")
+          content = gradle.read_text()
+
+          marker = "android {"
+          if content.count(marker) != 1:
+              raise SystemExit("Unexpected generated Gradle file; refusing to configure signing.")
+
+          properties = """import java.util.Properties
+          import java.io.FileInputStream
+
+          val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+          }
+
+          """
+
+          content = content.replace(marker, properties + marker, 1)
+
+          build_types = "    buildTypes {"
+          signing_config = """    signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties["keyAlias"] as String
+                      keyPassword = keystoreProperties["keyPassword"] as String
+                      storeFile = file(keystoreProperties["storeFile"] as String)
+                      storePassword = keystoreProperties["storePassword"] as String
+                  }
+              }
+
+          """
+          if content.count(build_types) != 1:
+              raise SystemExit("Could not find the generated Android buildTypes block.")
+          content = content.replace(build_types, signing_config + build_types, 1)
+
+          debug_signing = 'signingConfig = signingConfigs.getByName("debug")'
+          if content.count(debug_signing) != 1:
+              raise SystemExit("Could not find the default debug signing assignment.")
+          content = content.replace(
+              debug_signing,
+              'signingConfig = signingConfigs.getByName("release")',
+              1,
+          )
+
+          gradle.write_text(content)
+          PY
 
       - name: Build release APK
         run: flutter build apk --release

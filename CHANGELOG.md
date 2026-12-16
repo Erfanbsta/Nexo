@@ -5,15 +5,14 @@ All notable changes to Nexo VPN are documented in this file.
 ## [Unreleased]
 
 ### Added
-- Organize server profiles into custom groups and filter the list by group.
-- Move profiles between groups or back to the ungrouped list.
+- Configure permanent Android release signing through protected GitHub Actions secrets.
 
 ### Changed
-- Show the complete documented protocol/profile compatibility in the server list.
-- Clarify that WireGuard profiles must be imported through Clash YAML or sing-box JSON.
+- Expand the project documentation with current import formats and release requirements.
+- Clarify that the endpoint scanner measures TCP/TLS reachability, not VPN tunnel latency.
 
 ### Fixed
-- Document bug fixes here.
+- Prevent tag-based releases from using temporary CI debug signing keys.
 
 ## [2.0.0] - 2026-12-16
 
