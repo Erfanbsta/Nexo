@@ -9,6 +9,7 @@ class ServerCard extends StatelessWidget {
   final VoidCallback onDelete;
   final VoidCallback onRename;
   final VoidCallback onDuplicate;
+  final VoidCallback onGroup;
 
   const ServerCard({
     super.key,
@@ -18,6 +19,7 @@ class ServerCard extends StatelessWidget {
     required this.onDelete,
     required this.onRename,
     required this.onDuplicate,
+    required this.onGroup,
   });
 
   @override
@@ -82,7 +84,9 @@ class ServerCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      server.protocol,
+                      server.groupName == null || server.groupName!.isEmpty
+                          ? server.protocol
+                          : '${server.protocol}  ·  ${server.groupName}',
                       style: const TextStyle(
                         color: muted,
                         fontSize: 11,
@@ -106,6 +110,8 @@ class ServerCard extends StatelessWidget {
                       onRename();
                     case 'duplicate':
                       onDuplicate();
+                    case 'group':
+                      onGroup();
                     case 'delete':
                       onDelete();
                   }
@@ -125,6 +131,14 @@ class ServerCard extends StatelessWidget {
                       dense: true,
                       leading: Icon(Icons.copy_rounded),
                       title: Text('Duplicate'),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'group',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.folder_outlined),
+                      title: Text('Move to group'),
                     ),
                   ),
                   PopupMenuItem(
