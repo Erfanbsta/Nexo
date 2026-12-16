@@ -507,11 +507,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
           clearGroupName: normalized.isEmpty,
         );
       }).toList();
-      if (_selectedGroupFilter != 'All' &&
-          _selectedGroupFilter != 'Ungrouped' &&
-          !_servers.any((item) => item.groupName == _selectedGroupFilter)) {
-        _selectedGroupFilter = 'All';
-      }
     });
     await _saveData();
     _showMessage(normalized.isEmpty ? 'Server removed from its group.' : 'Server moved to $normalized.');
