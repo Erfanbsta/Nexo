@@ -103,19 +103,36 @@ class _NexoHomePageState extends State<NexoHomePage> {
   void initState() {
     super.initState();
 
-    _vpn.onStatusChanged = (status) {
-      if (!mounted) return;
-      setState(() => _vpnStatus = status);
-    };
+    _vpn.addListener(_handleVpnStateChanged);
+    _handleVpnStateChanged();
 
     _loadData();
   }
 
   @override
   void dispose() {
+    _vpn.removeListener(_handleVpnStateChanged);
+    _vpn.dispose();
     _hostController.dispose();
     _portController.dispose();
     super.dispose();
+  }
+
+  void _handleVpnStateChanged() {
+    if (!mounted) return;
+
+    final phase = _vpn.phase;
+    setState(() {
+      _connected = phase == VpnPhase.connected;
+      _connecting = phase == VpnPhase.connecting ||
+          phase == VpnPhase.disconnecting;
+      _vpnStatus = switch (phase) {
+        VpnPhase.disconnected => 'Disconnected',
+        VpnPhase.connecting => 'Connecting',
+        VpnPhase.connected => 'Connected',
+        VpnPhase.disconnecting => 'Disconnecting',
+      };
+    });
   }
 
   Future<void> _loadData() async {
