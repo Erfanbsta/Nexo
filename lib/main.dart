@@ -10,15 +10,16 @@ import 'services/subscription_reconciler.dart';
 import 'widgets/nexo_logo.dart';
 import 'widgets/server_card.dart';
 import 'widgets/connect_slider.dart';
+import 'widgets/liquid_glass.dart';
 
-const Color bg = Color(0xFFF4F7FB);
-const Color surface = Color(0xFFFFFFFF);
-const Color ink = Color(0xFF18263B);
-const Color muted = Color(0xFF8794A7);
-const Color blue = Color(0xFF477CE8);
-const Color green = Color(0xFF20B58A);
-const Color line = Color(0xFFE8EDF4);
-const Color paleBlue = Color(0xFFEDF3FF);
+const Color bg = Color(0xFF081321);
+const Color surface = Color(0xCC172A43);
+const Color ink = Color(0xFFF2F7FF);
+const Color muted = Color(0xFF9AAEC5);
+const Color blue = Color(0xFF62A5FF);
+const Color green = Color(0xFF39D6A2);
+const Color line = Color(0x24FFFFFF);
+const Color paleBlue = Color(0x332F83E6);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,22 +35,42 @@ class NexoApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Nexo VPN',
       theme: ThemeData(
-        brightness: Brightness.light,
+        brightness: Brightness.dark,
         scaffoldBackgroundColor: bg,
         colorScheme: ColorScheme.fromSeed(
           seedColor: blue,
-          brightness: Brightness.light,
+          brightness: Brightness.dark,
         ),
         useMaterial3: true,
         fontFamily: null,
+        dialogTheme: DialogThemeData(
+          backgroundColor: surface,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: line),
+          ),
+          titleTextStyle: const TextStyle(
+            color: ink,
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+          ),
+          contentTextStyle: const TextStyle(
+            color: muted,
+            fontSize: 12,
+            height: 1.5,
+          ),
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: bg,
+          foregroundColor: ink,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: false,
         ),
         navigationBarTheme: const NavigationBarThemeData(
-          backgroundColor: surface,
+          backgroundColor: Colors.transparent,
           indicatorColor: paleBlue,
           elevation: 0,
           height: 68,
@@ -104,6 +125,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
     return null;
   }
+
+  bool get _disconnecting => _vpn.phase == VpnPhase.disconnecting;
 
   @override
   void initState() {
@@ -724,21 +747,10 @@ ${result.error ?? ''}
     EdgeInsets padding = const EdgeInsets.all(18),
     Color color = surface,
   }) {
-    return Container(
-      width: double.infinity,
+    return GlassPanel(
       padding: padding,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: line),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF243B5A).withValues(alpha: 0.045),
-            blurRadius: 24,
-            offset: const Offset(0, 9),
-          ),
-        ],
-      ),
+      color: color,
+      border: Border.all(color: line),
       child: child,
     );
   }
@@ -810,10 +822,10 @@ ${result.error ?? ''}
   Widget _buildHome() {
     final server = _selectedServer;
 
-    final statusColor = _connecting
-        ? blue
-        : _connected
-            ? green
+    final statusColor = _disconnecting || _connected
+        ? green
+        : _connecting
+            ? blue
             : muted;
 
     return SingleChildScrollView(
@@ -850,7 +862,9 @@ ${result.error ?? ''}
                     ),
                     const SizedBox(width: 9),
                     Text(
-                      _connecting
+                      _disconnecting
+                          ? 'CLOSING SECURE TUNNEL'
+                          : _connecting
                           ? 'ESTABLISHING CONNECTION'
                           : _connected
                               ? 'CONNECTION SECURED'
@@ -866,61 +880,17 @@ ${result.error ?? ''}
                 ),
                 const SizedBox(height: 27),
 
-                // Shield emblem
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  width: 116,
-                  height: 116,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _connected
-                        ? const Color(0xFFEAF8F3)
-                        : const Color(0xFFEDF3FF),
-                    border: Border.all(
-                      color: (_connected ? green : blue)
-                          .withValues(alpha: 0.18),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: (_connected ? green : blue)
-                            .withValues(alpha: 0.10),
-                        blurRadius: 27,
-                        spreadRadius: 3,
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Container(
-                      width: 88,
-                      height: 88,
-                      decoration: BoxDecoration(
-                        color: surface,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: line),
-                      ),
-                      child: Center(
-                        child: _connecting
-                            ? const SizedBox(
-                                width: 30,
-                                height: 30,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: blue,
-                                ),
-                              )
-                            : Icon(
-                                Icons.shield_rounded,
-                                size: 49,
-                                color: _connected ? green : blue,
-                              ),
-                      ),
-                    ),
-                  ),
+                // Animated connection core
+                ConnectionOrb(
+                  connected: _connected,
+                  connecting: _connecting,
+                  disconnecting: _disconnecting,
                 ),
                 const SizedBox(height: 22),
                 Text(
-                  _connecting
+                  _disconnecting
+                      ? 'Disconnecting'
+                      : _connecting
                       ? 'Connecting'
                       : _connected
                           ? 'You are protected'
@@ -935,7 +905,9 @@ ${result.error ?? ''}
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _connecting
+                  _disconnecting
+                      ? 'Please wait while your secure tunnel closes.'
+                      : _connecting
                       ? 'Please wait while your secure tunnel starts.'
                       : _connected
                           ? 'Your connection is routed securely.'
@@ -951,11 +923,14 @@ ${result.error ?? ''}
                 ConnectSlider(
                   connected: _connected,
                   loading: _connecting,
+                  disconnecting: _disconnecting,
                   onComplete: _toggleConnection,
                 ),
                 const SizedBox(height: 13),
                 Text(
-                  _connecting
+                  _disconnecting
+                      ? 'DISCONNECTING...'
+                      : _connecting
                       ? 'PLEASE WAIT'
                       : _connected
                           ? 'SLIDE TO DISCONNECT'
@@ -967,6 +942,42 @@ ${result.error ?? ''}
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (_connected) ...[
+                  const SizedBox(height: 22),
+                  Container(
+                    height: 1,
+                    color: Colors.white.withValues(alpha: 0.09),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _liveMetric(
+                          Icons.south_rounded,
+                          'DOWNLOAD',
+                          _formatTrafficRate(_vpn.downloadSpeed),
+                          blue,
+                        ),
+                      ),
+                      Expanded(
+                        child: _liveMetric(
+                          Icons.north_rounded,
+                          'UPLOAD',
+                          _formatTrafficRate(_vpn.uploadSpeed),
+                          green,
+                        ),
+                      ),
+                      Expanded(
+                        child: _liveMetric(
+                          Icons.timer_outlined,
+                          'SESSION',
+                          _formatDuration(_vpn.durationSeconds),
+                          const Color(0xFFC5A6FF),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -1016,8 +1027,8 @@ ${result.error ?? ''}
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [
-                            Color(0xFFE7EFFF),
-                            Color(0xFFF4F7FF),
+                            Color(0xFF294765),
+                            Color(0xFF1A3049),
                           ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -1158,7 +1169,7 @@ ${result.error ?? ''}
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Nexo VPN v2',
+                        'Nexo VPN',
                         style: TextStyle(
                           color: ink,
                           fontSize: 12,
@@ -1197,6 +1208,57 @@ ${result.error ?? ''}
         ],
       ),
     );
+  }
+
+  Widget _liveMetric(
+    IconData icon,
+    String label,
+    String value,
+    Color color,
+  ) {
+    return Column(
+      children: [
+        Icon(icon, color: color, size: 17),
+        const SizedBox(height: 7),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: ink,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            color: muted,
+            fontSize: 8,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _formatTrafficRate(int bytesPerSecond) {
+    if (bytesPerSecond < 1024) return '$bytesPerSecond B/s';
+    final kilobytes = bytesPerSecond / 1024;
+    if (kilobytes < 1024) return '${kilobytes.toStringAsFixed(1)} KB/s';
+    return '${(kilobytes / 1024).toStringAsFixed(1)} MB/s';
+  }
+
+  String _formatDuration(int totalSeconds) {
+    final hours = totalSeconds ~/ 3600;
+    final minutes = (totalSeconds % 3600) ~/ 60;
+    final seconds = totalSeconds % 60;
+    if (hours > 0) {
+      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}';
+    }
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
   Widget _buildHomeHeader() {
@@ -1241,7 +1303,7 @@ ${result.error ?? ''}
             border: Border.all(color: line),
           ),
           child: const Text(
-            'v2.0',
+            'NEXO',
             style: TextStyle(
               color: blue,
               fontSize: 10,
@@ -1251,11 +1313,12 @@ ${result.error ?? ''}
         ),
         const SizedBox(width: 5),
         IconButton(
-          onPressed: () => _showMessage('No new notifications.'),
+          tooltip: 'Settings',
+          onPressed: () => setState(() => _currentTab = 3),
           icon: const Icon(
-            Icons.notifications_none_rounded,
+            Icons.tune_rounded,
             color: ink,
-            size: 23,
+            size: 22,
           ),
         ),
       ],
@@ -1315,9 +1378,17 @@ ${result.error ?? ''}
         .toSet()
         .toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final subscriptionCount = _servers
+        .map((server) => server.subscriptionUrl)
+        .whereType<String>()
+        .toSet()
+        .length;
     final visibleServers = _servers.where((server) {
-      final matchesQuery = server.name.toLowerCase().contains(query) ||
-          server.protocol.toLowerCase().contains(query);
+      final matchesQuery = query.isEmpty ||
+          server.name.toLowerCase().contains(query) ||
+          server.protocol.toLowerCase().contains(query) ||
+          (server.groupName?.toLowerCase().contains(query) ?? false) ||
+          server.uri.toLowerCase().contains(query);
       final matchesGroup = _selectedGroupFilter == 'All' ||
           (_selectedGroupFilter == 'Ungrouped'
               ? server.groupName == null || server.groupName!.isEmpty
@@ -1335,31 +1406,34 @@ ${result.error ?? ''}
           icon: Icons.dns_rounded,
         ),
 
-        TextField(
-          controller: _serverSearchController,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            hintText: 'Search servers by name or protocol',
-            prefixIcon: const Icon(Icons.search_rounded, color: muted),
-            suffixIcon: _serverSearchController.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear search',
-                    onPressed: () {
-                      _serverSearchController.clear();
-                      setState(() {});
-                    },
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-            filled: true,
-            fillColor: surface,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: line),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: line),
+        GlassPanel(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+          radius: 19,
+          blur: 22,
+          child: TextField(
+            controller: _serverSearchController,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(color: ink, fontSize: 12),
+            decoration: InputDecoration(
+              hintText: 'Search name, protocol, group or host',
+              hintStyle: const TextStyle(color: muted, fontSize: 11),
+              prefixIcon: const Icon(Icons.search_rounded, color: blue),
+              suffixIcon: _serverSearchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () {
+                        _serverSearchController.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.close_rounded, color: muted),
+                    ),
+              filled: true,
+              fillColor: Colors.transparent,
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
             ),
           ),
         ),
@@ -1401,25 +1475,39 @@ ${result.error ?? ''}
         const SizedBox(height: 16),
 
         if (_servers.any((server) => server.subscriptionUrl != null)) ...[
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed:
-                  _refreshingSubscriptions ? null : _refreshSubscriptions,
-              icon: _refreshingSubscriptions
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.sync_rounded, size: 18),
-              label: Text(
-                _refreshingSubscriptions
-                    ? 'REFRESHING...'
-                    : 'REFRESH SUBSCRIPTIONS',
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
+          GlassPanel(
+            padding: const EdgeInsets.all(6),
+            radius: 18,
+            blur: 20,
+            child: SizedBox(
+              width: double.infinity,
+              height: 43,
+              child: OutlinedButton.icon(
+                onPressed:
+                    _refreshingSubscriptions ? null : _refreshSubscriptions,
+                icon: _refreshingSubscriptions
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.sync_rounded, size: 17),
+                label: Text(
+                  _refreshingSubscriptions
+                      ? 'UPDATING SUBSCRIPTIONS...'
+                      : 'REFRESH ALL SUBSCRIPTIONS',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.45,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: blue,
+                  side: BorderSide(color: blue.withValues(alpha: 0.28)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13),
+                  ),
                 ),
               ),
             ),
@@ -1462,6 +1550,15 @@ ${result.error ?? ''}
                         color: ink,
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${groupNames.length} groups  ·  $subscriptionCount subscriptions',
+                      style: const TextStyle(
+                        color: muted,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -1513,10 +1610,35 @@ ${result.error ?? ''}
           _buildEmptyServers()
         else if (visibleServers.isEmpty)
           _panel(
-            child: const Text(
-              'No servers match your search.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: muted, fontSize: 12),
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+            child: Column(
+              children: [
+                const Icon(Icons.search_off_rounded, color: muted, size: 30),
+                const SizedBox(height: 10),
+                const Text(
+                  'No matching configurations',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                const Text(
+                  'Try another search or show all groups.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: muted, fontSize: 10),
+                ),
+                const SizedBox(height: 13),
+                TextButton.icon(
+                  onPressed: () {
+                    _serverSearchController.clear();
+                    setState(() => _selectedGroupFilter = 'All');
+                  },
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: const Text('Reset filters'),
+                ),
+              ],
             ),
           )
         else
@@ -1524,16 +1646,29 @@ ${result.error ?? ''}
             (server) {
               final selected = server.id == _selectedServerId;
 
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 11),
-                child: ServerCard(
-                  server: server,
-                  selected: selected,
-                  onTap: () => _selectServer(server),
-                  onDelete: () => _deleteServer(server),
-                  onRename: () => _renameServer(server),
-                  onDuplicate: () => _duplicateServer(server),
-                  onGroup: () => _moveServerToGroup(server),
+              return TweenAnimationBuilder<double>(
+                key: ValueKey(server.id),
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 360),
+                curve: Curves.easeOutCubic,
+                builder: (context, progress, child) => Opacity(
+                  opacity: progress,
+                  child: Transform.translate(
+                    offset: Offset(0, 12 * (1 - progress)),
+                    child: child,
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 11),
+                  child: ServerCard(
+                    server: server,
+                    selected: selected,
+                    onTap: () => _selectServer(server),
+                    onDelete: () => _deleteServer(server),
+                    onRename: () => _renameServer(server),
+                    onDuplicate: () => _duplicateServer(server),
+                    onGroup: () => _moveServerToGroup(server),
+                  ),
                 ),
               );
             },
@@ -1807,6 +1942,44 @@ ${result.error ?? ''}
   }
 
   Widget _buildScanResult() {
+    final tcpReachable = _scanResult!.contains('TCP: Reachable');
+    final tlsReachable = _scanResult!.contains('TLS: Reachable');
+    final scanPassed = tcpReachable && tlsReachable;
+
+    Widget statusPill(String label, bool passed) {
+      final color = passed ? green : const Color(0xFFFF8A8A);
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.09),
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: color.withValues(alpha: 0.24)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                passed ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                color: color,
+                size: 15,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                label + (passed ? '  OK' : '  FAILED'),
+                style: TextStyle(
+                  color: color,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return _panel(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -1815,48 +1988,74 @@ ${result.error ?? ''}
           Row(
             children: [
               Container(
-                width: 39,
-                height: 39,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  color: paleBlue,
-                  borderRadius: BorderRadius.circular(13),
+                  color: (scanPassed ? green : blue).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(
-                  Icons.fact_check_outlined,
-                  color: blue,
+                child: Icon(
+                  scanPassed ? Icons.verified_rounded : Icons.fact_check_outlined,
+                  color: scanPassed ? green : blue,
                 ),
               ),
-              const SizedBox(width: 11),
-              const Expanded(
-                child: Text(
-                  'Scan results',
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Diagnostic report',
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      scanPassed ? 'Secure endpoint is reachable' : 'One or more checks failed',
+                      style: TextStyle(
+                        color: scanPassed ? green : muted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               IconButton(
-                onPressed: () {
-                  setState(() => _scanResult = null);
-                },
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: muted,
-                  size: 20,
-                ),
+                tooltip: 'Clear results',
+                onPressed: () => setState(() => _scanResult = null),
+                icon: const Icon(Icons.close_rounded, color: muted, size: 20),
               ),
             ],
           ),
-          const Divider(height: 25, color: line),
-          SelectableText(
-            _scanResult!,
-            style: const TextStyle(
-              color: ink,
-              fontSize: 12,
-              height: 1.9,
-              fontFamily: 'monospace',
+          const SizedBox(height: 15),
+          Row(
+            children: [
+              statusPill('TCP', tcpReachable),
+              const SizedBox(width: 9),
+              statusPill('TLS', tlsReachable),
+            ],
+          ),
+          const SizedBox(height: 15),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: bg.withValues(alpha: 0.68),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: line),
+            ),
+            child: SelectableText(
+              _scanResult!,
+              style: const TextStyle(
+                color: muted,
+                fontSize: 11,
+                height: 1.85,
+                fontFamily: 'monospace',
+              ),
             ),
           ),
         ],
@@ -1908,113 +2107,166 @@ ${result.error ?? ''}
   // Settings screen
 
   Widget _buildSettings() {
+    final subscriptionCount = _servers
+        .where((server) => server.subscriptionUrl != null)
+        .map((server) => server.subscriptionUrl)
+        .toSet()
+        .length;
+    final connectionLabel = _connected
+        ? 'Protected'
+        : _disconnecting
+            ? 'Disconnecting'
+            : _connecting
+                ? 'Connecting'
+            : 'Disconnected';
+    final connectionColor = _connected ? green : blue;
+
     return ListView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(21, 23, 21, 30),
       children: [
         _pageIntro(
           'Settings',
-          'Application information and preferences.',
+          'Your Nexo workspace and application details.',
           icon: Icons.settings_rounded,
         ),
-
-        _panel(
-          padding: const EdgeInsets.fromLTRB(20, 25, 20, 23),
+        GlassPanel(
+          padding: const EdgeInsets.all(21),
+          radius: 28,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const NexoLogo(size: 76),
-              const SizedBox(height: 15),
-              const Text(
-                'Nexo VPN',
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.7,
-                ),
-              ),
-              const SizedBox(height: 7),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: paleBlue,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'VERSION 2.0',
-                  style: TextStyle(
-                    color: blue,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1,
+              Row(
+                children: [
+                  const NexoLogo(size: 62),
+                  const SizedBox(width: 15),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Nexo VPN',
+                          style: TextStyle(
+                            color: ink,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.7,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          'SECURE CONNECTION CLIENT',
+                          style: TextStyle(
+                            color: muted,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.15,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: paleBlue,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: blue.withValues(alpha: 0.2)),
+                    ),
+                    child: const Text(
+                      '2.0.2',
+                      style: TextStyle(
+                        color: blue,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'Secure. Private. Connected.',
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 11,
-                ),
+              const SizedBox(height: 21),
+              Container(height: 1, color: line),
+              const SizedBox(height: 17),
+              Row(
+                children: [
+                  Expanded(
+                    child: _settingsMetric(
+                      Icons.dns_rounded,
+                      'CONFIGS',
+                      _servers.length.toString(),
+                      blue,
+                    ),
+                  ),
+                  Container(width: 1, height: 38, color: line),
+                  Expanded(
+                    child: _settingsMetric(
+                      Icons.rss_feed_rounded,
+                      'SUBSCRIPTIONS',
+                      subscriptionCount.toString(),
+                      const Color(0xFFC5A6FF),
+                    ),
+                  ),
+                  Container(width: 1, height: 38, color: line),
+                  Expanded(
+                    child: _settingsMetric(
+                      Icons.shield_rounded,
+                      'TUNNEL',
+                      connectionLabel,
+                      connectionColor,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
-
         const SizedBox(height: 25),
-
         _sectionLabel('Application'),
-
         const SizedBox(height: 13),
-
         _settingTile(
           Icons.info_outline_rounded,
           'App Version',
-          '2.0.0',
-          'Latest application version',
+          '2.0.2',
+          'Current installed application version',
         ),
-
         _settingTile(
           Icons.security_rounded,
           'VPN Engine',
           'Xray Core',
           'Secure system tunnel',
         ),
-
         _settingTile(
           Icons.storage_rounded,
           'Storage',
-          'Local',
-          'Configurations stored on device',
+          'On device',
+          'Your configurations stay locally stored',
         ),
-
         _settingTile(
           Icons.palette_outlined,
-          'Appearance',
-          'Light Mode',
-          'Current interface theme',
+          'Interface',
+          'Liquid Glass',
+          'Dark translucent visual style',
         ),
-
-        const SizedBox(height: 15),
-
-        _panel(
+        const SizedBox(height: 14),
+        GlassPanel(
           padding: const EdgeInsets.all(17),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF8F3),
+                  color: green.withValues(alpha: 0.11),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
                   Icons.verified_user_rounded,
                   color: green,
+                  size: 21,
                 ),
               ),
               const SizedBox(width: 12),
@@ -2023,19 +2275,20 @@ ${result.error ?? ''}
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Your privacy matters',
+                      'Privacy by design',
                       style: TextStyle(
                         color: ink,
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    SizedBox(height: 5),
                     Text(
-                      'Nexo VPN · Private connection',
+                      'Server profiles are stored on this device. Nexo does not require an account to manage your configurations.',
                       style: TextStyle(
                         color: muted,
                         fontSize: 10,
+                        height: 1.55,
                       ),
                     ),
                   ],
@@ -2044,21 +2297,58 @@ ${result.error ?? ''}
             ],
           ),
         ),
-
-        const SizedBox(height: 24),
-
+        const SizedBox(height: 23),
         const Center(
           child: Text(
-            'NEXO VPN  ·  2026',
+            'MADE FOR A MORE PRIVATE INTERNET',
             style: TextStyle(
               color: muted,
-              fontSize: 9,
-              letterSpacing: 1.2,
+              fontSize: 8,
+              letterSpacing: 1.15,
               fontWeight: FontWeight.w700,
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget _settingsMetric(
+    IconData icon,
+    String label,
+    String value,
+    Color color,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 17),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: ink,
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: muted,
+              fontSize: 7,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.55,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -2155,7 +2445,7 @@ ${result.error ?? ''}
       appBar: _currentTab == 0
           ? null
           : AppBar(
-              backgroundColor: bg,
+              backgroundColor: Colors.transparent,
               surfaceTintColor: Colors.transparent,
               titleSpacing: 21,
               title: Text(
@@ -2182,57 +2472,130 @@ ${result.error ?? ''}
                   ),
               ],
             ),
-      body: SafeArea(
-        top: _currentTab == 0,
-        bottom: false,
-        child: IndexedStack(
-          index: _currentTab,
-          children: pages,
-        ),
-      ),
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: surface,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: paleBlue,
-        elevation: 0,
-        selectedIndex: _currentTab,
-        onDestinationSelected: (index) {
-          setState(() => _currentTab = index);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(
-              Icons.home_rounded,
-              color: blue,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF0D2035),
+                  Color(0xFF081321),
+                  Color(0xFF0A1728),
+                ],
+                stops: [0, 0.52, 1],
+              ),
             ),
-            label: 'Home',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.dns_outlined),
-            selectedIcon: Icon(
-              Icons.dns_rounded,
-              color: blue,
+          Positioned(
+            top: -100,
+            right: -90,
+            child: Container(
+              width: 260,
+              height: 260,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    blue.withValues(alpha: 0.15),
+                    blue.withValues(alpha: 0),
+                  ],
+                ),
+              ),
             ),
-            label: 'Configs',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.radar_rounded),
-            selectedIcon: Icon(
-              Icons.radar_rounded,
-              color: blue,
+          Positioned(
+            bottom: 30,
+            left: -130,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    green.withValues(alpha: 0.08),
+                    green.withValues(alpha: 0),
+                  ],
+                ),
+              ),
             ),
-            label: 'Scanner',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(
-              Icons.settings_rounded,
-              color: blue,
+          SafeArea(
+            top: _currentTab == 0,
+            bottom: false,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                for (var index = 0; index < pages.length; index++)
+                  Positioned.fill(
+                    child: TickerMode(
+                      enabled: index == _currentTab,
+                      child: IgnorePointer(
+                        ignoring: index != _currentTab,
+                        child: AnimatedOpacity(
+                          opacity: index == _currentTab ? 1 : 0,
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeInOutCubic,
+                          child: AnimatedSlide(
+                            offset: index == _currentTab
+                                ? Offset.zero
+                                : const Offset(0, 0.012),
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutCubic,
+                            child: pages[index],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            label: 'Settings',
           ),
         ],
+      ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        child: GlassPanel(
+          padding: EdgeInsets.zero,
+          radius: 25,
+          color: const Color(0xCC102238),
+          child: NavigationBar(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            indicatorColor: paleBlue,
+            elevation: 0,
+            height: 70,
+            selectedIndex: _currentTab,
+            onDestinationSelected: (index) {
+              setState(() => _currentTab = index);
+            },
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home_rounded, color: blue),
+                label: 'Home',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.dns_outlined),
+                selectedIcon: Icon(Icons.dns_rounded, color: blue),
+                label: 'Configs',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.radar_rounded),
+                selectedIcon: Icon(Icons.radar_rounded, color: blue),
+                label: 'Scanner',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings_rounded, color: blue),
+                label: 'Settings',
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
