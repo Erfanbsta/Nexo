@@ -416,10 +416,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
           return ServerModel.fromUri(
             parsed.uri,
             id: old?.id,
-            name: parsed.name,
+            name: old?.name ?? parsed.name,
             protocol: parsed.protocol,
             subscriptionUrl: url,
-            name: old?.name ?? parsed.name,
             groupName: old?.groupName,
           );
         }).toList();
