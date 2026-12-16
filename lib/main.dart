@@ -268,7 +268,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                     fontSize: 12,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Paste a link, subscription URL, base64, Xray JSON, Clash YAML or sing-box JSON',
+                    hintText: 'Paste a link, subscription URL, base64, Xray JSON, Clash YAML or sing-box JSON. WireGuard profiles are imported through Clash or sing-box formats.',
                     hintStyle: const TextStyle(
                       color: muted,
                       fontSize: 11,
@@ -325,7 +325,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                 const SizedBox(height: 9),
                 const Center(
                   child: Text(
-                    'Links · Subscriptions · Xray JSON · Clash YAML · sing-box JSON',
+                    'Links · Subscriptions · Xray JSON · Clash YAML · sing-box JSON · WireGuard*',
                     style: TextStyle(
                       color: muted,
                       fontSize: 10,
@@ -1528,12 +1528,20 @@ ${result.error ?? ''}
 
         const Center(
           child: Text(
-            'VLESS · VMess · Trojan',
+            'VLESS · VMess · Trojan · Shadowsocks · SOCKS · Hysteria2 · WireGuard*',
             style: TextStyle(
               color: muted,
               fontSize: 10,
               letterSpacing: 0.8,
             ),
+          ),
+        ),
+        const SizedBox(height: 5),
+        const Center(
+          child: Text(
+            '*WireGuard profiles: import via Clash YAML or sing-box JSON',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: muted, fontSize: 9),
           ),
         ),
       ],

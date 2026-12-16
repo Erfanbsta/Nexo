@@ -94,6 +94,8 @@ class ConfigurationParserService {
   }
   /// Parses every supported profile from a pasted subscription, base64 list,
   /// Clash YAML, sing-box JSON, raw Xray JSON, or a single share link.
+  /// WireGuard profiles are supported through Clash YAML and sing-box JSON,
+  /// not through a standalone WireGuard share-link scheme.
   List<ParsedServerLink> parseMany(String input) {
     final value = input.trim();
     if (value.isEmpty) {

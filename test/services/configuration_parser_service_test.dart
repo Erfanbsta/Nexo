@@ -48,6 +48,21 @@ void main() {
       );
     });
 
+    test('matches supported schemes case-insensitively', () {
+      expect(
+        ConfigurationParserService.protocolForShareLink(
+          'VLESS://id@example.com:443',
+        ),
+        'VLESS',
+      );
+      expect(
+        ConfigurationParserService.protocolForShareLink(
+          'Hy2://password@example.com:443',
+        ),
+        'HYSTERIA2',
+      );
+    });
+
     test('rejects unsupported schemes and non-URI input', () {
       expect(
         ConfigurationParserService.protocolForShareLink(
