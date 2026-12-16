@@ -996,8 +996,8 @@ ${result.error ?? ''}
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [
-                            Color(0xFFE7EFFF),
-                            Color(0xFFF4F7FF),
+                            Color(0xFF294765),
+                            Color(0xFF1A3049),
                           ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -1138,7 +1138,7 @@ ${result.error ?? ''}
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Nexo VPN v2',
+                        'Nexo VPN',
                         style: TextStyle(
                           color: ink,
                           fontSize: 12,
@@ -1975,7 +1975,7 @@ ${result.error ?? ''}
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Text(
-                  'VERSION 2.0',
+                  'VERSION 2.0.2',
                   style: TextStyle(
                     color: blue,
                     fontSize: 9,
@@ -2005,7 +2005,7 @@ ${result.error ?? ''}
         _settingTile(
           Icons.info_outline_rounded,
           'App Version',
-          '2.0.0',
+          '2.0.2',
           'Latest application version',
         ),
 
@@ -2026,7 +2026,7 @@ ${result.error ?? ''}
         _settingTile(
           Icons.palette_outlined,
           'Appearance',
-          'Light Mode',
+          'Dark Glass',
           'Current interface theme',
         ),
 
@@ -2040,7 +2040,7 @@ ${result.error ?? ''}
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF8F3),
+                  color: paleBlue,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
