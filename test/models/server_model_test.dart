@@ -17,6 +17,23 @@ void main() {
       expect(server.id, 'legacy-1');
     });
 
+    test('generates collision-resistant UUID v4 profile identifiers', () {
+      final ids = List.generate(
+        100,
+        (_) => ServerModel.fromUri('vless://example').id,
+      );
+
+      expect(ids.toSet(), hasLength(ids.length));
+      for (final id in ids) {
+        expect(
+          id,
+          matches(
+            RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
+          ),
+        );
+      }
+    });
+
     test('persists subscription source URL', () {
       final server = ServerModel.fromUri(
         '{"outbounds":[]}',
@@ -48,8 +65,10 @@ void main() {
         subscriptionUrl: 'https://example.com/sub',
       );
 
-      expect(server.copyWith(name: 'Renamed').subscriptionUrl,
-          'https://example.com/sub');
+      expect(
+        server.copyWith(name: 'Renamed').subscriptionUrl,
+        'https://example.com/sub',
+      );
     });
   });
 }
