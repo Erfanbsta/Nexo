@@ -6,6 +6,7 @@ import 'services/storage_service.dart';
 import 'services/vpn_service.dart';
 import 'services/scanner_service.dart';
 import 'services/configuration_parser_service.dart';
+import 'services/subscription_reconciler.dart';
 import 'widgets/nexo_logo.dart';
 import 'widgets/server_card.dart';
 import 'widgets/connect_slider.dart';
@@ -394,60 +395,54 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
-    if (_connected) {
-      _showMessage('Disconnect before refreshing subscriptions.');
+    if (_vpn.isConnected || _vpn.isBusy) {
+      _showMessage('Disconnect and wait for the VPN to stop before refreshing subscriptions.');
       return;
     }
 
-    var updatedCount = 0;
+    var refreshedCount = 0;
     var failedCount = 0;
-    final nextServers = List<ServerModel>.from(_servers);
-    var nextSelectedId = _selectedServerId;
+    var protectedCount = 0;
 
     for (final url in subscriptionUrls) {
       try {
         final parsedProfiles = await _configurationParser.fetchSubscription(Uri.parse(url));
-        final previous = nextServers.where((server) => server.subscriptionUrl == url).toList();
-        final previousByUri = <String, ServerModel>{
-          for (final server in previous) server.uri: server,
-        };
-        final refreshed = parsedProfiles.map((parsed) {
-          final old = previousByUri[parsed.uri];
-          return ServerModel.fromUri(
-            parsed.uri,
-            id: old?.id,
-            name: old?.name ?? parsed.name,
-            protocol: parsed.protocol,
-            subscriptionUrl: url,
-            groupName: old?.groupName,
-          );
-        }).toList();
+        if (!mounted) return;
 
-        final selectedWasInGroup = previous.any((server) => server.id == nextSelectedId);
-        nextServers.removeWhere((server) => server.subscriptionUrl == url);
-        nextServers.addAll(refreshed);
+        // Read the latest state after the network request so edits made while
+        // the subscription was downloading are not overwritten by a stale copy.
+        final result = SubscriptionReconciler.reconcile(
+          allServers: _servers,
+          subscriptionUrl: url,
+          fetchedProfiles: parsedProfiles,
+          selectedServerId: _selectedServerId,
+        );
 
-        if (selectedWasInGroup) {
-          final retained = refreshed.where((server) => server.id == nextSelectedId);
-          nextSelectedId = retained.isNotEmpty ? retained.first.id : refreshed.first.id;
-        }
-        updatedCount += refreshed.length;
+        setState(() {
+          _servers = result.servers;
+          _selectedServerId = result.selectedServerId;
+        });
+        await _saveData();
+        refreshedCount += parsedProfiles.length;
+      } on SubscriptionShrinkException {
+        failedCount++;
+        protectedCount++;
       } catch (_) {
         failedCount++;
       }
     }
 
     if (!mounted) return;
-    setState(() {
-      _servers = nextServers;
-      _selectedServerId = nextSelectedId;
-    });
-    await _saveData();
 
     if (failedCount == 0) {
-      _showMessage('Subscriptions refreshed: $updatedCount server(s).');
+      _showMessage('Subscriptions refreshed: $refreshedCount server(s).');
+    } else if (protectedCount > 0) {
+      _showMessage(
+        'Updated $refreshedCount server(s); $failedCount subscription(s) failed. '
+        'Existing profiles were kept when a subscription returned an unusually small list.',
+      );
     } else {
-      _showMessage('Updated $updatedCount server(s); $failedCount subscription(s) failed.');
+      _showMessage('Updated $refreshedCount server(s); $failedCount subscription(s) failed.');
     }
   }
 
