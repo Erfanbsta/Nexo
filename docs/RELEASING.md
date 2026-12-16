@@ -1,60 +1,44 @@
 # Releasing Nexo VPN
 
-This project publishes Android APK files through GitHub Actions. All release metadata and notes are maintained in English.
+Nexo VPN Android APKs are built by GitHub Actions. Release metadata and notes are maintained in English.
 
-## One-time Android signing setup
+## Permanent Android signing (required once)
 
-Permanent Android signing is required before publishing the first public release. Without it, Android may reject an update because each temporary CI runner can generate a different debug signing key.
+Every installable APK must use the same permanent upload key. CI deliberately refuses to create an installable APK when the signing secrets are missing. Pull requests still run analysis, tests, Android VPN setup, and doctor checks, but do not publish an APK.
 
-Create a dedicated upload keystore and add these repository Actions secrets under **Settings → Secrets and variables → Actions**:
+In the repository, open **Settings → Secrets and variables → Actions** and add these four repository secrets:
 
 | Secret | Value |
 | --- | --- |
-| `NEXO_UPLOAD_KEYSTORE_BASE64` | Base64-encoded contents of the upload keystore file |
+| `NEXO_UPLOAD_KEYSTORE_BASE64` | Base64-encoded contents of the permanent upload keystore |
 | `NEXO_KEYSTORE_PASSWORD` | Keystore password |
-| `NEXO_KEY_ALIAS` | Alias of the signing key |
-| `NEXO_KEY_PASSWORD` | Password for the signing key |
+| `NEXO_KEY_ALIAS` | Signing key alias |
+| `NEXO_KEY_PASSWORD` | Signing key password |
 
-Keep the keystore and passwords in a secure backup. Never commit the keystore, passwords, or `key.properties` to the repository. Do not send the keystore or passwords in chat.
+Keep the keystore and passwords in at least two secure backups. Never commit them or `android/key.properties` to the repository, and never paste them into issues or pull requests. The same keystore must be retained for every future update. Losing it prevents updates signed with that key.
 
-Pull-request and manual builds use a temporary CI-only signing key to exercise the same Gradle release-signing configuration. Those test APKs are not suitable for update-over-install testing. A tag-based release build requires all four secrets and fails closed if any are missing; it will not publish an APK signed with a temporary key.
+## Versioning
 
-## Before creating a release
+Use `MAJOR.MINOR.PATCH+BUILD` in `pubspec.yaml`. The number after `+` is Android's monotonically increasing versionCode and must increase for every published APK. The Git tag must match the version before `+` (for example, `2.0.1+3` pairs with `v2.0.1`).
 
-1. Merge the changes intended for the release into `main`.
-2. Update the `version` value in `pubspec.yaml`.
-   - Use `MAJOR.MINOR.PATCH+BUILD`, for example `2.1.0+3`.
-   - The Git tag must match the version before the `+`, including the leading `v` (for example, `v2.1.0`).
-3. Move the completed items from `[Unreleased]` in `CHANGELOG.md` into a new version section.
-   - Use the heading format `## [2.1.0] - YYYY-MM-DD`.
-   - Keep the new `[Unreleased]` section at the top.
-4. Commit and merge the version and changelog update into `main`.
+Before a release:
+1. Merge the intended changes into `main`.
+2. Increase both the app version and Android build number.
+3. Move completed items from `[Unreleased]` into a dated changelog section such as `## [2.0.1] - YYYY-MM-DD`.
+4. Merge the version and changelog update into `main`.
 
-## Publish
+## Build and publish
 
-Create and push an annotated tag pointing to the release commit:
+After the four signing secrets are configured:
+- A push to `main` or a manual workflow run builds an APK signed with the permanent key and uploads a short-lived CI artifact.
+- A pull request runs code analysis, tests, and Android VPN setup/doctor checks without producing an installable APK.
+- Pushing a version tag such as `v2.0.1` validates the tag and changelog, builds with the permanent key, and creates a GitHub Release containing `Nexo-VPN-v2.0.1.apk`.
 
-```bash
-git checkout main
-git pull
-git tag -a v2.1.0 -m "Nexo VPN v2.1.0"
-git push origin v2.1.0
-```
-
-Replace `2.1.0` with the version in `pubspec.yaml`.
-
-Pushing a `v*` tag starts the release workflow. It verifies that the tag matches the app version and that the changelog contains that version, configures the permanent signing key, then runs:
-
-- Flutter static analysis
-- Flutter tests
-- Android VPN setup and doctor checks
-- Signed release APK build
-
-Only after the build succeeds, GitHub Actions creates the GitHub Release, generates release notes from merged pull requests, and attaches the APK as `Nexo-VPN-vX.Y.Z.apk`.
+The workflow verifies the keystore and asserts the stable Android application ID `com.nexo.nexo_vpn` before building. Do not change that ID for an update; Android treats a different application ID as a separate app.
 
 ## Important
 
-- Do not create the GitHub Release manually; the workflow publishes it after a successful build.
-- A failed validation, missing signing secret, or failed build must never publish a release.
-- Keep version numbers and changelog entries in sync.
-- Pull request and manual builds continue to upload temporary workflow artifacts; only version tags publish permanent Releases.
+- Do not create releases manually. The tag workflow publishes only after a successful signed build.
+- A missing signing secret, tag mismatch, changelog mismatch, or build failure must never publish a release.
+- CI artifacts expire; use the GitHub Release asset as the permanent download.
+- The first install of a build signed with the new permanent key may require uninstalling an older build signed with a different temporary key. This can erase local app data. Once the permanent key is established, later updates should install over the previous version without removing app data.
