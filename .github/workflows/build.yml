@@ -24,7 +24,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: |
-          APP_VERSION=$(sed -nE 's/^version: *"?([^"+]+).*/\\1/p' pubspec.yaml)
+          APP_VERSION=$(awk '$1 == "version:" { split($2, parts, "+"); gsub(/"/, "", parts[1]); print parts[1]; exit }' pubspec.yaml)
           TAG_VERSION="${GITHUB_REF_NAME#v}"
 
           if [[ -z "$APP_VERSION" || "$APP_VERSION" != "$TAG_VERSION" ]]; then
