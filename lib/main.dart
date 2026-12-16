@@ -43,6 +43,25 @@ class NexoApp extends StatelessWidget {
         ),
         useMaterial3: true,
         fontFamily: null,
+        dialogTheme: DialogThemeData(
+          backgroundColor: surface,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+            side: const BorderSide(color: line),
+          ),
+          titleTextStyle: const TextStyle(
+            color: ink,
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+          ),
+          contentTextStyle: const TextStyle(
+            color: muted,
+            fontSize: 12,
+            height: 1.5,
+          ),
+        ),
         appBarTheme: const AppBarTheme(
           backgroundColor: bg,
           foregroundColor: ink,
@@ -2349,19 +2368,22 @@ ${result.error ?? ''}
               children: [
                 for (var index = 0; index < pages.length; index++)
                   Positioned.fill(
-                    child: IgnorePointer(
-                      ignoring: index != _currentTab,
-                      child: AnimatedOpacity(
-                        opacity: index == _currentTab ? 1 : 0,
-                        duration: const Duration(milliseconds: 260),
-                        curve: Curves.easeInOutCubic,
-                        child: AnimatedSlide(
-                          offset: index == _currentTab
-                              ? Offset.zero
-                              : const Offset(0, 0.012),
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOutCubic,
-                          child: pages[index],
+                    child: TickerMode(
+                      enabled: index == _currentTab,
+                      child: IgnorePointer(
+                        ignoring: index != _currentTab,
+                        child: AnimatedOpacity(
+                          opacity: index == _currentTab ? 1 : 0,
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeInOutCubic,
+                          child: AnimatedSlide(
+                            offset: index == _currentTab
+                                ? Offset.zero
+                                : const Offset(0, 0.012),
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutCubic,
+                            child: pages[index],
+                          ),
                         ),
                       ),
                     ),
