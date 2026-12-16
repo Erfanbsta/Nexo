@@ -10,15 +10,16 @@ import 'services/subscription_reconciler.dart';
 import 'widgets/nexo_logo.dart';
 import 'widgets/server_card.dart';
 import 'widgets/connect_slider.dart';
+import 'widgets/liquid_glass.dart';
 
-const Color bg = Color(0xFFF4F7FB);
-const Color surface = Color(0xFFFFFFFF);
-const Color ink = Color(0xFF18263B);
-const Color muted = Color(0xFF8794A7);
-const Color blue = Color(0xFF477CE8);
-const Color green = Color(0xFF20B58A);
-const Color line = Color(0xFFE8EDF4);
-const Color paleBlue = Color(0xFFEDF3FF);
+const Color bg = Color(0xFF081321);
+const Color surface = Color(0xCC172A43);
+const Color ink = Color(0xFFF2F7FF);
+const Color muted = Color(0xFF9AAEC5);
+const Color blue = Color(0xFF62A5FF);
+const Color green = Color(0xFF39D6A2);
+const Color line = Color(0x24FFFFFF);
+const Color paleBlue = Color(0x332F83E6);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,22 +35,23 @@ class NexoApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Nexo VPN',
       theme: ThemeData(
-        brightness: Brightness.light,
+        brightness: Brightness.dark,
         scaffoldBackgroundColor: bg,
         colorScheme: ColorScheme.fromSeed(
           seedColor: blue,
-          brightness: Brightness.light,
+          brightness: Brightness.dark,
         ),
         useMaterial3: true,
         fontFamily: null,
         appBarTheme: const AppBarTheme(
           backgroundColor: bg,
+          foregroundColor: ink,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: false,
         ),
         navigationBarTheme: const NavigationBarThemeData(
-          backgroundColor: surface,
+          backgroundColor: Colors.transparent,
           indicatorColor: paleBlue,
           elevation: 0,
           height: 68,
@@ -724,21 +726,10 @@ ${result.error ?? ''}
     EdgeInsets padding = const EdgeInsets.all(18),
     Color color = surface,
   }) {
-    return Container(
-      width: double.infinity,
+    return GlassPanel(
       padding: padding,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: line),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF243B5A).withValues(alpha: 0.045),
-            blurRadius: 24,
-            offset: const Offset(0, 9),
-          ),
-        ],
-      ),
+      color: color,
+      border: Border.all(color: line),
       child: child,
     );
   }
@@ -866,57 +857,10 @@ ${result.error ?? ''}
                 ),
                 const SizedBox(height: 27),
 
-                // Shield emblem
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  width: 116,
-                  height: 116,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _connected
-                        ? const Color(0xFFEAF8F3)
-                        : const Color(0xFFEDF3FF),
-                    border: Border.all(
-                      color: (_connected ? green : blue)
-                          .withValues(alpha: 0.18),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: (_connected ? green : blue)
-                            .withValues(alpha: 0.10),
-                        blurRadius: 27,
-                        spreadRadius: 3,
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: Container(
-                      width: 88,
-                      height: 88,
-                      decoration: BoxDecoration(
-                        color: surface,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: line),
-                      ),
-                      child: Center(
-                        child: _connecting
-                            ? const SizedBox(
-                                width: 30,
-                                height: 30,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: blue,
-                                ),
-                              )
-                            : Icon(
-                                Icons.shield_rounded,
-                                size: 49,
-                                color: _connected ? green : blue,
-                              ),
-                      ),
-                    ),
-                  ),
+                // Animated connection core
+                ConnectionOrb(
+                  connected: _connected,
+                  connecting: _connecting,
                 ),
                 const SizedBox(height: 22),
                 Text(
@@ -1241,7 +1185,7 @@ ${result.error ?? ''}
             border: Border.all(color: line),
           ),
           child: const Text(
-            'v2.0',
+            'NEXO',
             style: TextStyle(
               color: blue,
               fontSize: 10,
@@ -2155,7 +2099,7 @@ ${result.error ?? ''}
       appBar: _currentTab == 0
           ? null
           : AppBar(
-              backgroundColor: bg,
+              backgroundColor: Colors.transparent,
               surfaceTintColor: Colors.transparent,
               titleSpacing: 21,
               title: Text(
@@ -2182,57 +2126,107 @@ ${result.error ?? ''}
                   ),
               ],
             ),
-      body: SafeArea(
-        top: _currentTab == 0,
-        bottom: false,
-        child: IndexedStack(
-          index: _currentTab,
-          children: pages,
-        ),
-      ),
-      bottomNavigationBar: NavigationBar(
-        backgroundColor: surface,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: paleBlue,
-        elevation: 0,
-        selectedIndex: _currentTab,
-        onDestinationSelected: (index) {
-          setState(() => _currentTab = index);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(
-              Icons.home_rounded,
-              color: blue,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF0D2035),
+                  Color(0xFF081321),
+                  Color(0xFF0A1728),
+                ],
+                stops: [0, 0.52, 1],
+              ),
             ),
-            label: 'Home',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.dns_outlined),
-            selectedIcon: Icon(
-              Icons.dns_rounded,
-              color: blue,
+          Positioned(
+            top: -100,
+            right: -90,
+            child: Container(
+              width: 260,
+              height: 260,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    blue.withValues(alpha: 0.15),
+                    blue.withValues(alpha: 0),
+                  ],
+                ),
+              ),
             ),
-            label: 'Configs',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.radar_rounded),
-            selectedIcon: Icon(
-              Icons.radar_rounded,
-              color: blue,
+          Positioned(
+            bottom: 30,
+            left: -130,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    green.withValues(alpha: 0.08),
+                    green.withValues(alpha: 0),
+                  ],
+                ),
+              ),
             ),
-            label: 'Scanner',
           ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(
-              Icons.settings_rounded,
-              color: blue,
+          SafeArea(
+            top: _currentTab == 0,
+            bottom: false,
+            child: IndexedStack(
+              index: _currentTab,
+              children: pages,
             ),
-            label: 'Settings',
           ),
         ],
+      ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        child: GlassPanel(
+          padding: EdgeInsets.zero,
+          radius: 25,
+          color: const Color(0xCC102238),
+          child: NavigationBar(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            indicatorColor: paleBlue,
+            elevation: 0,
+            height: 70,
+            selectedIndex: _currentTab,
+            onDestinationSelected: (index) {
+              setState(() => _currentTab = index);
+            },
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home_rounded, color: blue),
+                label: 'Home',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.dns_outlined),
+                selectedIcon: Icon(Icons.dns_rounded, color: blue),
+                label: 'Configs',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.radar_rounded),
+                selectedIcon: Icon(Icons.radar_rounded, color: blue),
+                label: 'Scanner',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.settings_outlined),
+                selectedIcon: Icon(Icons.settings_rounded, color: blue),
+                label: 'Settings',
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
