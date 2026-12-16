@@ -1,67 +1,364 @@
+import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_vless/flutter_vless.dart';
 
-class VpnService {
+/// The real state of the VPN, driven only by events from the VPN engine.
+enum VpnPhase { disconnected, connecting, connected, disconnecting }
+
+/// An error whose message is safe to show to the user.
+/// It never contains a configuration link or credentials.
+class VpnException implements Exception {
+  final String message;
+
+  const VpnException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+/// Owns the connection to the VPN engine.
+///
+/// Rules this class enforces:
+///  * "connected" is reported only after the engine itself says CONNECTED.
+///  * Only one connect/disconnect operation can run at a time.
+///  * Connecting to another server while connected stops the old tunnel first.
+///  * Errors are converted to short messages with links removed.
+class VpnService extends ChangeNotifier {
+  VpnService() {
+    _engine = FlutterVless(onStatusChanged: _onEngineStatus);
+  }
+
+  static const Duration _connectTimeout = Duration(seconds: 30);
+  static const Duration _stopTimeout = Duration(seconds: 8);
+
   late final FlutterVless _engine;
 
-  bool _initialized = false;
+  Future<void>? _initFuture;
+  bool _busy = false;
+  bool _disposed = false;
 
-  String status = 'Disconnected';
+  VpnPhase _phase = VpnPhase.disconnected;
 
-  void Function(String status)? onStatusChanged;
+  // True once the engine has reported CONNECTING for the current attempt.
+  // Used to ignore a stale DISCONNECTED event that arrives before it.
+  bool _sawConnecting = false;
 
-  VpnService() {
-    _engine = FlutterVless(
-      onStatusChanged: (value) {
-        status = value.state.toString();
-        onStatusChanged?.call(status);
-      },
-    );
+  Completer<void>? _connectWaiter;
+  Completer<void>? _stopWaiter;
+
+  int _upload = 0;
+  int _download = 0;
+  int _uploadSpeed = 0;
+  int _downloadSpeed = 0;
+  int _durationSeconds = 0;
+
+  VpnPhase get phase => _phase;
+  bool get isConnected => _phase == VpnPhase.connected;
+
+  /// True while connecting or disconnecting.
+  bool get isBusy =>
+      _phase == VpnPhase.connecting || _phase == VpnPhase.disconnecting;
+
+  /// Real counters reported by the engine (bytes / bytes per second / seconds).
+  int get uploadBytes => _upload;
+  int get downloadBytes => _download;
+  int get uploadSpeed => _uploadSpeed;
+  int get downloadSpeed => _downloadSpeed;
+  int get durationSeconds => _durationSeconds;
+
+  Future<void> initialize() => _ensureInitialized();
+
+  Future<void> _ensureInitialized() async {
+    final existing = _initFuture;
+    if (existing != null) return existing;
+
+    final future = _engine.initializeVless();
+    _initFuture = future;
+
+    try {
+      await future;
+    } catch (_) {
+      _initFuture = null;
+      rethrow;
+    }
   }
 
-  Future<void> initialize() async {
-    if (_initialized) return;
+  // ---------------------------------------------------------------------------
+  // Engine events
+  // ---------------------------------------------------------------------------
 
-    await _engine.initializeVless();
+  void _onEngineStatus(VlessStatus status) {
+    if (_disposed) return;
 
-    _initialized = true;
+    switch (status.connectionState) {
+      case VlessConnectionState.connected:
+        // Ignore late "connected" events while we are tearing the tunnel down.
+        if (_phase == VpnPhase.disconnecting) return;
+
+        _upload = status.upload;
+        _download = status.download;
+        _uploadSpeed = status.uploadSpeed;
+        _downloadSpeed = status.downloadSpeed;
+        _durationSeconds = status.duration;
+        _phase = VpnPhase.connected;
+
+        final waiter = _connectWaiter;
+        if (waiter != null && !waiter.isCompleted) waiter.complete();
+        _notify();
+        break;
+
+      case VlessConnectionState.connecting:
+        if (_phase == VpnPhase.disconnecting) return;
+        _sawConnecting = true;
+        _phase = VpnPhase.connecting;
+        _notify();
+        break;
+
+      case VlessConnectionState.disconnecting:
+        _phase = VpnPhase.disconnecting;
+        _notify();
+        break;
+
+      case VlessConnectionState.disconnected:
+        if (_phase == VpnPhase.connecting && !_sawConnecting) {
+          // Stale event from before this attempt started.
+          return;
+        }
+
+        final wasConnecting = _phase == VpnPhase.connecting;
+        _resetStats();
+        _phase = VpnPhase.disconnected;
+
+        final connectWaiter = _connectWaiter;
+        if (wasConnecting &&
+            connectWaiter != null &&
+            !connectWaiter.isCompleted) {
+          connectWaiter.completeError(
+            const VpnException(
+              'The VPN engine stopped while connecting. '
+              'Check the server settings and try again.',
+            ),
+          );
+        }
+
+        final stopWaiter = _stopWaiter;
+        if (stopWaiter != null && !stopWaiter.isCompleted) {
+          stopWaiter.complete();
+        }
+        _notify();
+        break;
+
+      case VlessConnectionState.unknown:
+        break;
+    }
   }
 
+  // ---------------------------------------------------------------------------
+  // Public actions
+  // ---------------------------------------------------------------------------
+
+  /// Connects to [shareLink]. If a tunnel is already up it is stopped first.
+  /// Completes only after the engine confirms CONNECTED, otherwise throws a
+  /// [VpnException].
   Future<void> connect(String shareLink) async {
-    final link = shareLink.trim();
-
-    if (link.isEmpty) {
-      throw Exception('Server link is empty.');
+    if (_busy) {
+      throw const VpnException(
+        'Another VPN operation is still in progress. Please wait.',
+      );
     }
 
-    final parsed = FlutterVless.parse(link);
-    final config = parsed.getFullConfiguration();
+    _busy = true;
 
-    await initialize();
+    try {
+      final prepared = _prepare(shareLink);
 
-    final permissionGranted = await _engine.requestPermission();
+      if (_phase != VpnPhase.disconnected) {
+        await _stopAndWait();
+      }
 
-    if (!permissionGranted) {
-      throw Exception('VPN permission was not granted.');
+      // Show "connecting" immediately, including while the system VPN
+      // permission dialog is open.
+      _sawConnecting = false;
+      _phase = VpnPhase.connecting;
+      _notify();
+
+      await _ensureInitialized();
+
+      final granted = await _engine.requestPermission();
+      if (!granted) {
+        throw const VpnException('VPN permission was not granted.');
+      }
+
+      final waiter = Completer<void>();
+      // Avoid an "unhandled error" if the engine fails before we start waiting.
+      waiter.future.ignore();
+      _connectWaiter = waiter;
+
+      try {
+        await _engine.startVless(
+          remark: prepared.remark,
+          config: prepared.config,
+        );
+        await waiter.future.timeout(_connectTimeout);
+      } on TimeoutException {
+        await _forceStop();
+        throw const VpnException(
+          'The connection timed out. The server may be offline or blocked.',
+        );
+      } on VpnException {
+        await _forceStop();
+        rethrow;
+      } catch (e) {
+        await _forceStop();
+        throw VpnException(_friendly(e, 'Connection failed'));
+      } finally {
+        _connectWaiter = null;
+      }
+    } on VpnException {
+      rethrow;
+    } catch (e) {
+      throw VpnException(_friendly(e, 'Connection failed'));
+    } finally {
+      // If we failed before the engine was started, leave "connecting".
+      if (_phase == VpnPhase.connecting && _connectWaiter == null) {
+        _phase = VpnPhase.disconnected;
+        _notify();
+      }
+      _busy = false;
     }
-
-    await _engine.startVless(
-      remark: parsed.remark,
-      config: config,
-    );
   }
 
   Future<void> disconnect() async {
-    if (!_initialized) return;
-
-    await _engine.stopVless();
-  }
-
-  Future<int> testCurrentConnection() async {
-    if (!_initialized) {
-      throw Exception('VPN engine is not initialized.');
+    if (_busy) {
+      throw const VpnException(
+        'Another VPN operation is still in progress. Please wait.',
+      );
     }
 
-    return await _engine.getConnectedServerDelay();
+    _busy = true;
+
+    try {
+      await _stopAndWait();
+    } on VpnException {
+      rethrow;
+    } catch (e) {
+      throw VpnException(_friendly(e, 'Disconnect failed'));
+    } finally {
+      _busy = false;
+    }
+  }
+
+  /// Measures delay through the active tunnel. Returns milliseconds, or a
+  /// negative value if the probe failed.
+  Future<int> testCurrentConnection() async {
+    if (!isConnected) {
+      throw const VpnException('Connect first to test the connection.');
+    }
+
+    return _engine.getConnectedServerDelay();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Internals
+  // ---------------------------------------------------------------------------
+
+  ({String remark, String config}) _prepare(String shareLink) {
+    final link = shareLink.trim();
+
+    if (link.isEmpty) {
+      throw const VpnException('Server link is empty.');
+    }
+
+    try {
+      final parsed = FlutterVless.parse(link);
+      return (remark: parsed.remark, config: parsed.getFullConfiguration());
+    } catch (_) {
+      throw const VpnException(
+        'This configuration could not be read. '
+        'Make sure the link is complete and valid.',
+      );
+    }
+  }
+
+  Future<void> _stopAndWait() async {
+    if (_phase == VpnPhase.disconnected) return;
+
+    final previous = _phase;
+    final waiter = Completer<void>();
+    _stopWaiter = waiter;
+
+    _phase = VpnPhase.disconnecting;
+    _notify();
+
+    try {
+      await _engine.stopVless();
+    } catch (e) {
+      _stopWaiter = null;
+      _phase = previous;
+      _notify();
+      throw VpnException(_friendly(e, 'Disconnect failed'));
+    }
+
+    try {
+      await waiter.future.timeout(_stopTimeout);
+    } on TimeoutException {
+      // stopVless() finished without an error; treat the tunnel as stopped.
+    } finally {
+      _stopWaiter = null;
+    }
+
+    _resetStats();
+    _phase = VpnPhase.disconnected;
+    _notify();
+  }
+
+  Future<void> _forceStop() async {
+    try {
+      await _engine.stopVless();
+    } catch (e) {
+      debugPrint('VPN cleanup stop failed: ${_sanitize(e.toString())}');
+    }
+
+    _resetStats();
+    _phase = VpnPhase.disconnected;
+    _notify();
+  }
+
+  void _resetStats() {
+    _upload = 0;
+    _download = 0;
+    _uploadSpeed = 0;
+    _downloadSpeed = 0;
+    _durationSeconds = 0;
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  static final RegExp _linkPattern = RegExp(r'[A-Za-z][A-Za-z0-9+.\-]*://\S+');
+
+  static String _sanitize(String text) =>
+      text.replaceAll(_linkPattern, '<link>');
+
+  static String _friendly(Object error, String prefix) {
+    var text = _sanitize(error.toString()).trim();
+
+    if (text.startsWith('Exception: ')) {
+      text = text.substring('Exception: '.length);
+    }
+
+    if (text.length > 200) {
+      text = '${text.substring(0, 200)}...';
+    }
+
+    return text.isEmpty ? prefix : '$prefix: $text';
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
