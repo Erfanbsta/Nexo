@@ -303,14 +303,19 @@ class VpnService extends ChangeNotifier {
     try {
       await waiter.future.timeout(_stopTimeout);
     } on TimeoutException {
-      // stopVless() finished without an error; treat the tunnel as stopped.
+      // A completed stop command is not proof that the native VPN tunnel has
+      // stopped. Keep the state as disconnecting until the engine confirms it.
+      throw const VpnException(
+        'Could not confirm that the VPN tunnel disconnected. '
+        'Check the system VPN status and try again.',
+      );
     } finally {
       _stopWaiter = null;
     }
 
-    _resetStats();
-    _phase = VpnPhase.disconnected;
-    _notify();
+    // The DISCONNECTED event is the only place that marks the tunnel stopped
+    // and clears traffic counters.
+
   }
 
   Future<void> _forceStop() async {
