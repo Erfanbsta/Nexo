@@ -169,7 +169,7 @@ class ConfigurationParserService {
         final outboundProtocol = firstOutbound is Map
             ? firstOutbound['protocol']?.toString()
             : null;
-        final protocol = _normalizeProtocol(
+        final protocol = normalizeProtocolLabel(
           outboundProtocol ?? _schemeFromProfileUrl(profile.url),
         );
         final remark = profile.remark.trim();
