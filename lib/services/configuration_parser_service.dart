@@ -173,7 +173,7 @@ class ConfigurationParserService {
         final remark = profile.remark.trim();
 
         return ParsedServerLink(
-          uri: profile.url.trim().isEmpty ? configuration : profile.url,
+          uri: configuration,
           protocol: protocol,
           name: remark.isEmpty ? 'New $protocol Server' : remark,
           configuration: configuration,
