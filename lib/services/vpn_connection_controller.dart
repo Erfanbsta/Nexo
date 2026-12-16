@@ -9,11 +9,13 @@ import 'vpn_service.dart';
 /// metrics needed by the app UI.
 class VpnConnectionController extends ChangeNotifier {
   VpnConnectionController({VpnConnectionPort? service})
-      : _service = service ?? VpnService() {
+      : _ownsService = service == null,
+        _service = service ?? VpnService() {
     _service.addListener(_handleServiceChanged);
   }
 
   final VpnConnectionPort _service;
+  final bool _ownsService;
   bool _disposed = false;
 
   VpnPhase get phase => _service.phase;
@@ -37,7 +39,9 @@ class VpnConnectionController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _service.removeListener(_handleServiceChanged);
-    _service.dispose();
+    if (_ownsService) {
+      _service.dispose();
+    }
     super.dispose();
   }
 }
