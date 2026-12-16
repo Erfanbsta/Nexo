@@ -146,6 +146,7 @@ jobs:
             --non-interactive
 
       - name: Configure Android release signing
+        if: github.event_name != 'pull_request'
         env:
           NEXO_UPLOAD_KEYSTORE_BASE64: ${{ secrets.NEXO_UPLOAD_KEYSTORE_BASE64 }}
           NEXO_KEYSTORE_PASSWORD: ${{ secrets.NEXO_KEYSTORE_PASSWORD }}
@@ -155,34 +156,20 @@ jobs:
         run: |
           set -euo pipefail
 
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            for secret_name in NEXO_UPLOAD_KEYSTORE_BASE64 NEXO_KEYSTORE_PASSWORD NEXO_KEY_ALIAS NEXO_KEY_PASSWORD; do
-              if [[ -z "${!secret_name}" ]]; then
-                echo "::error::Missing required GitHub Actions secret: ${secret_name}"
-                exit 1
-              fi
-            done
+          for secret_name in NEXO_UPLOAD_KEYSTORE_BASE64 NEXO_KEYSTORE_PASSWORD NEXO_KEY_ALIAS NEXO_KEY_PASSWORD; do
+            if [[ -z "${!secret_name}" ]]; then
+              echo "::error::Missing required GitHub Actions secret: ${secret_name}. Configure the permanent signing secrets before building an installable APK."
+              exit 1
+            fi
+          done
 
-            printf '%s' "$NEXO_UPLOAD_KEYSTORE_BASE64" | base64 --decode > android/app/nexo-upload-keystore.jks
-            STORE_PASSWORD="$NEXO_KEYSTORE_PASSWORD"
-            KEY_PASSWORD="$NEXO_KEY_PASSWORD"
-            KEY_ALIAS="$NEXO_KEY_ALIAS"
-            STORE_FILE="nexo-upload-keystore.jks"
-          else
-            # Non-release builds use an ephemeral CI-only key to exercise the
-            # exact same Gradle signing configuration without exposing secrets.
-            STORE_PASSWORD="ci-only-password"
-            KEY_PASSWORD="ci-only-password"
-            KEY_ALIAS="nexo-ci"
-            STORE_FILE="nexo-ci-keystore.jks"
-            keytool -genkeypair -v \
-              -keystore "android/app/$STORE_FILE" \
-              -storepass "$STORE_PASSWORD" \
-              -keypass "$KEY_PASSWORD" \
-              -alias "$KEY_ALIAS" \
-              -keyalg RSA -keysize 2048 -validity 2 \
-              -dname "CN=Nexo CI,O=Nexo,C=US"
-          fi
+          printf '%s' "$NEXO_UPLOAD_KEYSTORE_BASE64" | base64 --decode > android/app/nexo-upload-keystore.jks
+          keytool -list -keystore android/app/nexo-upload-keystore.jks -storepass "$NEXO_KEYSTORE_PASSWORD" -alias "$NEXO_KEY_ALIAS" >/dev/null
+
+          STORE_PASSWORD="$NEXO_KEYSTORE_PASSWORD"
+          KEY_PASSWORD="$NEXO_KEY_PASSWORD"
+          KEY_ALIAS="$NEXO_KEY_ALIAS"
+          STORE_FILE="nexo-upload-keystore.jks"
 
           cat > android/key.properties <<EOF
           storePassword=$STORE_PASSWORD
@@ -196,6 +183,10 @@ jobs:
 
           gradle = Path("android/app/build.gradle.kts")
           content = gradle.read_text()
+
+          expected_application_id = 'applicationId = "com.nexo.nexo_vpn"'
+          if expected_application_id not in content:
+              raise SystemExit("Unexpected Android applicationId. Refusing to build an APK that Android would treat as a different app.")
 
           marker = "android {"
           if content.count(marker) != 1:
@@ -242,12 +233,14 @@ jobs:
           PY
 
       - name: Build release APK
+        if: github.event_name != 'pull_request'
         run: flutter build apk --release
 
       - name: Upload APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: Nexo-VPN-v2.0
+          name: Nexo-VPN-${{ github.ref_name }}
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
@@ -264,7 +257,7 @@ jobs:
       - name: Download built APK
         uses: actions/download-artifact@v4
         with:
-          name: Nexo-VPN-v2.0
+          name: Nexo-VPN-${{ github.ref_name }}
           path: release-assets
 
       - name: Name release APK
