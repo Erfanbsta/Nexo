@@ -338,7 +338,11 @@ ${result.error ?? ''}
 
   Widget _buildHome() {
     final server = _selectedServer;
-    final statusColor = _connected ? green : muted;
+    final statusColor = _connecting
+        ? blue
+        : _connected
+            ? green
+            : muted;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
@@ -404,21 +408,29 @@ ${result.error ?? ''}
           ),
           const SizedBox(height: 28),
           _panel(
-            padding: const EdgeInsets.fromLTRB(20, 25, 20, 22),
+            padding: const EdgeInsets.fromLTRB(20, 27, 20, 22),
             child: Column(
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Container(
-                      width: 7,
-                      height: 7,
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      width: 8,
+                      height: 8,
                       decoration: BoxDecoration(
                         color: statusColor,
                         shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: statusColor.withValues(alpha: 0.25),
+                            blurRadius: 7,
+                            spreadRadius: 2,
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 9),
                     Text(
                       _connecting
                           ? 'ESTABLISHING CONNECTION'
@@ -434,77 +446,98 @@ ${result.error ?? ''}
                     ),
                   ],
                 ),
-                const SizedBox(height: 27),
-                GestureDetector(
-                  onTap: _connecting ? null : _toggleConnection,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    width: 158,
-                    height: 158,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFFF8FAFD),
-                      border: Border.all(
-                        color: _connected
-                            ? green.withValues(alpha: 0.5)
-                            : const Color(0xFFDCE6F7),
-                        width: 2,
+                const SizedBox(height: 28),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  width: 94,
+                  height: 94,
+                  decoration: BoxDecoration(
+                    color: _connected
+                        ? const Color(0xFFE9F8F3)
+                        : const Color(0xFFEDF3FF),
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(
+                      color: _connected
+                          ? green.withValues(alpha: 0.22)
+                          : blue.withValues(alpha: 0.16),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (_connected ? green : blue)
+                            .withValues(alpha: 0.10),
+                        blurRadius: 25,
+                        offset: const Offset(0, 8),
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (_connected ? green : blue)
-                              .withValues(alpha: 0.13),
-                          blurRadius: 32,
-                          spreadRadius: 5,
-                        ),
-                        const BoxShadow(
-                          color: Colors.white,
-                          blurRadius: 12,
-                          offset: Offset(-5, -5),
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: _connecting
-                          ? const CircularProgressIndicator(color: blue)
-                          : Icon(
-                              Icons.power_settings_new_rounded,
-                              size: 65,
-                              color: _connected ? green : blue,
+                    ],
+                  ),
+                  child: Center(
+                    child: _connecting
+                        ? const SizedBox(
+                            width: 29,
+                            height: 29,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: blue,
                             ),
-                    ),
+                          )
+                        : Icon(
+                            Icons.shield_rounded,
+                            size: 49,
+                            color: _connected ? green : blue,
+                          ),
                   ),
                 ),
-                const SizedBox(height: 22),
+                const SizedBox(height: 21),
                 Text(
                   _connecting
                       ? 'Connecting'
                       : _connected
-                          ? 'Connected'
-                          : 'Disconnected',
+                          ? 'You are protected'
+                          : 'Stay private. Stay secure.',
+                  textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: ink,
-                    fontSize: 23,
+                    fontSize: 22,
                     fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
                   ),
                 ),
-                const SizedBox(height: 7),
+                const SizedBox(height: 8),
                 Text(
-                  _connected
-                      ? 'Your connection is protected.'
-                      : 'Slide below to connect securely.',
-                  style: const TextStyle(color: muted, fontSize: 12),
+                  _connecting
+                      ? 'Please wait while we establish your tunnel.'
+                      : _connected
+                          ? 'Your internet traffic is routed securely.'
+                          : 'Your connection is currently unprotected.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: muted,
+                    fontSize: 11,
+                    height: 1.5,
+                  ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 27),
                 ConnectSlider(
                   connected: _connected,
                   loading: _connecting,
                   onComplete: _toggleConnection,
                 ),
+                const SizedBox(height: 13),
+                Text(
+                  _connected
+                      ? 'SLIDE TO DISCONNECT'
+                      : 'SLIDE TO START SECURE CONNECTION',
+                  style: const TextStyle(
+                    color: muted,
+                    fontSize: 9,
+                    letterSpacing: 1.1,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 22),
           Row(
             children: [
               const Expanded(
@@ -522,7 +555,10 @@ ${result.error ?? ''}
                 onPressed: () => setState(() => _currentTab = 1),
                 child: const Text(
                   'Change',
-                  style: TextStyle(color: blue, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    color: blue,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -557,7 +593,10 @@ ${result.error ?? ''}
                       const SizedBox(height: 4),
                       Text(
                         server?.protocol ?? 'Import a configuration to begin',
-                        style: const TextStyle(color: muted, fontSize: 11),
+                        style: const TextStyle(
+                          color: muted,
+                          fontSize: 11,
+                        ),
                       ),
                     ],
                   ),
