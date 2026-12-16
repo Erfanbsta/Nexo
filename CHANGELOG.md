@@ -9,7 +9,8 @@ All notable changes to Nexo VPN are documented in this file.
 - Move profiles between groups or back to the ungrouped list.
 
 ### Changed
-- Document behavior changes here.
+- Show the complete documented protocol/profile compatibility in the server list.
+- Clarify that WireGuard profiles must be imported through Clash YAML or sing-box JSON.
 
 ### Fixed
 - Document bug fixes here.
