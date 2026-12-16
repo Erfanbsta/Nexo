@@ -7,6 +7,8 @@ class ServerCard extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final VoidCallback onRename;
+  final VoidCallback onDuplicate;
 
   const ServerCard({
     super.key,
@@ -14,6 +16,8 @@ class ServerCard extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.onDelete,
+    required this.onRename,
+    required this.onDuplicate,
   });
 
   @override
@@ -93,17 +97,50 @@ class ServerCard extends StatelessWidget {
                   Icons.check_circle_rounded,
                   color: blue,
                   size: 23,
-                )
-              else
-                IconButton(
-                  onPressed: onDelete,
-                  tooltip: 'Delete configuration',
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: muted,
-                    size: 21,
-                  ),
                 ),
+              PopupMenuButton<String>(
+                tooltip: 'Server actions',
+                onSelected: (action) {
+                  switch (action) {
+                    case 'rename':
+                      onRename();
+                    case 'duplicate':
+                      onDuplicate();
+                    case 'delete':
+                      onDelete();
+                  }
+                },
+                itemBuilder: (context) => const [
+                  PopupMenuItem(
+                    value: 'rename',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.edit_outlined),
+                      title: Text('Rename'),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'duplicate',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.copy_rounded),
+                      title: Text('Duplicate'),
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.delete_outline_rounded, color: Colors.red),
+                      title: Text('Delete'),
+                    ),
+                  ),
+                ],
+                child: const Padding(
+                  padding: EdgeInsets.all(8),
+                  child: Icon(Icons.more_vert_rounded, color: muted, size: 22),
+                ),
+              ),
             ],
           ),
         ),

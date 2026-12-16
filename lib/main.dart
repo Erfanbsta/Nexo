@@ -82,6 +82,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   final TextEditingController _hostController = TextEditingController();
   final TextEditingController _portController =
       TextEditingController(text: '443');
+  final TextEditingController _serverSearchController = TextEditingController();
 
   List<ServerModel> _servers = [];
   String? _selectedServerId;
@@ -117,6 +118,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     _vpn.dispose();
     _hostController.dispose();
     _portController.dispose();
+    _serverSearchController.dispose();
     super.dispose();
   }
 
@@ -445,6 +447,57 @@ class _NexoHomePageState extends State<NexoHomePage> {
     } else {
       _showMessage('Updated $updatedCount server(s); $failedCount subscription(s) failed.');
     }
+  }
+
+  Future<void> _renameServer(ServerModel server) async {
+    final controller = TextEditingController(text: server.name);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rename server'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 48,
+          decoration: const InputDecoration(labelText: 'Server name'),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || name.trim().isEmpty || name.trim() == server.name) return;
+    setState(() {
+      _servers = _servers
+          .map((item) => item.id == server.id ? item.copyWith(name: name.trim()) : item)
+          .toList();
+    });
+    await _saveData();
+    _showMessage('Server renamed.');
+  }
+
+  Future<void> _duplicateServer(ServerModel server) async {
+    final duplicate = ServerModel.fromUri(
+      server.uri,
+      name: '${server.name} copy',
+      protocol: server.protocol,
+      subscriptionUrl: server.subscriptionUrl,
+    );
+    setState(() {
+      final index = _servers.indexWhere((item) => item.id == server.id);
+      _servers.insert(index < 0 ? _servers.length : index + 1, duplicate);
+    });
+    await _saveData();
+    _showMessage('Server duplicated.');
   }
 
   Future<void> _deleteServer(ServerModel server) async {
@@ -1170,6 +1223,11 @@ ${result.error ?? ''}
       );
     }
 
+    final query = _serverSearchController.text.trim().toLowerCase();
+    final visibleServers = _servers.where((server) =>
+        server.name.toLowerCase().contains(query) ||
+        server.protocol.toLowerCase().contains(query)).toList();
+
     return ListView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(21, 23, 21, 28),
@@ -1179,6 +1237,36 @@ ${result.error ?? ''}
           'Manage and select your VPN servers.',
           icon: Icons.dns_rounded,
         ),
+
+        TextField(
+          controller: _serverSearchController,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Search servers by name or protocol',
+            prefixIcon: const Icon(Icons.search_rounded, color: muted),
+            suffixIcon: _serverSearchController.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear search',
+                    onPressed: () {
+                      _serverSearchController.clear();
+                      setState(() {});
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+            filled: true,
+            fillColor: surface,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: line),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: const BorderSide(color: line),
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
 
         if (_servers.any((server) => server.subscriptionUrl != null)) ...[
           SizedBox(
@@ -1264,7 +1352,7 @@ ${result.error ?? ''}
           children: [
             Expanded(child: _sectionLabel('Your server list')),
             Text(
-              '${_servers.length} TOTAL',
+              '${visibleServers.length} / ${_servers.length} TOTAL',
               style: const TextStyle(
                 color: muted,
                 fontSize: 9,
@@ -1279,8 +1367,16 @@ ${result.error ?? ''}
 
         if (_servers.isEmpty)
           _buildEmptyServers()
+        else if (visibleServers.isEmpty)
+          _panel(
+            child: const Text(
+              'No servers match your search.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: muted, fontSize: 12),
+            ),
+          )
         else
-          ..._servers.map(
+          ...visibleServers.map(
             (server) {
               final selected = server.id == _selectedServerId;
 
@@ -1291,6 +1387,8 @@ ${result.error ?? ''}
                   selected: selected,
                   onTap: () => _selectServer(server),
                   onDelete: () => _deleteServer(server),
+                  onRename: () => _renameServer(server),
+                  onDuplicate: () => _duplicateServer(server),
                 ),
               );
             },
