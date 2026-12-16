@@ -20,7 +20,7 @@ class NexoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'NEXO VPN',
+      title: 'Nexo VPN',
       theme: ThemeData(
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF0A1220),
@@ -341,7 +341,7 @@ ${result.error ?? ''}
           const NexoLogo(size: 76),
           const SizedBox(height: 15),
           const Text(
-            'NEXO VPN',
+            'Nexo VPN',
             style: TextStyle(
               fontSize: 27,
               fontWeight: FontWeight.w900,
@@ -385,9 +385,7 @@ ${result.error ?? ''}
                 child: _connecting
                     ? const CircularProgressIndicator()
                     : Icon(
-                        _connected
-                            ? Icons.power_settings_new
-                            : Icons.power_settings_new,
+                        Icons.power_settings_new,
                         size: 75,
                         color: _connected
                             ? const Color(0xFF27D69B)
@@ -582,7 +580,7 @@ ${result.error ?? ''}
         const SizedBox(height: 15),
         const Center(
           child: Text(
-            'NEXO VPN',
+            'Nexo VPN',
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
@@ -591,7 +589,7 @@ ${result.error ?? ''}
           ),
         ),
         const SizedBox(height: 35),
-        _infoCard(Icons.info_outline, 'App Version', '1.0.0'),
+        _infoCard(Icons.info_outline, 'App Version', '2.0'),
         const SizedBox(height: 12),
         _infoCard(Icons.security, 'VPN Engine', 'Xray Core'),
         const SizedBox(height: 12),
@@ -635,7 +633,7 @@ ${result.error ?? ''}
   @override
   Widget build(BuildContext context) {
     final titles = [
-      'NEXO VPN',
+      'Nexo VPN',
       'Servers',
       'Scanner',
       'Settings',
