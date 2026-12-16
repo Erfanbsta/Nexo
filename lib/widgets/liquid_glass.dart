@@ -22,9 +22,11 @@ class GlassPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
+    return SizedBox(
+      width: double.infinity,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius),
+        child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
         child: DecoratedBox(
           decoration: BoxDecoration(
@@ -50,7 +52,8 @@ class GlassPanel extends StatelessWidget {
               ),
             ],
           ),
-          child: Padding(padding: padding, child: child),
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );
