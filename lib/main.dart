@@ -94,6 +94,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   bool _loading = true;
   bool _connecting = false;
   bool _scanning = false;
+  bool _refreshingSubscriptions = false;
 
   int _currentTab = 0;
 
@@ -385,6 +386,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
 
   Future<void> _refreshSubscriptions() async {
+    if (_refreshingSubscriptions) return;
+
     final subscriptionUrls = _servers
         .map((server) => server.subscriptionUrl)
         .whereType<String>()
@@ -400,49 +403,60 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
-    var refreshedCount = 0;
-    var failedCount = 0;
-    var protectedCount = 0;
+    setState(() => _refreshingSubscriptions = true);
 
-    for (final url in subscriptionUrls) {
-      try {
-        final parsedProfiles = await _configurationParser.fetchSubscription(Uri.parse(url));
-        if (!mounted) return;
+    try {
+      var refreshedCount = 0;
+      var failedCount = 0;
+      var protectedCount = 0;
 
-        // Read the latest state after the network request so edits made while
-        // the subscription was downloading are not overwritten by a stale copy.
-        final result = SubscriptionReconciler.reconcile(
-          allServers: _servers,
-          subscriptionUrl: url,
-          fetchedProfiles: parsedProfiles,
-          selectedServerId: _selectedServerId,
-        );
+      for (final url in subscriptionUrls) {
+        try {
+          final parsedProfiles =
+              await _configurationParser.fetchSubscription(Uri.parse(url));
+          if (!mounted) return;
 
-        setState(() {
-          _servers = result.servers;
-          _selectedServerId = result.selectedServerId;
-        });
-        await _saveData();
-        refreshedCount += parsedProfiles.length;
-      } on SubscriptionShrinkException {
-        failedCount++;
-        protectedCount++;
-      } catch (_) {
-        failedCount++;
+          // Read the latest state after the network request so edits made
+          // during download are not overwritten by an old snapshot.
+          final result = SubscriptionReconciler.reconcile(
+            allServers: _servers,
+            subscriptionUrl: url,
+            fetchedProfiles: parsedProfiles,
+            selectedServerId: _selectedServerId,
+          );
+
+          setState(() {
+            _servers = result.servers;
+            _selectedServerId = result.selectedServerId;
+          });
+          await _saveData();
+          refreshedCount += parsedProfiles.length;
+        } on SubscriptionShrinkException {
+          failedCount++;
+          protectedCount++;
+        } catch (_) {
+          failedCount++;
+        }
       }
-    }
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    if (failedCount == 0) {
-      _showMessage('Subscriptions refreshed: $refreshedCount server(s).');
-    } else if (protectedCount > 0) {
-      _showMessage(
-        'Updated $refreshedCount server(s); $failedCount subscription(s) failed. '
-        'Existing profiles were kept when a subscription returned an unusually small list.',
-      );
-    } else {
-      _showMessage('Updated $refreshedCount server(s); $failedCount subscription(s) failed.');
+      if (failedCount == 0) {
+        _showMessage('Subscriptions refreshed: $refreshedCount server(s).');
+      } else if (protectedCount > 0) {
+        _showMessage(
+          'Updated $refreshedCount server(s); $failedCount subscription(s) failed. '
+          'Existing profiles were kept when a subscription returned an unusually small list.',
+        );
+      } else {
+        _showMessage(
+          'Updated $refreshedCount server(s); $failedCount subscription(s) failed.',
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _refreshingSubscriptions = false);
+      }
     }
   }
 
@@ -584,6 +598,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _toggleConnection() async {
+    if (_refreshingSubscriptions) {
+      _showMessage('Wait until subscription refresh finishes.');
+      return;
+    }
     if (_connecting) return;
 
     if (_connected) {
@@ -1371,11 +1389,23 @@ ${result.error ?? ''}
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: _refreshSubscriptions,
-              icon: const Icon(Icons.sync_rounded, size: 18),
-              label: const Text(
-                'REFRESH SUBSCRIPTIONS',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+              onPressed:
+                  _refreshingSubscriptions ? null : _refreshSubscriptions,
+              icon: _refreshingSubscriptions
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.sync_rounded, size: 18),
+              label: Text(
+                _refreshingSubscriptions
+                    ? 'REFRESHING...'
+                    : 'REFRESH SUBSCRIPTIONS',
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ),
