@@ -11,39 +11,58 @@ class NexoLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.3),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF39A8FF),
-            Color(0xFF1555D9),
-            Color(0xFF092B70),
-          ],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF168BFF).withValues(alpha: 0.3),
-            blurRadius: 22,
-            spreadRadius: 1,
-          ),
-        ],
-      ),
-      child: Center(
-        child: Text(
-          'N',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: size * 0.62,
-            fontWeight: FontWeight.w900,
-            height: 1,
-          ),
-        ),
+      child: CustomPaint(
+        painter: _NexoLogoPainter(),
       ),
     );
   }
+}
+
+class _NexoLogoPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 64, size.height / 64);
+
+    final outlinePaint = Paint()
+      ..color = const Color(0xFF477CE8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final innerPaint = Paint()
+      ..color = const Color(0xFF70A0F5)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final shield = Path()
+      ..moveTo(32, 5)
+      ..lineTo(53, 14)
+      ..lineTo(51, 37)
+      ..quadraticBezierTo(48, 50, 32, 59)
+      ..quadraticBezierTo(16, 50, 13, 37)
+      ..lineTo(11, 14)
+      ..close();
+
+    canvas.drawPath(shield, outlinePaint);
+
+    final letterN = Path()
+      ..moveTo(22, 42)
+      ..lineTo(22, 22)
+      ..lineTo(42, 42)
+      ..lineTo(42, 22);
+
+    canvas.drawPath(letterN, innerPaint);
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
