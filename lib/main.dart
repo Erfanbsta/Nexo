@@ -1366,8 +1366,11 @@ ${result.error ?? ''}
         .toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
     final visibleServers = _servers.where((server) {
-      final matchesQuery = server.name.toLowerCase().contains(query) ||
-          server.protocol.toLowerCase().contains(query);
+      final matchesQuery = query.isEmpty ||
+          server.name.toLowerCase().contains(query) ||
+          server.protocol.toLowerCase().contains(query) ||
+          (server.groupName?.toLowerCase().contains(query) ?? false) ||
+          server.uri.toLowerCase().contains(query);
       final matchesGroup = _selectedGroupFilter == 'All' ||
           (_selectedGroupFilter == 'Ungrouped'
               ? server.groupName == null || server.groupName!.isEmpty
@@ -1385,31 +1388,34 @@ ${result.error ?? ''}
           icon: Icons.dns_rounded,
         ),
 
-        TextField(
-          controller: _serverSearchController,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            hintText: 'Search servers by name or protocol',
-            prefixIcon: const Icon(Icons.search_rounded, color: muted),
-            suffixIcon: _serverSearchController.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear search',
-                    onPressed: () {
-                      _serverSearchController.clear();
-                      setState(() {});
-                    },
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-            filled: true,
-            fillColor: surface,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: line),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: const BorderSide(color: line),
+        GlassPanel(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+          radius: 19,
+          blur: 22,
+          child: TextField(
+            controller: _serverSearchController,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(color: ink, fontSize: 12),
+            decoration: InputDecoration(
+              hintText: 'Search name, protocol, group or host',
+              hintStyle: const TextStyle(color: muted, fontSize: 11),
+              prefixIcon: const Icon(Icons.search_rounded, color: blue),
+              suffixIcon: _serverSearchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () {
+                        _serverSearchController.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.close_rounded, color: muted),
+                    ),
+              filled: true,
+              fillColor: Colors.transparent,
+              contentPadding: const EdgeInsets.symmetric(vertical: 14),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
             ),
           ),
         ),
@@ -1451,25 +1457,39 @@ ${result.error ?? ''}
         const SizedBox(height: 16),
 
         if (_servers.any((server) => server.subscriptionUrl != null)) ...[
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              onPressed:
-                  _refreshingSubscriptions ? null : _refreshSubscriptions,
-              icon: _refreshingSubscriptions
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.sync_rounded, size: 18),
-              label: Text(
-                _refreshingSubscriptions
-                    ? 'REFRESHING...'
-                    : 'REFRESH SUBSCRIPTIONS',
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
+          GlassPanel(
+            padding: const EdgeInsets.all(6),
+            radius: 18,
+            blur: 20,
+            child: SizedBox(
+              width: double.infinity,
+              height: 43,
+              child: OutlinedButton.icon(
+                onPressed:
+                    _refreshingSubscriptions ? null : _refreshSubscriptions,
+                icon: _refreshingSubscriptions
+                    ? const SizedBox(
+                        width: 15,
+                        height: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.sync_rounded, size: 17),
+                label: Text(
+                  _refreshingSubscriptions
+                      ? 'UPDATING SUBSCRIPTIONS...'
+                      : 'REFRESH ALL SUBSCRIPTIONS',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.45,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: blue,
+                  side: BorderSide(color: blue.withValues(alpha: 0.28)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13),
+                  ),
                 ),
               ),
             ),
@@ -1563,10 +1583,35 @@ ${result.error ?? ''}
           _buildEmptyServers()
         else if (visibleServers.isEmpty)
           _panel(
-            child: const Text(
-              'No servers match your search.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: muted, fontSize: 12),
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+            child: Column(
+              children: [
+                const Icon(Icons.search_off_rounded, color: muted, size: 30),
+                const SizedBox(height: 10),
+                const Text(
+                  'No matching configurations',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                const Text(
+                  'Try another search or show all groups.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: muted, fontSize: 10),
+                ),
+                const SizedBox(height: 13),
+                TextButton.icon(
+                  onPressed: () {
+                    _serverSearchController.clear();
+                    setState(() => _selectedGroupFilter = 'All');
+                  },
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  label: const Text('Reset filters'),
+                ),
+              ],
             ),
           )
         else
