@@ -13,9 +13,10 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.servers, required this.phase});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _buildSettings();
+
+  Widget _buildSettings() {
     final connected = phase == VpnPhase.connected;
-    Widget _buildSettings() {
     final subscriptionCount = servers
         .where((server) => server.subscriptionUrl != null)
         .map((server) => server.subscriptionUrl)
@@ -325,7 +326,78 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Widget _panel({
+    required Widget child,
+    EdgeInsets padding = const EdgeInsets.all(18),
+    Color color = surface,
+  }) {
+    return GlassPanel(
+      padding: padding,
+      color: color,
+      border: Border.all(color: line),
+      child: child,
+    );
+  }
 
-    return _buildSettings();
+  Widget _sectionLabel(String text) {
+    return Text(
+      text.toUpperCase(),
+      style: const TextStyle(
+        color: muted,
+        fontSize: 10,
+        letterSpacing: 1.5,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+  }
+
+  Widget _pageIntro(
+    String title,
+    String subtitle, {
+    IconData? icon,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 23),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: paleBlue,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(icon, color: blue, size: 24),
+            ),
+            const SizedBox(width: 13),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: ink,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: muted,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
