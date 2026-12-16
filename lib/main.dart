@@ -1555,16 +1555,29 @@ ${result.error ?? ''}
             (server) {
               final selected = server.id == _selectedServerId;
 
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 11),
-                child: ServerCard(
-                  server: server,
-                  selected: selected,
-                  onTap: () => _selectServer(server),
-                  onDelete: () => _deleteServer(server),
-                  onRename: () => _renameServer(server),
-                  onDuplicate: () => _duplicateServer(server),
-                  onGroup: () => _moveServerToGroup(server),
+              return TweenAnimationBuilder<double>(
+                key: ValueKey(server.id),
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 360),
+                curve: Curves.easeOutCubic,
+                builder: (context, progress, child) => Opacity(
+                  opacity: progress,
+                  child: Transform.translate(
+                    offset: Offset(0, 12 * (1 - progress)),
+                    child: child,
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 11),
+                  child: ServerCard(
+                    server: server,
+                    selected: selected,
+                    onTap: () => _selectServer(server),
+                    onDelete: () => _deleteServer(server),
+                    onRename: () => _renameServer(server),
+                    onDuplicate: () => _duplicateServer(server),
+                    onGroup: () => _moveServerToGroup(server),
+                  ),
                 ),
               );
             },
@@ -1838,6 +1851,44 @@ ${result.error ?? ''}
   }
 
   Widget _buildScanResult() {
+    final tcpReachable = _scanResult!.contains('TCP: Reachable');
+    final tlsReachable = _scanResult!.contains('TLS: Reachable');
+    final scanPassed = tcpReachable && tlsReachable;
+
+    Widget statusPill(String label, bool passed) {
+      final color = passed ? green : const Color(0xFFFF8A8A);
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.09),
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: color.withValues(alpha: 0.24)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                passed ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                color: color,
+                size: 15,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                label + (passed ? '  OK' : '  FAILED'),
+                style: TextStyle(
+                  color: color,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return _panel(
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -1846,48 +1897,74 @@ ${result.error ?? ''}
           Row(
             children: [
               Container(
-                width: 39,
-                height: 39,
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
-                  color: paleBlue,
-                  borderRadius: BorderRadius.circular(13),
+                  color: (scanPassed ? green : blue).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Icon(
-                  Icons.fact_check_outlined,
-                  color: blue,
+                child: Icon(
+                  scanPassed ? Icons.verified_rounded : Icons.fact_check_outlined,
+                  color: scanPassed ? green : blue,
                 ),
               ),
-              const SizedBox(width: 11),
-              const Expanded(
-                child: Text(
-                  'Scan results',
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Diagnostic report',
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      scanPassed ? 'Secure endpoint is reachable' : 'One or more checks failed',
+                      style: TextStyle(
+                        color: scanPassed ? green : muted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               IconButton(
-                onPressed: () {
-                  setState(() => _scanResult = null);
-                },
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: muted,
-                  size: 20,
-                ),
+                tooltip: 'Clear results',
+                onPressed: () => setState(() => _scanResult = null),
+                icon: const Icon(Icons.close_rounded, color: muted, size: 20),
               ),
             ],
           ),
-          const Divider(height: 25, color: line),
-          SelectableText(
-            _scanResult!,
-            style: const TextStyle(
-              color: ink,
-              fontSize: 12,
-              height: 1.9,
-              fontFamily: 'monospace',
+          const SizedBox(height: 15),
+          Row(
+            children: [
+              statusPill('TCP', tcpReachable),
+              const SizedBox(width: 9),
+              statusPill('TLS', tlsReachable),
+            ],
+          ),
+          const SizedBox(height: 15),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: bg.withValues(alpha: 0.68),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: line),
+            ),
+            child: SelectableText(
+              _scanResult!,
+              style: const TextStyle(
+                color: muted,
+                fontSize: 11,
+                height: 1.85,
+                fontFamily: 'monospace',
+              ),
             ),
           ),
         ],
