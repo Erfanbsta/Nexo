@@ -1,0 +1,111 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nexo_vpn/services/vpn_connection_controller.dart';
+import 'package:nexo_vpn/services/vpn_service.dart';
+
+class FakeVpnConnectionPort extends ChangeNotifier
+    implements VpnConnectionPort {
+  VpnPhase currentPhase = VpnPhase.disconnected;
+  String? lastConnectedLink;
+  int connectCalls = 0;
+  int disconnectCalls = 0;
+  int initializeCalls = 0;
+
+  @override
+  VpnPhase get phase => currentPhase;
+
+  @override
+  bool get isConnected => currentPhase == VpnPhase.connected;
+
+  @override
+  bool get isBusy =>
+      currentPhase == VpnPhase.connecting ||
+      currentPhase == VpnPhase.disconnecting;
+
+  @override
+  int uploadSpeed = 0;
+
+  @override
+  int downloadSpeed = 0;
+
+  @override
+  int durationSeconds = 0;
+
+  @override
+  Future<void> initialize() async {
+    initializeCalls++;
+  }
+
+  @override
+  Future<void> connect(String shareLink) async {
+    connectCalls++;
+    lastConnectedLink = shareLink;
+    currentPhase = VpnPhase.connected;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> disconnect() async {
+    disconnectCalls++;
+    currentPhase = VpnPhase.disconnected;
+    notifyListeners();
+  }
+}
+
+void main() {
+  group('VpnConnectionController', () {
+    test('forwards connection state and metrics from the service', () {
+      final service = FakeVpnConnectionPort();
+      final controller = VpnConnectionController(service: service);
+      var notifications = 0;
+      controller.addListener(() => notifications++);
+
+      service.currentPhase = VpnPhase.connected;
+      service.uploadSpeed = 120;
+      service.downloadSpeed = 450;
+      service.durationSeconds = 30;
+      service.notifyListeners();
+
+      expect(controller.phase, VpnPhase.connected);
+      expect(controller.isConnected, isTrue);
+      expect(controller.isBusy, isFalse);
+      expect(controller.uploadSpeed, 120);
+      expect(controller.downloadSpeed, 450);
+      expect(controller.durationSeconds, 30);
+      expect(notifications, 1);
+
+      controller.dispose();
+    });
+
+    test('delegates initialization, connect, and disconnect', () async {
+      final service = FakeVpnConnectionPort();
+      final controller = VpnConnectionController(service: service);
+
+      await controller.initialize();
+      await controller.connect('vless://example');
+      expect(controller.isConnected, isTrue);
+      await controller.disconnect();
+
+      expect(service.initializeCalls, 1);
+      expect(service.connectCalls, 1);
+      expect(service.lastConnectedLink, 'vless://example');
+      expect(service.disconnectCalls, 1);
+      expect(controller.phase, VpnPhase.disconnected);
+
+      controller.dispose();
+    });
+
+    test('stops forwarding notifications after disposal', () {
+      final service = FakeVpnConnectionPort();
+      final controller = VpnConnectionController(service: service);
+      var notifications = 0;
+      controller.addListener(() => notifications++);
+
+      controller.dispose();
+      service.currentPhase = VpnPhase.connected;
+      service.notifyListeners();
+
+      expect(notifications, 0);
+    });
+  });
+}
