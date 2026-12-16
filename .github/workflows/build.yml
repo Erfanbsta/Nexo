@@ -143,8 +143,7 @@ jobs:
             --vpn \
             --non-interactive
 
-      - name: Configure permanent Android release signing
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Configure Android release signing
         env:
           NEXO_UPLOAD_KEYSTORE_BASE64: ${{ secrets.NEXO_UPLOAD_KEYSTORE_BASE64 }}
           NEXO_KEYSTORE_PASSWORD: ${{ secrets.NEXO_KEYSTORE_PASSWORD }}
@@ -154,19 +153,40 @@ jobs:
         run: |
           set -euo pipefail
 
-          for secret_name in NEXO_UPLOAD_KEYSTORE_BASE64 NEXO_KEYSTORE_PASSWORD NEXO_KEY_ALIAS NEXO_KEY_PASSWORD; do
-            if [[ -z "${!secret_name}" ]]; then
-              echo "::error::Missing required GitHub Actions secret: ${secret_name}"
-              exit 1
-            fi
-          done
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            for secret_name in NEXO_UPLOAD_KEYSTORE_BASE64 NEXO_KEYSTORE_PASSWORD NEXO_KEY_ALIAS NEXO_KEY_PASSWORD; do
+              if [[ -z "${!secret_name}" ]]; then
+                echo "::error::Missing required GitHub Actions secret: ${secret_name}"
+                exit 1
+              fi
+            done
 
-          printf '%s' "$NEXO_UPLOAD_KEYSTORE_BASE64" | base64 --decode > android/app/nexo-upload-keystore.jks
+            printf '%s' "$NEXO_UPLOAD_KEYSTORE_BASE64" | base64 --decode > android/app/nexo-upload-keystore.jks
+            STORE_PASSWORD="$NEXO_KEYSTORE_PASSWORD"
+            KEY_PASSWORD="$NEXO_KEY_PASSWORD"
+            KEY_ALIAS="$NEXO_KEY_ALIAS"
+            STORE_FILE="nexo-upload-keystore.jks"
+          else
+            # Non-release builds use an ephemeral CI-only key to exercise the
+            # exact same Gradle signing configuration without exposing secrets.
+            STORE_PASSWORD="ci-only-password"
+            KEY_PASSWORD="ci-only-password"
+            KEY_ALIAS="nexo-ci"
+            STORE_FILE="nexo-ci-keystore.jks"
+            keytool -genkeypair -v \
+              -keystore "android/app/$STORE_FILE" \
+              -storepass "$STORE_PASSWORD" \
+              -keypass "$KEY_PASSWORD" \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 2 \
+              -dname "CN=Nexo CI,O=Nexo,C=US"
+          fi
+
           cat > android/key.properties <<EOF
-          storePassword=$NEXO_KEYSTORE_PASSWORD
-          keyPassword=$NEXO_KEY_PASSWORD
-          keyAlias=$NEXO_KEY_ALIAS
-          storeFile=nexo-upload-keystore.jks
+          storePassword=$STORE_PASSWORD
+          keyPassword=$KEY_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=$STORE_FILE
           EOF
 
           python3 - <<'PY'
