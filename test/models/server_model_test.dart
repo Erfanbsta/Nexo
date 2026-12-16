@@ -13,6 +13,7 @@ void main() {
       });
 
       expect(server.subscriptionUrl, isNull);
+      expect(server.groupName, isNull);
       expect(server.id, 'legacy-1');
     });
 
@@ -28,6 +29,17 @@ void main() {
 
       expect(restored.subscriptionUrl, 'https://example.com/sub');
       expect(restored.name, 'Subscription node');
+    });
+
+    test('persists and updates custom group metadata', () {
+      final server = ServerModel.fromUri(
+        'vless://example',
+        groupName: 'Europe',
+      );
+      final restored = ServerModel.fromJson(server.toJson());
+      expect(restored.groupName, 'Europe');
+      expect(restored.copyWith(groupName: 'Favorites').groupName, 'Favorites');
+      expect(restored.copyWith(clearGroupName: true).groupName, isNull);
     });
 
     test('copyWith preserves subscription source URL', () {
