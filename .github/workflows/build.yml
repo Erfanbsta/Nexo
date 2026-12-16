@@ -37,6 +37,9 @@ jobs:
             --project-name nexo_vpn \
             --org com.nexo .
 
+      - name: Remove generated placeholder widget test
+        run: rm -f test/widget_test.dart
+
       - name: Set app name and launcher icon
         run: |
           python3 - <<'PY'
