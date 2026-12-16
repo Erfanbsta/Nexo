@@ -7,6 +7,7 @@ import 'services/vpn_service.dart';
 import 'services/scanner_service.dart';
 import 'widgets/nexo_logo.dart';
 import 'widgets/server_card.dart';
+import 'widgets/connect_slider.dart';
 
 const Color bg = Color(0xFFF4F7FB);
 const Color surface = Color(0xFFFFFFFF);
@@ -37,13 +38,6 @@ class NexoApp extends StatelessWidget {
           brightness: Brightness.light,
         ),
         useMaterial3: true,
-        fontFamily: 'Roboto',
-        appBarTheme: const AppBarTheme(
-          backgroundColor: bg,
-          foregroundColor: ink,
-          elevation: 0,
-          surfaceTintColor: Colors.transparent,
-        ),
       ),
       home: const NexoHomePage(),
     );
@@ -126,6 +120,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   void _showMessage(String message) {
     if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -318,8 +313,10 @@ ${result.error ?? ''}
     }
   }
 
-  Widget _panel({required Widget child, EdgeInsets padding =
-      const EdgeInsets.all(18)}) {
+  Widget _panel({
+    required Widget child,
+    EdgeInsets padding = const EdgeInsets.all(18),
+  }) {
     return Container(
       width: double.infinity,
       padding: padding,
@@ -405,9 +402,7 @@ ${result.error ?? ''}
               ),
             ],
           ),
-
           const SizedBox(height: 28),
-
           _panel(
             padding: const EdgeInsets.fromLTRB(20, 25, 20, 22),
             child: Column(
@@ -439,11 +434,9 @@ ${result.error ?? ''}
                     ),
                   ],
                 ),
-
                 const SizedBox(height: 27),
-
                 GestureDetector(
-                  onTap: _toggleConnection,
+                  onTap: _connecting ? null : _toggleConnection,
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 300),
                     width: 158,
@@ -482,9 +475,7 @@ ${result.error ?? ''}
                     ),
                   ),
                 ),
-
                 const SizedBox(height: 22),
-
                 Text(
                   _connecting
                       ? 'Connecting'
@@ -497,46 +488,23 @@ ${result.error ?? ''}
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-
                 const SizedBox(height: 7),
-
                 Text(
                   _connected
                       ? 'Your connection is protected.'
-                      : 'Tap the button to connect securely.',
+                      : 'Slide below to connect securely.',
                   style: const TextStyle(color: muted, fontSize: 12),
                 ),
-
                 const SizedBox(height: 24),
-
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: FilledButton(
-                    onPressed: _connecting ? null : _toggleConnection,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _connected ? ink : blue,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      _connected ? 'DISCONNECT' : 'CONNECT',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.4,
-                      ),
-                    ),
-                  ),
+                ConnectSlider(
+                  connected: _connected,
+                  loading: _connecting,
+                  onComplete: _toggleConnection,
                 ),
               ],
             ),
           ),
-
           const SizedBox(height: 18),
-
           Row(
             children: [
               const Expanded(
@@ -559,7 +527,6 @@ ${result.error ?? ''}
               ),
             ],
           ),
-
           _panel(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -599,9 +566,7 @@ ${result.error ?? ''}
               ],
             ),
           ),
-
           const SizedBox(height: 18),
-
           Row(
             children: [
               Expanded(
@@ -623,9 +588,7 @@ ${result.error ?? ''}
               ),
             ],
           ),
-
           const SizedBox(height: 22),
-
           const Text(
             'Secured via Xray-core · System Tunnel',
             style: TextStyle(color: muted, fontSize: 10),
@@ -846,8 +809,10 @@ ${result.error ?? ''}
         ),
         const SizedBox(height: 5),
         const Center(
-          child: Text('Secure. Private. Connected.',
-              style: TextStyle(color: muted)),
+          child: Text(
+            'Secure. Private. Connected.',
+            style: TextStyle(color: muted),
+          ),
         ),
         const SizedBox(height: 32),
         _settingTile(Icons.info_outline, 'App Version', '2.0'),
