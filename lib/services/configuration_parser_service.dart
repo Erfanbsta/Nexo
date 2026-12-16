@@ -12,11 +12,15 @@ class ParsedServerLink {
     required this.uri,
     required this.protocol,
     required this.name,
+    required this.configuration,
+    this.subscriptionUrl,
   });
 
   final String uri;
   final String protocol;
   final String name;
+  final String configuration;
+  final String? subscriptionUrl;
 }
 
 class ConfigurationParserService {
@@ -75,9 +79,10 @@ class ConfigurationParserService {
 
       final remark = parsed.remark.trim();
       return ParsedServerLink(
-        uri: value,
+        uri: configuration,
         protocol: protocol,
         name: remark.isEmpty ? 'New $protocol Server' : remark,
+        configuration: configuration,
       );
     } on FormatException {
       rethrow;
@@ -87,4 +92,118 @@ class ConfigurationParserService {
       );
     }
   }
+  /// Parses every supported profile from a pasted subscription, base64 list,
+  /// Clash YAML, sing-box JSON, raw Xray JSON, or a single share link.
+  List<ParsedServerLink> parseMany(String input) {
+    final value = input.trim();
+    if (value.isEmpty) {
+      throw const FormatException('Paste a configuration or subscription first.');
+    }
+
+    try {
+      final profiles = FlutterVless.parseMany(value);
+      if (profiles.isEmpty) {
+        throw const FormatException('No supported server profiles were found.');
+      }
+
+      return profiles.map((profile) {
+        final configuration = profile.getFullConfiguration();
+        final decoded = jsonDecode(configuration);
+        if (decoded is! Map<String, dynamic>) {
+          throw const FormatException('A server profile generated invalid configuration.');
+        }
+
+        final outbounds = decoded['outbounds'];
+        final firstOutbound = outbounds is List && outbounds.isNotEmpty
+            ? outbounds.first
+            : null;
+        final outboundProtocol = firstOutbound is Map
+            ? firstOutbound['protocol']?.toString()
+            : null;
+        final protocol = _normalizeProtocol(
+          outboundProtocol ?? _schemeFromProfileUrl(profile.url),
+        );
+        final remark = profile.remark.trim();
+
+        return ParsedServerLink(
+          uri: configuration,
+          protocol: protocol,
+          name: remark.isEmpty ? 'New $protocol Server' : remark,
+          configuration: configuration,
+        );
+      }).toList(growable: false);
+    } on FormatException {
+      rethrow;
+    } catch (_) {
+      throw const FormatException(
+        'Could not read this input. Check the link, subscription, JSON or YAML format.',
+      );
+    }
+  }
+
+  /// Fetches an HTTPS subscription and parses every returned profile.
+  Future<List<ParsedServerLink>> fetchSubscription(Uri url) async {
+    if (url.scheme.toLowerCase() != 'https' || url.host.isEmpty) {
+      throw const FormatException('Subscription links must use HTTPS.');
+    }
+
+    try {
+      final profiles = await FlutterVless.fetchSubscription(url);
+      if (profiles.isEmpty) {
+        throw const FormatException('The subscription contains no supported servers.');
+      }
+
+      return profiles.map((profile) {
+        final configuration = profile.getFullConfiguration();
+        final decoded = jsonDecode(configuration);
+        if (decoded is! Map<String, dynamic>) {
+          throw const FormatException('A subscription profile generated invalid configuration.');
+        }
+
+        final outbounds = decoded['outbounds'];
+        final firstOutbound = outbounds is List && outbounds.isNotEmpty
+            ? outbounds.first
+            : null;
+        final outboundProtocol = firstOutbound is Map
+            ? firstOutbound['protocol']?.toString()
+            : null;
+        final protocol = _normalizeProtocol(
+          outboundProtocol ?? _schemeFromProfileUrl(profile.url),
+        );
+        final remark = profile.remark.trim();
+
+        return ParsedServerLink(
+          uri: profile.url.trim().isEmpty ? configuration : profile.url,
+          protocol: protocol,
+          name: remark.isEmpty ? 'New $protocol Server' : remark,
+          configuration: configuration,
+          subscriptionUrl: url.toString(),
+        );
+      }).toList(growable: false);
+    } on FormatException {
+      rethrow;
+    } catch (_) {
+      throw const FormatException(
+        'Could not download or parse this subscription. Check the URL and try again.',
+      );
+    }
+  }
+
+  static String _schemeFromProfileUrl(String value) {
+    final separator = value.indexOf('://');
+    return separator > 0 ? value.substring(0, separator) : 'xray';
+  }
+
+  static String _normalizeProtocol(String value) {
+    final normalized = value.toLowerCase();
+    return switch (normalized) {
+      'shadowsocks' || 'shadowsocks2022' || 'ss' => 'SHADOWSOCKS',
+      'socks' || 'socks5' => 'SOCKS',
+      'hysteria2' || 'hy2' => 'HYSTERIA2',
+      'wireguard' => 'WIREGUARD',
+      'xray' => 'XRAY',
+      _ => normalized.toUpperCase(),
+    };
+  }
+
 }

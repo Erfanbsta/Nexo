@@ -5,6 +5,7 @@ class ServerModel {
   final String uri;
   final String protocol;
   final DateTime createdAt;
+  final String? subscriptionUrl;
 
   const ServerModel({
     required this.id,
@@ -12,25 +13,29 @@ class ServerModel {
     required this.uri,
     required this.protocol,
     required this.createdAt,
+    this.subscriptionUrl,
   });
 
   factory ServerModel.fromUri(
     String uri, {
     String? name,
     String? protocol,
+    String? id,
+    String? subscriptionUrl,
   }) {
     final value = uri.trim();
     final detectedProtocol = value.split('://').first.toUpperCase();
     final resolvedProtocol = protocol ?? detectedProtocol;
 
     return ServerModel(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: id ?? DateTime.now().microsecondsSinceEpoch.toString(),
       name: name?.trim().isNotEmpty == true
           ? name!.trim()
           : 'New $resolvedProtocol Server',
       uri: value,
       protocol: resolvedProtocol,
       createdAt: DateTime.now(),
+      subscriptionUrl: subscriptionUrl,
     );
   }
 
@@ -41,6 +46,7 @@ class ServerModel {
       'uri': uri,
       'protocol': protocol,
       'createdAt': createdAt.toIso8601String(),
+      'subscriptionUrl': subscriptionUrl,
     };
   }
 
@@ -51,6 +57,7 @@ class ServerModel {
       uri: json['uri'] as String,
       protocol: json['protocol'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
+      subscriptionUrl: json['subscriptionUrl'] as String?,
     );
   }
 
@@ -61,6 +68,7 @@ class ServerModel {
       uri: uri,
       protocol: protocol,
       createdAt: createdAt,
+      subscriptionUrl: subscriptionUrl,
     );
   }
 }

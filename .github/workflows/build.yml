@@ -101,6 +101,12 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      - name: Analyze Dart code
+        run: flutter analyze
+
+      - name: Run Flutter tests
+        run: flutter test
+
       - name: Configure Android VPN
         run: |
           dart run flutter_vless:setup \
