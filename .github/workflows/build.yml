@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Nexo VPN APK
+    name: Validate and build Nexo VPN
     runs-on: ubuntu-latest
 
     steps:
@@ -34,9 +34,12 @@ jobs:
       - name: Validate release tag and changelog
         if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
         shell: bash
+        env:
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+          RELEASE_REF_NAME: ${{ github.ref_name }}
         run: |
           APP_VERSION=$(awk '$1 == "version:" { split($2, parts, "+"); gsub(/"/, "", parts[1]); print parts[1]; exit }' pubspec.yaml)
-          RELEASE_TAG="${{ inputs.release_tag || github.ref_name }}"
+          RELEASE_TAG="${RELEASE_TAG_INPUT:-${RELEASE_REF_NAME}}"
           TAG_VERSION="${RELEASE_TAG#v}"
 
           if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -162,7 +165,7 @@ jobs:
             --non-interactive
 
       - name: Configure Android release signing
-        if: github.event_name != 'pull_request'
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           NEXO_UPLOAD_KEYSTORE_BASE64: ${{ secrets.NEXO_UPLOAD_KEYSTORE_BASE64 }}
           NEXO_KEYSTORE_PASSWORD: ${{ secrets.NEXO_KEYSTORE_PASSWORD }}
@@ -249,11 +252,11 @@ jobs:
           PY
 
       - name: Build release APK
-        if: github.event_name != 'pull_request'
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: flutter build apk --release
 
       - name: Upload APK
-        if: github.event_name != 'pull_request'
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: Nexo-VPN-${{ (github.event_name == 'workflow_dispatch' && inputs.publish_release && inputs.release_tag) || github.ref_name }}
