@@ -2344,9 +2344,29 @@ ${result.error ?? ''}
           SafeArea(
             top: _currentTab == 0,
             bottom: false,
-            child: IndexedStack(
-              index: _currentTab,
-              children: pages,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                for (var index = 0; index < pages.length; index++)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      ignoring: index != _currentTab,
+                      child: AnimatedOpacity(
+                        opacity: index == _currentTab ? 1 : 0,
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeInOutCubic,
+                        child: AnimatedSlide(
+                          offset: index == _currentTab
+                              ? Offset.zero
+                              : const Offset(0, 0.012),
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutCubic,
+                          child: pages[index],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
