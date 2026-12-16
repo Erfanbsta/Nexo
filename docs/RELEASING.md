@@ -17,7 +17,7 @@ Create a dedicated upload keystore and add these repository Actions secrets unde
 
 Keep the keystore and passwords in a secure backup. Never commit the keystore, passwords, or `key.properties` to the repository. Do not send the keystore or passwords in chat.
 
-Pull-request and manual builds continue to use the generated debug signing configuration for testing. A tag-based release build requires all four secrets and fails closed if any are missing; it will not publish an APK signed with a temporary debug key.
+Pull-request and manual builds use a temporary CI-only signing key to exercise the same Gradle release-signing configuration. Those test APKs are not suitable for update-over-install testing. A tag-based release build requires all four secrets and fails closed if any are missing; it will not publish an APK signed with a temporary key.
 
 ## Before creating a release
 
