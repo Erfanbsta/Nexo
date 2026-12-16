@@ -319,15 +319,25 @@ class VpnService extends ChangeNotifier {
   }
 
   Future<void> _forceStop() async {
+    if (_phase == VpnPhase.disconnected) return;
+
+    // A stop command is only a request. Keep the UI in DISCONNECTING until
+    // the native engine confirms DISCONNECTED through its status callback.
+    final waiter = Completer<void>();
+    _stopWaiter = waiter;
+    _phase = VpnPhase.disconnecting;
+    _notify();
+
     try {
       await _engine.stopVless();
+      await waiter.future.timeout(_stopTimeout);
+    } on TimeoutException {
+      debugPrint('VPN cleanup stop was not confirmed by the engine.');
     } catch (e) {
       debugPrint('VPN cleanup stop failed: ${_sanitize(e.toString())}');
+    } finally {
+      _stopWaiter = null;
     }
-
-    _resetStats();
-    _phase = VpnPhase.disconnected;
-    _notify();
   }
 
   void _resetStats() {
