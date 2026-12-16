@@ -122,7 +122,7 @@ class ConfigurationParserService {
         final outboundProtocol = firstOutbound is Map
             ? firstOutbound['protocol']?.toString()
             : null;
-        final protocol = _normalizeProtocol(
+        final protocol = normalizeProtocolLabel(
           outboundProtocol ?? _schemeFromProfileUrl(profile.url),
         );
         final remark = profile.remark.trim();
@@ -196,12 +196,12 @@ class ConfigurationParserService {
     return separator > 0 ? value.substring(0, separator) : 'xray';
   }
 
-  static String _normalizeProtocol(String value) {
+  static String normalizeProtocolLabel(String value) {
     final normalized = value.toLowerCase();
     return switch (normalized) {
       'shadowsocks' || 'shadowsocks2022' || 'ss' => 'SHADOWSOCKS',
       'socks' || 'socks5' => 'SOCKS',
-      'hysteria2' || 'hy2' => 'HYSTERIA2',
+      'hysteria' || 'hysteria2' || 'hy2' => 'HYSTERIA2',
       'wireguard' => 'WIREGUARD',
       'xray' => 'XRAY',
       _ => normalized.toUpperCase(),

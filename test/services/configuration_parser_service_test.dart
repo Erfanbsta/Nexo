@@ -77,6 +77,14 @@ void main() {
     });
   });
 
+  group('ConfigurationParserService.normalizeProtocolLabel', () {
+    test('normalizes Hysteria engine protocol names consistently', () {
+      expect(ConfigurationParserService.normalizeProtocolLabel('hysteria'), 'HYSTERIA2');
+      expect(ConfigurationParserService.normalizeProtocolLabel('hysteria2'), 'HYSTERIA2');
+      expect(ConfigurationParserService.normalizeProtocolLabel('hy2'), 'HYSTERIA2');
+    });
+  });
+
   test('parseShareLink gives a safe error for unsupported formats', () {
     expect(
       () => ConfigurationParserService().parseShareLink(
