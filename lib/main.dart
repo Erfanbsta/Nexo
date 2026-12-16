@@ -126,6 +126,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
     return null;
   }
 
+  bool get _disconnecting => _vpn.phase == VpnPhase.disconnecting;
+
   @override
   void initState() {
     super.initState();
@@ -860,7 +862,9 @@ ${result.error ?? ''}
                     ),
                     const SizedBox(width: 9),
                     Text(
-                      _connecting
+                      _disconnecting
+                          ? 'CLOSING SECURE TUNNEL'
+                          : _connecting
                           ? 'ESTABLISHING CONNECTION'
                           : _connected
                               ? 'CONNECTION SECURED'
@@ -883,7 +887,9 @@ ${result.error ?? ''}
                 ),
                 const SizedBox(height: 22),
                 Text(
-                  _connecting
+                  _disconnecting
+                      ? 'Disconnecting'
+                      : _connecting
                       ? 'Connecting'
                       : _connected
                           ? 'You are protected'
@@ -898,7 +904,9 @@ ${result.error ?? ''}
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _connecting
+                  _disconnecting
+                      ? 'Please wait while your secure tunnel closes.'
+                      : _connecting
                       ? 'Please wait while your secure tunnel starts.'
                       : _connected
                           ? 'Your connection is routed securely.'
@@ -914,11 +922,14 @@ ${result.error ?? ''}
                 ConnectSlider(
                   connected: _connected,
                   loading: _connecting,
+                  disconnecting: _disconnecting,
                   onComplete: _toggleConnection,
                 ),
                 const SizedBox(height: 13),
                 Text(
-                  _connecting
+                  _disconnecting
+                      ? 'DISCONNECTING...'
+                      : _connecting
                       ? 'PLEASE WAIT'
                       : _connected
                           ? 'SLIDE TO DISCONNECT'
@@ -2102,8 +2113,10 @@ ${result.error ?? ''}
         .length;
     final connectionLabel = _connected
         ? 'Protected'
-        : _connecting
-            ? 'Connecting'
+        : _disconnecting
+            ? 'Disconnecting'
+            : _connecting
+                ? 'Connecting'
             : 'Disconnected';
     final connectionColor = _connected ? green : blue;
 
