@@ -638,56 +638,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
     );
   }
 
-  Widget _pageIntro(
-    String title,
-    String subtitle, {
-    IconData? icon,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 23),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: paleBlue,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(icon, color: blue, size: 24),
-            ),
-            const SizedBox(width: 13),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: ink,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: muted,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   // Home screen
 
   Widget _buildHome() {
