@@ -97,11 +97,10 @@ void main() {
         selectedServerId: 'local',
       );
 
-      expect(result.servers.map((server) => server.id).toList(), [
-        'local',
-        result.servers[1].id,
-        'other',
-      ]);
+      expect(
+        result.servers.map((server) => server.name).toList(),
+        ['Local', 'New node', 'Other subscription'],
+      );
       expect(result.servers.first.id, 'local');
       expect(result.servers.last.id, 'other');
       expect(result.selectedServerId, 'local');
