@@ -604,8 +604,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _deleteServer(ServerModel server) async {
-    if (_connected && server.id == _selectedServerId) {
-      _showMessage('Disconnect before deleting the active server.');
+    if (_vpn.phase != VpnPhase.disconnected &&
+        server.id == _selectedServerId) {
+      _showMessage('Disconnect or wait for the VPN tunnel to stop before deleting the active server.');
       return;
     }
 
@@ -623,8 +624,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _selectServer(ServerModel server) async {
-    if (_connected) {
-      _showMessage('Disconnect before changing servers.');
+    if (_vpn.phase != VpnPhase.disconnected) {
+      _showMessage('Disconnect or wait for the VPN tunnel to stop before changing servers.');
       return;
     }
 
@@ -1011,8 +1012,8 @@ ${result.error ?? ''}
             child: InkWell(
               borderRadius: BorderRadius.circular(23),
               onTap: () {
-                if (_connected) {
-                  _showMessage('Disconnect before changing servers.');
+                if (_vpn.phase != VpnPhase.disconnected) {
+                  _showMessage('Disconnect or wait for the VPN tunnel to stop before changing servers.');
                   return;
                 }
                 setState(() => _currentTab = 1);
