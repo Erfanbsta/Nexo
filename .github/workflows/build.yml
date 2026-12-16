@@ -166,7 +166,7 @@ jobs:
           storePassword=$NEXO_KEYSTORE_PASSWORD
           keyPassword=$NEXO_KEY_PASSWORD
           keyAlias=$NEXO_KEY_ALIAS
-          storeFile=app/nexo-upload-keystore.jks
+          storeFile=nexo-upload-keystore.jks
           EOF
 
           python3 - <<'PY'
