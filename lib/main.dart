@@ -85,7 +85,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   List<ServerModel> _servers = [];
   String? _selectedServerId;
-  String _vpnStatus = 'Disconnected';
   String? _scanResult;
 
   bool _connected = false;
@@ -129,12 +128,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
       _connected = phase == VpnPhase.connected;
       _connecting = phase == VpnPhase.connecting ||
           phase == VpnPhase.disconnecting;
-      _vpnStatus = switch (phase) {
-        VpnPhase.disconnected => 'Disconnected',
-        VpnPhase.connecting => 'Connecting',
-        VpnPhase.connected => 'Connected',
-        VpnPhase.disconnecting => 'Disconnecting',
-      };
     });
   }
 
@@ -492,7 +485,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
     if (_connected) {
       setState(() {
         _connecting = true;
-        _vpnStatus = 'Disconnecting';
       });
 
       try {
@@ -502,7 +494,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
         setState(() {
           _connected = false;
-          _vpnStatus = 'Disconnected';
         });
 
         _showMessage('VPN disconnected.');
@@ -525,7 +516,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
     setState(() {
       _connecting = true;
-      _vpnStatus = 'Connecting';
     });
 
     try {
@@ -535,7 +525,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
       setState(() {
         _connected = true;
-        _vpnStatus = 'Connected';
       });
 
       _showMessage('Secure connection established.');
@@ -544,7 +533,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
       setState(() {
         _connected = false;
-        _vpnStatus = 'Disconnected';
       });
 
       _showMessage('Connection failed: $e');
