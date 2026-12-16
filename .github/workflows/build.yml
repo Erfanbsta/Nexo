@@ -1,5 +1,5 @@
 
-name: NEXO Android Build
+name: Nexo VPN Android Build
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build NEXO APK
+    name: Build Nexo VPN APK
     runs-on: ubuntu-latest
 
     steps:
@@ -38,6 +38,25 @@ jobs:
             --project-name nexo_vpn \
             --org com.nexo .
 
+      - name: Set Android app name
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          content = path.read_text()
+          content, count = re.subn(
+              r'android:label="[^"]*"',
+              'android:label="Nexo VPN"',
+              content,
+              count=1
+          )
+          if count != 1:
+              raise SystemExit("Could not update Android app name")
+          path.write_text(content)
+          PY
+
       - name: Get dependencies
         run: flutter pub get
 
@@ -61,7 +80,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NEXO-Android-APK
+          name: Nexo-VPN-v2.0
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
