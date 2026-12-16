@@ -61,7 +61,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<void> _initializeVpn() async {
     try {
-      await _vpn.initialize();
+      await _connection.initialize();
     } catch (_) {
       if (mounted) {
         _showMessage(
@@ -81,7 +81,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   void _handleVpnStateChanged() {
     if (!mounted) return;
 
-    final phase = _vpn.phase;
+    final phase = _connection.phase;
     setState(() {
       _connected = phase == VpnPhase.connected;
       _connecting = phase == VpnPhase.connecting ||
@@ -351,7 +351,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
-    if (_vpn.isConnected || _vpn.isBusy) {
+    if (_connection.isConnected || _connection.isBusy) {
       _showMessage('Disconnect and wait for the VPN to stop before refreshing subscriptions.');
       return;
     }
@@ -514,7 +514,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _deleteServer(ServerModel server) async {
-    if (_vpn.phase != VpnPhase.disconnected &&
+    if (_connection.phase != VpnPhase.disconnected &&
         server.id == _selectedServerId) {
       _showMessage('Disconnect or wait for the VPN tunnel to stop before deleting the active server.');
       return;
@@ -534,7 +534,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _selectServer(ServerModel server) async {
-    if (_vpn.phase != VpnPhase.disconnected) {
+    if (_connection.phase != VpnPhase.disconnected) {
       _showMessage('Disconnect or wait for the VPN tunnel to stop before changing servers.');
       return;
     }
@@ -559,7 +559,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       });
 
       try {
-        await _vpn.disconnect();
+        await _connection.disconnect();
 
         if (!mounted) return;
 
@@ -590,7 +590,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     });
 
     try {
-      await _vpn.connect(server.uri);
+      await _connection.connect(server.uri);
 
       if (!mounted) return;
 
@@ -777,7 +777,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                         child: _liveMetric(
                           Icons.south_rounded,
                           'DOWNLOAD',
-                          _formatTrafficRate(_vpn.downloadSpeed),
+                          _formatTrafficRate(_connection.downloadSpeed),
                           blue,
                         ),
                       ),
@@ -785,7 +785,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                         child: _liveMetric(
                           Icons.north_rounded,
                           'UPLOAD',
-                          _formatTrafficRate(_vpn.uploadSpeed),
+                          _formatTrafficRate(_connection.uploadSpeed),
                           green,
                         ),
                       ),
@@ -793,7 +793,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                         child: _liveMetric(
                           Icons.timer_outlined,
                           'SESSION',
-                          _formatDuration(_vpn.durationSeconds),
+                          _formatDuration(_connection.durationSeconds),
                           const Color(0xFFC5A6FF),
                         ),
                       ),
@@ -833,7 +833,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
             child: InkWell(
               borderRadius: BorderRadius.circular(23),
               onTap: () {
-                if (_vpn.phase != VpnPhase.disconnected) {
+                if (_connection.phase != VpnPhase.disconnected) {
                   _showMessage('Disconnect or wait for the VPN tunnel to stop before changing servers.');
                   return;
                 }
@@ -1218,7 +1218,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         onMoveServerToGroup: _moveServerToGroup,
       ),
       const ScannerScreen(),
-      SettingsScreen(servers: _servers, phase: _vpn.phase),
+      SettingsScreen(servers: _servers, phase: _connection.phase),
     ];
 
     return Scaffold(
