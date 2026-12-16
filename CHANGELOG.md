@@ -5,7 +5,8 @@ All notable changes to Nexo VPN are documented in this file.
 ## [Unreleased]
 
 ### Added
-- Add new features here before the next release.
+- Organize server profiles into custom groups and filter the list by group.
+- Move profiles between groups or back to the ungrouped list.
 
 ### Changed
 - Document behavior changes here.
