@@ -86,6 +86,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   List<ServerModel> _servers = [];
   String? _selectedServerId;
+  String _selectedGroupFilter = 'All';
   String? _scanResult;
 
   bool _connected = false;
@@ -415,9 +416,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
           return ServerModel.fromUri(
             parsed.uri,
             id: old?.id,
-            name: parsed.name,
+            name: old?.name ?? parsed.name,
             protocol: parsed.protocol,
             subscriptionUrl: url,
+            groupName: old?.groupName,
           );
         }).toList();
 
@@ -491,6 +493,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       name: '${server.name} copy',
       protocol: server.protocol,
       subscriptionUrl: server.subscriptionUrl,
+      groupName: server.groupName,
     );
     setState(() {
       final index = _servers.indexWhere((item) => item.id == server.id);
@@ -498,6 +501,59 @@ class _NexoHomePageState extends State<NexoHomePage> {
     });
     await _saveData();
     _showMessage('Server duplicated.');
+  }
+
+  Future<void> _moveServerToGroup(ServerModel server) async {
+    final controller = TextEditingController(text: server.groupName ?? '');
+    final group = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Move to group'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 32,
+          decoration: const InputDecoration(
+            labelText: 'Group name',
+            hintText: 'e.g. Europe, Work, Favorites',
+          ),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, ''),
+            child: const Text('Remove group'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (group == null) return;
+    final normalized = group.trim();
+    setState(() {
+      _servers = _servers.map((item) {
+        if (item.id != server.id) return item;
+        return item.copyWith(
+          groupName: normalized.isEmpty ? null : normalized,
+          clearGroupName: normalized.isEmpty,
+        );
+      }).toList();
+      if (_selectedGroupFilter != 'All' &&
+          _selectedGroupFilter != 'Ungrouped' &&
+          !_servers.any((item) => item.groupName == _selectedGroupFilter)) {
+        _selectedGroupFilter = 'All';
+      }
+    });
+    await _saveData();
+    _showMessage(normalized.isEmpty ? 'Server removed from its group.' : 'Server moved to $normalized.');
   }
 
   Future<void> _deleteServer(ServerModel server) async {
@@ -1224,9 +1280,22 @@ ${result.error ?? ''}
     }
 
     final query = _serverSearchController.text.trim().toLowerCase();
-    final visibleServers = _servers.where((server) =>
-        server.name.toLowerCase().contains(query) ||
-        server.protocol.toLowerCase().contains(query)).toList();
+    final groupNames = _servers
+        .map((server) => server.groupName)
+        .whereType<String>()
+        .where((name) => name.trim().isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final visibleServers = _servers.where((server) {
+      final matchesQuery = server.name.toLowerCase().contains(query) ||
+          server.protocol.toLowerCase().contains(query);
+      final matchesGroup = _selectedGroupFilter == 'All' ||
+          (_selectedGroupFilter == 'Ungrouped'
+              ? server.groupName == null || server.groupName!.isEmpty
+              : server.groupName == _selectedGroupFilter);
+      return matchesQuery && matchesGroup;
+    }).toList();
 
     return ListView(
       physics: const BouncingScrollPhysics(),
@@ -1266,6 +1335,41 @@ ${result.error ?? ''}
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              'All',
+              'Ungrouped',
+              ...groupNames,
+            ].map((group) {
+              final selected = _selectedGroupFilter == group;
+              final count = group == 'All'
+                  ? _servers.length
+                  : group == 'Ungrouped'
+                      ? _servers.where((server) => server.groupName == null || server.groupName!.isEmpty).length
+                      : _servers.where((server) => server.groupName == group).length;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text('$group ($count)'),
+                  selected: selected,
+                  onSelected: (_) => setState(() => _selectedGroupFilter = group),
+                  selectedColor: paleBlue,
+                  backgroundColor: surface,
+                  side: BorderSide(color: selected ? blue : line),
+                  labelStyle: TextStyle(
+                    color: selected ? blue : muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+
         const SizedBox(height: 16),
 
         if (_servers.any((server) => server.subscriptionUrl != null)) ...[
@@ -1389,6 +1493,7 @@ ${result.error ?? ''}
                   onDelete: () => _deleteServer(server),
                   onRename: () => _renameServer(server),
                   onDuplicate: () => _duplicateServer(server),
+                  onGroup: () => _moveServerToGroup(server),
                 ),
               );
             },

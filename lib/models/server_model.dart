@@ -6,6 +6,7 @@ class ServerModel {
   final String protocol;
   final DateTime createdAt;
   final String? subscriptionUrl;
+  final String? groupName;
 
   const ServerModel({
     required this.id,
@@ -14,6 +15,7 @@ class ServerModel {
     required this.protocol,
     required this.createdAt,
     this.subscriptionUrl,
+    this.groupName,
   });
 
   factory ServerModel.fromUri(
@@ -22,6 +24,7 @@ class ServerModel {
     String? protocol,
     String? id,
     String? subscriptionUrl,
+    String? groupName,
   }) {
     final value = uri.trim();
     final detectedProtocol = value.split('://').first.toUpperCase();
@@ -36,6 +39,7 @@ class ServerModel {
       protocol: resolvedProtocol,
       createdAt: DateTime.now(),
       subscriptionUrl: subscriptionUrl,
+      groupName: groupName,
     );
   }
 
@@ -47,6 +51,7 @@ class ServerModel {
       'protocol': protocol,
       'createdAt': createdAt.toIso8601String(),
       'subscriptionUrl': subscriptionUrl,
+      'groupName': groupName,
     };
   }
 
@@ -58,10 +63,11 @@ class ServerModel {
       protocol: json['protocol'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
       subscriptionUrl: json['subscriptionUrl'] as String?,
+      groupName: json['groupName'] as String?,
     );
   }
 
-  ServerModel copyWith({String? name}) {
+  ServerModel copyWith({String? name, String? groupName, bool clearGroupName = false}) {
     return ServerModel(
       id: id,
       name: name ?? this.name,
@@ -69,6 +75,7 @@ class ServerModel {
       protocol: protocol,
       createdAt: createdAt,
       subscriptionUrl: subscriptionUrl,
+      groupName: clearGroupName ? null : (groupName ?? this.groupName),
     );
   }
 }
