@@ -911,6 +911,42 @@ ${result.error ?? ''}
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (_connected) ...[
+                  const SizedBox(height: 22),
+                  Container(
+                    height: 1,
+                    color: Colors.white.withValues(alpha: 0.09),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _liveMetric(
+                          Icons.south_rounded,
+                          'DOWNLOAD',
+                          _formatTrafficRate(_vpn.downloadSpeed),
+                          blue,
+                        ),
+                      ),
+                      Expanded(
+                        child: _liveMetric(
+                          Icons.north_rounded,
+                          'UPLOAD',
+                          _formatTrafficRate(_vpn.uploadSpeed),
+                          green,
+                        ),
+                      ),
+                      Expanded(
+                        child: _liveMetric(
+                          Icons.timer_outlined,
+                          'SESSION',
+                          _formatDuration(_vpn.durationSeconds),
+                          const Color(0xFFC5A6FF),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -1141,6 +1177,57 @@ ${result.error ?? ''}
         ],
       ),
     );
+  }
+
+  Widget _liveMetric(
+    IconData icon,
+    String label,
+    String value,
+    Color color,
+  ) {
+    return Column(
+      children: [
+        Icon(icon, color: color, size: 17),
+        const SizedBox(height: 7),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: ink,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: const TextStyle(
+            color: muted,
+            fontSize: 8,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _formatTrafficRate(int bytesPerSecond) {
+    if (bytesPerSecond < 1024) return '$bytesPerSecond B/s';
+    final kilobytes = bytesPerSecond / 1024;
+    if (kilobytes < 1024) return '${kilobytes.toStringAsFixed(1)} KB/s';
+    return '${(kilobytes / 1024).toStringAsFixed(1)} MB/s';
+  }
+
+  String _formatDuration(int totalSeconds) {
+    final hours = totalSeconds ~/ 3600;
+    final minutes = (totalSeconds % 3600) ~/ 60;
+    final seconds = totalSeconds % 60;
+    if (hours > 0) {
+      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}';
+    }
+    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
   Widget _buildHomeHeader() {
