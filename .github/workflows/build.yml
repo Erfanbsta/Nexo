@@ -4,6 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
+    branches: [main]
     tags:
       - "v*"
   workflow_dispatch:
@@ -47,6 +48,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: "3.50.3"
           cache: true
 
       - name: Generate Android project
