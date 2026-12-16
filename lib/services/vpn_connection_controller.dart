@@ -1,0 +1,47 @@
+import 'package:flutter/foundation.dart';
+
+import 'vpn_service.dart';
+
+/// Coordinates VPN lifecycle access for presentation code.
+///
+/// The native engine and its state machine remain encapsulated by [VpnService].
+/// This controller forwards state changes and exposes only the operations and
+/// metrics needed by the app UI.
+class VpnConnectionController extends ChangeNotifier {
+  VpnConnectionController({VpnConnectionPort? service})
+      : _ownsService = service == null,
+        _service = service ?? VpnService() {
+    _service.addListener(_handleServiceChanged);
+  }
+
+  final VpnConnectionPort _service;
+  final bool _ownsService;
+  bool _disposed = false;
+
+  VpnPhase get phase => _service.phase;
+  bool get isConnected => _service.isConnected;
+  bool get isBusy => _service.isBusy;
+  int get uploadSpeed => _service.uploadSpeed;
+  int get downloadSpeed => _service.downloadSpeed;
+  int get durationSeconds => _service.durationSeconds;
+
+  Future<void> initialize() => _service.initialize();
+
+  Future<void> connect(String shareLink) => _service.connect(shareLink);
+
+  Future<void> disconnect() => _service.disconnect();
+
+  void _handleServiceChanged() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _service.removeListener(_handleServiceChanged);
+    if (_ownsService) {
+      _service.dispose();
+    }
+    super.dispose();
+  }
+}

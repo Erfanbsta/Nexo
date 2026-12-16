@@ -17,6 +17,21 @@ class VpnException implements Exception {
   String toString() => message;
 }
 
+/// Public contract consumed by the UI-level connection coordinator.
+abstract interface class VpnConnectionPort implements Listenable {
+  VpnPhase get phase;
+  bool get isConnected;
+  bool get isBusy;
+  int get uploadSpeed;
+  int get downloadSpeed;
+  int get durationSeconds;
+
+  Future<void> initialize();
+  Future<void> connect(String shareLink);
+  Future<void> disconnect();
+  void dispose();
+}
+
 /// Owns the connection to the VPN engine.
 ///
 /// Rules this class enforces:
@@ -24,7 +39,7 @@ class VpnException implements Exception {
 ///  * Only one connect/disconnect operation can run at a time.
 ///  * Connecting to another server while connected stops the old tunnel first.
 ///  * Errors are converted to short messages with links removed.
-class VpnService extends ChangeNotifier {
+class VpnService extends ChangeNotifier implements VpnConnectionPort {
   VpnService() {
     _engine = FlutterVless(onStatusChanged: _onEngineStatus);
   }
