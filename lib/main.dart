@@ -822,10 +822,10 @@ ${result.error ?? ''}
   Widget _buildHome() {
     final server = _selectedServer;
 
-    final statusColor = _connecting
-        ? blue
-        : _connected
-            ? green
+    final statusColor = _disconnecting || _connected
+        ? green
+        : _connecting
+            ? blue
             : muted;
 
     return SingleChildScrollView(
@@ -884,6 +884,7 @@ ${result.error ?? ''}
                 ConnectionOrb(
                   connected: _connected,
                   connecting: _connecting,
+                  disconnecting: _disconnecting,
                 ),
                 const SizedBox(height: 22),
                 Text(
