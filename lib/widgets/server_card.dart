@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import '../models/server_model.dart';
 
@@ -24,46 +23,62 @@ class ServerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFF18263B);
-    const muted = Color(0xFF8794A7);
-    const blue = Color(0xFF477CE8);
-    const line = Color(0xFFE8EDF4);
-
+    const accent = Color(0xFF62A5FF);
+    const muted = Color(0xFF9AAEC5);
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
+            color: selected
+                ? const Color(0xCC1B3655)
+                : const Color(0x9914263D),
+            borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: selected ? blue : line,
-              width: selected ? 1.5 : 1,
+              color: selected
+                  ? accent.withValues(alpha: 0.72)
+                  : Colors.white.withValues(alpha: 0.10),
+              width: selected ? 1.4 : 1,
             ),
             boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF243B5A).withValues(alpha: 0.04),
-                blurRadius: 18,
-                offset: const Offset(0, 7),
-              ),
+              if (selected)
+                BoxShadow(
+                  color: accent.withValues(alpha: 0.13),
+                  blurRadius: 24,
+                  spreadRadius: 1,
+                ),
             ],
           ),
           child: Row(
             children: [
-              Container(
-                width: 46,
-                height: 46,
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 280),
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEDF3FF),
-                  borderRadius: BorderRadius.circular(15),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: selected
+                        ? const [Color(0xFF78B5FF), Color(0xFF3479D7)]
+                        : const [Color(0xFF294765), Color(0xFF1A3049)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: accent.withValues(alpha: selected ? 0.24 : 0.08),
+                      blurRadius: 14,
+                    ),
+                  ],
                 ),
                 child: const Icon(
                   Icons.public_rounded,
-                  color: blue,
+                  color: Colors.white,
                   size: 25,
                 ),
               ),
@@ -77,7 +92,7 @@ class ServerCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: ink,
+                        color: Color(0xFFF2F7FF),
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                       ),
@@ -97,13 +112,18 @@ class ServerCard extends StatelessWidget {
                 ),
               ),
               if (selected)
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: blue,
-                  size: 23,
+                const Padding(
+                  padding: EdgeInsets.only(right: 3),
+                  child: Icon(
+                    Icons.check_circle_rounded,
+                    color: Color(0xFF62A5FF),
+                    size: 22,
+                  ),
                 ),
               PopupMenuButton<String>(
                 tooltip: 'Server actions',
+                color: const Color(0xFF1B2D44),
+                iconColor: muted,
                 onSelected: (action) {
                   switch (action) {
                     case 'rename':
