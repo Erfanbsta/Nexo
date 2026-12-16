@@ -1372,7 +1372,7 @@ ${result.error ?? ''}
 
         const SizedBox(height: 16),
 
-        if (_servers.any((server) => server.subscriptionUrl != null)) [...
+        if (_servers.any((server) => server.subscriptionUrl != null)) ...[
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
