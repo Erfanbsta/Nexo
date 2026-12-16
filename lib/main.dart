@@ -16,6 +16,7 @@ const Color muted = Color(0xFF8794A7);
 const Color blue = Color(0xFF477CE8);
 const Color green = Color(0xFF20B58A);
 const Color line = Color(0xFFE8EDF4);
+const Color paleBlue = Color(0xFFEDF3FF);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,6 +39,25 @@ class NexoApp extends StatelessWidget {
           brightness: Brightness.light,
         ),
         useMaterial3: true,
+        fontFamily: null,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: bg,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          centerTitle: false,
+        ),
+        navigationBarTheme: const NavigationBarThemeData(
+          backgroundColor: surface,
+          indicatorColor: paleBlue,
+          elevation: 0,
+          height: 68,
+          labelTextStyle: WidgetStatePropertyAll(
+            TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
       ),
       home: const NexoHomePage(),
     );
@@ -121,13 +141,25 @@ class _NexoHomePageState extends State<NexoHomePage> {
   void _showMessage(String message) {
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: ink,
-      ),
-    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            message,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: ink,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 15),
+        ),
+      );
   }
 
   Future<void> _addServer() async {
@@ -135,39 +167,160 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
     final link = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: surface,
-        title: const Text(
-          'Add configuration',
-          style: TextStyle(color: ink, fontWeight: FontWeight.bold),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLines: 3,
-          style: const TextStyle(color: ink),
-          decoration: InputDecoration(
-            hintText: 'Paste VLESS / VMess / Trojan link',
-            hintStyle: const TextStyle(color: muted),
-            filled: true,
-            fillColor: bg,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: surface,
+          elevation: 0,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+            side: const BorderSide(color: line),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: paleBlue,
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: const Icon(
+                        Icons.add_link_rounded,
+                        color: blue,
+                        size: 23,
+                      ),
+                    ),
+                    const SizedBox(width: 13),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Add configuration',
+                            style: TextStyle(
+                              color: ink,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          SizedBox(height: 3),
+                          Text(
+                            'Import a server connection link',
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(dialogContext),
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: muted,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 23),
+                const Text(
+                  'CONFIGURATION LINK',
+                  style: TextStyle(
+                    color: muted,
+                    fontSize: 10,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  minLines: 4,
+                  maxLines: 6,
+                  style: const TextStyle(
+                    color: ink,
+                    fontSize: 12,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'Paste VLESS / VMess / Trojan link here',
+                    hintStyle: const TextStyle(
+                      color: muted,
+                      fontSize: 11,
+                    ),
+                    filled: true,
+                    fillColor: bg,
+                    contentPadding: const EdgeInsets.all(16),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(17),
+                      borderSide: const BorderSide(color: line),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(17),
+                      borderSide: const BorderSide(color: line),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(17),
+                      borderSide: const BorderSide(
+                        color: blue,
+                        width: 1.4,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 19),
+                SizedBox(
+                  width: double.infinity,
+                  height: 49,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(
+                        dialogContext,
+                        controller.text.trim(),
+                      );
+                    },
+                    icon: const Icon(Icons.download_rounded, size: 19),
+                    label: const Text(
+                      'IMPORT CONFIGURATION',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: blue,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 9),
+                const Center(
+                  child: Text(
+                    'Supports VLESS · VMess · Trojan',
+                    style: TextStyle(
+                      color: muted,
+                      fontSize: 10,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Import'),
-          ),
-        ],
-      ),
+        );
+      },
     );
 
     controller.dispose();
@@ -189,7 +342,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       });
 
       await _saveData();
-      _showMessage('Configuration imported.');
+      _showMessage('Configuration imported successfully.');
     } catch (e) {
       _showMessage('Could not import configuration: $e');
     }
@@ -203,12 +356,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
     setState(() {
       _servers.removeWhere((s) => s.id == server.id);
+
       if (_selectedServerId == server.id) {
-        _selectedServerId = _servers.isEmpty ? null : _servers.first.id;
+        _selectedServerId =
+            _servers.isEmpty ? null : _servers.first.id;
       }
     });
 
     await _saveData();
+    _showMessage('Configuration removed.');
   }
 
   Future<void> _selectServer(ServerModel server) async {
@@ -219,27 +375,37 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
     setState(() => _selectedServerId = server.id);
     await _saveData();
+
+    _showMessage('Server selected: ${server.name}');
+    setState(() => _currentTab = 0);
   }
 
   Future<void> _toggleConnection() async {
     if (_connecting) return;
 
     if (_connected) {
-      setState(() => _connecting = true);
+      setState(() {
+        _connecting = true;
+        _vpnStatus = 'Disconnecting';
+      });
 
       try {
         await _vpn.disconnect();
+
         if (!mounted) return;
 
         setState(() {
           _connected = false;
           _vpnStatus = 'Disconnected';
         });
+
+        _showMessage('VPN disconnected.');
       } catch (e) {
         _showMessage('Disconnect failed: $e');
       } finally {
         if (mounted) setState(() => _connecting = false);
       }
+
       return;
     }
 
@@ -247,6 +413,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
     if (server == null) {
       _showMessage('Please import a configuration first.');
+      setState(() => _currentTab = 1);
       return;
     }
 
@@ -257,12 +424,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
     try {
       await _vpn.connect(server.uri);
+
       if (!mounted) return;
 
       setState(() {
         _connected = true;
         _vpnStatus = 'Connected';
       });
+
+      _showMessage('Secure connection established.');
     } catch (e) {
       if (!mounted) return;
 
@@ -286,6 +456,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
+    FocusScope.of(context).unfocus();
+
     setState(() {
       _scanning = true;
       _scanResult = null;
@@ -293,6 +465,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
     try {
       final result = await _scanner.scan(host: host, port: port);
+
       if (!mounted) return;
 
       setState(() {
@@ -313,15 +486,18 @@ ${result.error ?? ''}
     }
   }
 
+  // Shared visual components
+
   Widget _panel({
     required Widget child,
     EdgeInsets padding = const EdgeInsets.all(18),
+    Color color = surface,
   }) {
     return Container(
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: surface,
+        color: color,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: line),
         boxShadow: [
@@ -336,8 +512,73 @@ ${result.error ?? ''}
     );
   }
 
+  Widget _sectionLabel(String text) {
+    return Text(
+      text.toUpperCase(),
+      style: const TextStyle(
+        color: muted,
+        fontSize: 10,
+        letterSpacing: 1.5,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+  }
+
+  Widget _pageIntro(
+    String title,
+    String subtitle, {
+    IconData? icon,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 23),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: paleBlue,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Icon(icon, color: blue, size: 24),
+            ),
+            const SizedBox(width: 13),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: ink,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: muted,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Home screen
+
   Widget _buildHome() {
     final server = _selectedServer;
+
     final statusColor = _connecting
         ? blue
         : _connected
@@ -345,70 +586,16 @@ ${result.error ?? ''}
             : muted;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 12, 22, 28),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(21, 12, 21, 28),
       child: Column(
         children: [
-          Row(
-            children: [
-              const NexoLogo(size: 42),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Nexo VPN',
-                      style: TextStyle(
-                        color: ink,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
-                    Text(
-                      'PRIVATE CONNECTION',
-                      style: TextStyle(
-                        color: muted,
-                        fontSize: 9,
-                        letterSpacing: 1.7,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: line),
-                ),
-                child: const Text(
-                  'v2.0',
-                  style: TextStyle(
-                    color: muted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                onPressed: () => _showMessage('No new notifications.'),
-                icon: const Icon(
-                  Icons.notifications_none_rounded,
-                  color: ink,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 28),
+          _buildHomeHeader(),
+          const SizedBox(height: 25),
+
+          // Main connection card
           _panel(
-            padding: const EdgeInsets.fromLTRB(20, 27, 20, 22),
+            padding: const EdgeInsets.fromLTRB(19, 25, 19, 21),
             child: Column(
               children: [
                 Row(
@@ -424,7 +611,7 @@ ${result.error ?? ''}
                         boxShadow: [
                           BoxShadow(
                             color: statusColor.withValues(alpha: 0.25),
-                            blurRadius: 7,
+                            blurRadius: 8,
                             spreadRadius: 2,
                           ),
                         ],
@@ -439,55 +626,68 @@ ${result.error ?? ''}
                               : 'YOU ARE NOT PROTECTED',
                       style: TextStyle(
                         color: statusColor,
-                        fontSize: 10,
-                        letterSpacing: 1.4,
+                        fontSize: 9,
+                        letterSpacing: 1.3,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 28),
+                const SizedBox(height: 27),
+
+                // Shield emblem
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
-                  width: 94,
-                  height: 94,
+                  width: 116,
+                  height: 116,
                   decoration: BoxDecoration(
+                    shape: BoxShape.circle,
                     color: _connected
-                        ? const Color(0xFFE9F8F3)
+                        ? const Color(0xFFEAF8F3)
                         : const Color(0xFFEDF3FF),
-                    borderRadius: BorderRadius.circular(30),
                     border: Border.all(
-                      color: _connected
-                          ? green.withValues(alpha: 0.22)
-                          : blue.withValues(alpha: 0.16),
+                      color: (_connected ? green : blue)
+                          .withValues(alpha: 0.18),
+                      width: 1.2,
                     ),
                     boxShadow: [
                       BoxShadow(
                         color: (_connected ? green : blue)
                             .withValues(alpha: 0.10),
-                        blurRadius: 25,
-                        offset: const Offset(0, 8),
+                        blurRadius: 27,
+                        spreadRadius: 3,
                       ),
                     ],
                   ),
                   child: Center(
-                    child: _connecting
-                        ? const SizedBox(
-                            width: 29,
-                            height: 29,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: blue,
-                            ),
-                          )
-                        : Icon(
-                            Icons.shield_rounded,
-                            size: 49,
-                            color: _connected ? green : blue,
-                          ),
+                    child: Container(
+                      width: 88,
+                      height: 88,
+                      decoration: BoxDecoration(
+                        color: surface,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: line),
+                      ),
+                      child: Center(
+                        child: _connecting
+                            ? const SizedBox(
+                                width: 30,
+                                height: 30,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: blue,
+                                ),
+                              )
+                            : Icon(
+                                Icons.shield_rounded,
+                                size: 49,
+                                color: _connected ? green : blue,
+                              ),
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 21),
+                const SizedBox(height: 22),
                 Text(
                   _connecting
                       ? 'Connecting'
@@ -497,18 +697,18 @@ ${result.error ?? ''}
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: ink,
-                    fontSize: 22,
+                    fontSize: 21,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
+                    letterSpacing: -0.6,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   _connecting
-                      ? 'Please wait while we establish your tunnel.'
+                      ? 'Please wait while your secure tunnel starts.'
                       : _connected
-                          ? 'Your internet traffic is routed securely.'
-                          : 'Your connection is currently unprotected.',
+                          ? 'Your connection is routed securely.'
+                          : 'Connect to protect your internet traffic.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: muted,
@@ -516,7 +716,7 @@ ${result.error ?? ''}
                     height: 1.5,
                   ),
                 ),
-                const SizedBox(height: 27),
+                const SizedBox(height: 25),
                 ConnectSlider(
                   connected: _connected,
                   loading: _connecting,
@@ -524,9 +724,11 @@ ${result.error ?? ''}
                 ),
                 const SizedBox(height: 13),
                 Text(
-                  _connected
-                      ? 'SLIDE TO DISCONNECT'
-                      : 'SLIDE TO START SECURE CONNECTION',
+                  _connecting
+                      ? 'PLEASE WAIT'
+                      : _connected
+                          ? 'SLIDE TO DISCONNECT'
+                          : 'SLIDE TO START SECURE CONNECTION',
                   style: const TextStyle(
                     color: muted,
                     fontSize: 9,
@@ -537,37 +739,35 @@ ${result.error ?? ''}
               ],
             ),
           ),
-          const SizedBox(height: 22),
+
+          const SizedBox(height: 23),
+
+          // Selected server heading
           Row(
             children: [
-              const Expanded(
-                child: Text(
-                  'YOUR SERVER',
-                  style: TextStyle(
-                    color: muted,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-              ),
+              Expanded(child: _sectionLabel('Selected server')),
               TextButton(
-                onPressed: () => setState(() => _currentTab = 1),
+                onPressed: () {
+                  setState(() => _currentTab = 1);
+                },
                 child: const Text(
-                  'Change',
+                  'View all',
                   style: TextStyle(
                     color: blue,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
             ],
           ),
+
+          // Selected server card
           Material(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(23),
             child: InkWell(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(23),
               onTap: () {
                 if (_connected) {
                   _showMessage('Disconnect before changing servers.');
@@ -580,12 +780,12 @@ ${result.error ?? ''}
                 child: Row(
                   children: [
                     Container(
-                      width: 48,
-                      height: 48,
+                      width: 49,
+                      height: 49,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [
-                            Color(0xFFEAF1FF),
+                            Color(0xFFE7EFFF),
                             Color(0xFFF4F7FF),
                           ],
                           begin: Alignment.topLeft,
@@ -596,10 +796,10 @@ ${result.error ?? ''}
                       child: const Icon(
                         Icons.public_rounded,
                         color: blue,
-                        size: 25,
+                        size: 26,
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: 13),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -610,11 +810,11 @@ ${result.error ?? ''}
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: ink,
-                              fontSize: 14,
+                              fontSize: 13,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: 6),
                           Row(
                             children: [
                               Container(
@@ -641,14 +841,14 @@ ${result.error ?? ''}
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 7),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
+                        horizontal: 9,
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFEDF3FF),
+                        color: paleBlue,
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Row(
@@ -659,10 +859,8 @@ ${result.error ?? ''}
                               color: blue,
                               fontSize: 9,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: 0.7,
                             ),
                           ),
-                          SizedBox(width: 3),
                           Icon(
                             Icons.chevron_right_rounded,
                             color: blue,
@@ -676,7 +874,10 @@ ${result.error ?? ''}
               ),
             ),
           ),
-          const SizedBox(height: 18),
+
+          const SizedBox(height: 15),
+
+          // Quick information
           Row(
             children: [
               Expanded(
@@ -687,7 +888,7 @@ ${result.error ?? ''}
                   _connected ? green : muted,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 11),
               Expanded(
                 child: _smallInfo(
                   Icons.dns_outlined,
@@ -698,13 +899,135 @@ ${result.error ?? ''}
               ),
             ],
           ),
+
+          const SizedBox(height: 22),
+
+          _panel(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 15,
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: paleBlue,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(
+                    Icons.bolt_rounded,
+                    color: blue,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Nexo VPN v2',
+                        style: TextStyle(
+                          color: ink,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'Faster. More Secure. Better Experience.',
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: 9,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.verified_user_outlined,
+                  color: blue,
+                  size: 21,
+                ),
+              ],
+            ),
+          ),
+
           const SizedBox(height: 22),
           const Text(
             'Secured via Xray-core · System Tunnel',
-            style: TextStyle(color: muted, fontSize: 10),
+            style: TextStyle(
+              color: muted,
+              fontSize: 10,
+              letterSpacing: 0.2,
+            ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildHomeHeader() {
+    return Row(
+      children: [
+        const NexoLogo(size: 45),
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Nexo VPN',
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.6,
+                ),
+              ),
+              SizedBox(height: 3),
+              Text(
+                'SECURE. PRIVATE. CONNECTED.',
+                style: TextStyle(
+                  color: muted,
+                  fontSize: 8,
+                  letterSpacing: 1.1,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 7,
+          ),
+          decoration: BoxDecoration(
+            color: surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: line),
+          ),
+          child: const Text(
+            'v2.0',
+            style: TextStyle(
+              color: blue,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(width: 5),
+        IconButton(
+          onPressed: () => _showMessage('No new notifications.'),
+          icon: const Icon(
+            Icons.notifications_none_rounded,
+            color: ink,
+            size: 23,
+          ),
+        ),
+      ],
     );
   }
 
@@ -721,13 +1044,21 @@ ${result.error ?? ''}
         children: [
           Icon(icon, color: color, size: 21),
           const SizedBox(height: 12),
-          Text(title, style: const TextStyle(color: muted, fontSize: 11)),
-          const SizedBox(height: 4),
+          Text(
+            title,
+            style: const TextStyle(
+              color: muted,
+              fontSize: 10,
+            ),
+          ),
+          const SizedBox(height: 5),
           Text(
             value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: ink,
-              fontSize: 14,
+              fontSize: 13,
               fontWeight: FontWeight.w800,
             ),
           ),
@@ -736,232 +1067,718 @@ ${result.error ?? ''}
     );
   }
 
+  // Configurations screen
+
   Widget _buildServers() {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator(color: blue));
-    }
-
-    if (_servers.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(30),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.dns_outlined, size: 58, color: muted),
-              const SizedBox(height: 18),
-              const Text(
-                'No configurations yet',
-                style: TextStyle(
-                  color: ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 18,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Import a server link to get started.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: muted),
-              ),
-              const SizedBox(height: 20),
-              FilledButton.icon(
-                onPressed: _addServer,
-                icon: const Icon(Icons.add),
-                label: const Text('Import configuration'),
-              ),
-            ],
-          ),
-        ),
+      return const Center(
+        child: CircularProgressIndicator(color: blue),
       );
     }
 
     return ListView(
-      padding: const EdgeInsets.all(20),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(21, 23, 21, 28),
       children: [
-        const Text(
-          'Your configurations',
-          style: TextStyle(
-            color: ink,
-            fontSize: 22,
-            fontWeight: FontWeight.w800,
+        _pageIntro(
+          'Configurations',
+          'Manage and select your VPN servers.',
+          icon: Icons.dns_rounded,
+        ),
+
+        _panel(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                width: 43,
+                height: 43,
+                decoration: BoxDecoration(
+                  color: paleBlue,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.storage_rounded,
+                  color: blue,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Saved servers',
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 10,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${_servers.length} configurations',
+                      style: const TextStyle(
+                        color: ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 11,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: paleBlue,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'LOCAL',
+                  style: TextStyle(
+                    color: blue,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 7),
-        const Text(
-          'Select a server before connecting.',
-          style: TextStyle(color: muted),
+
+        const SizedBox(height: 24),
+
+        Row(
+          children: [
+            Expanded(child: _sectionLabel('Your server list')),
+            Text(
+              '${_servers.length} TOTAL',
+              style: const TextStyle(
+                color: muted,
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.8,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 22),
-        ..._servers.map(
-          (server) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: ServerCard(
-              server: server,
-              selected: server.id == _selectedServerId,
-              onTap: () => _selectServer(server),
-              onDelete: () => _deleteServer(server),
+
+        const SizedBox(height: 13),
+
+        if (_servers.isEmpty)
+          _buildEmptyServers()
+        else
+          ..._servers.map(
+            (server) {
+              final selected = server.id == _selectedServerId;
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 11),
+                child: ServerCard(
+                  server: server,
+                  selected: selected,
+                  onTap: () => _selectServer(server),
+                  onDelete: () => _deleteServer(server),
+                ),
+              );
+            },
+          ),
+
+        const SizedBox(height: 10),
+
+        SizedBox(
+          height: 53,
+          child: OutlinedButton.icon(
+            onPressed: _addServer,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text(
+              'ADD CONFIGURATION',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.5,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: blue,
+              side: const BorderSide(color: blue, width: 1.1),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(17),
+              ),
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          onPressed: _addServer,
-          icon: const Icon(Icons.add),
-          label: const Text('Add configuration'),
+
+        const SizedBox(height: 18),
+
+        const Center(
+          child: Text(
+            'VLESS · VMess · Trojan',
+            style: TextStyle(
+              color: muted,
+              fontSize: 10,
+              letterSpacing: 0.8,
+            ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _buildScanner() {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(22),
+  Widget _buildEmptyServers() {
+    return _panel(
+      padding: const EdgeInsets.fromLTRB(22, 30, 22, 30),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Container(
+            width: 75,
+            height: 75,
+            decoration: BoxDecoration(
+              color: paleBlue,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: const Icon(
+              Icons.dns_outlined,
+              color: blue,
+              size: 37,
+            ),
+          ),
+          const SizedBox(height: 17),
           const Text(
-            'Server Scanner',
+            'No configurations yet',
             style: TextStyle(
               color: ink,
-              fontSize: 24,
+              fontSize: 16,
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 7),
           const Text(
-            'Check TCP and TLS connectivity.',
-            style: TextStyle(color: muted),
+            'Import your first server link to get started.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: muted,
+              fontSize: 11,
+              height: 1.5,
+            ),
           ),
-          const SizedBox(height: 25),
+          const SizedBox(height: 19),
+          FilledButton.icon(
+            onPressed: _addServer,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Import server'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Scanner screen
+
+  Widget _buildScanner() {
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(21, 23, 21, 30),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _pageIntro(
+            'Server Scanner',
+            'Test TCP and TLS connectivity to a host.',
+            icon: Icons.radar_rounded,
+          ),
+
           _panel(
+            padding: const EdgeInsets.all(19),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                _sectionLabel('Target information'),
+                const SizedBox(height: 17),
+
                 TextField(
                   controller: _hostController,
-                  style: const TextStyle(color: ink),
+                  keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.next,
+                  style: const TextStyle(
+                    color: ink,
+                    fontSize: 13,
+                  ),
                   decoration: _inputDecoration(
                     'Host / IP Address',
                     Icons.language_rounded,
+                    hint: 'example.com',
                   ),
                 ),
-                const SizedBox(height: 15),
+
+                const SizedBox(height: 14),
+
                 TextField(
                   controller: _portController,
                   keyboardType: TextInputType.number,
-                  style: const TextStyle(color: ink),
+                  textInputAction: TextInputAction.done,
+                  style: const TextStyle(
+                    color: ink,
+                    fontSize: 13,
+                  ),
                   decoration: _inputDecoration(
                     'Port',
                     Icons.numbers_rounded,
+                    hint: '443',
                   ),
+                  onSubmitted: (_) {
+                    if (!_scanning) _scanServer();
+                  },
                 ),
+
                 const SizedBox(height: 20),
+
                 SizedBox(
                   width: double.infinity,
-                  height: 50,
+                  height: 51,
                   child: FilledButton.icon(
                     onPressed: _scanning ? null : _scanServer,
-                    icon: const Icon(Icons.radar_rounded),
-                    label: Text(_scanning ? 'Scanning...' : 'START SCAN'),
+                    icon: _scanning
+                        ? const SizedBox(
+                            width: 17,
+                            height: 17,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Icon(Icons.radar_rounded, size: 19),
+                    label: Text(
+                      _scanning ? 'SCANNING...' : 'START SCAN',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: blue,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-          if (_scanning) ...[
-            const SizedBox(height: 25),
-            const Center(child: CircularProgressIndicator(color: blue)),
-          ],
-          if (_scanResult != null) ...[
-            const SizedBox(height: 20),
+
+          const SizedBox(height: 22),
+
+          if (_scanning)
             _panel(
-              child: SelectableText(
-                _scanResult!,
-                style: const TextStyle(color: ink, height: 1.7),
+              child: const Column(
+                children: [
+                  CircularProgressIndicator(color: blue),
+                  SizedBox(height: 14),
+                  Text(
+                    'Testing server connectivity...',
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(height: 5),
+                  Text(
+                    'Please wait for the scan to finish.',
+                    style: TextStyle(
+                      color: muted,
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+
+          if (_scanResult != null && !_scanning)
+            _buildScanResult(),
+
+          if (_scanResult == null && !_scanning)
+            _panel(
+              padding: const EdgeInsets.all(18),
+              child: const Row(
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    color: blue,
+                    size: 22,
+                  ),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Enter a host and port to test its TCP and TLS connectivity.',
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 11,
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          const SizedBox(height: 20),
+
+          const Center(
+            child: Text(
+              'TCP / TLS CONNECTIVITY TEST',
+              style: TextStyle(
+                color: muted,
+                fontSize: 9,
+                letterSpacing: 1.1,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
-  InputDecoration _inputDecoration(String label, IconData icon) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(color: muted),
-      prefixIcon: Icon(icon, color: blue),
-      filled: true,
-      fillColor: bg,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide.none,
+  Widget _buildScanResult() {
+    return _panel(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 39,
+                height: 39,
+                decoration: BoxDecoration(
+                  color: paleBlue,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.fact_check_outlined,
+                  color: blue,
+                ),
+              ),
+              const SizedBox(width: 11),
+              const Expanded(
+                child: Text(
+                  'Scan results',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () {
+                  setState(() => _scanResult = null);
+                },
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: muted,
+                  size: 20,
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 25, color: line),
+          SelectableText(
+            _scanResult!,
+            style: const TextStyle(
+              color: ink,
+              fontSize: 12,
+              height: 1.9,
+              fontFamily: 'monospace',
+            ),
+          ),
+        ],
       ),
     );
   }
 
+  InputDecoration _inputDecoration(
+    String label,
+    IconData icon, {
+    String? hint,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      labelStyle: const TextStyle(
+        color: muted,
+        fontSize: 12,
+      ),
+      hintStyle: const TextStyle(
+        color: Color(0xFFB4BECC),
+        fontSize: 12,
+      ),
+      prefixIcon: Icon(icon, color: blue, size: 20),
+      filled: true,
+      fillColor: bg,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: 16,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(15),
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(15),
+        borderSide: const BorderSide(color: line),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(15),
+        borderSide: const BorderSide(
+          color: blue,
+          width: 1.2,
+        ),
+      ),
+    );
+  }
+
+  // Settings screen
+
   Widget _buildSettings() {
     return ListView(
-      padding: const EdgeInsets.all(22),
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(21, 23, 21, 30),
       children: [
-        const SizedBox(height: 20),
-        const Center(child: NexoLogo(size: 65)),
-        const SizedBox(height: 14),
+        _pageIntro(
+          'Settings',
+          'Application information and preferences.',
+          icon: Icons.settings_rounded,
+        ),
+
+        _panel(
+          padding: const EdgeInsets.fromLTRB(20, 25, 20, 23),
+          child: Column(
+            children: [
+              const NexoLogo(size: 76),
+              const SizedBox(height: 15),
+              const Text(
+                'Nexo VPN',
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.7,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: paleBlue,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'VERSION 2.0',
+                  style: TextStyle(
+                    color: blue,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Secure. Private. Connected.',
+                style: TextStyle(
+                  color: muted,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 25),
+
+        _sectionLabel('Application'),
+
+        const SizedBox(height: 13),
+
+        _settingTile(
+          Icons.info_outline_rounded,
+          'App Version',
+          '2.0.0',
+          'Latest application version',
+        ),
+
+        _settingTile(
+          Icons.security_rounded,
+          'VPN Engine',
+          'Xray Core',
+          'Secure system tunnel',
+        ),
+
+        _settingTile(
+          Icons.storage_rounded,
+          'Storage',
+          'Local',
+          'Configurations stored on device',
+        ),
+
+        _settingTile(
+          Icons.palette_outlined,
+          'Appearance',
+          'Light Mode',
+          'Current interface theme',
+        ),
+
+        const SizedBox(height: 15),
+
+        _panel(
+          padding: const EdgeInsets.all(17),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF8F3),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.verified_user_rounded,
+                  color: green,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Your privacy matters',
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Nexo VPN · Private connection',
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 24),
+
         const Center(
           child: Text(
-            'Nexo VPN',
+            'NEXO VPN  ·  2026',
             style: TextStyle(
-              color: ink,
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
+              color: muted,
+              fontSize: 9,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
-        const SizedBox(height: 5),
-        const Center(
-          child: Text(
-            'Secure. Private. Connected.',
-            style: TextStyle(color: muted),
-          ),
-        ),
-        const SizedBox(height: 32),
-        _settingTile(Icons.info_outline, 'App Version', '2.0'),
-        _settingTile(Icons.security_outlined, 'VPN Engine', 'Xray Core'),
-        _settingTile(Icons.storage_outlined, 'Storage', 'Local'),
-        _settingTile(Icons.palette_outlined, 'Appearance', 'Light Mode'),
       ],
     );
   }
 
-  Widget _settingTile(IconData icon, String title, String value) {
+  Widget _settingTile(
+    IconData icon,
+    String title,
+    String value,
+    String subtitle,
+  ) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 11),
       child: _panel(
-        padding: const EdgeInsets.all(17),
+        padding: const EdgeInsets.all(15),
         child: Row(
           children: [
-            Icon(icon, color: blue, size: 23),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  color: ink,
-                  fontWeight: FontWeight.w600,
-                ),
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: paleBlue,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                icon,
+                color: blue,
+                size: 21,
               ),
             ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: ink,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: muted,
+                      fontSize: 9,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
             Text(
               value,
               style: const TextStyle(
-                color: muted,
-                fontWeight: FontWeight.w600,
+                color: blue,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  // Main navigation
+
+  String get _currentTitle {
+    switch (_currentTab) {
+      case 1:
+        return 'Configurations';
+      case 2:
+        return 'Scanner';
+      case 3:
+        return 'Settings';
+      default:
+        return 'Nexo VPN';
+    }
   }
 
   @override
@@ -974,29 +1791,49 @@ ${result.error ?? ''}
     ];
 
     return Scaffold(
+      backgroundColor: bg,
       appBar: _currentTab == 0
           ? null
           : AppBar(
+              backgroundColor: bg,
+              surfaceTintColor: Colors.transparent,
+              titleSpacing: 21,
               title: Text(
-                ['Home', 'Configs', 'Scanner', 'Settings'][_currentTab],
+                _currentTitle,
                 style: const TextStyle(
                   color: ink,
+                  fontSize: 19,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: -0.4,
                 ),
               ),
               actions: [
                 if (_currentTab == 1)
-                  IconButton(
-                    onPressed: _addServer,
-                    icon: const Icon(Icons.add_rounded, color: ink),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: IconButton(
+                      onPressed: _addServer,
+                      style: IconButton.styleFrom(
+                        backgroundColor: surface,
+                        foregroundColor: blue,
+                      ),
+                      icon: const Icon(Icons.add_rounded),
+                    ),
                   ),
               ],
             ),
-      body: SafeArea(child: pages[_currentTab]),
+      body: SafeArea(
+        top: _currentTab == 0,
+        bottom: false,
+        child: IndexedStack(
+          index: _currentTab,
+          children: pages,
+        ),
+      ),
       bottomNavigationBar: NavigationBar(
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: const Color(0xFFEAF0FF),
+        indicatorColor: paleBlue,
         elevation: 0,
         selectedIndex: _currentTab,
         onDestinationSelected: (index) {
@@ -1005,22 +1842,34 @@ ${result.error ?? ''}
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded, color: blue),
+            selectedIcon: Icon(
+              Icons.home_rounded,
+              color: blue,
+            ),
             label: 'Home',
           ),
           NavigationDestination(
             icon: Icon(Icons.dns_outlined),
-            selectedIcon: Icon(Icons.dns_rounded, color: blue),
+            selectedIcon: Icon(
+              Icons.dns_rounded,
+              color: blue,
+            ),
             label: 'Configs',
           ),
           NavigationDestination(
             icon: Icon(Icons.radar_rounded),
-            selectedIcon: Icon(Icons.radar_rounded, color: blue),
+            selectedIcon: Icon(
+              Icons.radar_rounded,
+              color: blue,
+            ),
             label: 'Scanner',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded, color: blue),
+            selectedIcon: Icon(
+              Icons.settings_rounded,
+              color: blue,
+            ),
             label: 'Settings',
           ),
         ],
