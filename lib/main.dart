@@ -1301,11 +1301,12 @@ ${result.error ?? ''}
         ),
         const SizedBox(width: 5),
         IconButton(
-          onPressed: () => _showMessage('No new notifications.'),
+          tooltip: 'Settings',
+          onPressed: () => setState(() => _currentTab = 3),
           icon: const Icon(
-            Icons.notifications_none_rounded,
+            Icons.tune_rounded,
             color: ink,
-            size: 23,
+            size: 22,
           ),
         ),
       ],
@@ -1365,6 +1366,11 @@ ${result.error ?? ''}
         .toSet()
         .toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final subscriptionCount = _servers
+        .map((server) => server.subscriptionUrl)
+        .whereType<String>()
+        .toSet()
+        .length;
     final visibleServers = _servers.where((server) {
       final matchesQuery = query.isEmpty ||
           server.name.toLowerCase().contains(query) ||
@@ -1532,6 +1538,15 @@ ${result.error ?? ''}
                         color: ink,
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${groupNames.length} groups  ·  $subscriptionCount subscriptions',
+                      style: const TextStyle(
+                        color: muted,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
