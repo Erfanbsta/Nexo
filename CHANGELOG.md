@@ -4,6 +4,13 @@ All notable changes to Nexo VPN are documented in this file.
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-17
+
+### Fixed
+- Create GitHub Releases as drafts before uploading signed APKs.
+- Publish a release only after its APK has been uploaded successfully.
+- Keep already published immutable releases untouched during workflow reruns.
+
 ## [2.0.1] - 2026-12-17
 
 ### Changed
