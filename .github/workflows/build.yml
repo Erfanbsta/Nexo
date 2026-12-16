@@ -36,10 +36,10 @@ jobs:
         shell: bash
         env:
           RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
-          GITHUB_REF_NAME: ${{ github.ref_name }}
+          RELEASE_REF_NAME: ${{ github.ref_name }}
         run: |
           APP_VERSION=$(awk '$1 == "version:" { split($2, parts, "+"); gsub(/"/, "", parts[1]); print parts[1]; exit }' pubspec.yaml)
-          RELEASE_TAG="${RELEASE_TAG_INPUT:-${GITHUB_REF_NAME}}"
+          RELEASE_TAG="${RELEASE_TAG_INPUT:-${RELEASE_REF_NAME}}"
           TAG_VERSION="${RELEASE_TAG#v}"
 
           if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
