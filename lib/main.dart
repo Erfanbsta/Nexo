@@ -5,6 +5,7 @@ import 'models/server_model.dart';
 import 'services/storage_service.dart';
 import 'services/vpn_service.dart';
 import 'services/scanner_service.dart';
+import 'services/configuration_parser_service.dart';
 import 'widgets/nexo_logo.dart';
 import 'widgets/server_card.dart';
 import 'widgets/connect_slider.dart';
@@ -75,6 +76,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
   final StorageService _storage = StorageService();
   final VpnService _vpn = VpnService();
   final ScannerService _scanner = ScannerService();
+  final ConfigurationParserService _configurationParser =
+      ConfigurationParserService();
 
   final TextEditingController _hostController = TextEditingController();
   final TextEditingController _portController =
@@ -269,7 +272,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                     fontSize: 12,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Paste VLESS / VMess / Trojan link here',
+                    hintText: 'Paste a supported server link here',
                     hintStyle: const TextStyle(
                       color: muted,
                       fontSize: 11,
@@ -326,7 +329,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                 const SizedBox(height: 9),
                 const Center(
                   child: Text(
-                    'Supports VLESS · VMess · Trojan',
+                    'VLESS · VMess · Trojan · Shadowsocks · SOCKS · Hysteria2',
                     style: TextStyle(
                       color: muted,
                       fontSize: 10,
@@ -345,23 +348,24 @@ class _NexoHomePageState extends State<NexoHomePage> {
     if (link == null || link.isEmpty) return;
 
     try {
-      final parsed = ServerModel.fromUri(link);
-      final protocol = parsed.protocol.toLowerCase();
-
-      if (!['vless', 'vmess', 'trojan'].contains(protocol)) {
-        _showMessage('This protocol is not supported.');
-        return;
-      }
+      final parsed = _configurationParser.parseShareLink(link);
+      final server = ServerModel.fromUri(
+        parsed.uri,
+        name: parsed.name,
+        protocol: parsed.protocol,
+      );
 
       setState(() {
-        _servers.add(parsed);
-        _selectedServerId = parsed.id;
+        _servers.add(server);
+        _selectedServerId = server.id;
       });
 
       await _saveData();
       _showMessage('Configuration imported successfully.');
-    } catch (e) {
-      _showMessage('Could not import configuration: $e');
+    } on FormatException catch (e) {
+      _showMessage(e.message.toString());
+    } catch (_) {
+      _showMessage('Could not import this configuration. Check the link and try again.');
     }
   }
 
