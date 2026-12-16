@@ -1,17 +1,22 @@
 
-# NEXO VPN
+# Nexo VPN
 
-A modern Android VPN client powered by the Xray engine.
+A modern Android VPN client powered by Xray.
 
 ## Features
 
-- VLESS, VMess and Trojan profiles
+- VLESS, VMess and Trojan configurations
 - Import VPN share links
-- Manage and save server profiles
-- VPN connection status
-- TCP and TLS endpoint scanner
-- Dark interface with blue accents
-- Local profile storage
+- Save and manage server configurations
+- Connect and disconnect from VPN servers
+- TCP and TLS connectivity scanner
+- Light and minimal user interface
+- Local configuration storage
+- Android VPN system integration
+
+## Version
+
+2.0.0
 
 ## Build Requirements
 
@@ -20,7 +25,7 @@ A modern Android VPN client powered by the Xray engine.
 - Android SDK
 - Android minimum SDK 23
 
-## Build Instructions
+## Build
 
 ```bash
 flutter pub get
@@ -29,12 +34,12 @@ dart run flutter_vless:doctor --platform android --vpn
 flutter build apk --release
 ```
 
-## Output
+## APK Output
 
-The release APK is generated at:
-
+```text
 build/app/outputs/flutter-apk/app-release.apk
+```
 
 ## Disclaimer
 
-A working VPN connection requires a valid server configuration and Android VPN permission.
+A valid server configuration and Android VPN permission are required for a VPN connection.
