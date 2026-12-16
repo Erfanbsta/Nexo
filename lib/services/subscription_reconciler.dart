@@ -96,7 +96,7 @@ class SubscriptionReconciler {
         .toList();
     final insertAt = firstPreviousIndex < 0
         ? nextServers.length
-        : firstPreviousIndex.clamp(0, nextServers.length);
+        : firstPreviousIndex.clamp(0, nextServers.length).toInt();
     nextServers.insertAll(insertAt, refreshed);
 
     final selectedWasRemoved = previous.any(
