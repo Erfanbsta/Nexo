@@ -2,6 +2,8 @@
 name: Nexo VPN Android Build
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
