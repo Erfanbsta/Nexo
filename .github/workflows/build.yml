@@ -201,10 +201,13 @@ jobs:
           if content.count(marker) != 1:
               raise SystemExit("Unexpected generated Gradle file; refusing to configure signing.")
 
-          properties = """val keystoreProperties = java.util.Properties()
+          properties = """import java.util.Properties
+          import java.io.FileInputStream
+
+          val keystoreProperties = Properties()
           val keystorePropertiesFile = rootProject.file("key.properties")
           if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
           }
 
           """
