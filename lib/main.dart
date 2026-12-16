@@ -112,7 +112,22 @@ class _NexoHomePageState extends State<NexoHomePage> {
     _vpn.addListener(_handleVpnStateChanged);
     _handleVpnStateChanged();
 
+    // Subscribe to native VPN status as soon as the app starts. This lets the
+    // UI recover the live tunnel state after Flutter activity/process recreation.
+    _initializeVpn();
     _loadData();
+  }
+
+  Future<void> _initializeVpn() async {
+    try {
+      await _vpn.initialize();
+    } catch (_) {
+      if (mounted) {
+        _showMessage(
+          'The VPN service could not initialize. Restart the app and try again.',
+        );
+      }
+    }
   }
 
   @override
