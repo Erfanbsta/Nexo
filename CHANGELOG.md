@@ -4,6 +4,9 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Tests
+- Cover the VPN controller's disconnecting/busy-state forwarding and verify that disposing a controller does not dispose an injected service.
+
 ### Fixed
 - Keep the VPN in a disconnecting/unknown-stop state when native shutdown times out or throws, instead of falsely showing disconnected while Android may still have an active tunnel.
 - Preserve session metrics until the engine confirms a disconnected event; block reconnect attempts while shutdown remains unconfirmed.
