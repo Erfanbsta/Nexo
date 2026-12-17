@@ -120,13 +120,7 @@ class ConfigurationParserService {
           throw const FormatException('A server profile generated invalid configuration.');
         }
 
-        final outbounds = decoded['outbounds'];
-        final firstOutbound = outbounds is List && outbounds.isNotEmpty
-            ? outbounds.first
-            : null;
-        final outboundProtocol = firstOutbound is Map
-            ? firstOutbound['protocol']?.toString()
-            : null;
+        final outboundProtocol = _primaryOutboundProtocol(decoded['outbounds']);
         final protocol = normalizeProtocolLabel(
           outboundProtocol ?? _schemeFromProfileUrl(profile.url),
         );
@@ -167,13 +161,7 @@ class ConfigurationParserService {
           throw const FormatException('A subscription profile generated invalid configuration.');
         }
 
-        final outbounds = decoded['outbounds'];
-        final firstOutbound = outbounds is List && outbounds.isNotEmpty
-            ? outbounds.first
-            : null;
-        final outboundProtocol = firstOutbound is Map
-            ? firstOutbound['protocol']?.toString()
-            : null;
+        final outboundProtocol = _primaryOutboundProtocol(decoded['outbounds']);
         final protocol = normalizeProtocolLabel(
           outboundProtocol ?? _schemeFromProfileUrl(profile.url),
         );
@@ -194,6 +182,28 @@ class ConfigurationParserService {
         'Could not download or parse this subscription. Check the URL and try again.',
       );
     }
+  }
+
+  /// Selects the proxy outbound rather than Xray's direct/blocking helper routes.
+  /// Some imports put freedom/blackhole before the actual proxy outbound.
+  static String? _primaryOutboundProtocol(dynamic outbounds) {
+    if (outbounds is! List) return null;
+
+    String? fallback;
+    for (final outbound in outbounds) {
+      if (outbound is! Map) continue;
+      final protocol = outbound['protocol']?.toString().trim();
+      if (protocol == null || protocol.isEmpty) continue;
+      fallback ??= protocol;
+      final normalized = protocol.toLowerCase();
+      if (normalized != 'freedom' &&
+          normalized != 'blackhole' &&
+          normalized != 'dns' &&
+          normalized != 'loopback') {
+        return protocol;
+      }
+    }
+    return fallback;
   }
 
   static String _schemeFromProfileUrl(String value) {
