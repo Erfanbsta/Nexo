@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -745,81 +742,40 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   // Home screen
 
-  Map<String, Object>? _serverEndpoint(ServerModel server) {
-    try {
-      final decoded = jsonDecode(server.uri);
-      if (decoded is! Map<String, dynamic>) return null;
-      final outbounds = decoded['outbounds'];
-      if (outbounds is! List) return null;
-      for (final outbound in outbounds) {
-        if (outbound is! Map) continue;
-        final protocol = outbound['protocol']?.toString().toLowerCase();
-        if (protocol == null || const {'freedom', 'blackhole', 'dns', 'loopback'}.contains(protocol)) continue;
-        if (const {'hysteria', 'hysteria2', 'wireguard'}.contains(protocol)) return null;
-        final settings = outbound['settings'];
-        if (settings is! Map) continue;
-        for (final key in const ['vnext', 'servers', 'peers']) {
-          final entries = settings[key];
-          if (entries is! List || entries.isEmpty || entries.first is! Map) continue;
-          final entry = entries.first as Map;
-          var host = (entry['address'] ?? entry['server'] ?? entry['endpoint'] ?? '').toString().trim();
-          var rawPort = entry['port'] ?? settings['port'];
-          if ((host.isEmpty || rawPort == null) && host.contains(':')) {
-            final separator = host.lastIndexOf(':');
-            final parsedPort = int.tryParse(host.substring(separator + 1));
-            if (parsedPort != null) {
-              rawPort = parsedPort;
-              host = host.substring(0, separator).replaceAll('[', '').replaceAll(']', '');
-            }
-          }
-          final port = rawPort is int ? rawPort : int.tryParse('$rawPort');
-          if (host.isNotEmpty && port != null && port > 0 && port <= 65535) return {'host': host, 'port': port};
-        }
-        final host = (settings['address'] ?? settings['server'] ?? '').toString().trim();
-        final rawPort = settings['port'];
-        final port = rawPort is int ? rawPort : int.tryParse('$rawPort');
-        if (host.isNotEmpty && port != null && port > 0 && port <= 65535) return {'host': host, 'port': port};
-      }
-    } catch (_) {
-      return null;
-    }
-    return null;
-  }
-
   Future<void> _pingServer(ServerModel server) async {
-    if (_pingingServers.contains(server.id)) return;
-    final endpoint = _serverEndpoint(server);
-    if (endpoint == null) {
-      if (mounted) {
-        setState(() => _pingResults[server.id] = null);
-      }
-      return;
-    }
-    if (!mounted) return;
+    if (_pingingServers.contains(server.id) || !mounted) return;
+
     setState(() => _pingingServers.add(server.id));
-    final stopwatch = Stopwatch()..start();
-    Socket? socket;
     int? delay;
     try {
-      socket = await Socket.connect(endpoint['host']! as String, endpoint['port']! as int, timeout: const Duration(seconds: 3));
-      stopwatch.stop();
-      delay = stopwatch.elapsedMilliseconds;
+      // Uses the native Xray delay probe with this saved profile. It tests
+      // the configured proxy route, not a direct TCP socket to the endpoint.
+      final result = await _connection.testServerDelay(server.uri);
+      if (result >= 0) delay = result;
     } catch (_) {
-      stopwatch.stop();
+      // A failed or unsupported native probe is shown as unavailable.
     } finally {
-      socket?.destroy();
-      if (mounted) setState(() {
-        _pingingServers.remove(server.id);
-        _pingResults[server.id] = delay;
-      });
+      if (mounted) {
+        setState(() {
+          _pingingServers.remove(server.id);
+          _pingResults[server.id] = delay;
+        });
+      }
     }
   }
 
   Future<void> _pingAllServers() async {
     if (_pingingAllServers || _servers.isEmpty) return;
     setState(() => _pingingAllServers = true);
-    await Future.wait(_servers.map(_pingServer));
-    if (mounted) setState(() => _pingingAllServers = false);
+    try {
+      // Probe sequentially: each native probe starts an isolated core runtime.
+      for (final server in List<ServerModel>.of(_servers)) {
+        if (!mounted) return;
+        await _pingServer(server);
+      }
+    } finally {
+      if (mounted) setState(() => _pingingAllServers = false);
+    }
   }
 
   Widget _buildHome() {
@@ -848,7 +804,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         Center(child: Text(_connected ? _formatDuration(_connection.durationSeconds) : '00:00:00', style: const TextStyle(color: ink, fontSize: 25))),
         const SizedBox(height: 24),
         Center(child: GestureDetector(
-          onTap: _connecting ? null : _toggleConnection,
+          onTap: (_connecting || _pingingAllServers) ? null : _toggleConnection,
           child: AnimatedContainer(duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic,
             width: 116, height: 116,
             decoration: BoxDecoration(shape: BoxShape.circle, color: _connected ? const Color(0xFFE5F8EF) : const Color(0xFFEAF2FF),
@@ -867,7 +823,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           const Expanded(child: Text('Configurations', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
           Text('${_servers.length}', style: const TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w700)),
           const SizedBox(width: 9),
-          Tooltip(message: 'Test TCP latency before connecting', child: Material(
+          Tooltip(message: 'Test real delay through each server', child: Material(
             color: paleBlue, shape: const CircleBorder(),
             child: InkWell(customBorder: const CircleBorder(), onTap: _pingingAllServers ? null : _pingAllServers,
               child: SizedBox(width: 36, height: 36, child: Center(child: _pingingAllServers
