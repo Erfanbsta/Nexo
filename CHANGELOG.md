@@ -7,36 +7,23 @@ All notable changes to Nexo are documented in this file.
 ## [2.5.5] - 2026-12-17
 
 ### Changed
-- Prepare the app version and Android build number for the 2.5.5 test release.
-- Confirm the Nexo ribbon-style turquoise-to-blue logo remains the app's shared logo mark.
-
-### Review
-- Keep the recent VPN shutdown-state safeguards, encrypted profile storage, import parser fixes, and subscription reconciliation protections.
+- Prepare app version 2.5.5 and Android build number 10 for device testing.
+- Replace the hand-drawn in-app logo with the exact supplied Nexo PNG asset.
+- Generate Android launcher density icons from the same PNG so branding stays consistent across the app and launcher.
 
 ### Fixed
 - Detect the actual proxy outbound when Xray JSON places direct or blocking outbounds before it, so imported profiles receive the correct protocol label.
-
-
-### Tests
-- Cover raw Xray JSON import, protocol detection from outbound configuration, and safe rejection of malformed JSON.
-
-### Tests
-- Expand malformed supported share-link regression coverage across VLESS, Trojan, SOCKS, and invalid VMess payloads.
-
-### Tests
-- Add regression coverage for empty, whitespace-only, malformed supported configuration links, empty multi-profile input, and protocol label normalization.
-
-### Tests
-- Cover the VPN controller's disconnecting/busy-state forwarding and verify that disposing a controller does not dispose an injected service.
-
-### Fixed
-- Keep the VPN in a disconnecting/unknown-stop state when native shutdown times out or throws, instead of falsely showing disconnected while Android may still have an active tunnel.
-- Preserve session metrics until the engine confirms a disconnected event; block reconnect attempts while shutdown remains unconfirmed.
+- Keep VPN state as disconnecting/unknown when native shutdown times out or throws; prevent reconnect until shutdown is confirmed.
+- Preserve session metrics until the engine confirms disconnection.
 
 ### Security
 - Store imported server profiles and selected-profile metadata using encrypted Android secure storage.
 - Migrate existing SharedPreferences data with read-back verification before removing plaintext copies.
 - Preserve unreadable legacy profile data in an encrypted recovery backup.
+
+### Tests
+- Cover raw Xray JSON import, outbound protocol detection, malformed and empty configuration links, protocol normalization, and VPN controller busy/disconnecting state.
+- Verify disposing a controller does not dispose an injected service.
 
 ## [2.5.3] - 2026-12-17
 
