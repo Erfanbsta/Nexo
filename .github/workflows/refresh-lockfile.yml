@@ -29,6 +29,12 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter tests
+        run: flutter test
+
       - name: Verify lockfile
         run: |
           test -s pubspec.lock
