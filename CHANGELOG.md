@@ -4,6 +4,16 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-18
+
+### Fixed
+- Prevent profile changes while encrypted configuration storage is still loading or has failed to load, protecting existing saved profiles from accidental overwrite.
+- Show the Nexo app name and active profile in the Android VPN foreground notification, with the Nexo notification channel and icon.
+
+### Changed
+- Bump app version to 2.6.0 and Android build number to 14.
+
+
 ## [2.5.8] - 2026-12-18
 
 ### Changed
