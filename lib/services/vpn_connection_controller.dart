@@ -31,6 +31,8 @@ class VpnConnectionController extends ChangeNotifier {
 
   Future<void> disconnect() => _service.disconnect();
 
+  Future<int> testCurrentConnection() => (_service as VpnService).testCurrentConnection();
+
   void _handleServiceChanged() {
     if (!_disposed) notifyListeners();
   }
