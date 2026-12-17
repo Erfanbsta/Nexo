@@ -5,6 +5,9 @@ All notable changes to Nexo are documented in this file.
 ## [Unreleased]
 
 ### Tests
+- Cover raw Xray JSON import, protocol detection from outbound configuration, and safe rejection of malformed JSON.
+
+### Tests
 - Expand malformed supported share-link regression coverage across VLESS, Trojan, SOCKS, and invalid VMess payloads.
 
 ### Tests
