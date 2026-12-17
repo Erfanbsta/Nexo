@@ -61,7 +61,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       notification: previous.notification,
       quickAccess: QuickAccessOptions(
         enabled: _quickTileEnabled,
-        surface: QuickAccessSurface.quickTile,
+        surface: _quickTileEnabled
+            ? QuickAccessSurface.quickTile
+            : previous.quickAccess.surface,
         label: previous.quickAccess.label,
         action: previous.quickAccess.action,
         requireUnlock: previous.quickAccess.requireUnlock,
