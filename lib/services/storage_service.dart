@@ -138,7 +138,9 @@ class StorageService {
     );
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is! Map) throw const FormatException('Invalid options map');
+      if (decoded is! Map) {
+        throw const FormatException('Invalid options map');
+      }
       final saved = VlessOptions.fromMap(Map<String, Object?>.from(decoded));
       // Keep Nexo's branded Android notification resource regardless of the
       // saved user preferences; the other native options remain configurable.
