@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 
 class GlassPanel extends StatelessWidget {
@@ -24,37 +22,13 @@ class GlassPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(radius),
-            border: border ?? Border.all(
-              color: Colors.white.withValues(alpha: 0.11),
-              width: 1,
-            ),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white.withValues(alpha: 0.075),
-                Colors.white.withValues(alpha: 0.018),
-              ],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF020812).withValues(alpha: 0.22),
-                blurRadius: 28,
-                offset: const Offset(0, 12),
-              ),
-            ],
-          ),
-            child: Padding(padding: padding, child: child),
-          ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(radius),
+          border: border ?? Border.all(color: const Color(0xFFDCE5F0)),
         ),
+        child: Padding(padding: padding, child: child),
       ),
     );
   }
@@ -105,7 +79,7 @@ class _ConnectionOrbState extends State<ConnectionOrb>
           return Stack(
             alignment: Alignment.center,
             children: [
-              for (var i = 0; i < 3; i++)
+              for (var i = 0; i < 1; i++)
                 Opacity(
                   opacity: (1 - ((pulse + i / 3) % 1)) * 0.28,
                   child: Transform.scale(
@@ -132,7 +106,7 @@ class _ConnectionOrbState extends State<ConnectionOrb>
                     colors: [
                       accent.withValues(alpha: 0.28),
                       accent.withValues(alpha: 0.08),
-                      const Color(0xFF13263F).withValues(alpha: 0.9),
+                      Colors.white,
                     ],
                     stops: const [0, 0.58, 1],
                   ),
@@ -143,12 +117,12 @@ class _ConnectionOrbState extends State<ConnectionOrb>
                   boxShadow: [
                     BoxShadow(
                       color: accent.withValues(alpha: 0.23),
-                      blurRadius: 34,
+                      blurRadius: 12,
                       spreadRadius: 3,
                     ),
                     const BoxShadow(
                       color: Color(0x66000000),
-                      blurRadius: 24,
+                      blurRadius: 8,
                       offset: Offset(0, 12),
                     ),
                   ],
@@ -159,7 +133,7 @@ class _ConnectionOrbState extends State<ConnectionOrb>
                     height: 100,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF172A43).withValues(alpha: 0.82),
+                      color: Colors.white,
                       border: Border.all(
                         color: Colors.white.withValues(alpha: 0.13),
                       ),
@@ -173,8 +147,8 @@ class _ConnectionOrbState extends State<ConnectionOrb>
                             ),
                           )
                         : Icon(
-                            Icons.shield_rounded,
-                            size: 52,
+                            Icons.wifi_rounded,
+                            size: 48,
                             color: accent,
                           ),
                   ),
