@@ -1280,52 +1280,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         fit: StackFit.expand,
         children: [
           const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF0D2035),
-                  Color(0xFF081321),
-                  Color(0xFF0A1728),
-                ],
-                stops: [0, 0.52, 1],
-              ),
-            ),
-          ),
-          Positioned(
-            top: -100,
-            right: -90,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    blue.withValues(alpha: 0.15),
-                    blue.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 30,
-            left: -130,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    green.withValues(alpha: 0.08),
-                    green.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
+            decoration: BoxDecoration(color: bg),
           ),
           SafeArea(
             top: _currentTab == 0,
