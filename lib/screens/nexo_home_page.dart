@@ -825,7 +825,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           const SizedBox(width: 9),
           Tooltip(message: 'Test real delay through each server', child: Material(
             color: paleBlue, shape: const CircleBorder(),
-            child: InkWell(customBorder: const CircleBorder(), onTap: _pingingAllServers ? null : _pingAllServers,
+            child: InkWell(customBorder: const CircleBorder(), onTap: (_pingingAllServers || _connecting || _disconnecting) ? null : _pingAllServers,
               child: SizedBox(width: 36, height: 36, child: Center(child: _pingingAllServers
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.speed_rounded, color: blue, size: 21))),
