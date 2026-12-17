@@ -503,8 +503,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
 
         const SizedBox(height: 25),
-
-        const SizedBox(height: 25),
         _sectionTitle('DNS'),
         const SizedBox(height: 10),
         GlassPanel(
