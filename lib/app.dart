@@ -12,11 +12,11 @@ class NexoApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Nexo',
       theme: ThemeData(
-        brightness: Brightness.dark,
+        brightness: Brightness.light,
         scaffoldBackgroundColor: bg,
         colorScheme: ColorScheme.fromSeed(
           seedColor: blue,
-          brightness: Brightness.dark,
+          brightness: Brightness.light,
         ),
         useMaterial3: true,
         fontFamily: null,
@@ -53,6 +53,7 @@ class NexoApp extends StatelessWidget {
           height: 68,
           labelTextStyle: WidgetStatePropertyAll(
             TextStyle(
+              color: muted,
               fontSize: 10,
               fontWeight: FontWeight.w700,
             ),

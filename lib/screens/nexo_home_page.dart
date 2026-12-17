@@ -1014,7 +1014,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Nexo VPN',
+                        'Nexo',
                         style: TextStyle(
                           color: ink,
                           fontSize: 12,
@@ -1116,7 +1116,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Nexo VPN',
+                'Nexo',
                 style: TextStyle(
                   color: ink,
                   fontSize: 20,
@@ -1126,7 +1126,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
               ),
               SizedBox(height: 3),
               Text(
-                'SECURE. PRIVATE. CONNECTED.',
+                'MULTI-PROTOCOL. SIMPLE. CONNECTED.',
                 style: TextStyle(
                   color: muted,
                   fontSize: 8,
@@ -1219,7 +1219,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       case 3:
         return 'Settings';
       default:
-        return 'Nexo VPN';
+        return 'Nexo';
     }
   }
 
