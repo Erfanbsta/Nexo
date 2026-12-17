@@ -4,6 +4,15 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.5] - 2026-12-17
+
+### Changed
+- Prepare the app version and Android build number for the 2.5.5 test release.
+- Confirm the Nexo ribbon-style turquoise-to-blue logo remains the app's shared logo mark.
+
+### Review
+- Keep the recent VPN shutdown-state safeguards, encrypted profile storage, import parser fixes, and subscription reconciliation protections.
+
 ### Fixed
 - Detect the actual proxy outbound when Xray JSON places direct or blocking outbounds before it, so imported profiles receive the correct protocol label.
 
