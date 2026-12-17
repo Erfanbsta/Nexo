@@ -97,6 +97,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (oldWidget.blockedApps != widget.blockedApps) {
       _blockedApps = List<String>.of(widget.blockedApps);
     }
+    if (oldWidget.subscriptionUserAgent != widget.subscriptionUserAgent &&
+        _subscriptionUserAgentController.text != widget.subscriptionUserAgent) {
+      _subscriptionUserAgentController.text = widget.subscriptionUserAgent;
+    }
     if (oldWidget.routingRulesText != widget.routingRulesText &&
         _routingRulesController.text != widget.routingRulesText) {
       _routingRulesController.text = widget.routingRulesText;
