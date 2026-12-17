@@ -12,26 +12,24 @@ class GlassPanel extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(18),
-    this.color = const Color(0xB8172A43),
+    this.color = Colors.white,
     this.radius = 26,
-    this.blur = 18,
+    this.blur = 0,
     this.border,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(radius),
-          border: border ?? Border.all(color: const Color(0xFFDCE5F0)),
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(radius),
+            border: border ?? Border.all(color: const Color(0xFFDCE5F0)),
+          ),
+          child: Padding(padding: padding, child: child),
         ),
-        child: Padding(padding: padding, child: child),
-      ),
-    );
-  }
+      );
 }
 
 class ConnectionOrb extends StatefulWidget {
@@ -55,7 +53,28 @@ class _ConnectionOrbState extends State<ConnectionOrb>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2600),
-  )..repeat();
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant ConnectionOrb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncAnimation();
+  }
+
+  void _syncAnimation() {
+    if (widget.connecting || widget.disconnecting) {
+      if (!_controller.isAnimating) _controller.repeat();
+    } else {
+      _controller.stop();
+      _controller.value = 0;
+    }
+  }
 
   @override
   void dispose() {
@@ -66,8 +85,8 @@ class _ConnectionOrbState extends State<ConnectionOrb>
   @override
   Widget build(BuildContext context) {
     final accent = widget.connected || widget.disconnecting
-        ? const Color(0xFF39D6A2)
-        : const Color(0xFF62A5FF);
+        ? const Color(0xFF20B88A)
+        : const Color(0xFF1877F2);
 
     return SizedBox(
       width: 190,
@@ -79,20 +98,17 @@ class _ConnectionOrbState extends State<ConnectionOrb>
           return Stack(
             alignment: Alignment.center,
             children: [
-              for (var i = 0; i < 1; i++)
+              if (widget.connecting || widget.disconnecting)
                 Opacity(
-                  opacity: (1 - ((pulse + i / 3) % 1)) * 0.28,
+                  opacity: (1 - pulse) * 0.22,
                   child: Transform.scale(
-                    scale: 0.72 + (((pulse + i / 3) % 1) * 0.42),
+                    scale: 0.78 + pulse * 0.28,
                     child: Container(
                       width: 142,
                       height: 142,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(
-                          color: accent.withValues(alpha: 0.55),
-                          width: 1.2,
-                        ),
+                        border: Border.all(color: accent.withValues(alpha: 0.4)),
                       ),
                     ),
                   ),
@@ -102,30 +118,8 @@ class _ConnectionOrbState extends State<ConnectionOrb>
                 height: 132,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [
-                      accent.withValues(alpha: 0.28),
-                      accent.withValues(alpha: 0.08),
-                      Colors.white,
-                    ],
-                    stops: const [0, 0.58, 1],
-                  ),
-                  border: Border.all(
-                    color: accent.withValues(alpha: 0.52),
-                    width: 1.3,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accent.withValues(alpha: 0.23),
-                      blurRadius: 12,
-                      spreadRadius: 3,
-                    ),
-                    const BoxShadow(
-                      color: Color(0x66000000),
-                      blurRadius: 8,
-                      offset: Offset(0, 12),
-                    ),
-                  ],
+                  color: const Color(0xFFF0F6FF),
+                  border: Border.all(color: accent.withValues(alpha: 0.45), width: 1.5),
                 ),
                 child: Center(
                   child: Container(
@@ -134,41 +128,14 @@ class _ConnectionOrbState extends State<ConnectionOrb>
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: Colors.white,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.13),
-                      ),
+                      border: Border.all(color: const Color(0xFFDCE5F0)),
                     ),
                     child: widget.connecting
                         ? Padding(
                             padding: const EdgeInsets.all(34),
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: accent,
-                            ),
+                            child: CircularProgressIndicator(strokeWidth: 2.5, color: accent),
                           )
-                        : Icon(
-                            Icons.wifi_rounded,
-                            size: 48,
-                            color: accent,
-                          ),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 24,
-                right: 25,
-                child: Container(
-                  width: 9,
-                  height: 9,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.9),
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: accent.withValues(alpha: 0.8),
-                        blurRadius: 12,
-                      ),
-                    ],
+                        : Icon(Icons.wifi_rounded, size: 48, color: accent),
                   ),
                 ),
               ),
