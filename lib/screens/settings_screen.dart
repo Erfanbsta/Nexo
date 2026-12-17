@@ -87,7 +87,7 @@ class SettingsScreen extends StatelessWidget {
                       border: Border.all(color: blue.withValues(alpha: 0.2)),
                     ),
                     child: const Text(
-                      '2.5.8',
+                      '2.6.0',
                       style: TextStyle(
                         color: blue,
                         fontSize: 10,
@@ -139,7 +139,7 @@ class SettingsScreen extends StatelessWidget {
         _settingTile(
           Icons.info_outline_rounded,
           'App Version',
-          '2.5.8',
+          '2.6.0',
           'Current installed application version',
         ),
         _settingTile(
