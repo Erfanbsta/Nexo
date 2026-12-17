@@ -380,7 +380,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
     if (!_disposed) notifyListeners();
   }
 
-  static final RegExp _linkPattern = RegExp(r'[A-Za-z][A-Za-z0-9+.\\-]*://\\S+');
+  static final RegExp _linkPattern = RegExp(r'[A-Za-z][A-Za-z0-9+.\-]*://\S+');
 
   static String _sanitize(String text) =>
       text.replaceAll(_linkPattern, '<link>');
