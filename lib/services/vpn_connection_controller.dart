@@ -33,6 +33,8 @@ class VpnConnectionController extends ChangeNotifier {
 
   Future<int> testCurrentConnection() => _service.testCurrentConnection();
 
+  Future<int> testServerDelay(String config) => _service.testServerDelay(config);
+
   void _handleServiceChanged() {
     if (!_disposed) notifyListeners();
   }
