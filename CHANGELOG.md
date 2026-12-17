@@ -4,6 +4,16 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.7] - 2026-12-17
+
+### Changed
+- Set the Android VPN foreground notification title to Nexo and show the active profile name alongside the connection state.
+- Apply a guarded CI patch to the pinned flutter_vless Android notification implementation so the custom title/body survive generated Android project builds.
+- Bump app version to 2.5.7 and Android build number to 12 for the next manual device-test build.
+
+### Fixed
+- Keep the custom Nexo monochrome VPN notification icon and improve notification identity at a glance.
+
 ## [2.5.6] - 2026-12-17
 
 ### Fixed
