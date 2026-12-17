@@ -4,6 +4,18 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.3] - 2026-12-17
+
+### Changed
+- Refine the light UI with higher contrast and clean, opaque panels.
+- Reduce unnecessary visual effects and idle animations for smoother rendering.
+- Align Android launcher icon with the Nexo ribbon-style blue N branding.
+
+### Fixed
+- Improve visibility of text and controls on light surfaces.
+- Remove the legacy shield visual from the connection centerpiece.
+
+
 ## [2.5.2] - 2026-12-17
 
 ### Changed
