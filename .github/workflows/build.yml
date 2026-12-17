@@ -170,6 +170,9 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      - name: Customize flutter_vless VPN notification
+        run: python3 scripts/patch_flutter_vless_notification.py
+
       - name: Analyze Dart code
         run: flutter analyze --no-fatal-infos
 
