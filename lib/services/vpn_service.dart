@@ -29,6 +29,7 @@ abstract interface class VpnConnectionPort implements Listenable {
   Future<void> initialize();
   Future<void> connect(String shareLink);
   Future<void> disconnect();
+  Future<int> testCurrentConnection();
   void dispose();
 }
 
