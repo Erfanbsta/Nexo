@@ -720,18 +720,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
     );
   }
 
-  Widget _sectionLabel(String text) {
-    return Text(
-      text.toUpperCase(),
-      style: const TextStyle(
-        color: muted,
-        fontSize: 10,
-        letterSpacing: 1.5,
-        fontWeight: FontWeight.w800,
-      ),
-    );
-  }
-
   // Home screen
 
   Future<void> _pingSelectedServer() async {
@@ -803,47 +791,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
     );
   }
 
-  Widget _liveMetric(
-    IconData icon,
-    String label,
-    String value,
-    Color color,
-  ) {
-    return Column(
-      children: [
-        Icon(icon, color: color, size: 17),
-        const SizedBox(height: 7),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: ink,
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: const TextStyle(
-            color: muted,
-            fontSize: 8,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.8,
-          ),
-        ),
-      ],
-    );
-  }
-
-  String _formatTrafficRate(int bytesPerSecond) {
-    if (bytesPerSecond < 1024) return '$bytesPerSecond B/s';
-    final kilobytes = bytesPerSecond / 1024;
-    if (kilobytes < 1024) return '${kilobytes.toStringAsFixed(1)} KB/s';
-    return '${(kilobytes / 1024).toStringAsFixed(1)} MB/s';
-  }
-
   String _formatDuration(int totalSeconds) {
     final hours = totalSeconds ~/ 3600;
     final minutes = (totalSeconds % 3600) ~/ 60;
@@ -853,110 +800,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
     return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
-
-  Widget _buildHomeHeader() {
-    return Row(
-      children: [
-        const NexoLogo(size: 45),
-        const SizedBox(width: 12),
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Nexo',
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.6,
-                ),
-              ),
-              SizedBox(height: 3),
-              Text(
-                'MULTI-PROTOCOL. SIMPLE. CONNECTED.',
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 8,
-                  letterSpacing: 1.1,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 10,
-            vertical: 7,
-          ),
-          decoration: BoxDecoration(
-            color: surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: line),
-          ),
-          child: const Text(
-            'NEXO',
-            style: TextStyle(
-              color: blue,
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        const SizedBox(width: 5),
-        IconButton(
-          tooltip: 'Settings',
-          onPressed: () => setState(() => _currentTab = 3),
-          icon: const Icon(
-            Icons.tune_rounded,
-            color: ink,
-            size: 22,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _smallInfo(
-    IconData icon,
-    String title,
-    String value,
-    Color color,
-  ) {
-    return _panel(
-      padding: const EdgeInsets.all(15),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 21),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            style: const TextStyle(
-              color: muted,
-              fontSize: 10,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: ink,
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Configurations screen
-
-  // Main navigation
 
   @override
   Widget build(BuildContext context) {
