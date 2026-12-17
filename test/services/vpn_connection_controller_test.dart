@@ -10,6 +10,7 @@ class FakeVpnConnectionPort extends ChangeNotifier
   int connectCalls = 0;
   int disconnectCalls = 0;
   int initializeCalls = 0;
+  bool wasDisposed = false;
 
   @override
   VpnPhase get phase => currentPhase;
@@ -30,6 +31,12 @@ class FakeVpnConnectionPort extends ChangeNotifier
 
   @override
   int durationSeconds = 0;
+
+  @override
+  void dispose() {
+    wasDisposed = true;
+    super.dispose();
+  }
 
   @override
   Future<void> initialize() async {
@@ -60,6 +67,12 @@ void main() {
       var notifications = 0;
       controller.addListener(() => notifications++);
 
+      service.currentPhase = VpnPhase.disconnecting;
+      service.notifyListeners();
+      expect(controller.phase, VpnPhase.disconnecting);
+      expect(controller.isBusy, isTrue);
+      expect(notifications, 1);
+
       service.currentPhase = VpnPhase.connected;
       service.uploadSpeed = 120;
       service.downloadSpeed = 450;
@@ -72,9 +85,10 @@ void main() {
       expect(controller.uploadSpeed, 120);
       expect(controller.downloadSpeed, 450);
       expect(controller.durationSeconds, 30);
-      expect(notifications, 1);
+      expect(notifications, 2);
 
       controller.dispose();
+      expect(service.wasDisposed, isFalse);
     });
 
     test('delegates initialization, connect, and disconnect', () async {
@@ -93,6 +107,7 @@ void main() {
       expect(controller.phase, VpnPhase.disconnected);
 
       controller.dispose();
+      expect(service.wasDisposed, isFalse);
     });
 
     test('stops forwarding notifications after disposal', () {
