@@ -75,6 +75,45 @@ void main() {
       expect(result.selectedServerId, old.id);
     });
 
+    test('does not transfer local metadata when protocol and name are ambiguous', () {
+      final first = ServerModel.fromUri(
+        'old-config-1',
+        id: 'first-id',
+        name: 'Same name',
+        protocol: 'VLESS',
+        subscriptionUrl: url,
+        groupName: 'First group',
+      );
+      final second = ServerModel.fromUri(
+        'old-config-2',
+        id: 'second-id',
+        name: 'Same name',
+        protocol: 'VLESS',
+        subscriptionUrl: url,
+        groupName: 'Second group',
+      );
+
+      final result = SubscriptionReconciler.reconcile(
+        allServers: [first, second],
+        subscriptionUrl: url,
+        fetchedProfiles: [
+          profile(uri: 'new-config-1', name: 'Same name'),
+          profile(uri: 'new-config-2', name: 'Same name'),
+        ],
+        selectedServerId: first.id,
+      );
+
+      expect(result.updated, 0);
+      expect(result.added, 2);
+      expect(result.removed, 2);
+      expect(result.servers.map((server) => server.id),
+          isNot(contains('first-id')));
+      expect(result.servers.map((server) => server.id),
+          isNot(contains('second-id')));
+      expect(result.servers.map((server) => server.groupName), [null, null]);
+      expect(result.selectedServerId, isNot(first.id));
+    });
+
     test('keeps unrelated local and other-subscription profiles in order', () {
       final local = ServerModel.fromUri('local', id: 'local', name: 'Local');
       final other = ServerModel.fromUri(
