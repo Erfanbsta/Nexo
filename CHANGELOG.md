@@ -4,6 +4,12 @@ All notable changes to Nexo VPN are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-17
+
+### Fixed
+- Replace overlapping animated tab layers with an IndexedStack to prevent screen content bleeding through translucent panels and reduce unnecessary off-screen compositing.
+- Keep inactive tabs mounted while only rendering the selected page and disabling tickers on hidden tabs.
+
 ## [2.5.0] - 2026-12-17
 
 ### Added
