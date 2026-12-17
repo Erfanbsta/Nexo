@@ -10,6 +10,8 @@ class FakeVpnConnectionPort extends ChangeNotifier
   int connectCalls = 0;
   int disconnectCalls = 0;
   int initializeCalls = 0;
+  int delayProbeCalls = 0;
+  String? lastDelayConfig;
   bool wasDisposed = false;
 
   @override
@@ -53,6 +55,13 @@ class FakeVpnConnectionPort extends ChangeNotifier
 
   @override
   Future<int> testCurrentConnection() async => 0;
+
+  @override
+  Future<int> testServerDelay(String config) async {
+    delayProbeCalls++;
+    lastDelayConfig = config;
+    return 42;
+  }
 
   @override
   Future<void> disconnect() async {
@@ -102,7 +111,11 @@ void main() {
       await controller.connect('vless://example');
       expect(controller.isConnected, isTrue);
       await controller.disconnect();
+      final delay = await controller.testServerDelay('{"outbounds":[]}');
 
+      expect(delay, 42);
+      expect(service.delayProbeCalls, 1);
+      expect(service.lastDelayConfig, '{"outbounds":[]}');
       expect(service.initializeCalls, 1);
       expect(service.connectCalls, 1);
       expect(service.lastConnectedLink, 'vless://example');
