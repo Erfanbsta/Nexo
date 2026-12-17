@@ -38,7 +38,8 @@ class VpnConnectionController extends ChangeNotifier {
   Future<QuickTileAddResult> requestAddQuickTile() =>
       _service.requestAddQuickTile();
 
-  Future<void> connect(String shareLink) => _service.connect(shareLink);
+  Future<void> connect(String shareLink, {List<String> blockedApps = const []}) =>
+      _service.connect(shareLink, blockedApps: blockedApps);
 
   Future<void> disconnect() => _service.disconnect();
 
