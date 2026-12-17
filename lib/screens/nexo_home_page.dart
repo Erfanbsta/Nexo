@@ -1307,30 +1307,14 @@ class _NexoHomePageState extends State<NexoHomePage> {
           SafeArea(
             top: _currentTab == 0,
             bottom: false,
-            child: Stack(
-              fit: StackFit.expand,
+            child: IndexedStack(
+              index: _currentTab,
+              sizing: StackFit.expand,
               children: [
                 for (var index = 0; index < pages.length; index++)
-                  Positioned.fill(
-                    child: TickerMode(
-                      enabled: index == _currentTab,
-                      child: IgnorePointer(
-                        ignoring: index != _currentTab,
-                        child: AnimatedOpacity(
-                          opacity: index == _currentTab ? 1 : 0,
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeInOutCubic,
-                          child: AnimatedSlide(
-                            offset: index == _currentTab
-                                ? Offset.zero
-                                : const Offset(0, 0.012),
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeOutCubic,
-                            child: pages[index],
-                          ),
-                        ),
-                      ),
-                    ),
+                  TickerMode(
+                    enabled: index == _currentTab,
+                    child: pages[index],
                   ),
               ],
             ),
