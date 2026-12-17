@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'screens/nexo_home_page.dart';
 import 'theme/app_colors.dart';
@@ -6,11 +7,26 @@ import 'theme/app_colors.dart';
 class NexoApp extends StatelessWidget {
   const NexoApp({super.key});
 
+  static const SystemUiOverlayStyle _systemUiStyle = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+    statusBarBrightness: Brightness.light,
+    systemNavigationBarColor: bg,
+    systemNavigationBarIconBrightness: Brightness.dark,
+    systemNavigationBarDividerColor: line,
+    systemStatusBarContrastEnforced: false,
+    systemNavigationBarContrastEnforced: false,
+  );
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Nexo',
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: _systemUiStyle,
+        child: child ?? const SizedBox.shrink(),
+      ),
       theme: ThemeData(
         brightness: Brightness.light,
         scaffoldBackgroundColor: bg,
@@ -45,6 +61,7 @@ class NexoApp extends StatelessWidget {
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: false,
+          systemOverlayStyle: _systemUiStyle,
         ),
         navigationBarTheme: const NavigationBarThemeData(
           backgroundColor: Colors.transparent,
