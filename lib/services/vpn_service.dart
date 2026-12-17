@@ -30,6 +30,7 @@ abstract interface class VpnConnectionPort implements Listenable {
   Future<void> connect(String shareLink);
   Future<void> disconnect();
   Future<int> testCurrentConnection();
+  Future<int> testServerDelay(String config);
   void dispose();
 }
 
@@ -60,6 +61,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
 
   Future<void>? _initFuture;
   bool _busy = false;
+  bool _delayProbeBusy = false;
   bool _disposed = false;
 
   VpnPhase _phase = VpnPhase.disconnected;
@@ -186,7 +188,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   /// Completes only after the engine confirms CONNECTED, otherwise throws a
   /// [VpnException].
   Future<void> connect(String shareLink) async {
-    if (_busy) {
+    if (_busy || _delayProbeBusy) {
       throw const VpnException(
         'Another VPN operation is still in progress. Please wait.',
       );
@@ -254,7 +256,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   }
 
   Future<void> disconnect() async {
-    if (_busy) {
+    if (_busy || _delayProbeBusy) {
       throw const VpnException(
         'Another VPN operation is still in progress. Please wait.',
       );
@@ -281,6 +283,35 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
     }
 
     return _engine.getConnectedServerDelay();
+  }
+
+  /// Measures real proxy delay using the supplied saved Xray profile without
+  /// establishing the device VPN tunnel. The native engine runs an isolated
+  /// profile probe and returns the HTTP probe latency in milliseconds.
+  Future<int> testServerDelay(String config) async {
+    if (_busy || isBusy) {
+      throw const VpnException(
+        'Wait until the VPN connection operation has finished.',
+      );
+    }
+    if (_delayProbeBusy) {
+      throw const VpnException('A delay test is already running.');
+    }
+    final profile = config.trim();
+    if (profile.isEmpty) {
+      throw const VpnException('The server configuration is empty.');
+    }
+
+    _delayProbeBusy = true;
+    try {
+      await _ensureInitialized();
+      return await _engine.getServerDelay(config: profile);
+    } catch (e) {
+      if (e is VpnException) rethrow;
+      throw VpnException(_friendly(e, 'Delay test failed'));
+    } finally {
+      _delayProbeBusy = false;
+    }
   }
 
   // ---------------------------------------------------------------------------
