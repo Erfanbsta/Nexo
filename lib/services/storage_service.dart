@@ -1,41 +1,101 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/server_model.dart';
 
+/// Small storage interface to keep profile persistence testable.
+abstract class SecureKeyValueStore {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+}
+
+class FlutterSecureKeyValueStore implements SecureKeyValueStore {
+  FlutterSecureKeyValueStore()
+      : _storage = const FlutterSecureStorage(
+          aOptions: AndroidOptions(encryptedSharedPreferences: true),
+        );
+
+  final FlutterSecureStorage _storage;
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
+
 class StorageService {
+  StorageService({SecureKeyValueStore? secureStore})
+      : _secureStore = secureStore ?? FlutterSecureKeyValueStore();
+
   static const String _serversKey = 'nexo_servers';
   static const String _selectedKey = 'nexo_selected_server';
   static const String _backupKey = 'nexo_servers_unreadable_backup';
 
-  /// Loads saved servers.
-  ///
-  /// Entries that cannot be read are skipped instead of discarding everything.
-  /// If the whole list is unreadable, the raw data is copied to a backup key
-  /// before it can be overwritten by a later save.
-  Future<List<ServerModel>> loadServers() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_serversKey);
+  final SecureKeyValueStore _secureStore;
 
-    if (raw == null || raw.isEmpty) {
-      return [];
+  /// Reads encrypted storage first and migrates existing SharedPreferences
+  /// values only after a secure write can be read back successfully.
+  Future<String?> _readAndMigrate(String key) async {
+    final secureValue = await _secureStore.read(key);
+    if (secureValue != null) return secureValue;
+
+    final prefs = await SharedPreferences.getInstance();
+    final legacyValue = prefs.getString(key);
+    if (legacyValue == null) return null;
+
+    await _secureStore.write(key, legacyValue);
+    final verified = await _secureStore.read(key);
+    if (verified != legacyValue) {
+      throw StateError('Secure migration verification failed for $key.');
     }
 
-    final dynamic decoded;
+    // Remove plaintext only after the encrypted copy is verified.
+    await prefs.remove(key);
+    return verified;
+  }
 
+  Future<void> _writeSecure(String key, String value) async {
+    await _secureStore.write(key, value);
+    final verified = await _secureStore.read(key);
+    if (verified != value) {
+      throw StateError('Secure storage verification failed for $key.');
+    }
+
+    // Clean up old plaintext entries from prior app versions after a
+    // successful encrypted write. This is safe even when no legacy value exists.
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(key);
+  }
+
+  /// Loads profiles from encrypted storage, migrating legacy local data.
+  ///
+  /// Unreadable raw profile data is preserved in an encrypted backup before
+  /// returning an empty/partial list, so a later save cannot silently destroy it.
+  Future<List<ServerModel>> loadServers() async {
+    final raw = await _readAndMigrate(_serversKey);
+    if (raw == null || raw.isEmpty) return [];
+
+    dynamic decoded;
     try {
       decoded = jsonDecode(raw);
     } catch (_) {
-      await prefs.setString(_backupKey, raw);
-      debugPrint('Saved configurations were unreadable; backup kept.');
+      await _writeSecure(_backupKey, raw);
+      debugPrint('Saved configurations were unreadable; encrypted backup kept.');
       return [];
     }
 
     if (decoded is! List) {
-      await prefs.setString(_backupKey, raw);
-      debugPrint('Saved configurations had an unexpected format; backup kept.');
+      await _writeSecure(_backupKey, raw);
+      debugPrint('Saved configurations had an unexpected format; encrypted backup kept.');
       return [];
     }
 
@@ -53,35 +113,27 @@ class StorageService {
     }
 
     if (skipped > 0) {
-      await prefs.setString(_backupKey, raw);
-      debugPrint('$skipped saved configuration(s) could not be read.');
+      await _writeSecure(_backupKey, raw);
+      debugPrint('$skipped saved configuration(s) could not be read; encrypted backup kept.');
     }
 
     return servers;
   }
 
   Future<void> saveServers(List<ServerModel> servers) async {
-    final prefs = await SharedPreferences.getInstance();
-
-    final raw = jsonEncode(
-      servers.map((server) => server.toJson()).toList(),
-    );
-
-    await prefs.setString(_serversKey, raw);
+    final raw = jsonEncode(servers.map((server) => server.toJson()).toList());
+    await _writeSecure(_serversKey, raw);
   }
 
-  Future<String?> loadSelectedServer() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_selectedKey);
-  }
+  Future<String?> loadSelectedServer() => _readAndMigrate(_selectedKey);
 
   Future<void> saveSelectedServer(String? id) async {
-    final prefs = await SharedPreferences.getInstance();
-
     if (id == null) {
+      await _secureStore.delete(_selectedKey);
+      final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_selectedKey);
     } else {
-      await prefs.setString(_selectedKey, id);
+      await _writeSecure(_selectedKey, id);
     }
   }
 }
