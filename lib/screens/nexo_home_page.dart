@@ -791,7 +791,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                   const SizedBox(height: 22),
                   Container(
                     height: 1,
-                    color: Colors.white.withValues(alpha: 0.09),
+                    color: line,
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -872,8 +872,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [
-                            Color(0xFF294765),
-                            Color(0xFF1A3049),
+                            Color(0xFFEAF3FF),
+                            Color(0xFFDCEBFF),
                           ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -1304,7 +1304,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         child: GlassPanel(
           padding: EdgeInsets.zero,
           radius: 25,
-          color: const Color(0xCC102238),
+          color: Colors.white,
           child: NavigationBar(
             backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
