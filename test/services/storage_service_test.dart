@@ -49,6 +49,11 @@ void main() {
       expect(secureStore.values['nexo_blocked_apps'], isNotNull);
     });
 
+    test('round-trips subscription User-Agent in encrypted storage', () async {
+      await storage.saveSubscriptionUserAgent('NekoBox/1.4.2');
+      expect(await storage.loadSubscriptionUserAgent(), 'NekoBox/1.4.2');
+      expect(secureStore.values['nexo_subscription_user_agent'], 'NekoBox/1.4.2');
+    });
     test('returns an empty list when no configurations are saved', () async {
       expect(await storage.loadServers(), isEmpty);
     });
