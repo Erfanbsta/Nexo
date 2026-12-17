@@ -4,6 +4,9 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Add selectable Cloudflare, Google and Quad9 DNS-over-HTTPS resolvers for new VPN sessions while preserving imported profile DNS entries and the original saved configuration.
+
 ## [2.7.0] - 2026-12-18
 
 ### Changed
