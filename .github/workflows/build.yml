@@ -106,6 +106,26 @@ jobs:
           if 'android:icon="@drawable/nexo_launcher"' not in content:
               raise SystemExit("Could not set launcher icon")
 
+          # VPN profile URIs contain credentials. Prevent Android cloud/device
+          # backup from copying app data to an account or another device.
+          if re.search(r'android:allowBackup="[^"]*"', content):
+              content = re.sub(
+                  r'android:allowBackup="[^"]*"',
+                  'android:allowBackup="false"',
+                  content,
+                  count=1,
+          )
+          else:
+              content = re.sub(
+                  r'<application\b',
+                  '<application android:allowBackup="false"',
+                  content,
+                  count=1,
+          )
+
+          if 'android:allowBackup="false"' not in content:
+              raise SystemExit("Could not disable Android app backup for sensitive profile data")
+
           manifest.write_text(content)
 
           icon = Path("android/app/src/main/res/drawable/nexo_launcher.xml")
