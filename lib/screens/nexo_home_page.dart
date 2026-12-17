@@ -8,6 +8,7 @@ import '../services/vpn_service.dart';
 import '../services/vpn_connection_controller.dart';
 import '../services/configuration_parser_service.dart';
 import '../services/dns_profile_customizer.dart';
+import '../services/routing_profile_customizer.dart';
 import '../services/subscription_reconciler.dart';
 import '../widgets/nexo_logo.dart';
 import '../widgets/liquid_glass.dart';
@@ -33,6 +34,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   );
   VlessCapabilities _vpnCapabilities = const VlessCapabilities();
   NexoDnsMode _dnsMode = NexoDnsMode.profile;
+  String _routingRulesText = '';
   final ConfigurationParserService _configurationParser =
       ConfigurationParserService();
 
@@ -76,6 +78,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     try {
       final options = await _storage.loadVpnOptions();
       final dnsMode = NexoDnsMode.fromStorage(await _storage.loadDnsMode());
+      final routingRulesText = await _storage.loadRoutingRules() ?? '';
       await _connection.updateOptions(options);
       final capabilities = await _connection.getCapabilities();
       if (mounted) {
@@ -83,6 +86,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           _vpnOptions = options;
           _vpnCapabilities = capabilities;
           _dnsMode = dnsMode;
+          _routingRulesText = routingRulesText;
         });
       }
     } catch (_) {
@@ -134,6 +138,17 @@ class _NexoHomePageState extends State<NexoHomePage> {
     await _storage.saveDnsMode(mode.name);
     if (!mounted) return;
     setState(() => _dnsMode = mode);
+  }
+
+  Future<void> _saveRoutingRules(String rulesText) async {
+    if (_connection.phase != VpnPhase.disconnected) {
+      throw const VpnException('Disconnect the VPN before changing routing rules.');
+    }
+    // Validate the complete text before persisting it.
+    NexoRoutingRule.parseText(rulesText);
+    await _storage.saveRoutingRules(rulesText);
+    if (!mounted) return;
+    setState(() => _routingRulesText = rulesText);
   }
 
   void _handleVpnStateChanged() {
@@ -804,7 +819,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
     });
 
     try {
-      final profile = DnsProfileCustomizer.apply(server.uri, _dnsMode);
+      final dnsProfile = DnsProfileCustomizer.apply(server.uri, _dnsMode);
+      final profile = RoutingProfileCustomizer.apply(dnsProfile, _routingRulesText);
       await _connection.connect(profile);
 
       if (!mounted) return;
@@ -975,6 +991,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
             onAddQuickTile: _addQuickTile,
             dnsMode: _dnsMode,
             onSaveDnsMode: _saveDnsMode,
+            routingRulesText: _routingRulesText,
+            onSaveRoutingRules: _saveRoutingRules,
           );
 
     return Scaffold(

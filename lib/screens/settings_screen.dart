@@ -4,6 +4,7 @@ import 'package:flutter_vless/flutter_vless.dart';
 import '../models/server_model.dart';
 import '../services/vpn_service.dart';
 import '../services/dns_profile_customizer.dart';
+import '../services/routing_profile_customizer.dart';
 import '../widgets/nexo_logo.dart';
 import '../widgets/liquid_glass.dart';
 import '../theme/app_colors.dart';
@@ -21,6 +22,8 @@ class SettingsScreen extends StatefulWidget {
   final Future<QuickTileAddResult> Function() onAddQuickTile;
   final NexoDnsMode dnsMode;
   final Future<void> Function(NexoDnsMode) onSaveDnsMode;
+  final String routingRulesText;
+  final Future<void> Function(String) onSaveRoutingRules;
 
   const SettingsScreen({
     super.key,
@@ -33,6 +36,8 @@ class SettingsScreen extends StatefulWidget {
     required this.onAddQuickTile,
     required this.dnsMode,
     required this.onSaveDnsMode,
+    required this.routingRulesText,
+    required this.onSaveRoutingRules,
   });
 
   @override
@@ -48,6 +53,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _savingOptions = false;
   late NexoDnsMode _dnsMode;
   bool _savingDns = false;
+  late final TextEditingController _routingRulesController;
+  bool _savingRouting = false;
 
   @override
   void initState() {
@@ -59,6 +66,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _recordBalancerSelections =
         widget.vpnOptions.diagnostics.recordBalancerSelections;
     _dnsMode = widget.dnsMode;
+    _routingRulesController = TextEditingController(text: widget.routingRulesText);
   }
 
 
@@ -68,6 +76,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.dnsMode != widget.dnsMode) {
       _dnsMode = widget.dnsMode;
+    }
+    if (oldWidget.routingRulesText != widget.routingRulesText &&
+        _routingRulesController.text != widget.routingRulesText) {
+      _routingRulesController.text = widget.routingRulesText;
+    }
+  }
+
+  @override
+  void dispose() {
+    _routingRulesController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveRoutingRules() async {
+    if (_savingRouting) return;
+    final text = _routingRulesController.text.trim();
+    try {
+      NexoRoutingRule.parseText(text);
+    } catch (error) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Invalid routing rules: $error')),
+      );
+      return;
+    }
+    setState(() => _savingRouting = true);
+    try {
+      await widget.onSaveRoutingRules(text);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Routing rules saved. Reconnect to apply.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save routing rules: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _savingRouting = false);
     }
   }
 
@@ -556,6 +602,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
 
+        _sectionTitle('ADVANCED ROUTING'),
+        const SizedBox(height: 10),
+        GlassPanel(
+          padding: const EdgeInsets.all(16),
+          radius: 20,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Custom routing rules',
+                style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 7),
+              const Text(
+                'One rule per line. Rules are evaluated before imported profile rules. Supported matchers: domain, full, keyword, regexp, ip, geoip and geosite. Actions: proxy, direct or block.',
+                style: TextStyle(color: muted, fontSize: 9, height: 1.5),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _routingRulesController,
+                enabled: !_savingRouting && widget.phase == VpnPhase.disconnected,
+                minLines: 4,
+                maxLines: 8,
+                autocorrect: false,
+                enableSuggestions: false,
+                style: const TextStyle(color: ink, fontSize: 11, height: 1.5),
+                decoration: const InputDecoration(
+                  hintText: 'domain:example.com => direct\nip:192.168.1.0/24 => proxy\ngeosite:category-ads-all => block\ngeoip:private => direct',
+                  hintStyle: TextStyle(color: muted, fontSize: 10),
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  onPressed: _savingRouting || widget.phase != VpnPhase.disconnected
+                      ? null
+                      : _saveRoutingRules,
+                  icon: _savingRouting
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save_outlined, size: 16),
+                  label: const Text('Save rules'),
+                ),
+              ),
+              if (widget.phase != VpnPhase.disconnected)
+                const Text(
+                  'Disconnect the VPN before changing routing rules.',
+                  style: TextStyle(color: muted, fontSize: 9),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 25),
         _sectionTitle('APPLICATION'),
         const SizedBox(height: 10),
         GlassPanel(
