@@ -4,6 +4,13 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-17
+
+### Changed
+- Apply the new Nexo visual identity with a minimal blue N logo and a clean light theme.
+- Standardize the in-app product name to Nexo and remove the shield branding.
+
+
 ## [2.5.1] - 2026-12-17
 
 ### Fixed
