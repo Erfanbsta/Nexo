@@ -104,7 +104,6 @@ void main() {
       throwsA(isA<FormatException>()),
     );
   });
-}
   group('ConfigurationParserService invalid input handling', () {
     test('rejects empty and whitespace-only single links with FormatException', () {
       final parser = ConfigurationParserService();
