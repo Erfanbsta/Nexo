@@ -11,6 +11,8 @@ All notable changes to Nexo are documented in this file.
 - Show the Nexo app name and active profile in the Android VPN foreground notification, with the Nexo notification channel and icon.
 
 ### Changed
+- Replace direct TCP socket timing with the native Xray profile-based real-delay probe, available before connecting.
+- Show per-profile delay results in the compact server list and run probes sequentially to avoid overlapping native core sessions.
 - Bump app version to 2.6.0 and Android build number to 14.
 
 
