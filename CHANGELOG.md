@@ -4,6 +4,17 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.6] - 2026-12-17
+
+### Fixed
+- Avoid ambiguous subscription refresh matches when multiple saved profiles share the same protocol and name; preserve local IDs and groups only when the fallback identity is unique.
+
+### Changed
+- Bump app version to 2.5.6 and Android build number to 11 for the next manual device-test build.
+
+### Review
+- Keep the supplied Nexo logo as the single in-app asset and generate launcher icon densities from that artwork in CI.
+
 ## [2.5.5] - 2026-12-17
 
 ### Changed
