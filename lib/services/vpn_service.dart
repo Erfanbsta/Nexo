@@ -27,6 +27,7 @@ abstract interface class VpnConnectionPort implements Listenable {
   int get durationSeconds;
 
   Future<void> initialize();
+  Future<String> getCoreVersion();
   Future<void> connect(String shareLink);
   Future<void> disconnect();
   Future<int> testCurrentConnection();
@@ -101,6 +102,14 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
 
   @override
   Future<void> initialize() => _ensureInitialized();
+
+  /// Returns the version reported by the loaded native Xray runtime.
+  /// This is queried from the runtime rather than inferred from the Dart package.
+  @override
+  Future<String> getCoreVersion() async {
+    await _ensureInitialized();
+    return _engine.getCoreVersion();
+  }
 
   Future<void> _ensureInitialized() async {
     final existing = _initFuture;
