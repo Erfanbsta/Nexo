@@ -11,6 +11,10 @@ Nexo is an Android VPN client for managing and using proxy and VPN server config
 - Refresh subscription profiles from the Home screen.
 - Connect and disconnect using Android's VPN permission and tunnel integration, with live status and session duration.
 - Test the active connection delay (ping) through the VPN engine.
+- Select Cloudflare, Google or Quad9 DNS-over-HTTPS for new VPN sessions.
+- Define advanced domain, IP/CIDR, GeoIP and GeoSite routing rules with Proxy, Direct or Block actions.
+- Exclude selected Android apps from the VPN tunnel with per-app split tunneling.
+- Set a custom User-Agent for subscription imports and refreshes.
 - Use a light interface with dedicated Home and Settings tabs.
 - Store imported profiles locally on the device using encrypted Android storage.
 
