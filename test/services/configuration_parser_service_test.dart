@@ -131,4 +131,5 @@ void main() {
       expect(ConfigurationParserService.normalizeProtocolLabel('Hy2'), 'HYSTERIA2');
     });
   });
-\n}
+
+}
