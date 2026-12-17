@@ -116,9 +116,10 @@ class SubscriptionReconciler {
           (server) => server.id == selectedServerId,
         ) &&
         !refreshed.any((server) => server.id == selectedServerId);
-    final nextSelectedId = selectedWasRemoved
-        ? refreshed.first.id
-        : selectedServerId;
+    final nextSelectedId =
+        selectedWasRemoved || selectedServerId == null
+            ? refreshed.first.id
+            : selectedServerId;
 
     return SubscriptionReconciliationResult(
       servers: nextServers,

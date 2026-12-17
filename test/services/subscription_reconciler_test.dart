@@ -169,6 +169,55 @@ void main() {
       );
     });
 
+    test('selects the first profile when importing the first subscription', () {
+      final result = SubscriptionReconciler.reconcile(
+        allServers: const [],
+        subscriptionUrl: url,
+        fetchedProfiles: [
+          profile(uri: 'first-config', name: 'First node'),
+          profile(uri: 'second-config', name: 'Second node'),
+        ],
+        selectedServerId: null,
+      );
+
+      expect(result.servers, hasLength(2));
+      expect(result.selectedServerId, result.servers.first.id);
+      expect(result.added, 2);
+      expect(result.updated, 0);
+    });
+
+    test('re-importing a subscription replaces its existing profile set', () {
+      final first = ServerModel.fromUri(
+        'same-config',
+        id: 'stable-profile-id',
+        name: 'My custom name',
+        protocol: 'VLESS',
+        subscriptionUrl: url,
+        groupName: 'Favorites',
+      );
+      final duplicate = ServerModel.fromUri(
+        'same-config',
+        id: 'duplicate-profile-id',
+        name: 'My custom name',
+        protocol: 'VLESS',
+        subscriptionUrl: url,
+      );
+
+      final result = SubscriptionReconciler.reconcile(
+        allServers: [first, duplicate],
+        subscriptionUrl: url,
+        fetchedProfiles: [profile(uri: 'same-config', name: 'Node')],
+        selectedServerId: first.id,
+      );
+
+      expect(result.servers, hasLength(1));
+      expect(result.servers.single.id, first.id);
+      expect(result.servers.single.name, 'My custom name');
+      expect(result.servers.single.groupName, 'Favorites');
+      expect(result.selectedServerId, first.id);
+      expect(result.removed, 1);
+    });
+
     test('retains duplicate profiles as separate entries', () {
       final first = ServerModel.fromUri(
         'same',

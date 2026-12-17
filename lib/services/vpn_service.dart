@@ -79,20 +79,27 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   int _downloadSpeed = 0;
   int _durationSeconds = 0;
 
+  @override
   VpnPhase get phase => _phase;
+  @override
   bool get isConnected => _phase == VpnPhase.connected;
 
   /// True while connecting or disconnecting.
+  @override
   bool get isBusy =>
       _phase == VpnPhase.connecting || _phase == VpnPhase.disconnecting;
 
   /// Real counters reported by the engine (bytes / bytes per second / seconds).
   int get uploadBytes => _upload;
   int get downloadBytes => _download;
+  @override
   int get uploadSpeed => _uploadSpeed;
+  @override
   int get downloadSpeed => _downloadSpeed;
+  @override
   int get durationSeconds => _durationSeconds;
 
+  @override
   Future<void> initialize() => _ensureInitialized();
 
   Future<void> _ensureInitialized() async {
@@ -142,6 +149,20 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
         break;
 
       case VlessConnectionState.disconnecting:
+        // A connection attempt that immediately enters DISCONNECTING has
+        // already failed. Complete the pending connect future now instead of
+        // making the UI wait for the full connection timeout.
+        final earlyConnectWaiter = _connectWaiter;
+        if (_phase == VpnPhase.connecting &&
+            earlyConnectWaiter != null &&
+            !earlyConnectWaiter.isCompleted) {
+          earlyConnectWaiter.completeError(
+            const VpnException(
+              'The VPN engine stopped while connecting. '
+              'Check the server settings and try again.',
+            ),
+          );
+        }
         _phase = VpnPhase.disconnecting;
         _notify();
         break;
@@ -187,6 +208,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   /// Connects to [shareLink]. If a tunnel is already up it is stopped first.
   /// Completes only after the engine confirms CONNECTED, otherwise throws a
   /// [VpnException].
+  @override
   Future<void> connect(String shareLink) async {
     if (_busy || _delayProbeBusy) {
       throw const VpnException(
@@ -255,6 +277,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
     }
   }
 
+  @override
   Future<void> disconnect() async {
     if (_busy || _delayProbeBusy) {
       throw const VpnException(
@@ -277,6 +300,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
 
   /// Measures delay through the active tunnel. Returns milliseconds, or a
   /// negative value if the probe failed.
+  @override
   Future<int> testCurrentConnection() async {
     if (!isConnected) {
       throw const VpnException('Connect first to test the connection.');
@@ -288,6 +312,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   /// Measures real proxy delay using the supplied saved Xray profile without
   /// establishing the device VPN tunnel. The native engine runs an isolated
   /// profile probe and returns the HTTP probe latency in milliseconds.
+  @override
   Future<int> testServerDelay(String config) async {
     // Per-profile probes start a separate native runtime. Never run one while
     // the device VPN tunnel is active; this avoids competing with its core.
@@ -357,8 +382,15 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
       await _engine.stopVless();
     } catch (e) {
       _stopWaiter = null;
-      _phase = previous;
-      _notify();
+
+      // The native callback is authoritative. If DISCONNECTED arrived before
+      // stopVless reported an error, do not resurrect the previous state.
+      if (_phase == VpnPhase.disconnected) return;
+
+      if (_phase == VpnPhase.disconnecting) {
+        _phase = previous;
+        _notify();
+      }
       throw VpnException(_friendly(e, 'Disconnect failed'));
     }
 

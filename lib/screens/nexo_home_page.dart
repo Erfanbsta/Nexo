@@ -253,6 +253,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                       final clipboardText = await Clipboard.getData(
                         Clipboard.kTextPlain,
                       );
+                      if (!dialogContext.mounted) return;
                       final value = clipboardText?.text?.trim();
                       if (value == null || value.isEmpty) {
                         ScaffoldMessenger.of(dialogContext).showSnackBar(
@@ -377,27 +378,57 @@ class _NexoHomePageState extends State<NexoHomePage> {
           ? await _configurationParser.fetchSubscription(inputUri)
           : _configurationParser.parseMany(link);
 
-      final imported = parsedProfiles.map((parsed) {
-        return ServerModel.fromUri(
-          parsed.uri,
-          name: parsed.name,
-          protocol: parsed.protocol,
-          subscriptionUrl: parsed.subscriptionUrl,
-        );
-      }).toList();
+      if (!mounted) return;
 
-      if (imported.isEmpty) {
+      if (parsedProfiles.isEmpty) {
         _showMessage('No supported configurations were found.');
         return;
       }
 
-      setState(() {
-        _servers.addAll(imported);
-        _selectedServerId = imported.first.id;
-      });
+      final subscriptionUrl = parsedProfiles.first.subscriptionUrl;
+      final isSingleSubscription = subscriptionUrl != null &&
+          parsedProfiles.every(
+            (profile) => profile.subscriptionUrl == subscriptionUrl,
+          );
 
-      await _saveData();
-      _showMessage('${imported.length} configuration(s) imported successfully.');
+      if (isSingleSubscription) {
+        // Reconcile re-imports with the existing subscription instead of
+        // appending a second copy of every server. Stable IDs, custom names,
+        // groups and the current selection are preserved when identities match.
+        final result = SubscriptionReconciler.reconcile(
+          allServers: _servers,
+          subscriptionUrl: subscriptionUrl,
+          fetchedProfiles: parsedProfiles,
+          selectedServerId: _selectedServerId,
+        );
+
+        setState(() {
+          _servers = result.servers;
+          _selectedServerId = result.selectedServerId;
+        });
+        await _saveData();
+        _showMessage(
+          'Subscription imported: ${result.added} added, '
+          '${result.updated} updated, ${result.removed} removed.',
+        );
+      } else {
+        final imported = parsedProfiles.map((parsed) {
+          return ServerModel.fromUri(
+            parsed.uri,
+            name: parsed.name,
+            protocol: parsed.protocol,
+            subscriptionUrl: parsed.subscriptionUrl,
+          );
+        }).toList();
+
+        setState(() {
+          _servers.addAll(imported);
+          _selectedServerId = imported.first.id;
+        });
+
+        await _saveData();
+        _showMessage('${imported.length} configuration(s) imported successfully.');
+      }
     } on FormatException catch (e) {
       _showMessage(e.message.toString());
     } catch (_) {
@@ -573,7 +604,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
       ),
     );
     controller.dispose();
-    if (group == null || !mounted || !_canEditProfiles()) return;
+    if (group == null || !mounted || !_canEditProfiles()) {
+      return;
+    }
     final normalized = group.trim();
     setState(() {
       _servers = _servers.map((item) {
