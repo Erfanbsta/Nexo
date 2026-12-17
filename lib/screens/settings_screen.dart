@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_vless/flutter_vless.dart';
 
 import '../models/server_model.dart';
 import '../services/vpn_service.dart';
@@ -13,12 +14,20 @@ class SettingsScreen extends StatefulWidget {
   final List<ServerModel> servers;
   final VpnPhase phase;
   final Future<String> Function() loadCoreVersion;
+  final VlessOptions vpnOptions;
+  final VlessCapabilities capabilities;
+  final Future<void> Function(VlessOptions) onSaveVpnOptions;
+  final Future<QuickTileAddResult> Function() onAddQuickTile;
 
   const SettingsScreen({
     super.key,
     required this.servers,
     required this.phase,
     required this.loadCoreVersion,
+    required this.vpnOptions,
+    required this.capabilities,
+    required this.onSaveVpnOptions,
+    required this.onAddQuickTile,
   });
 
   @override
@@ -27,11 +36,95 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late final Future<String> _coreVersionFuture;
+  late bool _autoReconnect;
+  late bool _quickTileEnabled;
+  late bool _diagnosticsEnabled;
+  late bool _recordBalancerSelections;
+  bool _savingOptions = false;
 
   @override
   void initState() {
     super.initState();
     _coreVersionFuture = widget.loadCoreVersion();
+    _autoReconnect = widget.vpnOptions.reconnect.enabled;
+    _quickTileEnabled = widget.vpnOptions.quickAccess.enabled;
+    _diagnosticsEnabled = widget.vpnOptions.diagnostics.enabled;
+    _recordBalancerSelections =
+        widget.vpnOptions.diagnostics.recordBalancerSelections;
+  }
+
+
+  Future<void> _saveOptions() async {
+    setState(() => _savingOptions = true);
+    final previous = widget.vpnOptions;
+    final options = VlessOptions(
+      notification: previous.notification,
+      quickAccess: QuickAccessOptions(
+        enabled: _quickTileEnabled,
+        surface: QuickAccessSurface.quickTile,
+        label: previous.quickAccess.label,
+        action: previous.quickAccess.action,
+        requireUnlock: previous.quickAccess.requireUnlock,
+        androidIconResourceName: previous.quickAccess.androidIconResourceName,
+      ),
+      reconnect: ReconnectOptions(
+        enabled: _autoReconnect,
+        initialDelay: previous.reconnect.initialDelay,
+        maxDelay: previous.reconnect.maxDelay,
+        maxAttempts: previous.reconnect.maxAttempts,
+      ),
+      protection: previous.protection,
+      diagnostics: DiagnosticsOptions(
+        enabled: _diagnosticsEnabled,
+        maxBytes: previous.diagnostics.maxBytes,
+        maxLines: previous.diagnostics.maxLines,
+        recordBalancerSelections:
+            _diagnosticsEnabled && _recordBalancerSelections,
+      ),
+    );
+    try {
+      options.validate();
+      await widget.onSaveVpnOptions(options);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('VPN settings saved securely.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _autoReconnect = previous.reconnect.enabled;
+        _quickTileEnabled = previous.quickAccess.enabled;
+        _diagnosticsEnabled = previous.diagnostics.enabled;
+        _recordBalancerSelections =
+            previous.diagnostics.recordBalancerSelections;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not apply VPN settings: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _savingOptions = false);
+    }
+  }
+
+  Future<void> _addQuickTile() async {
+    try {
+      final result = await widget.onAddQuickTile();
+      if (!mounted) return;
+      final message = switch (result) {
+        QuickTileAddResult.added => 'Nexo tile added to Quick Settings.',
+        QuickTileAddResult.alreadyAdded => 'Nexo tile is already added.',
+        QuickTileAddResult.declined => 'Tile request was dismissed.',
+        QuickTileAddResult.unsupported => 'Quick Settings tile is unavailable.',
+      };
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not add Quick Settings tile: $error')),
+      );
+    }
   }
 
   @override
@@ -236,6 +329,136 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
+
+        const SizedBox(height: 25),
+        _sectionTitle('VPN BEHAVIOR'),
+        const SizedBox(height: 10),
+        GlassPanel(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          radius: 20,
+          child: Column(
+            children: [
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.autorenew_rounded, color: blue),
+                title: const Text(
+                  'Automatic reconnect',
+                  style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800),
+                ),
+                subtitle: const Text(
+                  'Recover the tunnel after an unexpected runtime or network failure.',
+                  style: TextStyle(color: muted, fontSize: 9, height: 1.4),
+                ),
+                value: _autoReconnect,
+                onChanged: _savingOptions ? null : (value) => setState(() => _autoReconnect = value),
+              ),
+              const Divider(height: 1, color: line),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.dashboard_customize_rounded, color: blue),
+                title: const Text(
+                  'Quick Settings tile',
+                  style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(
+                  widget.capabilities.quickAccessSurfaces.contains(QuickAccessSurface.quickTile)
+                      ? 'Control Nexo from Android Quick Settings.'
+                      : 'Not reported by the installed native backend.',
+                  style: const TextStyle(color: muted, fontSize: 9, height: 1.4),
+                ),
+                value: _quickTileEnabled,
+                onChanged: _savingOptions ||
+                        !widget.capabilities.quickAccessSurfaces.contains(QuickAccessSurface.quickTile)
+                    ? null
+                    : (value) => setState(() => _quickTileEnabled = value),
+              ),
+              if (widget.capabilities.requestAddQuickTile)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 48, bottom: 8),
+                    child: OutlinedButton.icon(
+                      onPressed: _savingOptions || !_quickTileEnabled ? null : _addQuickTile,
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('Add tile to Quick Settings'),
+                    ),
+                  ),
+                ),
+              const Divider(height: 1, color: line),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.bug_report_outlined, color: blue),
+                title: const Text(
+                  'Private diagnostics',
+                  style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800),
+                ),
+                subtitle: const Text(
+                  'Keep bounded, privacy-filtered engine diagnostics. Raw profiles and credentials are never logged.',
+                  style: TextStyle(color: muted, fontSize: 9, height: 1.4),
+                ),
+                value: _diagnosticsEnabled,
+                onChanged: _savingOptions ? null : (value) => setState(() {
+                  _diagnosticsEnabled = value;
+                  if (!value) _recordBalancerSelections = false;
+                }),
+              ),
+              if (widget.capabilities.balancerSelections)
+                SwitchListTile.adaptive(
+                  contentPadding: const EdgeInsets.only(left: 48),
+                  title: const Text(
+                    'Record balancer selections',
+                    style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: const Text(
+                    'Session-local group and node selections for diagnostics.',
+                    style: TextStyle(color: muted, fontSize: 9),
+                  ),
+                  value: _recordBalancerSelections,
+                  onChanged: _savingOptions || !_diagnosticsEnabled
+                      ? null
+                      : (value) => setState(() => _recordBalancerSelections = value),
+                ),
+              const Divider(height: 1, color: line),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.shield_outlined, color: green),
+                title: const Text(
+                  'VPN traffic protection',
+                  style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(
+                  widget.capabilities.killSwitch
+                      ? 'Required protection is provided by the native backend.'
+                      : 'The native backend does not advertise the protection capability.',
+                  style: const TextStyle(color: muted, fontSize: 9, height: 1.4),
+                ),
+                trailing: Icon(
+                  widget.capabilities.killSwitch ? Icons.verified_rounded : Icons.info_outline,
+                  color: widget.capabilities.killSwitch ? green : muted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _savingOptions || widget.phase != VpnPhase.disconnected
+                      ? null
+                      : _saveOptions,
+                  child: Text(_savingOptions ? 'Applying…' : 'Save VPN settings'),
+                ),
+              ),
+              if (widget.phase != VpnPhase.disconnected)
+                const Padding(
+                  padding: EdgeInsets.only(top: 7, bottom: 4),
+                  child: Text(
+                    'Disconnect the VPN before applying engine settings.',
+                    style: TextStyle(color: muted, fontSize: 9),
+                  ),
+                ),
+            ],
+          ),
+        ),
+
         const SizedBox(height: 25),
         _sectionTitle('APPLICATION'),
         const SizedBox(height: 10),
