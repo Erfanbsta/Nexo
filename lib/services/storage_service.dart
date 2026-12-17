@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_vless/flutter_vless.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/server_model.dart';
@@ -39,6 +40,7 @@ class StorageService {
   static const String _serversKey = 'nexo_servers';
   static const String _selectedKey = 'nexo_selected_server';
   static const String _backupKey = 'nexo_servers_unreadable_backup';
+  static const String _vpnOptionsKey = 'nexo_vpn_engine_options';
 
   final SecureKeyValueStore _secureStore;
 
@@ -123,6 +125,61 @@ class StorageService {
   Future<void> saveServers(List<ServerModel> servers) async {
     final raw = jsonEncode(servers.map((server) => server.toJson()).toList());
     await _writeSecure(_serversKey, raw);
+  }
+
+  /// Loads non-secret native VPN preferences from encrypted local storage.
+  Future<VlessOptions> loadVpnOptions() async {
+    final raw = await _readAndMigrate(_vpnOptionsKey);
+    if (raw == null || raw.isEmpty) return const VlessOptions(
+      notification: NotificationOptions(
+        iconResourceType: 'drawable',
+        iconResourceName: 'nexo_vpn_notification',
+      ),
+    );
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) throw const FormatException('Invalid options map');
+      final saved = VlessOptions.fromMap(Map<String, Object?>.from(decoded));
+      // Keep Nexo's branded Android notification resource regardless of the
+      // saved user preferences; the other native options remain configurable.
+      return VlessOptions(
+        notification: NotificationOptions(
+          iconResourceType: 'drawable',
+          iconResourceName: 'nexo_vpn_notification',
+          buttonLabel: saved.notification.buttonLabel,
+          action: saved.notification.action,
+        ),
+        quickAccess: saved.quickAccess,
+        reconnect: saved.reconnect,
+        protection: saved.protection,
+        diagnostics: saved.diagnostics,
+      );
+    } catch (_) {
+      debugPrint('Saved VPN engine options were invalid; using safe defaults.');
+      return const VlessOptions(
+        notification: NotificationOptions(
+          iconResourceType: 'drawable',
+          iconResourceName: 'nexo_vpn_notification',
+        ),
+      );
+    }
+  }
+
+  Future<void> saveVpnOptions(VlessOptions options) async {
+    options.validate();
+    final persisted = VlessOptions(
+      notification: NotificationOptions(
+        iconResourceType: 'drawable',
+        iconResourceName: 'nexo_vpn_notification',
+        buttonLabel: options.notification.buttonLabel,
+        action: options.notification.action,
+      ),
+      quickAccess: options.quickAccess,
+      reconnect: options.reconnect,
+      protection: options.protection,
+      diagnostics: options.diagnostics,
+    );
+    await _writeSecure(_vpnOptionsKey, jsonEncode(persisted.toMap()));
   }
 
   Future<String?> loadSelectedServer() => _readAndMigrate(_selectedKey);
