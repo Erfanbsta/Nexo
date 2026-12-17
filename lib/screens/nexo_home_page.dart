@@ -7,6 +7,7 @@ import '../services/storage_service.dart';
 import '../services/vpn_service.dart';
 import '../services/vpn_connection_controller.dart';
 import '../services/configuration_parser_service.dart';
+import '../services/dns_profile_customizer.dart';
 import '../services/subscription_reconciler.dart';
 import '../widgets/nexo_logo.dart';
 import '../widgets/liquid_glass.dart';
@@ -31,6 +32,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     ),
   );
   VlessCapabilities _vpnCapabilities = const VlessCapabilities();
+  NexoDnsMode _dnsMode = NexoDnsMode.profile;
   final ConfigurationParserService _configurationParser =
       ConfigurationParserService();
 
@@ -73,12 +75,14 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _initializeVpn() async {
     try {
       final options = await _storage.loadVpnOptions();
+      final dnsMode = NexoDnsMode.fromStorage(await _storage.loadDnsMode());
       await _connection.updateOptions(options);
       final capabilities = await _connection.getCapabilities();
       if (mounted) {
         setState(() {
           _vpnOptions = options;
           _vpnCapabilities = capabilities;
+          _dnsMode = dnsMode;
         });
       }
     } catch (_) {
@@ -122,6 +126,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<QuickTileAddResult> _addQuickTile() =>
       _connection.requestAddQuickTile();
+
+  Future<void> _saveDnsMode(NexoDnsMode mode) async {
+    if (_connection.phase != VpnPhase.disconnected) {
+      throw const VpnException('Disconnect the VPN before changing DNS settings.');
+    }
+    await _storage.saveDnsMode(mode.name);
+    if (!mounted) return;
+    setState(() => _dnsMode = mode);
+  }
 
   void _handleVpnStateChanged() {
     if (!mounted) return;
@@ -791,7 +804,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
     });
 
     try {
-      await _connection.connect(server.uri);
+      final profile = DnsProfileCustomizer.apply(server.uri, _dnsMode);
+      await _connection.connect(profile);
 
       if (!mounted) return;
 
@@ -959,6 +973,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
             capabilities: _vpnCapabilities,
             onSaveVpnOptions: _saveVpnOptions,
             onAddQuickTile: _addQuickTile,
+            dnsMode: _dnsMode,
+            onSaveDnsMode: _saveDnsMode,
           );
 
     return Scaffold(
