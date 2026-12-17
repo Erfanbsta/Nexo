@@ -289,6 +289,13 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   /// establishing the device VPN tunnel. The native engine runs an isolated
   /// profile probe and returns the HTTP probe latency in milliseconds.
   Future<int> testServerDelay(String config) async {
+    // Per-profile probes start a separate native runtime. Never run one while
+    // the device VPN tunnel is active; this avoids competing with its core.
+    if (_phase != VpnPhase.disconnected) {
+      throw const VpnException(
+        'Disconnect the VPN before testing an individual server delay.',
+      );
+    }
     if (_busy || isBusy) {
       throw const VpnException(
         'Wait until the VPN connection operation has finished.',
