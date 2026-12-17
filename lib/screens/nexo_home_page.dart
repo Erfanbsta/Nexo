@@ -744,6 +744,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<void> _pingServer(ServerModel server) async {
     if (_pingingServers.contains(server.id) || !mounted) return;
+    if (_connection.phase != VpnPhase.disconnected) {
+      _showMessage('Disconnect the VPN before testing individual server delays.');
+      return;
+    }
 
     setState(() => _pingingServers.add(server.id));
     int? delay;
@@ -766,6 +770,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<void> _pingAllServers() async {
     if (_pingingAllServers || _servers.isEmpty) return;
+    if (_connection.phase != VpnPhase.disconnected) {
+      _showMessage('Disconnect the VPN before testing individual server delays.');
+      return;
+    }
     setState(() => _pingingAllServers = true);
     try {
       // Probe sequentially: each native probe starts an isolated core runtime.
@@ -825,7 +833,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           const SizedBox(width: 9),
           Tooltip(message: 'Test real delay through each server', child: Material(
             color: paleBlue, shape: const CircleBorder(),
-            child: InkWell(customBorder: const CircleBorder(), onTap: (_pingingAllServers || _connecting || _disconnecting) ? null : _pingAllServers,
+            child: InkWell(customBorder: const CircleBorder(), onTap: (_pingingAllServers || _connecting || _disconnecting || _connected) ? null : _pingAllServers,
               child: SizedBox(width: 36, height: 36, child: Center(child: _pingingAllServers
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.speed_rounded, color: blue, size: 21))),
