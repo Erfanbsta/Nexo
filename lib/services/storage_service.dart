@@ -43,6 +43,7 @@ class StorageService {
   static const String _vpnOptionsKey = 'nexo_vpn_engine_options';
   static const String _dnsModeKey = 'nexo_dns_mode';
   static const String _routingRulesKey = 'nexo_routing_rules';
+  static const String _blockedAppsKey = 'nexo_blocked_apps';
 
   final SecureKeyValueStore _secureStore;
 
@@ -196,6 +197,35 @@ class StorageService {
 
   Future<void> saveRoutingRules(String rules) =>
       _writeSecure(_routingRulesKey, rules);
+
+  Future<List<String>> loadBlockedApps() async {
+    final raw = await _readAndMigrate(_blockedAppsKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded
+          .whereType<String>()
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty && item.length <= 255)
+          .toSet()
+          .toList()
+        ..sort();
+    } catch (_) {
+      debugPrint('Saved split-tunneling app list was invalid; using an empty list.');
+      return const [];
+    }
+  }
+
+  Future<void> saveBlockedApps(List<String> packageNames) async {
+    final normalized = packageNames
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty && item.length <= 255)
+        .toSet()
+        .toList()
+      ..sort();
+    await _writeSecure(_blockedAppsKey, jsonEncode(normalized));
+  }
 
   Future<void> saveSelectedServer(String? id) async {
     if (id == null) {

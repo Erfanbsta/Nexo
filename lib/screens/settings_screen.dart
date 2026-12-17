@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_vless/flutter_vless.dart';
+import 'package:installed_apps/installed_apps.dart';
 
 import '../models/server_model.dart';
 import '../services/vpn_service.dart';
@@ -24,6 +25,8 @@ class SettingsScreen extends StatefulWidget {
   final Future<void> Function(NexoDnsMode) onSaveDnsMode;
   final String routingRulesText;
   final Future<void> Function(String) onSaveRoutingRules;
+  final List<String> blockedApps;
+  final Future<void> Function(List<String>) onSaveBlockedApps;
 
   const SettingsScreen({
     super.key,
@@ -38,6 +41,8 @@ class SettingsScreen extends StatefulWidget {
     required this.onSaveDnsMode,
     required this.routingRulesText,
     required this.onSaveRoutingRules,
+    required this.blockedApps,
+    required this.onSaveBlockedApps,
   });
 
   @override
@@ -55,6 +60,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _savingDns = false;
   late final TextEditingController _routingRulesController;
   bool _savingRouting = false;
+  late List<String> _blockedApps;
+  bool _loadingApps = false;
+  bool _savingBlockedApps = false;
 
   @override
   void initState() {
@@ -67,6 +75,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         widget.vpnOptions.diagnostics.recordBalancerSelections;
     _dnsMode = widget.dnsMode;
     _routingRulesController = TextEditingController(text: widget.routingRulesText);
+    _blockedApps = List<String>.of(widget.blockedApps);
   }
 
 
@@ -76,6 +85,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.dnsMode != widget.dnsMode) {
       _dnsMode = widget.dnsMode;
+    }
+    if (oldWidget.blockedApps != widget.blockedApps) {
+      _blockedApps = List<String>.of(widget.blockedApps);
     }
     if (oldWidget.routingRulesText != widget.routingRulesText &&
         _routingRulesController.text != widget.routingRulesText) {
@@ -114,6 +126,140 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     } finally {
       if (mounted) setState(() => _savingRouting = false);
+    }
+  }
+
+  Future<void> _editBlockedApps() async {
+    if (_loadingApps || _savingBlockedApps) return;
+    if (widget.phase != VpnPhase.disconnected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Disconnect the VPN before changing app exclusions.')),
+      );
+      return;
+    }
+
+    setState(() => _loadingApps = true);
+    try {
+      final apps = await InstalledApps.getInstalledApps(
+        excludeSystemApps: true,
+        excludeNonLaunchableApps: true,
+        withIcon: true,
+        detectPlatformType: false,
+      );
+      final visibleApps = apps
+          .where((app) => app.packageName != 'com.nexo.nexo_vpn')
+          .toList()
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+      if (!mounted) return;
+      final selection = await showDialog<Set<String>>(
+        context: context,
+        builder: (dialogContext) {
+          final selected = Set<String>.of(_blockedApps);
+          return StatefulBuilder(
+            builder: (context, setDialogState) => AlertDialog(
+              title: const Text('Apps excluded from VPN'),
+              content: SizedBox(
+                width: double.maxFinite,
+                height: 440,
+                child: visibleApps.isEmpty
+                    ? const Center(child: Text('No launchable user apps were found.'))
+                    : ListView.builder(
+                        itemCount: visibleApps.length,
+                        itemBuilder: (context, index) {
+                          final app = visibleApps[index];
+                          final checked = selected.contains(app.packageName);
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: app.icon == null
+                                ? const CircleAvatar(child: Icon(Icons.apps_rounded))
+                                : ClipRRect(
+                                    borderRadius: BorderRadius.circular(9),
+                                    child: Image.memory(
+                                      app.icon!,
+                                      width: 38,
+                                      height: 38,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) =>
+                                          const Icon(Icons.apps_rounded),
+                                    ),
+                                  ),
+                            title: Text(
+                              app.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: Text(
+                              app.packageName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 9, color: muted),
+                            ),
+                            trailing: Checkbox(
+                              value: checked,
+                              onChanged: (value) => setDialogState(() {
+                                if (value == true) {
+                                  selected.add(app.packageName);
+                                } else {
+                                  selected.remove(app.packageName);
+                                }
+                              }),
+                            ),
+                            onTap: () => setDialogState(() {
+                              if (checked) {
+                                selected.remove(app.packageName);
+                              } else {
+                                selected.add(app.packageName);
+                              }
+                            }),
+                          );
+                        },
+                      ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, selected),
+                  child: const Text('Save'),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+
+      if (selection == null || !mounted) return;
+      setState(() => _savingBlockedApps = true);
+      final normalized = selection.toList()..sort();
+      await widget.onSaveBlockedApps(normalized);
+      if (!mounted) return;
+      setState(() => _blockedApps = normalized);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            normalized.isEmpty
+                ? 'No apps are excluded from the VPN.'
+                : '${normalized.length} app(s) will bypass the VPN after reconnecting.',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load or save apps: $error')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _loadingApps = false;
+          _savingBlockedApps = false;
+        });
+      }
     }
   }
 
@@ -602,6 +748,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
 
+        _sectionTitle('SPLIT TUNNELING'),
+        const SizedBox(height: 10),
+        GlassPanel(
+          padding: const EdgeInsets.all(16),
+          radius: 20,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Apps excluded from VPN',
+                style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 7),
+              const Text(
+                'Selected apps use your normal internet connection instead of the VPN. Changes apply after reconnecting.',
+                style: TextStyle(color: muted, fontSize: 9, height: 1.5),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _blockedApps.isEmpty
+                          ? 'No apps selected'
+                          : '${_blockedApps.length} app(s) excluded',
+                      style: const TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: widget.phase != VpnPhase.disconnected ||
+                            _loadingApps ||
+                            _savingBlockedApps
+                        ? null
+                        : _editBlockedApps,
+                    icon: (_loadingApps || _savingBlockedApps)
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.tune_rounded, size: 16),
+                    label: Text(_blockedApps.isEmpty ? 'Choose apps' : 'Edit apps'),
+                  ),
+                ],
+              ),
+              if (widget.phase != VpnPhase.disconnected)
+                const Padding(
+                  padding: EdgeInsets.only(top: 7),
+                  child: Text(
+                    'Disconnect the VPN before changing app exclusions.',
+                    style: TextStyle(color: muted, fontSize: 9),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 25),
         _sectionTitle('ADVANCED ROUTING'),
         const SizedBox(height: 10),
         GlassPanel(

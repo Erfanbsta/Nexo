@@ -8,6 +8,7 @@ class FakeVpnConnectionPort extends ChangeNotifier
     implements VpnConnectionPort {
   VpnPhase currentPhase = VpnPhase.disconnected;
   String? lastConnectedLink;
+  List<String> lastBlockedApps = const [];
   int connectCalls = 0;
   int disconnectCalls = 0;
   int initializeCalls = 0;
@@ -64,9 +65,10 @@ class FakeVpnConnectionPort extends ChangeNotifier
       QuickTileAddResult.added;
 
   @override
-  Future<void> connect(String shareLink) async {
+  Future<void> connect(String shareLink, {List<String> blockedApps = const []}) async {
     connectCalls++;
     lastConnectedLink = shareLink;
+    lastBlockedApps = List<String>.of(blockedApps);
     currentPhase = VpnPhase.connected;
     notifyListeners();
   }
@@ -130,7 +132,7 @@ void main() {
       expect((await controller.getCapabilities()).killSwitch, isTrue);
       await controller.updateOptions(const VlessOptions());
       expect(await controller.requestAddQuickTile(), QuickTileAddResult.added);
-      await controller.connect('vless://example');
+      await controller.connect('vless://example', blockedApps: const ['com.example.video']);
       expect(controller.isConnected, isTrue);
       await controller.disconnect();
       final delay = await controller.testServerDelay('{"outbounds":[]}');
@@ -141,6 +143,7 @@ void main() {
       expect(service.initializeCalls, 1);
       expect(service.connectCalls, 1);
       expect(service.lastConnectedLink, 'vless://example');
+      expect(service.lastBlockedApps, ['com.example.video']);
       expect(service.disconnectCalls, 1);
       expect(controller.phase, VpnPhase.disconnected);
 

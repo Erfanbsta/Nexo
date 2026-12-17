@@ -35,6 +35,20 @@ void main() {
   });
 
   group('StorageService encrypted persistence', () {
+    test('round-trips excluded app package names in encrypted storage', () async {
+      await storage.saveBlockedApps([
+        'com.example.video',
+        'com.example.chat',
+        'com.example.video',
+      ]);
+
+      expect(
+        await storage.loadBlockedApps(),
+        ['com.example.chat', 'com.example.video'],
+      );
+      expect(secureStore.values['nexo_blocked_apps'], isNotNull);
+    });
+
     test('returns an empty list when no configurations are saved', () async {
       expect(await storage.loadServers(), isEmpty);
     });

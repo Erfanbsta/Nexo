@@ -31,7 +31,7 @@ abstract interface class VpnConnectionPort implements Listenable {
   Future<VlessCapabilities> getCapabilities();
   Future<void> updateOptions(VlessOptions options);
   Future<QuickTileAddResult> requestAddQuickTile();
-  Future<void> connect(String shareLink);
+  Future<void> connect(String shareLink, {List<String> blockedApps = const []});
   Future<void> disconnect();
   Future<int> testCurrentConnection();
   Future<int> testServerDelay(String config);
@@ -267,7 +267,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   /// Completes only after the engine confirms CONNECTED, otherwise throws a
   /// [VpnException].
   @override
-  Future<void> connect(String shareLink) async {
+  Future<void> connect(String shareLink, {List<String> blockedApps = const []}) async {
     if (_busy || _delayProbeBusy) {
       throw const VpnException(
         'Another VPN operation is still in progress. Please wait.',
@@ -305,6 +305,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
         await _engine.startVless(
           remark: prepared.remark,
           config: prepared.config,
+          blockedApps: List<String>.unmodifiable(blockedApps),
         );
         await waiter.future.timeout(_connectTimeout);
       } on TimeoutException {
