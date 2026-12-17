@@ -41,7 +41,15 @@ abstract interface class VpnConnectionPort implements Listenable {
 ///  * Errors are converted to short messages with links removed.
 class VpnService extends ChangeNotifier implements VpnConnectionPort {
   VpnService() {
-    _engine = FlutterVless(onStatusChanged: _onEngineStatus);
+    _engine = FlutterVless(
+      options: const VlessOptions(
+        notification: NotificationOptions(
+          iconResourceType: 'drawable',
+          iconResourceName: 'nexo_vpn_notification',
+        ),
+      ),
+      onStatusChanged: _onEngineStatus,
+    );
   }
 
   static const Duration _connectTimeout = Duration(seconds: 30);
@@ -330,7 +338,6 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
 
     // The DISCONNECTED event is the only place that marks the tunnel stopped
     // and clears traffic counters.
-
   }
 
   Future<void> _forceStop() async {
@@ -348,8 +355,8 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
       await waiter.future.timeout(_stopTimeout);
     } on TimeoutException {
       // A timeout means the engine did not confirm shutdown. Do not report
-      // DISCONNECTED or clear traffic/session data: Android may still have an
-      // active tunnel. Keep DISCONNECTING so the UI blocks a new connection
+      // DISCONNECTED or clear traffic/session data: Android may still have
+      // an active tunnel. Keep DISCONNECTING so the UI blocks a new connection
       // until a later engine event or explicit retry confirms the stop.
       debugPrint('VPN cleanup stop was not confirmed by the engine.');
     } catch (e) {
@@ -373,7 +380,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
     if (!_disposed) notifyListeners();
   }
 
-  static final RegExp _linkPattern = RegExp(r'[A-Za-z][A-Za-z0-9+.\-]*://\S+');
+  static final RegExp _linkPattern = RegExp(r'[A-Za-z][A-Za-z0-9+.\\-]*://\\S+');
 
   static String _sanitize(String text) =>
       text.replaceAll(_linkPattern, '<link>');
