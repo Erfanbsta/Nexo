@@ -98,7 +98,7 @@ class ServerCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Color(0xFFF2F7FF),
+                        color: Color(0xFF17243A),
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                       ),
