@@ -28,6 +28,9 @@ abstract interface class VpnConnectionPort implements Listenable {
 
   Future<void> initialize();
   Future<String> getCoreVersion();
+  Future<VlessCapabilities> getCapabilities();
+  Future<void> updateOptions(VlessOptions options);
+  Future<QuickTileAddResult> requestAddQuickTile();
   Future<void> connect(String shareLink);
   Future<void> disconnect();
   Future<int> testCurrentConnection();
@@ -44,21 +47,25 @@ abstract interface class VpnConnectionPort implements Listenable {
 ///  * Errors are converted to short messages with links removed.
 class VpnService extends ChangeNotifier implements VpnConnectionPort {
   VpnService() {
-    _engine = FlutterVless(
-      options: const VlessOptions(
-        notification: NotificationOptions(
-          iconResourceType: 'drawable',
-          iconResourceName: 'nexo_vpn_notification',
-        ),
-      ),
-      onStatusChanged: _onEngineStatus,
-    );
+    _engine = _createEngine(_options);
   }
+
+  VlessOptions _options = const VlessOptions(
+    notification: NotificationOptions(
+      iconResourceType: 'drawable',
+      iconResourceName: 'nexo_vpn_notification',
+    ),
+  );
+
+  FlutterVless _createEngine(VlessOptions options) => FlutterVless(
+        options: options,
+        onStatusChanged: _onEngineStatus,
+      );
 
   static const Duration _connectTimeout = Duration(seconds: 30);
   static const Duration _stopTimeout = Duration(seconds: 8);
 
-  late final FlutterVless _engine;
+  late FlutterVless _engine;
 
   Future<void>? _initFuture;
   bool _busy = false;
@@ -109,6 +116,48 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   Future<String> getCoreVersion() async {
     await _ensureInitialized();
     return _engine.getCoreVersion();
+  }
+
+  @override
+  Future<VlessCapabilities> getCapabilities() async {
+    await _ensureInitialized();
+    return _engine.getCapabilities();
+  }
+
+  @override
+  Future<QuickTileAddResult> requestAddQuickTile() async {
+    await _ensureInitialized();
+    return _engine.requestAddQuickTile();
+  }
+
+  /// Recreates the native bridge with persisted options. This is intentionally
+  /// restricted to a fully disconnected session so live tunnel state is never
+  /// disrupted by a Settings change.
+  @override
+  Future<void> updateOptions(VlessOptions options) async {
+    options.validate();
+    if (_phase != VpnPhase.disconnected || _busy || _delayProbeBusy) {
+      throw const VpnException(
+        'Disconnect the VPN before changing engine settings.',
+      );
+    }
+    final previous = _options;
+    _options = options;
+    _engine = _createEngine(options);
+    _initFuture = null;
+    try {
+      await _ensureInitialized();
+    } catch (_) {
+      _options = previous;
+      _engine = _createEngine(previous);
+      _initFuture = null;
+      try {
+        await _ensureInitialized();
+      } catch (_) {
+        // Preserve the original initialization failure for the caller.
+      }
+      rethrow;
+    }
   }
 
   Future<void> _ensureInitialized() async {
