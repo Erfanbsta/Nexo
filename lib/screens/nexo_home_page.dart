@@ -755,6 +755,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         if (outbound is! Map) continue;
         final protocol = outbound['protocol']?.toString().toLowerCase();
         if (protocol == null || const {'freedom', 'blackhole', 'dns', 'loopback'}.contains(protocol)) continue;
+        if (const {'hysteria', 'hysteria2', 'wireguard'}.contains(protocol)) return null;
         final settings = outbound['settings'];
         if (settings is! Map) continue;
         for (final key in const ['vnext', 'servers', 'peers']) {
@@ -794,6 +795,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       }
       return;
     }
+    if (!mounted) return;
     setState(() => _pingingServers.add(server.id));
     final stopwatch = Stopwatch()..start();
     Socket? socket;
@@ -865,7 +867,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           const Expanded(child: Text('Configurations', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
           Text('${_servers.length}', style: const TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w700)),
           const SizedBox(width: 9),
-          Tooltip(message: 'Test server latency', child: Material(
+          Tooltip(message: 'Test TCP latency before connecting', child: Material(
             color: paleBlue, shape: const CircleBorder(),
             child: InkWell(customBorder: const CircleBorder(), onTap: _pingingAllServers ? null : _pingAllServers,
               child: SizedBox(width: 36, height: 36, child: Center(child: _pingingAllServers
