@@ -36,6 +36,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   NexoDnsMode _dnsMode = NexoDnsMode.profile;
   String _routingRulesText = '';
   List<String> _blockedApps = const [];
+  String _subscriptionUserAgent = '';
   final ConfigurationParserService _configurationParser =
       ConfigurationParserService();
 
@@ -81,6 +82,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       final dnsMode = NexoDnsMode.fromStorage(await _storage.loadDnsMode());
       final routingRulesText = await _storage.loadRoutingRules() ?? '';
       final blockedApps = await _storage.loadBlockedApps();
+      final subscriptionUserAgent = await _storage.loadSubscriptionUserAgent() ?? '';
       await _connection.updateOptions(options);
       final capabilities = await _connection.getCapabilities();
       if (mounted) {
@@ -90,6 +92,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           _dnsMode = dnsMode;
           _routingRulesText = routingRulesText;
           _blockedApps = blockedApps;
+          _subscriptionUserAgent = subscriptionUserAgent;
         });
       }
     } catch (_) {
@@ -167,6 +170,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
     await _storage.saveBlockedApps(normalized);
     if (!mounted) return;
     setState(() => _blockedApps = normalized);
+  }
+  Future<void> _saveSubscriptionUserAgent(String userAgent) async {
+    final normalized = ConfigurationParserService.normalizeSubscriptionUserAgent(userAgent);
+    await _storage.saveSubscriptionUserAgent(normalized);
+    if (!mounted) return;
+    setState(() => _subscriptionUserAgent = normalized);
   }
 
   void _handleVpnStateChanged() {
@@ -463,7 +472,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           !link.contains(RegExp(r'\s'));
 
       final parsedProfiles = isSubscriptionUrl
-          ? await _configurationParser.fetchSubscription(inputUri)
+          ? await _configurationParser.fetchSubscription(inputUri, userAgent: _subscriptionUserAgent)
           : _configurationParser.parseMany(link);
 
       if (!mounted) return;
@@ -553,7 +562,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       for (final url in subscriptionUrls) {
         try {
           final parsedProfiles =
-              await _configurationParser.fetchSubscription(Uri.parse(url));
+              await _configurationParser.fetchSubscription(Uri.parse(url), userAgent: _subscriptionUserAgent);
           if (!mounted) return;
 
           // Read the latest state after the network request so edits made
@@ -1013,6 +1022,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
             onSaveRoutingRules: _saveRoutingRules,
             blockedApps: _blockedApps,
             onSaveBlockedApps: _saveBlockedApps,
+            subscriptionUserAgent: _subscriptionUserAgent,
+            onSaveSubscriptionUserAgent: _saveSubscriptionUserAgent,
           );
 
     return Scaffold(

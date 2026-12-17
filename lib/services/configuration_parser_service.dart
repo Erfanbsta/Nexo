@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_vless/flutter_vless.dart';
 
@@ -23,7 +26,15 @@ class ParsedServerLink {
   final String? subscriptionUrl;
 }
 
+typedef SubscriptionPayloadLoader = Future<String> Function(Uri url, String? userAgent);
+
 class ConfigurationParserService {
+  ConfigurationParserService({SubscriptionPayloadLoader? subscriptionLoader})
+      : _subscriptionLoader = subscriptionLoader;
+
+  final SubscriptionPayloadLoader? _subscriptionLoader;
+  static const Duration _subscriptionTimeout = Duration(seconds: 12);
+  static const int _maxSubscriptionBytes = 2 * 1024 * 1024;
   static const Set<String> supportedShareLinkSchemes = {
     'vless',
     'vmess',
@@ -142,48 +153,87 @@ class ConfigurationParserService {
     }
   }
 
-  /// Fetches an HTTPS subscription and parses every returned profile.
-  Future<List<ParsedServerLink>> fetchSubscription(Uri url) async {
-    if (url.scheme.toLowerCase() != 'https' || url.host.isEmpty) {
-      throw const FormatException('Subscription links must use HTTPS.');
+  /// Validates a custom HTTP User-Agent. Empty means use the platform default.
+  static String normalizeSubscriptionUserAgent(String value) {
+    final normalized = value.trim();
+    if (normalized.length > 256 ||
+        normalized.runes.any((rune) => rune < 0x20 || rune > 0x7e)) {
+      throw const FormatException(
+        'User-Agent must contain printable ASCII characters and be at most 256 characters.',
+      );
     }
+    return normalized;
+  }
 
+  /// Fetches an HTTPS subscription with an optional custom User-Agent.
+  /// Redirects remain HTTPS-only, and response size/time are bounded.
+  Future<List<ParsedServerLink>> fetchSubscription(Uri url, {String? userAgent}) async {
+    if (url.scheme.toLowerCase() != 'https' || url.host.isEmpty || url.userInfo.isNotEmpty) {
+      throw const FormatException('Subscription links must use a valid HTTPS URL.');
+    }
+    final normalizedAgent = normalizeSubscriptionUserAgent(userAgent ?? '');
     try {
-      final profiles = await FlutterVless.fetchSubscription(url);
-      if (profiles.isEmpty) {
-        throw const FormatException('The subscription contains no supported servers.');
-      }
-
-      return profiles.map((profile) {
-        final configuration = profile.getFullConfiguration();
-        final decoded = jsonDecode(configuration);
-        if (decoded is! Map<String, dynamic>) {
-          throw const FormatException('A subscription profile generated invalid configuration.');
-        }
-
-        final outboundProtocol = _primaryOutboundProtocol(decoded['outbounds']);
-        final protocol = normalizeProtocolLabel(
-          outboundProtocol ?? _schemeFromProfileUrl(profile.url),
-        );
-        final remark = profile.remark.trim();
-
-        return ParsedServerLink(
-          uri: configuration,
-          protocol: protocol,
-          name: remark.isEmpty ? 'New $protocol Server' : remark,
-          configuration: configuration,
-          subscriptionUrl: url.toString(),
-        );
-      }).toList(growable: false);
+      final payload = await (_subscriptionLoader?.call(url, normalizedAgent.isEmpty ? null : normalizedAgent) ??
+          _downloadSubscription(url, normalizedAgent.isEmpty ? null : normalizedAgent));
+      final parsed = parseMany(payload);
+      return parsed.map((profile) => ParsedServerLink(
+        uri: profile.uri, protocol: profile.protocol, name: profile.name,
+        configuration: profile.configuration, subscriptionUrl: url.toString(),
+      )).toList(growable: false);
     } on FormatException {
       rethrow;
     } catch (_) {
-      throw const FormatException(
-        'Could not download or parse this subscription. Check the URL and try again.',
-      );
+      throw const FormatException('Could not download or parse this subscription. Check the URL and try again.');
     }
   }
 
+  Future<String> _downloadSubscription(Uri url, String? userAgent) async {
+    HttpClient? client;
+    try {
+      client = HttpClient();
+      return await _downloadWithClient(client, url, userAgent).timeout(_subscriptionTimeout);
+    } on TimeoutException {
+      throw const FormatException('Subscription download timed out.');
+    } catch (_) {
+      throw const FormatException('Unable to download the subscription.');
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
+  Future<String> _downloadWithClient(HttpClient client, Uri url, String? userAgent) async {
+    const redirectCodes = {HttpStatus.movedPermanently, HttpStatus.found, HttpStatus.seeOther, HttpStatus.temporaryRedirect, HttpStatus.permanentRedirect};
+    const maxRedirects = 5;
+    var target = url.removeFragment();
+    for (var redirects = 0;; redirects++) {
+      if (target.scheme.toLowerCase() != 'https' || target.host.isEmpty || target.userInfo.isNotEmpty) {
+        throw const FormatException('The subscription returned an invalid redirect.');
+      }
+      final request = await client.getUrl(target);
+      request.followRedirects = false;
+      if (userAgent != null) request.headers.set(HttpHeaders.userAgentHeader, userAgent);
+      final response = await request.close();
+      if (redirectCodes.contains(response.statusCode)) {
+        final location = response.headers.value(HttpHeaders.locationHeader);
+        if (redirects == maxRedirects || location == null || location.isEmpty) {
+          throw const FormatException('The subscription returned an invalid redirect.');
+        }
+        target = target.resolve(location).removeFragment();
+        await response.listen(null).cancel();
+        continue;
+      }
+      if (response.statusCode != HttpStatus.ok) throw const FormatException('The subscription server did not return a list.');
+      if (response.contentLength > _maxSubscriptionBytes) throw const FormatException('The subscription response is too large.');
+      final bytes = BytesBuilder(copy: false);
+      await for (final chunk in response) {
+        if (bytes.length + chunk.length > _maxSubscriptionBytes) throw const FormatException('The subscription response is too large.');
+        bytes.add(chunk);
+      }
+      final content = utf8.decode(bytes.takeBytes());
+      if (content.trim().isEmpty) throw const FormatException('The subscription is empty.');
+      return content;
+    }
+  }
   /// Selects the proxy outbound rather than Xray's direct/blocking helper routes.
   /// Some imports put freedom/blackhole before the actual proxy outbound.
   static String? _primaryOutboundProtocol(dynamic outbounds) {

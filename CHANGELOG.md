@@ -6,6 +6,9 @@ All notable changes to Nexo are documented in this file.
 
 ### Added
 - Add selectable Cloudflare, Google and Quad9 DNS-over-HTTPS resolvers for new VPN sessions while preserving imported profile DNS entries and the original saved configuration.
+- Add custom domain, IP/CIDR, GeoIP and GeoSite routing rules with Proxy, Direct and Block actions while preserving imported profile rules.
+- Add Android per-app split tunneling with encrypted app-exclusion preferences applied by the native VPN engine.
+- Add configurable subscription User-Agent support for subscription imports and refreshes.
 
 ## [2.7.0] - 2026-12-18
 

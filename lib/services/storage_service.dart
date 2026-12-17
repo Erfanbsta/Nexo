@@ -44,6 +44,7 @@ class StorageService {
   static const String _dnsModeKey = 'nexo_dns_mode';
   static const String _routingRulesKey = 'nexo_routing_rules';
   static const String _blockedAppsKey = 'nexo_blocked_apps';
+  static const String _subscriptionUserAgentKey = 'nexo_subscription_user_agent';
 
   final SecureKeyValueStore _secureStore;
 
@@ -217,6 +218,11 @@ class StorageService {
     }
   }
 
+  Future<String?> loadSubscriptionUserAgent() =>
+      _readAndMigrate(_subscriptionUserAgentKey);
+
+  Future<void> saveSubscriptionUserAgent(String userAgent) =>
+      _writeSecure(_subscriptionUserAgentKey, userAgent);
   Future<void> saveBlockedApps(List<String> packageNames) async {
     final normalized = packageNames
         .map((item) => item.trim())
