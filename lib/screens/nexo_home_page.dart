@@ -377,6 +377,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
           ? await _configurationParser.fetchSubscription(inputUri)
           : _configurationParser.parseMany(link);
 
+      if (!mounted) return;
+
       if (parsedProfiles.isEmpty) {
         _showMessage('No supported configurations were found.');
         return;
@@ -394,7 +396,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         // groups and the current selection are preserved when identities match.
         final result = SubscriptionReconciler.reconcile(
           allServers: _servers,
-          subscriptionUrl: subscriptionUrl,
+          subscriptionUrl: subscriptionUrl!,
           fetchedProfiles: parsedProfiles,
           selectedServerId: _selectedServerId,
         );
