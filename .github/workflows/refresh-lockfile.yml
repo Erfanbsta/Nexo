@@ -38,6 +38,9 @@ jobs:
             --project-name nexo_vpn \
             --org com.nexo .
 
+      - name: Remove generated placeholder widget test
+        run: rm -f test/widget_test.dart
+
       - name: Resolve dependencies
         run: flutter pub get
 
