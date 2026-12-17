@@ -25,8 +25,8 @@ class ServerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFF62A5FF);
-    const muted = Color(0xFF9AAEC5);
+    const accent = Color(0xFF1672E8);
+    const muted = Color(0xFF7B8798);
     return ClipRRect(
       borderRadius: BorderRadius.circular(22),
       child: BackdropFilter(
@@ -48,7 +48,7 @@ class ServerCard extends StatelessWidget {
             border: Border.all(
               color: selected
                   ? accent.withValues(alpha: 0.72)
-                  : Colors.white.withValues(alpha: 0.10),
+                  : const Color(0xFFE4EAF2),
               width: selected ? 1.4 : 1,
             ),
             boxShadow: [
@@ -71,8 +71,8 @@ class ServerCard extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: selected
-                        ? const [Color(0xFF78B5FF), Color(0xFF3479D7)]
-                        : const [Color(0xFF294765), Color(0xFF1A3049)],
+                        ? const [Color(0xFF4598FF), Color(0xFF1672E8)]
+                        : const [Color(0xFFEAF2FF), Color(0xFFDCEBFF)],
                   ),
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
@@ -128,7 +128,7 @@ class ServerCard extends StatelessWidget {
                 ),
               PopupMenuButton<String>(
                 tooltip: 'Server actions',
-                color: const Color(0xFF1B2D44),
+                color: Colors.white,
                 iconColor: muted,
                 onSelected: (action) {
                   switch (action) {
