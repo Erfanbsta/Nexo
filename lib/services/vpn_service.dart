@@ -145,11 +145,11 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
         // A connection attempt that immediately enters DISCONNECTING has
         // already failed. Complete the pending connect future now instead of
         // making the UI wait for the full connection timeout.
-        final connectWaiter = _connectWaiter;
+        final earlyConnectWaiter = _connectWaiter;
         if (_phase == VpnPhase.connecting &&
-            connectWaiter != null &&
-            !connectWaiter.isCompleted) {
-          connectWaiter.completeError(
+            earlyConnectWaiter != null &&
+            !earlyConnectWaiter.isCompleted) {
+          earlyConnectWaiter.completeError(
             const VpnException(
               'The VPN engine stopped while connecting. '
               'Check the server settings and try again.',
