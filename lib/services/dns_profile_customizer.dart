@@ -21,9 +21,12 @@ enum NexoDnsMode {
         quad9 => 'https://9.9.9.9/dns-query',
       };
 
-  static NexoDnsMode fromStorage(String? value) => NexoDnsMode.values
-      .where((mode) => mode.name == value)
-      .firstOrNull ?? NexoDnsMode.profile;
+  static NexoDnsMode fromStorage(String? value) {
+    for (final mode in NexoDnsMode.values) {
+      if (mode.name == value) return mode;
+    }
+    return NexoDnsMode.profile;
+  }
 }
 
 /// Applies an app-level resolver without changing the saved source profile.
@@ -44,6 +47,9 @@ class DnsProfileCustomizer {
       profile['dns'] is Map ? profile['dns'] as Map : const <String, dynamic>{},
     );
     final existing = dns['servers'];
+    if (existing != null && existing is! List) {
+      throw const FormatException('The profile DNS servers field is invalid.');
+    }
     final servers = existing is List ? List<dynamic>.from(existing) : <dynamic>[];
 
     // Remove only the resolver owned by Nexo. Never discard imported DNS rules.
