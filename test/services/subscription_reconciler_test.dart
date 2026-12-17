@@ -169,6 +169,23 @@ void main() {
       );
     });
 
+    test('selects the first profile when importing the first subscription', () {
+      final result = SubscriptionReconciler.reconcile(
+        allServers: const [],
+        subscriptionUrl: url,
+        fetchedProfiles: [
+          profile(uri: 'first-config', name: 'First node'),
+          profile(uri: 'second-config', name: 'Second node'),
+        ],
+        selectedServerId: null,
+      );
+
+      expect(result.servers, hasLength(2));
+      expect(result.selectedServerId, result.servers.first.id);
+      expect(result.added, 2);
+      expect(result.updated, 0);
+    });
+
     test('re-importing a subscription replaces its existing profile set', () {
       final first = ServerModel.fromUri(
         'same-config',
