@@ -253,6 +253,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                       final clipboardText = await Clipboard.getData(
                         Clipboard.kTextPlain,
                       );
+                      if (!dialogContext.mounted) return;
                       final value = clipboardText?.text?.trim();
                       if (value == null || value.isEmpty) {
                         ScaffoldMessenger.of(dialogContext).showSnackBar(
@@ -396,7 +397,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         // groups and the current selection are preserved when identities match.
         final result = SubscriptionReconciler.reconcile(
           allServers: _servers,
-          subscriptionUrl: subscriptionUrl!,
+          subscriptionUrl: subscriptionUrl,
           fetchedProfiles: parsedProfiles,
           selectedServerId: _selectedServerId,
         );
@@ -603,7 +604,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
       ),
     );
     controller.dispose();
-    if (group == null || !mounted || !_canEditProfiles()) return;
+    if (group == null || !mounted || !_canEditProfiles()) {
+      return;
+    }
     final normalized = group.trim();
     setState(() {
       _servers = _servers.map((item) {
