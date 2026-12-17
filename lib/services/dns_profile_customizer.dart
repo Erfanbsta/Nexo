@@ -1,0 +1,69 @@
+import 'dart:convert';
+
+/// DNS resolver selected for newly started VPN sessions.
+enum NexoDnsMode {
+  profile,
+  cloudflare,
+  google,
+  quad9;
+
+  String get label => switch (this) {
+        profile => 'Profile default',
+        cloudflare => 'Cloudflare',
+        google => 'Google',
+        quad9 => 'Quad9',
+      };
+
+  String? get endpoint => switch (this) {
+        profile => null,
+        cloudflare => 'https://1.1.1.1/dns-query',
+        google => 'https://8.8.8.8/dns-query',
+        quad9 => 'https://9.9.9.9/dns-query',
+      };
+
+  static NexoDnsMode fromStorage(String? value) => NexoDnsMode.values
+      .where((mode) => mode.name == value)
+      .firstOrNull ?? NexoDnsMode.profile;
+}
+
+/// Applies an app-level resolver without changing the saved source profile.
+///
+/// The selected resolver is placed first so it is the default resolver. Other
+/// imported DNS entries and unrelated profile fields remain intact.
+class DnsProfileCustomizer {
+  static const String _ownedTag = 'nexo-app-dns';
+
+  static String apply(String source, NexoDnsMode mode) {
+    final decoded = jsonDecode(source);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('The server profile must be a JSON object.');
+    }
+
+    final profile = Map<String, dynamic>.from(decoded);
+    final dns = Map<String, dynamic>.from(
+      profile['dns'] is Map ? profile['dns'] as Map : const <String, dynamic>{},
+    );
+    final existing = dns['servers'];
+    final servers = existing is List ? List<dynamic>.from(existing) : <dynamic>[];
+
+    // Remove only the resolver owned by Nexo. Never discard imported DNS rules.
+    servers.removeWhere(
+      (server) => server is Map && server['tag'] == _ownedTag,
+    );
+
+    final endpoint = mode.endpoint;
+    if (endpoint != null) {
+      servers.insert(0, {
+        'address': endpoint,
+        'tag': _ownedTag,
+      });
+    }
+
+    if (servers.isNotEmpty || dns.isNotEmpty) {
+      dns['servers'] = servers;
+      profile['dns'] = dns;
+    }
+
+    return jsonEncode(profile);
+  }
+}
