@@ -90,18 +90,32 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _loadData() async {
-    final servers = await _storage.loadServers();
-    final selectedId = await _storage.loadSelectedServer();
+    try {
+      final servers = await _storage.loadServers();
+      final selectedId = await _storage.loadSelectedServer();
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    setState(() {
-      _servers = servers;
-      _selectedServerId = servers.any((s) => s.id == selectedId)
-          ? selectedId
-          : null;
-      _loading = false;
-    });
+      setState(() {
+        _servers = servers;
+        _selectedServerId = servers.any((s) => s.id == selectedId)
+            ? selectedId
+            : null;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      // A storage/platform exception must not leave the whole app stuck
+      // forever on its initial loading screen.
+      setState(() {
+        _servers = [];
+        _selectedServerId = null;
+        _loading = false;
+      });
+      _showMessage('Could not load saved configurations. Please restart the app.');
+      debugPrint('Configuration loading failed: $error');
+    }
   }
 
   Future<void> _saveData() async {
