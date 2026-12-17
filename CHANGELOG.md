@@ -4,6 +4,10 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- Detect the actual proxy outbound when Xray JSON places direct or blocking outbounds before it, so imported profiles receive the correct protocol label.
+
+
 ### Tests
 - Cover raw Xray JSON import, protocol detection from outbound configuration, and safe rejection of malformed JSON.
 
