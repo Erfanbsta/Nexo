@@ -133,4 +133,26 @@ void main() {
     });
   });
 
+  group('ConfigurationParserService raw Xray JSON import', () {
+    test('imports a raw Xray config and derives protocol from outbound', () {
+      const rawConfig = '''
+        {"outbounds":[{"protocol":"shadowsocks","settings":{"servers":[{"address":"example.com","port":443,"method":"aes-128-gcm","password":"test-password"}]}}]}
+      ''';
+
+      final parsed = ConfigurationParserService().parseMany(rawConfig);
+
+      expect(parsed, hasLength(1));
+      expect(parsed.single.protocol, 'SHADOWSOCKS');
+      expect(parsed.single.configuration, contains('shadowsocks'));
+      expect(parsed.single.name, startsWith('New '));
+    });
+
+    test('rejects malformed JSON import with a safe FormatException', () {
+      expect(
+        () => ConfigurationParserService().parseMany('{"outbounds": [}'),
+        throwsA(isA<FormatException>()),
+      );
+    });
+  });
+
 }
