@@ -4,6 +4,16 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.8] - 2026-12-18
+
+### Changed
+- Redesign the Home screen around a centered animated connection control, connection status and session timer.
+- Simplify primary navigation to Home and Settings with an iOS-style pill navigation bar.
+- Move configuration import and subscription refresh actions to the Home screen add menu.
+- Refresh server cards for the light Nexo interface and add current-connection ping testing.
+- Bump app version to 2.5.8 and Android build number to 13 for device testing.
+
+
 ## [2.5.7] - 2026-12-17
 
 ### Changed
