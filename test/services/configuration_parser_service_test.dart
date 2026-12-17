@@ -2,6 +2,57 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexo_vpn/services/configuration_parser_service.dart';
 
 void main() {
+  group('ConfigurationParserService subscription User-Agent', () {
+    test('forwards the custom User-Agent and records the source subscription URL', () async {
+      Uri? requestedUrl;
+      String? requestedAgent;
+      final parser = ConfigurationParserService(
+        subscriptionLoader: (url, userAgent) async {
+          requestedUrl = url;
+          requestedAgent = userAgent;
+          return 'vless://11111111-1111-1111-1111-111111111111@example.com:443?encryption=none&type=tcp#SubscriptionNode';
+        },
+      );
+      final url = Uri.parse('https://sub.example/list');
+      final profiles = await parser.fetchSubscription(url, userAgent: 'NekoBox/1.4.2');
+      expect(requestedUrl, url);
+      expect(requestedAgent, 'NekoBox/1.4.2');
+      expect(profiles, hasLength(1));
+      expect(profiles.single.subscriptionUrl, url.toString());
+      expect(profiles.single.name, 'SubscriptionNode');
+    });
+
+    test('uses the default User-Agent when the custom value is empty', () async {
+      String? requestedAgent = 'not-null';
+      final parser = ConfigurationParserService(
+        subscriptionLoader: (url, userAgent) async {
+          requestedAgent = userAgent;
+          return 'vless://11111111-1111-1111-1111-111111111111@example.com:443?encryption=none&type=tcp#Node';
+        },
+      );
+      await parser.fetchSubscription(Uri.parse('https://sub.example/list'), userAgent: '  ');
+      expect(requestedAgent, isNull);
+    });
+
+    test('rejects unsafe URL and invalid User-Agent values', () async {
+      final parser = ConfigurationParserService(subscriptionLoader: (_, __) async => '');
+      expect(
+        () => parser.fetchSubscription(Uri.parse('http://sub.example/list')),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => parser.fetchSubscription(Uri.parse('https://user:pass@sub.example/list')),
+        throwsA(isA<FormatException>()),
+      );
+      expect(
+        () => parser.fetchSubscription(
+          Uri.parse('https://sub.example/list'),
+          userAgent: 'bad\\r\\nInjected: header',
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    });
+  });
   group('ConfigurationParserService.protocolForShareLink', () {
     test('recognizes supported share-link schemes', () {
       expect(
