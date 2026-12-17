@@ -887,7 +887,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
       bottomNavigationBar: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 8),
-        child: Center(child: ConstrainedBox(
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 190),
           child: GlassPanel(padding: const EdgeInsets.all(4), radius: 28, color: Colors.white,
             child: Row(children: [
