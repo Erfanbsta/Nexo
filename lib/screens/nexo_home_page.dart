@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -34,6 +37,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
   bool _storageLoadFailed = false;
   bool _connecting = false;
   bool _refreshingSubscriptions = false;
+  bool _pingingAllServers = false;
+  final Map<String, int?> _pingResults = {};
+  final Set<String> _pingingServers = {};
 
   int _currentTab = 0;
 
@@ -739,12 +745,81 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   // Home screen
 
-  Future<void> _pingSelectedServer() async {
-    if (!_connected) { _showMessage('Connect first to test ping.'); return; }
+  Map<String, Object>? _serverEndpoint(ServerModel server) {
     try {
-      final delay = await _connection.testCurrentConnection();
-      if (mounted) _showMessage(delay >= 0 ? 'Ping: $delay ms' : 'Ping test failed.');
-    } catch (e) { if (mounted) _showMessage('Ping failed: $e'); }
+      final decoded = jsonDecode(server.uri);
+      if (decoded is! Map<String, dynamic>) return null;
+      final outbounds = decoded['outbounds'];
+      if (outbounds is! List) return null;
+      for (final outbound in outbounds) {
+        if (outbound is! Map) continue;
+        final protocol = outbound['protocol']?.toString().toLowerCase();
+        if (protocol == null || const {'freedom', 'blackhole', 'dns', 'loopback'}.contains(protocol)) continue;
+        if (const {'hysteria', 'hysteria2', 'wireguard'}.contains(protocol)) return null;
+        final settings = outbound['settings'];
+        if (settings is! Map) continue;
+        for (final key in const ['vnext', 'servers', 'peers']) {
+          final entries = settings[key];
+          if (entries is! List || entries.isEmpty || entries.first is! Map) continue;
+          final entry = entries.first as Map;
+          var host = (entry['address'] ?? entry['server'] ?? entry['endpoint'] ?? '').toString().trim();
+          var rawPort = entry['port'] ?? settings['port'];
+          if ((host.isEmpty || rawPort == null) && host.contains(':')) {
+            final separator = host.lastIndexOf(':');
+            final parsedPort = int.tryParse(host.substring(separator + 1));
+            if (parsedPort != null) {
+              rawPort = parsedPort;
+              host = host.substring(0, separator).replaceAll('[', '').replaceAll(']', '');
+            }
+          }
+          final port = rawPort is int ? rawPort : int.tryParse('$rawPort');
+          if (host.isNotEmpty && port != null && port > 0 && port <= 65535) return {'host': host, 'port': port};
+        }
+        final host = (settings['address'] ?? settings['server'] ?? '').toString().trim();
+        final rawPort = settings['port'];
+        final port = rawPort is int ? rawPort : int.tryParse('$rawPort');
+        if (host.isNotEmpty && port != null && port > 0 && port <= 65535) return {'host': host, 'port': port};
+      }
+    } catch (_) {
+      return null;
+    }
+    return null;
+  }
+
+  Future<void> _pingServer(ServerModel server) async {
+    if (_pingingServers.contains(server.id)) return;
+    final endpoint = _serverEndpoint(server);
+    if (endpoint == null) {
+      if (mounted) {
+        setState(() => _pingResults[server.id] = null);
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _pingingServers.add(server.id));
+    final stopwatch = Stopwatch()..start();
+    Socket? socket;
+    int? delay;
+    try {
+      socket = await Socket.connect(endpoint['host']! as String, endpoint['port']! as int, timeout: const Duration(seconds: 3));
+      stopwatch.stop();
+      delay = stopwatch.elapsedMilliseconds;
+    } catch (_) {
+      stopwatch.stop();
+    } finally {
+      socket?.destroy();
+      if (mounted) setState(() {
+        _pingingServers.remove(server.id);
+        _pingResults[server.id] = delay;
+      });
+    }
+  }
+
+  Future<void> _pingAllServers() async {
+    if (_pingingAllServers || _servers.isEmpty) return;
+    setState(() => _pingingAllServers = true);
+    await Future.wait(_servers.map(_pingServer));
+    if (mounted) setState(() => _pingingAllServers = false);
   }
 
   Widget _buildHome() {
@@ -787,10 +862,21 @@ class _NexoHomePageState extends State<NexoHomePage> {
           child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 7, height: 7, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)), const SizedBox(width: 9),
             Text(_disconnecting ? 'Disconnecting' : _connecting ? 'Connecting' : _connected ? 'Connected · Protected' : 'Not connected', style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w700))]))),
         if (_disconnecting) Center(child: TextButton.icon(onPressed: _retryDisconnect, icon: const Icon(Icons.refresh_rounded), label: const Text('Retry disconnect'))),
-        if (_connected) Center(child: TextButton.icon(onPressed: _pingSelectedServer, icon: const Icon(Icons.speed_rounded, size: 18), label: const Text('Test ping'))),
         const SizedBox(height: 27),
-        Row(children: [const Expanded(child: Text('CONFIGURATIONS', style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.3))), Text('${_servers.length}', style: const TextStyle(color: blue, fontWeight: FontWeight.w800))]),
-        const SizedBox(height: 12),
+        Row(children: [
+          const Expanded(child: Text('Configurations', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
+          Text('${_servers.length}', style: const TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w700)),
+          const SizedBox(width: 9),
+          Tooltip(message: 'Test TCP latency before connecting', child: Material(
+            color: paleBlue, shape: const CircleBorder(),
+            child: InkWell(customBorder: const CircleBorder(), onTap: _pingingAllServers ? null : _pingAllServers,
+              child: SizedBox(width: 36, height: 36, child: Center(child: _pingingAllServers
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.speed_rounded, color: blue, size: 21))),
+            ),
+          )),
+        ]),
+        const SizedBox(height: 10),
         if (_loading) const Center(child: Padding(padding: EdgeInsets.all(22), child: CircularProgressIndicator()))
         else if (_servers.isEmpty) GlassPanel(padding: const EdgeInsets.all(22), child: Column(children: [
           const Icon(Icons.add_link_rounded, color: blue, size: 30), const SizedBox(height: 8),
@@ -800,6 +886,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         ]))
         else ..._servers.map((item) => Padding(padding: const EdgeInsets.only(bottom: 10), child: ServerCard(
           server: item, selected: item.id == _selectedServerId, onTap: () => _selectServer(item),
+          pingText: _pingingServers.contains(item.id) ? '…' : (_pingResults.containsKey(item.id) ? (_pingResults[item.id] == null ? '—' : '${_pingResults[item.id]} ms') : null),
           onDelete: () => _deleteServer(item), onRename: () => _renameServer(item),
           onDuplicate: () => _duplicateServer(item), onGroup: () => _moveServerToGroup(item),
         ))),
@@ -826,27 +913,36 @@ class _NexoHomePageState extends State<NexoHomePage> {
       body: SafeArea(bottom: false, child: IndexedStack(index: _currentTab, sizing: StackFit.expand,
         children: [for (var i = 0; i < pages.length; i++) TickerMode(enabled: i == _currentTab, child: pages[i])],
       )),
-      bottomNavigationBar: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 5, 14, 9),
-        child: GlassPanel(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3), radius: 30, color: Colors.white,
-          child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-            _bottomTab(Icons.home_outlined, Icons.home_rounded, 'Home', 0),
-            _bottomTab(Icons.settings_outlined, Icons.settings_rounded, 'Settings', 1),
-          ]),
-        ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 8),
+        child: Center(child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 190),
+          child: GlassPanel(padding: const EdgeInsets.all(4), radius: 28, color: Colors.white,
+            child: Row(children: [
+              Expanded(child: _bottomTab(Icons.home_outlined, Icons.home_rounded, 'Home', 0)),
+              Expanded(child: _bottomTab(Icons.settings_outlined, Icons.settings_rounded, 'Settings', 1)),
+            ]),
+          ),
+        )),
       ),
     );
   }
 
   Widget _bottomTab(IconData icon, IconData selectedIcon, String label, int index) {
     final selected = _currentTab == index;
-    return InkWell(borderRadius: BorderRadius.circular(25), onTap: () => setState(() => _currentTab = index),
-      child: AnimatedContainer(duration: const Duration(milliseconds: 220), padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 10),
-        decoration: BoxDecoration(color: selected ? paleBlue : Colors.transparent, borderRadius: BorderRadius.circular(25)),
+    return InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: () => setState(() => _currentTab = index),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        decoration: BoxDecoration(color: selected ? paleBlue : Colors.transparent, borderRadius: BorderRadius.circular(22)),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(selected ? selectedIcon : icon, color: selected ? blue : muted, size: 23),
-          const SizedBox(height: 3),
-          Text(label, style: TextStyle(color: selected ? blue : muted, fontSize: 10, fontWeight: FontWeight.w700)),
+          Icon(selected ? selectedIcon : icon, color: selected ? blue : muted, size: 20),
+          const SizedBox(height: 2),
+          Text(label, style: TextStyle(color: selected ? blue : muted, fontSize: 9, fontWeight: FontWeight.w700)),
         ]),
       ),
     );
