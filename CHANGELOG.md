@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Nexo VPN are documented in this file.
+All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 

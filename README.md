@@ -17,7 +17,7 @@ Nexo is an Android VPN client for managing and using proxy and VPN server config
 
 ## Project status
 
-Nexo is actively developed. Check [GitHub Releases](https://github.com/Erfanhs2003/Nexo-Vpn/releases) for published Android builds and the [Changelog](CHANGELOG.md) for version updates.
+Nexo is actively developed. Check [GitHub Releases](https://github.com/Erfanhs2003/Nexo/releases) for published Android builds and the [Changelog](CHANGELOG.md) for version updates.
 
 ## Build from source
 
@@ -51,6 +51,6 @@ Nexo does not provide VPN servers or user accounts. Your imported server profile
 
 ## Links
 
-- [Releases](https://github.com/Erfanhs2003/Nexo-Vpn/releases)
-- [Issues and bug reports](https://github.com/Erfanhs2003/Nexo-Vpn/issues)
+- [Releases](https://github.com/Erfanhs2003/Nexo/releases)
+- [Issues and bug reports](https://github.com/Erfanhs2003/Nexo/issues)
 - [Release guide](docs/RELEASING.md)
