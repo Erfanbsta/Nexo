@@ -142,6 +142,20 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
         break;
 
       case VlessConnectionState.disconnecting:
+        // A connection attempt that immediately enters DISCONNECTING has
+        // already failed. Complete the pending connect future now instead of
+        // making the UI wait for the full connection timeout.
+        final connectWaiter = _connectWaiter;
+        if (_phase == VpnPhase.connecting &&
+            connectWaiter != null &&
+            !connectWaiter.isCompleted) {
+          connectWaiter.completeError(
+            const VpnException(
+              'The VPN engine stopped while connecting. '
+              'Check the server settings and try again.',
+            ),
+          );
+        }
         _phase = VpnPhase.disconnecting;
         _notify();
         break;
@@ -357,8 +371,15 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
       await _engine.stopVless();
     } catch (e) {
       _stopWaiter = null;
-      _phase = previous;
-      _notify();
+
+      // The native callback is authoritative. If DISCONNECTED arrived before
+      // stopVless reported an error, do not resurrect the previous state.
+      if (_phase == VpnPhase.disconnected) return;
+
+      if (_phase == VpnPhase.disconnecting) {
+        _phase = previous;
+        _notify();
+      }
       throw VpnException(_friendly(e, 'Disconnect failed'));
     }
 
