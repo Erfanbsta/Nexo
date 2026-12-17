@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_vless/flutter_vless.dart';
 
 import 'vpn_service.dart';
 
