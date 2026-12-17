@@ -1,32 +1,34 @@
-# Nexo VPN
+# Nexo
 
-A modern Android VPN client powered by the Xray-based `flutter_vless` engine.
+Nexo is an Android VPN client for managing and using proxy and VPN server configurations from one place.
 
 ## Features
 
 - Import VLESS, VMess, Trojan, Shadowsocks, SOCKS and Hysteria2 share links.
-- Import multi-profile subscriptions, Xray JSON, Clash YAML and sing-box JSON.
+- Import subscription links and supported Xray, Clash and sing-box configuration formats.
 - Import WireGuard profiles through supported Clash YAML or sing-box JSON formats.
-- Save, search, rename, duplicate, group and remove server profiles.
+- Organize profiles: search, rename, duplicate, group and remove configurations.
 - Refresh subscription profiles.
-- Connect and disconnect through Android VPN permission and tunnel integration.
-- TCP/TLS endpoint reachability scanner (not a VPN latency benchmark).
-- Local configuration storage and a clean, lightweight interface.
+- Connect and disconnect using Android's VPN permission and tunnel integration.
+- Scan TCP/TLS endpoint reachability to help check whether a server endpoint responds.
+- Store imported profiles locally on the device.
 
-Protocol parsing/import support does not guarantee that every server configuration is compatible with every Android device or runtime version. Verify protocol connections on real devices before relying on a profile.
+> Import and parsing support does not guarantee that every configuration is compatible with every server, device or runtime. Test your profiles on the device and network you intend to use.
 
-## Version
+## Project status
 
-See `pubspec.yaml` for the application and build version.
+Nexo is actively developed. Check [GitHub Releases](https://github.com/Erfanhs2003/Nexo-Vpn/releases) for published Android builds and the [Changelog](CHANGELOG.md) for version updates.
 
-## Build Requirements
+## Build from source
+
+### Requirements
 
 - Flutter stable
 - Java 17
 - Android SDK
 - Android minimum SDK 23
 
-## Build
+### Build
 
 ```bash
 flutter pub get
@@ -35,14 +37,20 @@ dart run flutter_vless:doctor --platform android --vpn
 flutter build apk --release
 ```
 
-The local build uses Flutter's generated Android signing configuration. Public releases are built with the repository's permanent Android signing key through GitHub Actions. See [docs/RELEASING.md](docs/RELEASING.md) before publishing.
+The APK is generated at:
 
-## APK Output
-
-```text
+```
 build/app/outputs/flutter-apk/app-release.apk
 ```
 
-## Disclaimer
+For signed release builds and publishing, see [Release Guide](docs/RELEASING.md).
 
-A valid server configuration and Android VPN permission are required for a VPN connection. Nexo VPN does not provide VPN servers or guarantee availability, anonymity, or protection against traffic leaks.
+## Privacy and limitations
+
+Nexo does not provide VPN servers or user accounts. Your imported server profiles are stored locally by the app. Connection privacy and availability depend on the server configuration, server operator, network, and runtime; Nexo does not guarantee anonymity or protection against every form of traffic leak.
+
+## Links
+
+- [Releases](https://github.com/Erfanhs2003/Nexo-Vpn/releases)
+- [Issues and bug reports](https://github.com/Erfanhs2003/Nexo-Vpn/issues)
+- [Release guide](docs/RELEASING.md)
