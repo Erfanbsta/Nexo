@@ -63,6 +63,29 @@ void main() {
     expect(hosts, {'dns.google': '8.8.8.8'});
   });
 
+
+  test('returning to profile DNS removes Nexo mappings but keeps imported hosts', () {
+    const profileWithHost = '''
+{
+  "dns": {
+    "servers": ["localhost"],
+    "hosts": {"internal.test": "10.0.0.5"}
+  }
+}
+''';
+    final cloudflare = DnsProfileCustomizer.apply(
+      profileWithHost,
+      NexoDnsMode.cloudflare,
+    );
+    final restored = DnsProfileCustomizer.apply(
+      cloudflare,
+      NexoDnsMode.profile,
+    );
+    final dns = (jsonDecode(restored) as Map)['dns'] as Map;
+    expect(dns['servers'], ['localhost']);
+    expect(dns['hosts'], {'internal.test': '10.0.0.5'});
+  });
+
   test('invalid DNS servers field is rejected instead of overwritten', () {
     expect(
       () => DnsProfileCustomizer.apply(
