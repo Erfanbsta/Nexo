@@ -1,0 +1,31 @@
+# Dart / Flutter
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Generated platform projects (CI creates Android from the pinned Flutter toolchain)
+/android/
+/ios/
+/linux/
+/macos/
+/windows/
+/web/
+
+# IDE and OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Local signing material and secrets
+**/key.properties
+**/*.jks
+**/*.keystore
+.env
+.env.*
