@@ -52,6 +52,9 @@ class FakeVpnConnectionPort extends ChangeNotifier
   }
 
   @override
+  Future<int> testCurrentConnection() async => 0;
+
+  @override
   Future<void> disconnect() async {
     disconnectCalls++;
     currentPhase = VpnPhase.disconnected;
