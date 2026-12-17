@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_vless/flutter_vless.dart';
 
 import '../models/server_model.dart';
 import '../services/storage_service.dart';
@@ -23,6 +24,13 @@ class NexoHomePage extends StatefulWidget {
 class _NexoHomePageState extends State<NexoHomePage> {
   final StorageService _storage = StorageService();
   final VpnConnectionController _connection = VpnConnectionController();
+  VlessOptions _vpnOptions = const VlessOptions(
+    notification: NotificationOptions(
+      iconResourceType: 'drawable',
+      iconResourceName: 'nexo_vpn_notification',
+    ),
+  );
+  VlessCapabilities _vpnCapabilities = const VlessCapabilities();
   final ConfigurationParserService _configurationParser =
       ConfigurationParserService();
 
@@ -64,7 +72,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<void> _initializeVpn() async {
     try {
-      await _connection.initialize();
+      final options = await _storage.loadVpnOptions();
+      await _connection.updateOptions(options);
+      final capabilities = await _connection.getCapabilities();
+      if (mounted) {
+        setState(() {
+          _vpnOptions = options;
+          _vpnCapabilities = capabilities;
+        });
+      }
     } catch (_) {
       if (mounted) {
         _showMessage(
@@ -80,6 +96,32 @@ class _NexoHomePageState extends State<NexoHomePage> {
     _connection.dispose();
     super.dispose();
   }
+
+
+  Future<void> _saveVpnOptions(VlessOptions options) async {
+    if (_connection.phase != VpnPhase.disconnected) {
+      throw const VpnException(
+        'Disconnect the VPN before changing engine settings.',
+      );
+    }
+    final previous = _vpnOptions;
+    try {
+      await _storage.saveVpnOptions(options);
+      await _connection.updateOptions(options);
+      final capabilities = await _connection.getCapabilities();
+      if (!mounted) return;
+      setState(() {
+        _vpnOptions = options;
+        _vpnCapabilities = capabilities;
+      });
+    } catch (_) {
+      await _storage.saveVpnOptions(previous);
+      rethrow;
+    }
+  }
+
+  Future<QuickTileAddResult> _addQuickTile() =>
+      _connection.requestAddQuickTile();
 
   void _handleVpnStateChanged() {
     if (!mounted) return;
@@ -913,6 +955,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
             servers: _servers,
             phase: _connection.phase,
             loadCoreVersion: _connection.getCoreVersion,
+            vpnOptions: _vpnOptions,
+            capabilities: _vpnCapabilities,
+            onSaveVpnOptions: _saveVpnOptions,
+            onAddQuickTile: _addQuickTile,
           );
 
     return Scaffold(
