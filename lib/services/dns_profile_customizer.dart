@@ -89,8 +89,22 @@ class DnsProfileCustomizer {
       final hosts = hostsValue is Map
           ? Map<String, dynamic>.from(hostsValue)
           : <String, dynamic>{};
+
+      // Remove only mappings previously inserted by Nexo. Leave unrelated
+      // imported host overrides untouched.
+      for (final resolver in NexoDnsMode.values) {
+        final host = resolver.endpointHost;
+        final bootstrap = resolver.bootstrapAddress;
+        if (host != null && hosts[host] == bootstrap) {
+          hosts.remove(host);
+        }
+      }
       hosts[mode.endpointHost!] = mode.bootstrapAddress!;
-      dns['hosts'] = hosts;
+      if (hosts.isEmpty) {
+        dns.remove('hosts');
+      } else {
+        dns['hosts'] = hosts;
+      }
     }
 
     if (endpoint != null || existing is List) {
