@@ -871,12 +871,19 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [_buildHome(), SettingsScreen(servers: _servers, phase: _connection.phase)];
+    // Keep the active page directly in the Scaffold body. The previous
+    // IndexedStack/TickerMode composition could leave the content area blank
+    // on some Android builds while the bottom navigation remained visible.
+    final Widget activePage = _currentTab == 0
+        ? _buildHome()
+        : SettingsScreen(servers: _servers, phase: _connection.phase);
+
     return Scaffold(
       backgroundColor: bg,
-      body: SafeArea(bottom: false, child: IndexedStack(index: _currentTab, sizing: StackFit.expand,
-        children: [for (var i = 0; i < pages.length; i++) TickerMode(enabled: i == _currentTab, child: pages[i])],
-      )),
+      body: SafeArea(
+        bottom: false,
+        child: SizedBox.expand(child: activePage),
+      ),
       bottomNavigationBar: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 8),
