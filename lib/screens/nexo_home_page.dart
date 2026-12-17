@@ -707,19 +707,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   // Shared visual components
 
-  Widget _panel({
-    required Widget child,
-    EdgeInsets padding = const EdgeInsets.all(18),
-    Color color = surface,
-  }) {
-    return GlassPanel(
-      padding: padding,
-      color: color,
-      border: Border.all(color: line),
-      child: child,
-    );
-  }
-
   // Home screen
 
   Future<void> _pingSelectedServer() async {
