@@ -84,8 +84,7 @@ class _ConfigurationsScreenState extends State<ConfigurationsScreen> {
       final matchesQuery = query.isEmpty ||
           server.name.toLowerCase().contains(query) ||
           server.protocol.toLowerCase().contains(query) ||
-          (server.groupName?.toLowerCase().contains(query) ?? false) ||
-          server.uri.toLowerCase().contains(query);
+          (server.groupName?.toLowerCase().contains(query) ?? false);
       final matchesGroup = _selectedGroupFilter == 'All' ||
           (_selectedGroupFilter == 'Ungrouped'
               ? server.groupName == null || server.groupName!.isEmpty
