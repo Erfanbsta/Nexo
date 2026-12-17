@@ -16,9 +16,23 @@ enum NexoDnsMode {
 
   String? get endpoint => switch (this) {
         profile => null,
-        cloudflare => 'https://1.1.1.1/dns-query',
-        google => 'https://8.8.8.8/dns-query',
-        quad9 => 'https://9.9.9.9/dns-query',
+        cloudflare => 'https://cloudflare-dns.com/dns-query',
+        google => 'https://dns.google/dns-query',
+        quad9 => 'https://dns.quad9.net/dns-query',
+      };
+
+  String? get endpointHost => switch (this) {
+        profile => null,
+        cloudflare => 'cloudflare-dns.com',
+        google => 'dns.google',
+        quad9 => 'dns.quad9.net',
+      };
+
+  String? get bootstrapAddress => switch (this) {
+        profile => null,
+        cloudflare => '1.1.1.1',
+        google => '8.8.8.8',
+        quad9 => '9.9.9.9',
       };
 
   static NexoDnsMode fromStorage(String? value) {
@@ -31,8 +45,9 @@ enum NexoDnsMode {
 
 /// Applies an app-level resolver without changing the saved source profile.
 ///
-/// The selected resolver is placed first so it is the default resolver. Other
-/// imported DNS entries and unrelated profile fields remain intact.
+/// The selected resolver is placed first so it is the default resolver. Its
+/// hostname is pinned to the provider IP in Xray hosts, avoiding a DNS bootstrap
+/// loop while preserving TLS hostname verification. Imported entries remain.
 class DnsProfileCustomizer {
   static const String _ownedTag = 'nexo-app-dns';
 
@@ -67,6 +82,15 @@ class DnsProfileCustomizer {
         'address': endpoint,
         'tag': _ownedTag,
       });
+      final hostsValue = dns['hosts'];
+      if (hostsValue != null && hostsValue is! Map) {
+        throw const FormatException('The profile DNS hosts field is invalid.');
+      }
+      final hosts = hostsValue is Map
+          ? Map<String, dynamic>.from(hostsValue)
+          : <String, dynamic>{};
+      hosts[mode.endpointHost!] = mode.bootstrapAddress!;
+      dns['hosts'] = hosts;
     }
 
     if (endpoint != null || existing is List) {
