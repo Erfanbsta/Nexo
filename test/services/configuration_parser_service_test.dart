@@ -112,10 +112,11 @@ void main() {
     });
 
     test('rejects malformed supported links with a safe FormatException', () {
-      expect(
-        () => ConfigurationParserService().parseShareLink('vless://'),
-        throwsA(isA<FormatException>()),
-      );
+      final parser = ConfigurationParserService();
+      expect(() => parser.parseShareLink('vless://'), throwsA(isA<FormatException>()));
+      expect(() => parser.parseShareLink('trojan://'), throwsA(isA<FormatException>()));
+      expect(() => parser.parseShareLink('socks://'), throwsA(isA<FormatException>()));
+      expect(() => parser.parseShareLink('vmess://not-base64'), throwsA(isA<FormatException>()));
     });
 
     test('rejects empty multi-profile input with FormatException', () {
