@@ -256,7 +256,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   }
 
   Future<void> disconnect() async {
-    if (_busy) {
+    if (_busy || _delayProbeBusy) {
       throw const VpnException(
         'Another VPN operation is still in progress. Please wait.',
       );
