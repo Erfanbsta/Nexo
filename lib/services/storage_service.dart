@@ -41,6 +41,7 @@ class StorageService {
   static const String _selectedKey = 'nexo_selected_server';
   static const String _backupKey = 'nexo_servers_unreadable_backup';
   static const String _vpnOptionsKey = 'nexo_vpn_engine_options';
+  static const String _dnsModeKey = 'nexo_dns_mode';
 
   final SecureKeyValueStore _secureStore;
 
@@ -185,6 +186,10 @@ class StorageService {
   }
 
   Future<String?> loadSelectedServer() => _readAndMigrate(_selectedKey);
+
+  Future<String?> loadDnsMode() => _readAndMigrate(_dnsModeKey);
+
+  Future<void> saveDnsMode(String mode) => _writeSecure(_dnsModeKey, mode);
 
   Future<void> saveSelectedServer(String? id) async {
     if (id == null) {
