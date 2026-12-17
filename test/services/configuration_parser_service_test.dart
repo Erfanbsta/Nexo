@@ -144,7 +144,7 @@ void main() {
       expect(parsed, hasLength(1));
       expect(parsed.single.protocol, 'SHADOWSOCKS');
       expect(parsed.single.configuration, contains('shadowsocks'));
-      expect(parsed.single.name, startsWith('New '));
+      expect(parsed.single.name, 'Xray JSON');
     });
 
     test('rejects malformed JSON import with a safe FormatException', () {
