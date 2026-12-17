@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/server_model.dart';
 import '../services/storage_service.dart';
@@ -225,7 +226,31 @@ class _NexoHomePageState extends State<NexoHomePage> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 23),
+                const SizedBox(height: 18),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final clipboardText = await Clipboard.getData(
+                        Clipboard.kTextPlain,
+                      );
+                      final value = clipboardText?.text?.trim();
+                      if (value == null || value.isEmpty) {
+                        ScaffoldMessenger.of(dialogContext).showSnackBar(
+                          const SnackBar(content: Text('Clipboard is empty.')),
+                        );
+                        return;
+                      }
+                      controller.text = value;
+                      controller.selection = TextSelection.collapsed(
+                        offset: controller.text.length,
+                      );
+                    },
+                    icon: const Icon(Icons.content_paste_rounded, size: 17),
+                    label: const Text('Paste from clipboard'),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 const Text(
                   'CONFIGURATION LINK',
                   style: TextStyle(
@@ -542,6 +567,31 @@ class _NexoHomePageState extends State<NexoHomePage> {
       _showMessage('Disconnect or wait for the VPN tunnel to stop before deleting the active server.');
       return;
     }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete configuration?'),
+        content: Text(
+          '“${server.name}” will be removed from this device. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
 
     setState(() {
       _servers.removeWhere((s) => s.id == server.id);
