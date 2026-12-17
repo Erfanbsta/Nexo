@@ -35,6 +35,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   VlessCapabilities _vpnCapabilities = const VlessCapabilities();
   NexoDnsMode _dnsMode = NexoDnsMode.profile;
   String _routingRulesText = '';
+  List<String> _blockedApps = const [];
   final ConfigurationParserService _configurationParser =
       ConfigurationParserService();
 
@@ -79,6 +80,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       final options = await _storage.loadVpnOptions();
       final dnsMode = NexoDnsMode.fromStorage(await _storage.loadDnsMode());
       final routingRulesText = await _storage.loadRoutingRules() ?? '';
+      final blockedApps = await _storage.loadBlockedApps();
       await _connection.updateOptions(options);
       final capabilities = await _connection.getCapabilities();
       if (mounted) {
@@ -87,6 +89,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           _vpnCapabilities = capabilities;
           _dnsMode = dnsMode;
           _routingRulesText = routingRulesText;
+          _blockedApps = blockedApps;
         });
       }
     } catch (_) {
@@ -149,6 +152,21 @@ class _NexoHomePageState extends State<NexoHomePage> {
     await _storage.saveRoutingRules(rulesText);
     if (!mounted) return;
     setState(() => _routingRulesText = rulesText);
+  }
+
+  Future<void> _saveBlockedApps(List<String> packageNames) async {
+    if (_connection.phase != VpnPhase.disconnected) {
+      throw const VpnException('Disconnect the VPN before changing split-tunneling apps.');
+    }
+    final normalized = packageNames
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty && item != 'com.nexo.nexo_vpn')
+        .toSet()
+        .toList()
+      ..sort();
+    await _storage.saveBlockedApps(normalized);
+    if (!mounted) return;
+    setState(() => _blockedApps = normalized);
   }
 
   void _handleVpnStateChanged() {
@@ -821,7 +839,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     try {
       final dnsProfile = DnsProfileCustomizer.apply(server.uri, _dnsMode);
       final profile = RoutingProfileCustomizer.apply(dnsProfile, _routingRulesText);
-      await _connection.connect(profile);
+      await _connection.connect(profile, blockedApps: _blockedApps);
 
       if (!mounted) return;
 
@@ -993,6 +1011,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
             onSaveDnsMode: _saveDnsMode,
             routingRulesText: _routingRulesText,
             onSaveRoutingRules: _saveRoutingRules,
+            blockedApps: _blockedApps,
+            onSaveBlockedApps: _saveBlockedApps,
           );
 
     return Scaffold(
