@@ -131,6 +131,21 @@ jobs:
 
           manifest.write_text(content)
 
+          # Generate an Android small-notification icon from the Nexo logo.
+          # Small status/foreground icons must be a simple white glyph on
+          # transparent background; Android applies its own monochrome tint.
+          from PIL import Image, ImageOps
+          logo = Image.open("assets/images/nexo_logo.png").convert("RGBA")
+          alpha = logo.getchannel("A")
+          alpha = ImageOps.fit(alpha, (192, 192), method=Image.Resampling.LANCZOS)
+          notification_icon = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
+          notification_icon.putalpha(alpha)
+          white_glyph = Image.new("RGBA", (192, 192), (255, 255, 255, 0))
+          white_glyph.putalpha(alpha)
+          target = Path("android/app/src/main/res/drawable/nexo_vpn_notification.png")
+          target.parent.mkdir(parents=True, exist_ok=True)
+          white_glyph.save(target)
+
           # Generate all Android launcher densities from the exact supplied logo.
           from PIL import Image, ImageOps
 
