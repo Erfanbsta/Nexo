@@ -909,7 +909,11 @@ class _NexoHomePageState extends State<NexoHomePage> {
     // on some Android builds while the bottom navigation remained visible.
     final Widget activePage = _currentTab == 0
         ? _buildHome()
-        : SettingsScreen(servers: _servers, phase: _connection.phase);
+        : SettingsScreen(
+            servers: _servers,
+            phase: _connection.phase,
+            loadCoreVersion: _connection.getCoreVersion,
+          );
 
     return Scaffold(
       backgroundColor: bg,
