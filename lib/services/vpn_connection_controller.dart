@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_vless/flutter_vless.dart';
 
 import 'vpn_service.dart';
 
@@ -28,6 +29,14 @@ class VpnConnectionController extends ChangeNotifier {
   Future<void> initialize() => _service.initialize();
 
   Future<String> getCoreVersion() => _service.getCoreVersion();
+
+  Future<VlessCapabilities> getCapabilities() => _service.getCapabilities();
+
+  Future<void> updateOptions(VlessOptions options) =>
+      _service.updateOptions(options);
+
+  Future<QuickTileAddResult> requestAddQuickTile() =>
+      _service.requestAddQuickTile();
 
   Future<void> connect(String shareLink) => _service.connect(shareLink);
 

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_vless/flutter_vless.dart';
 import 'package:nexo_vpn/services/vpn_connection_controller.dart';
 import 'package:nexo_vpn/services/vpn_service.dart';
 
@@ -47,6 +48,20 @@ class FakeVpnConnectionPort extends ChangeNotifier
 
   @override
   Future<String> getCoreVersion() async => 'Xray 26.11.9';
+
+  @override
+  Future<VlessCapabilities> getCapabilities() async => const VlessCapabilities(
+        quickAccessSurfaces: [QuickAccessSurface.quickTile],
+        requestAddQuickTile: true,
+        killSwitch: true,
+      );
+
+  @override
+  Future<void> updateOptions(VlessOptions options) async {}
+
+  @override
+  Future<QuickTileAddResult> requestAddQuickTile() async =>
+      QuickTileAddResult.added;
 
   @override
   Future<void> connect(String shareLink) async {
@@ -112,6 +127,9 @@ void main() {
 
       await controller.initialize();
       expect(await controller.getCoreVersion(), 'Xray 26.11.9');
+      expect((await controller.getCapabilities()).killSwitch, isTrue);
+      await controller.updateOptions(const VlessOptions());
+      expect(await controller.requestAddQuickTile(), QuickTileAddResult.added);
       await controller.connect('vless://example');
       expect(controller.isConnected, isTrue);
       await controller.disconnect();
