@@ -27,6 +27,10 @@ Before a release:
 3. Move completed items from `[Unreleased]` into a dated changelog section such as `## [2.0.1] - YYYY-MM-DD`.
 4. Merge the version and changelog update into `main`.
 
+## Dependency reproducibility
+
+Commit `pubspec.lock` for every application release so CI resolves the same dependency versions that were tested. If it is missing or needs to be refreshed, run **Actions → Refresh Flutter lockfile**. Review and merge the generated lockfile pull request before preparing the release.
+
 ## Build and publish
 
 After the four signing secrets are configured:
