@@ -6,6 +6,7 @@ import '../models/server_model.dart';
 import '../services/vpn_service.dart';
 import '../services/dns_profile_customizer.dart';
 import '../services/routing_profile_customizer.dart';
+import '../services/configuration_parser_service.dart';
 import '../widgets/nexo_logo.dart';
 import '../widgets/liquid_glass.dart';
 import '../theme/app_colors.dart';
@@ -27,6 +28,8 @@ class SettingsScreen extends StatefulWidget {
   final Future<void> Function(String) onSaveRoutingRules;
   final List<String> blockedApps;
   final Future<void> Function(List<String>) onSaveBlockedApps;
+  final String subscriptionUserAgent;
+  final Future<void> Function(String) onSaveSubscriptionUserAgent;
 
   const SettingsScreen({
     super.key,
@@ -43,6 +46,8 @@ class SettingsScreen extends StatefulWidget {
     required this.onSaveRoutingRules,
     required this.blockedApps,
     required this.onSaveBlockedApps,
+    required this.subscriptionUserAgent,
+    required this.onSaveSubscriptionUserAgent,
   });
 
   @override
@@ -63,6 +68,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late List<String> _blockedApps;
   bool _loadingApps = false;
   bool _savingBlockedApps = false;
+  late final TextEditingController _subscriptionUserAgentController;
+  bool _savingSubscriptionUserAgent = false;
 
   @override
   void initState() {
@@ -76,6 +83,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _dnsMode = widget.dnsMode;
     _routingRulesController = TextEditingController(text: widget.routingRulesText);
     _blockedApps = List<String>.of(widget.blockedApps);
+    _subscriptionUserAgentController = TextEditingController(text: widget.subscriptionUserAgent);
   }
 
 
@@ -98,6 +106,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void dispose() {
     _routingRulesController.dispose();
+    _subscriptionUserAgentController.dispose();
     super.dispose();
   }
 
@@ -263,6 +272,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _saveSubscriptionUserAgent() async {
+    if (_savingSubscriptionUserAgent) return;
+    final value = _subscriptionUserAgentController.text.trim();
+    try {
+      ConfigurationParserService.normalizeSubscriptionUserAgent(value);
+      setState(() => _savingSubscriptionUserAgent = true);
+      await widget.onSaveSubscriptionUserAgent(value);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Subscription User-Agent saved.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save User-Agent: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _savingSubscriptionUserAgent = false);
+    }
+  }
   Future<void> _changeDnsMode(NexoDnsMode? mode) async {
     if (mode == null || mode == _dnsMode || _savingDns) return;
     final previous = _dnsMode;
@@ -748,6 +777,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
 
+        _sectionTitle('SUBSCRIPTIONS'),
+        const SizedBox(height: 10),
+        GlassPanel(
+          padding: const EdgeInsets.all(16),
+          radius: 20,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Subscription User-Agent', style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 7),
+              const Text(
+                'Some subscription providers require a specific User-Agent. Leave empty to use the default.',
+                style: TextStyle(color: muted, fontSize: 9, height: 1.5),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _subscriptionUserAgentController,
+                maxLength: 256,
+                maxLines: 1,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(hintText: 'NekoBox/1.4.2', counterText: '', isDense: true),
+                style: const TextStyle(color: ink, fontSize: 11),
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton.icon(
+                  onPressed: _savingSubscriptionUserAgent ? null : _saveSubscriptionUserAgent,
+                  icon: _savingSubscriptionUserAgent
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.save_rounded, size: 16),
+                  label: const Text('Save User-Agent'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 25),
         _sectionTitle('SPLIT TUNNELING'),
         const SizedBox(height: 10),
         GlassPanel(
