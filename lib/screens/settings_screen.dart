@@ -6,6 +6,8 @@ import '../widgets/nexo_logo.dart';
 import '../widgets/liquid_glass.dart';
 import '../theme/app_colors.dart';
 
+const String _appVersion = '2.6.1';
+
 class SettingsScreen extends StatelessWidget {
   final List<ServerModel> servers;
   final VpnPhase phase;
@@ -87,7 +89,7 @@ class SettingsScreen extends StatelessWidget {
                       border: Border.all(color: blue.withValues(alpha: 0.2)),
                     ),
                     child: const Text(
-                      '2.6.0',
+                      _appVersion,
                       style: TextStyle(
                         color: blue,
                         fontSize: 10,
@@ -139,7 +141,7 @@ class SettingsScreen extends StatelessWidget {
         _settingTile(
           Icons.info_outline_rounded,
           'App Version',
-          '2.6.0',
+          _appVersion,
           'Current installed application version',
         ),
         _settingTile(
