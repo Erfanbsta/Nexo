@@ -6,6 +6,7 @@ import '../models/server_model.dart';
 class ServerCard extends StatelessWidget {
   final ServerModel server;
   final bool selected;
+  final String? pingText;
   final VoidCallback onTap;
   final VoidCallback onDelete;
   final VoidCallback onRename;
@@ -16,6 +17,7 @@ class ServerCard extends StatelessWidget {
     super.key,
     required this.server,
     required this.selected,
+    this.pingText,
     required this.onTap,
     required this.onDelete,
     required this.onRename,
@@ -28,23 +30,23 @@ class ServerCard extends StatelessWidget {
     const accent = Color(0xFF1672E8);
     const muted = Color(0xFF7B8798);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(16),
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 15, sigmaY: 15),
         child: Material(
           color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(16),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 280),
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
           decoration: BoxDecoration(
             color: selected
                 ? const Color(0xFFEAF2FF)
                 : Colors.white,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: selected
                   ? accent.withValues(alpha: 0.48)
@@ -64,8 +66,8 @@ class ServerCard extends StatelessWidget {
             children: [
               AnimatedContainer(
                 duration: const Duration(milliseconds: 280),
-                width: 48,
-                height: 48,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
@@ -74,7 +76,7 @@ class ServerCard extends StatelessWidget {
                         ? const [Color(0xFF4598FF), Color(0xFF1672E8)]
                         : const [Color(0xFFEAF2FF), Color(0xFFDCEBFF)],
                   ),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
                       color: accent.withValues(alpha: selected ? 0.24 : 0.08),
@@ -85,10 +87,10 @@ class ServerCard extends StatelessWidget {
                 child: Icon(
                   Icons.public_rounded,
                   color: selected ? Colors.white : accent,
-                  size: 25,
+                  size: 20,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -99,31 +101,36 @@ class ServerCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Color(0xFF17243A),
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 3),
                     Text(
                       server.groupName == null || server.groupName!.isEmpty
                           ? server.protocol
                           : '${server.protocol}  ·  ${server.groupName}',
                       style: const TextStyle(
                         color: muted,
-                        fontSize: 11,
+                        fontSize: 10,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
+              if (pingText != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(pingText!, style: const TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w700)),
+                ),
               if (selected)
                 const Padding(
                   padding: EdgeInsets.only(right: 3),
                   child: Icon(
                     Icons.check_circle_rounded,
                     color: Color(0xFF62A5FF),
-                    size: 22,
+                    size: 18,
                   ),
                 ),
               PopupMenuButton<String>(
@@ -177,8 +184,8 @@ class ServerCard extends StatelessWidget {
                   ),
                 ],
                 child: const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(Icons.more_vert_rounded, color: muted, size: 22),
+                  padding: EdgeInsets.all(6),
+                  child: Icon(Icons.more_vert_rounded, color: muted, size: 19),
                 ),
               ),
             ],
