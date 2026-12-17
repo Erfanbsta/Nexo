@@ -5,6 +5,9 @@ All notable changes to Nexo are documented in this file.
 ## [Unreleased]
 
 ### Tests
+- Expand malformed supported share-link regression coverage across VLESS, Trojan, SOCKS, and invalid VMess payloads.
+
+### Tests
 - Add regression coverage for empty, whitespace-only, malformed supported configuration links, empty multi-profile input, and protocol label normalization.
 
 ### Tests
