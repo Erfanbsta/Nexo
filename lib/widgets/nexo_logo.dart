@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class NexoLogo extends StatelessWidget {
@@ -27,39 +26,31 @@ class _NexoLogoPainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / 64, size.height / 64);
 
-    final outlinePaint = Paint()
-      ..color = const Color(0xFF477CE8)
+    final logoPaint = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color(0xFF24C7E8),
+          Color(0xFF1685F7),
+          Color(0xFF174FE3),
+        ],
+      ).createShader(const Rect.fromLTWH(12, 10, 42, 46))
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.8
+      ..strokeWidth = 8.5
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
 
-    final innerPaint = Paint()
-      ..color = const Color(0xFF70A0F5)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final shield = Path()
-      ..moveTo(32, 5)
-      ..lineTo(53, 14)
-      ..lineTo(51, 37)
-      ..quadraticBezierTo(48, 50, 32, 59)
-      ..quadraticBezierTo(16, 50, 13, 37)
-      ..lineTo(11, 14)
-      ..close();
-
-    canvas.drawPath(shield, outlinePaint);
-
+    // Minimal, flowing N mark inspired by the selected Nexo concept.
     final letterN = Path()
-      ..moveTo(22, 42)
-      ..lineTo(22, 22)
-      ..lineTo(42, 42)
-      ..lineTo(42, 22);
+      ..moveTo(20, 46)
+      ..lineTo(20, 18)
+      ..quadraticBezierTo(20, 14, 24, 18)
+      ..lineTo(44, 46)
+      ..quadraticBezierTo(48, 50, 48, 44)
+      ..lineTo(48, 18);
 
-    canvas.drawPath(letterN, innerPaint);
-
+    canvas.drawPath(letterN, logoPaint);
     canvas.restore();
   }
 
