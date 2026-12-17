@@ -42,12 +42,12 @@ class ServerCard extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: selected
-                ? const Color(0xCC1B3655)
-                : const Color(0x9914263D),
+                ? const Color(0xFFEAF2FF)
+                : Colors.white,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
               color: selected
-                  ? accent.withValues(alpha: 0.72)
+                  ? accent.withValues(alpha: 0.48)
                   : const Color(0xFFE4EAF2),
               width: selected ? 1.4 : 1,
             ),
@@ -84,7 +84,7 @@ class ServerCard extends StatelessWidget {
                 ),
                 child: const Icon(
                   Icons.public_rounded,
-                  color: Colors.white,
+                  color: selected ? Colors.white : accent,
                   size: 25,
                 ),
               ),
@@ -109,7 +109,7 @@ class ServerCard extends StatelessWidget {
                           ? server.protocol
                           : '${server.protocol}  ·  ${server.groupName}',
                       style: const TextStyle(
-                        color: muted,
+                        color: const Color(0xFF7B8798),
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
