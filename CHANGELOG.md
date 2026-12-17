@@ -4,6 +4,13 @@ All notable changes to Nexo VPN are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-17
+
+### Fixed
+- Replace stacked animated tab pages with an IndexedStack to prevent inactive screens painting over the selected tab and reduce UI rendering jank.
+- Reduce default glass backdrop blur to lower GPU compositing cost on Android devices.
+- Update displayed and package version to 2.5.1 (versionCode 6).
+
 ## [2.5.0] - 2026-12-17
 
 ### Added
