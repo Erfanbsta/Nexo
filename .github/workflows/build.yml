@@ -117,7 +117,7 @@ jobs:
           )
           else:
               content = re.sub(
-                  r'<application\\b',
+                  r'<application\b',
                   '<application android:allowBackup="false"',
                   content,
                   count=1,
