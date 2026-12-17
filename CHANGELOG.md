@@ -5,6 +5,9 @@ All notable changes to Nexo are documented in this file.
 ## [Unreleased]
 
 ### Tests
+- Add regression coverage for empty, whitespace-only, malformed supported configuration links, empty multi-profile input, and protocol label normalization.
+
+### Tests
 - Cover the VPN controller's disconnecting/busy-state forwarding and verify that disposing a controller does not dispose an injected service.
 
 ### Fixed

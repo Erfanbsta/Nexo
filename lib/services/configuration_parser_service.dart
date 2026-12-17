@@ -68,6 +68,11 @@ class ConfigurationParserService {
       );
     }
 
+    final parsedUri = Uri.tryParse(value);
+    if (parsedUri == null || parsedUri.host.isEmpty) {
+      throw const FormatException('The server link is missing a valid address.');
+    }
+
     try {
       final parsed = FlutterVless.parse(value);
       final configuration = parsed.getFullConfiguration();

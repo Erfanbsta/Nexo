@@ -104,4 +104,32 @@ void main() {
       throwsA(isA<FormatException>()),
     );
   });
+  group('ConfigurationParserService invalid input handling', () {
+    test('rejects empty and whitespace-only single links with FormatException', () {
+      final parser = ConfigurationParserService();
+      expect(() => parser.parseShareLink(''), throwsA(isA<FormatException>()));
+      expect(() => parser.parseShareLink('   '), throwsA(isA<FormatException>()));
+    });
+
+    test('rejects malformed supported links with a safe FormatException', () {
+      expect(
+        () => ConfigurationParserService().parseShareLink('vless://'),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('rejects empty multi-profile input with FormatException', () {
+      expect(
+        () => ConfigurationParserService().parseMany('  '),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('normalizes protocol labels consistently', () {
+      expect(ConfigurationParserService.normalizeProtocolLabel('VLESS'), 'VLESS');
+      expect(ConfigurationParserService.normalizeProtocolLabel('Ss'), 'SHADOWSOCKS');
+      expect(ConfigurationParserService.normalizeProtocolLabel('Hy2'), 'HYSTERIA2');
+    });
+  });
+
 }
