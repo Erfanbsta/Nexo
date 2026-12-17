@@ -3,6 +3,7 @@ import 'package:flutter_vless/flutter_vless.dart';
 
 import '../models/server_model.dart';
 import '../services/vpn_service.dart';
+import '../services/dns_profile_customizer.dart';
 import '../widgets/nexo_logo.dart';
 import '../widgets/liquid_glass.dart';
 import '../theme/app_colors.dart';
@@ -18,6 +19,8 @@ class SettingsScreen extends StatefulWidget {
   final VlessCapabilities capabilities;
   final Future<void> Function(VlessOptions) onSaveVpnOptions;
   final Future<QuickTileAddResult> Function() onAddQuickTile;
+  final NexoDnsMode dnsMode;
+  final Future<void> Function(NexoDnsMode) onSaveDnsMode;
 
   const SettingsScreen({
     super.key,
@@ -28,6 +31,8 @@ class SettingsScreen extends StatefulWidget {
     required this.capabilities,
     required this.onSaveVpnOptions,
     required this.onAddQuickTile,
+    required this.dnsMode,
+    required this.onSaveDnsMode,
   });
 
   @override
@@ -41,6 +46,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late bool _diagnosticsEnabled;
   late bool _recordBalancerSelections;
   bool _savingOptions = false;
+  late NexoDnsMode _dnsMode;
+  bool _savingDns = false;
 
   @override
   void initState() {
@@ -51,8 +58,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _diagnosticsEnabled = widget.vpnOptions.diagnostics.enabled;
     _recordBalancerSelections =
         widget.vpnOptions.diagnostics.recordBalancerSelections;
+    _dnsMode = widget.dnsMode;
   }
 
+
+
+  @override
+  void didUpdateWidget(covariant SettingsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dnsMode != widget.dnsMode) {
+      _dnsMode = widget.dnsMode;
+    }
+  }
+
+  Future<void> _changeDnsMode(NexoDnsMode? mode) async {
+    if (mode == null || mode == _dnsMode || _savingDns) return;
+    final previous = _dnsMode;
+    setState(() {
+      _dnsMode = mode;
+      _savingDns = true;
+    });
+    try {
+      await widget.onSaveDnsMode(mode);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('DNS resolver set to ${mode.label}. Reconnect to apply.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _dnsMode = previous);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save DNS settings: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _savingDns = false);
+    }
+  }
 
   Future<void> _saveOptions() async {
     setState(() => _savingOptions = true);
@@ -462,6 +503,61 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
 
         const SizedBox(height: 25),
+
+        const SizedBox(height: 25),
+        _sectionTitle('DNS'),
+        const SizedBox(height: 10),
+        GlassPanel(
+          padding: const EdgeInsets.all(16),
+          radius: 20,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Resolver for new VPN sessions',
+                style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<NexoDnsMode>(
+                value: _dnsMode,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'DNS provider',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                items: [
+                  for (final mode in NexoDnsMode.values)
+                    DropdownMenuItem(value: mode, child: Text(mode.label)),
+                ],
+                onChanged: _savingDns || widget.phase != VpnPhase.disconnected
+                    ? null
+                    : _changeDnsMode,
+              ),
+              const SizedBox(height: 9),
+              Text(
+                _dnsMode == NexoDnsMode.profile
+                    ? 'Use the DNS servers included in the imported profile.'
+                    : 'Uses encrypted DNS-over-HTTPS via ${_dnsMode.label}. The resolver is applied to the Xray profile when you connect.',
+                style: const TextStyle(color: muted, fontSize: 9, height: 1.5),
+              ),
+              if (_savingDns)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
+              if (widget.phase != VpnPhase.disconnected)
+                const Padding(
+                  padding: EdgeInsets.only(top: 7),
+                  child: Text(
+                    'Disconnect the VPN before changing DNS settings.',
+                    style: TextStyle(color: muted, fontSize: 9),
+                  ),
+                ),
+            ],
+          ),
+        ),
+
         _sectionTitle('APPLICATION'),
         const SizedBox(height: 10),
         GlassPanel(
