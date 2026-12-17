@@ -16,7 +16,7 @@ class GlassPanel extends StatelessWidget {
     this.padding = const EdgeInsets.all(18),
     this.color = const Color(0xB8172A43),
     this.radius = 26,
-    this.blur = 18,
+    this.blur = 8,
     this.border,
   });
 
