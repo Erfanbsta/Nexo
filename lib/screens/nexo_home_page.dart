@@ -791,7 +791,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
     if (endpoint == null) {
       if (mounted) {
         setState(() => _pingResults[server.id] = null);
-        _showMessage('Could not detect a testable server address for ${server.name}.');
       }
       return;
     }
