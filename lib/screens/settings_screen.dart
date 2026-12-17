@@ -144,6 +144,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         excludeSystemApps: true,
         excludeNonLaunchableApps: true,
         withIcon: true,
+        detectPlatformType: false,
       );
       final visibleApps = apps
           .where((app) => app.packageName != 'com.nexo.nexo_vpn')
