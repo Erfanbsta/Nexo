@@ -27,6 +27,8 @@ class VpnConnectionController extends ChangeNotifier {
 
   Future<void> initialize() => _service.initialize();
 
+  Future<String> getCoreVersion() => _service.getCoreVersion();
+
   Future<void> connect(String shareLink) => _service.connect(shareLink);
 
   Future<void> disconnect() => _service.disconnect();

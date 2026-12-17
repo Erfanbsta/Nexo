@@ -4,6 +4,15 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-18
+
+### Changed
+- Pin the Flutter integration package to flutter_vless 1.1.8+1, whose Android native runtime is built from the official Xray-core v26.11.9 release.
+- Redesign Settings with a clearer app overview and separate VPN engine/runtime information.
+- Query the loaded native runtime for its actual Xray version instead of labeling the Flutter integration as the VPN engine.
+- Bump the app version to 2.7.0 and Android build number to 16.
+
+
 ## [2.6.1] - 2026-12-18
 
 ### Fixed
