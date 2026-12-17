@@ -4,6 +4,25 @@ All notable changes to Nexo VPN are documented in this file.
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-17
+
+### Added
+- Liquid Glass-inspired dark interface with animated connection status and reusable glass components.
+- Dedicated configuration management, scanner, and settings screens.
+- Configuration search, grouping, rename, duplicate, delete, and subscription refresh.
+- Expanded protocol/config import support through the flutter_vless engine, including VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2, Xray JSON, Clash YAML, sing-box JSON, and supported WireGuard imports.
+- Regression tests for storage recovery, scanner reachability, subscription reconciliation, VPN shutdown state, and connection-controller behavior.
+
+### Changed
+- Extract app bootstrap, screens, and VPN connection orchestration into separate modules.
+- Improve VPN connection/disconnection state handling and prevent premature disconnected status.
+- Keep Android app identity and permanent signing workflow stable for upgrade installs.
+
+### Fixed
+- Preserve local profile identity and metadata during subscription refresh when profiles can be matched safely.
+- Guard against unexpectedly small subscription refresh results deleting saved profiles.
+- Avoid disposing injected VPN service instances when the connection controller is disposed.
+
 ## [2.0.2] - 2026-12-17
 
 ### Fixed
