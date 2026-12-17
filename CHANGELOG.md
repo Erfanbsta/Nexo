@@ -4,6 +4,10 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- Keep the VPN in a disconnecting/unknown-stop state when native shutdown times out or throws, instead of falsely showing disconnected while Android may still have an active tunnel.
+- Preserve session metrics until the engine confirms a disconnected event; block reconnect attempts while shutdown remains unconfirmed.
+
 ### Security
 - Store imported server profiles and selected-profile metadata using encrypted Android secure storage.
 - Migrate existing SharedPreferences data with read-back verification before removing plaintext copies.
