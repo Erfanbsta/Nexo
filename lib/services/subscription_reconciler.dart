@@ -65,11 +65,24 @@ class SubscriptionReconciler {
       // profile's visible name and protocol. Preserve local metadata when
       // that identity is still unique among the remaining old profiles.
       if (matchIndex < 0) {
-        matchIndex = unmatched.indexWhere(
-          (old) =>
-              old.protocol.toUpperCase() == parsed.protocol.toUpperCase() &&
-              old.name.trim().toLowerCase() == parsed.name.trim().toLowerCase(),
-        );
+        // Only use the weaker protocol+name identity when it is unambiguous.
+        // A provider may legitimately publish duplicate names/protocols; in
+        // that case assigning the first old profile could transfer a user's
+        // custom name, group, or selected ID to the wrong server.
+        final candidates = unmatched
+            .asMap()
+            .entries
+            .where(
+              (entry) =>
+                  entry.value.protocol.toUpperCase() ==
+                      parsed.protocol.toUpperCase() &&
+                  entry.value.name.trim().toLowerCase() ==
+                      parsed.name.trim().toLowerCase(),
+            )
+            .toList(growable: false);
+        if (candidates.length == 1) {
+          matchIndex = candidates.single.key;
+        }
       }
 
       final ServerModel? old =
