@@ -29,6 +29,14 @@ class VpnConnectionController extends ChangeNotifier {
 
   Future<String> getCoreVersion() => _service.getCoreVersion();
 
+  Future<VlessCapabilities> getCapabilities() => _service.getCapabilities();
+
+  Future<void> updateOptions(VlessOptions options) =>
+      _service.updateOptions(options);
+
+  Future<QuickTileAddResult> requestAddQuickTile() =>
+      _service.requestAddQuickTile();
+
   Future<void> connect(String shareLink) => _service.connect(shareLink);
 
   Future<void> disconnect() => _service.disconnect();
