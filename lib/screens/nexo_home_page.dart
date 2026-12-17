@@ -791,7 +791,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                   const SizedBox(height: 22),
                   Container(
                     height: 1,
-                    color: Colors.white.withValues(alpha: 0.09),
+                    color: line,
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -872,8 +872,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
                           colors: [
-                            Color(0xFF294765),
-                            Color(0xFF1A3049),
+                            Color(0xFFEAF3FF),
+                            Color(0xFFDCEBFF),
                           ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -1280,52 +1280,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         fit: StackFit.expand,
         children: [
           const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFF0D2035),
-                  Color(0xFF081321),
-                  Color(0xFF0A1728),
-                ],
-                stops: [0, 0.52, 1],
-              ),
-            ),
-          ),
-          Positioned(
-            top: -100,
-            right: -90,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    blue.withValues(alpha: 0.15),
-                    blue.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 30,
-            left: -130,
-            child: Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    green.withValues(alpha: 0.08),
-                    green.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
+            decoration: BoxDecoration(color: bg),
           ),
           SafeArea(
             top: _currentTab == 0,
@@ -1349,7 +1304,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         child: GlassPanel(
           padding: EdgeInsets.zero,
           radius: 25,
-          color: const Color(0xCC102238),
+          color: Colors.white,
           child: NavigationBar(
             backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
