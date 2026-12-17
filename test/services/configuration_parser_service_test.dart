@@ -47,7 +47,7 @@ void main() {
       expect(
         () => parser.fetchSubscription(
           Uri.parse('https://sub.example/list'),
-          userAgent: 'bad\\r\\nInjected: header',
+          userAgent: 'bad\r\nInjected: header',
         ),
         throwsA(isA<FormatException>()),
       );
