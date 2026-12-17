@@ -619,6 +619,28 @@ class _NexoHomePageState extends State<NexoHomePage> {
     setState(() => _currentTab = 0);
   }
 
+  Future<void> _retryDisconnect() async {
+    if (_refreshingSubscriptions || _connection.phase != VpnPhase.disconnecting) {
+      return;
+    }
+
+    setState(() => _connecting = true);
+    try {
+      await _connection.disconnect();
+      if (!mounted) return;
+      setState(() {
+        _connected = false;
+        _connecting = false;
+      });
+      _showMessage('VPN disconnected.');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _connecting = false);
+      _showMessage('Could not confirm VPN shutdown. Check Android VPN status and retry.');
+      debugPrint('VPN disconnect retry failed: $e');
+    }
+  }
+
   Future<void> _toggleConnection() async {
     if (_refreshingSubscriptions) {
       _showMessage('Wait until subscription refresh finishes.');
@@ -837,6 +859,14 @@ class _NexoHomePageState extends State<NexoHomePage> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+                if (_disconnecting) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: _connecting ? null : _retryDisconnect,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Retry disconnect'),
+                  ),
+                ],
                 if (_connected) ...[
                   const SizedBox(height: 22),
                   Container(
