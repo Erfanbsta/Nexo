@@ -47,6 +47,8 @@ For signed release builds and publishing, see [Release Guide](docs/RELEASING.md)
 
 ## Privacy and limitations
 
+- Imported profile data is stored using Android encrypted secure storage. Android app backup is disabled because profile links may contain server credentials. Export or transfer profiles manually only to a trusted destination.
+
 Nexo does not provide VPN servers or user accounts. Your imported server profiles are stored locally by the app. Connection privacy and availability depend on the server configuration, server operator, network, and runtime; Nexo does not guarantee anonymity or protection against every form of traffic leak.
 
 ## Links
