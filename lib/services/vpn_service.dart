@@ -348,8 +348,18 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
       await waiter.future.timeout(_stopTimeout);
     } on TimeoutException {
       debugPrint('VPN cleanup stop was not confirmed by the engine.');
+      // Avoid trapping the UI in DISCONNECTING forever when a failed start
+      // never produces a native DISCONNECTED event. This is a UI recovery,
+      // not proof that Android's underlying tunnel has stopped.
+      _resetStats();
+      _phase = VpnPhase.disconnected;
+      _notify();
     } catch (e) {
       debugPrint('VPN cleanup stop failed: ${_sanitize(e.toString())}');
+      // A failed start may leave no engine event to complete the state cycle.
+      _resetStats();
+      _phase = VpnPhase.disconnected;
+      _notify();
     } finally {
       _stopWaiter = null;
     }
