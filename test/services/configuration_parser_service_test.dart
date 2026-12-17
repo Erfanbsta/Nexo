@@ -147,6 +147,17 @@ void main() {
       expect(parsed.single.name, 'Xray JSON');
     });
 
+    test('detects the proxy protocol when a direct outbound is listed first', () {
+      const rawConfig = '''
+        {"outbounds":[{"protocol":"freedom","tag":"direct"},{"protocol":"shadowsocks","settings":{"servers":[{"address":"example.com","port":443,"method":"aes-128-gcm","password":"test-password"}]}}]}
+      ''';
+
+      final parsed = ConfigurationParserService().parseMany(rawConfig);
+
+      expect(parsed, hasLength(1));
+      expect(parsed.single.protocol, 'SHADOWSOCKS');
+    });
+
     test('rejects malformed JSON import with a safe FormatException', () {
       expect(
         () => ConfigurationParserService().parseMany('{"outbounds": [}'),
