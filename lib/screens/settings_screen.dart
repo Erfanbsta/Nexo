@@ -37,7 +37,7 @@ class SettingsScreen extends StatelessWidget {
       children: [
         _pageIntro(
           'Settings',
-          'Your Nexo workspace and application details.',
+          'Manage your connections and app information.',
           icon: Icons.settings_rounded,
         ),
         GlassPanel(
@@ -55,7 +55,7 @@ class SettingsScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Nexo VPN',
+                          'Nexo',
                           style: TextStyle(
                             color: ink,
                             fontSize: 22,
@@ -65,7 +65,7 @@ class SettingsScreen extends StatelessWidget {
                         ),
                         SizedBox(height: 5),
                         Text(
-                          'SECURE CONNECTION CLIENT',
+                          'MULTI-PROTOCOL CONNECTION CLIENT',
                           style: TextStyle(
                             color: muted,
                             fontSize: 8,
@@ -145,8 +145,8 @@ class SettingsScreen extends StatelessWidget {
         _settingTile(
           Icons.security_rounded,
           'VPN Engine',
-          'Xray Core',
-          'Secure system tunnel',
+          'flutter_vless engine',
+          'Android VPN tunnel',
         ),
         _settingTile(
           Icons.storage_rounded,
@@ -158,7 +158,7 @@ class SettingsScreen extends StatelessWidget {
           Icons.palette_outlined,
           'Interface',
           'Liquid Glass',
-          'Dark translucent visual style',
+          'Current app appearance',
         ),
         const SizedBox(height: 14),
         GlassPanel(
@@ -210,7 +210,7 @@ class SettingsScreen extends StatelessWidget {
         const SizedBox(height: 23),
         const Center(
           child: Text(
-            'MADE FOR A MORE PRIVATE INTERNET',
+            'NEXO · ANDROID CONNECTION CLIENT',
             style: TextStyle(
               color: muted,
               fontSize: 8,
