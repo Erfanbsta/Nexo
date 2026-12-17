@@ -82,7 +82,7 @@ class ServerCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.public_rounded,
                   color: selected ? Colors.white : accent,
                   size: 25,
@@ -109,7 +109,7 @@ class ServerCard extends StatelessWidget {
                           ? server.protocol
                           : '${server.protocol}  ·  ${server.groupName}',
                       style: const TextStyle(
-                        color: const Color(0xFF7B8798),
+                        color: muted,
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                       ),
