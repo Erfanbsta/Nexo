@@ -4,6 +4,11 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Security
+- Store imported server profiles and selected-profile metadata using encrypted Android secure storage.
+- Migrate existing SharedPreferences data with read-back verification before removing plaintext copies.
+- Preserve unreadable legacy profile data in an encrypted recovery backup.
+
 ## [2.5.3] - 2026-12-17
 
 ### Changed
