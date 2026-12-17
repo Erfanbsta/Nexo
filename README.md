@@ -7,11 +7,12 @@ Nexo is an Android VPN client for managing and using proxy and VPN server config
 - Import VLESS, VMess, Trojan, Shadowsocks, SOCKS and Hysteria2 share links.
 - Import subscription links and supported Xray, Clash and sing-box configuration formats.
 - Import WireGuard profiles through supported Clash YAML or sing-box JSON formats.
-- Organize profiles: search, rename, duplicate, group and remove configurations.
-- Refresh subscription profiles.
-- Connect and disconnect using Android's VPN permission and tunnel integration.
-- Scan TCP/TLS endpoint reachability to help check whether a server endpoint responds.
-- Store imported profiles locally on the device.
+- Manage profiles from the Home screen: select, rename, duplicate, group and remove configurations.
+- Refresh subscription profiles from the Home screen.
+- Connect and disconnect using Android's VPN permission and tunnel integration, with live status and session duration.
+- Test the active connection delay (ping) through the VPN engine.
+- Use a light interface with dedicated Home and Settings tabs.
+- Store imported profiles locally on the device using encrypted Android storage.
 
 > Import and parsing support does not guarantee that every configuration is compatible with every server, device or runtime. Test your profiles on the device and network you intend to use.
 
