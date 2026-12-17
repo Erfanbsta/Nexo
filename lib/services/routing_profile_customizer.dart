@@ -113,9 +113,9 @@ class RoutingProfileCustomizer {
       throw const FormatException('The profile does not contain valid outbounds.');
     }
     final outbounds = List<dynamic>.from(outboundsValue);
-    final proxyTag = _proxyTag(outbounds);
-    final directTag = _ensureOutbound(outbounds, 'freedom', 'nexo-direct');
-    final blockTag = _ensureOutbound(outbounds, 'blackhole', 'nexo-block');
+    String? proxyTag;
+    String? directTag;
+    String? blockTag;
 
     final routingValue = profile['routing'];
     if (routingValue != null && routingValue is! Map) {
@@ -131,9 +131,11 @@ class RoutingProfileCustomizer {
     final outputRules = <dynamic>[];
     for (final rule in rules) {
       final target = switch (rule.action) {
-        NexoRouteAction.proxy => proxyTag,
-        NexoRouteAction.direct => directTag,
-        NexoRouteAction.block => blockTag,
+        NexoRouteAction.proxy => proxyTag ??= _proxyTag(outbounds),
+        NexoRouteAction.direct => directTag ??=
+            _ensureOutbound(outbounds, 'freedom', 'nexo-direct'),
+        NexoRouteAction.block => blockTag ??=
+            _ensureOutbound(outbounds, 'blackhole', 'nexo-block'),
       };
       final field = rule.matcher == 'ip' || rule.matcher == 'geoip' ? 'ip' : 'domain';
       final matcherValue = switch (rule.matcher) {
