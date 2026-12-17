@@ -85,6 +85,17 @@ void main() {
     });
   });
 
+  test('parses a valid VLESS link into a usable Xray JSON configuration', () {
+    final parsed = ConfigurationParserService().parseShareLink(
+      'vless://11111111-1111-1111-1111-111111111111@example.com:443?encryption=none&type=tcp#TestNode',
+    );
+
+    expect(parsed.protocol, 'VLESS');
+    expect(parsed.name, 'TestNode');
+    expect(parsed.configuration, isNotEmpty);
+    expect(parsed.uri, isNotEmpty);
+  });
+
   test('parseShareLink gives a safe error for unsupported formats', () {
     expect(
       () => ConfigurationParserService().parseShareLink(
