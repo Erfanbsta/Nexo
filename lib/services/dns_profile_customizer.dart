@@ -82,29 +82,32 @@ class DnsProfileCustomizer {
         'address': endpoint,
         'tag': _ownedTag,
       });
-      final hostsValue = dns['hosts'];
-      if (hostsValue != null && hostsValue is! Map) {
-        throw const FormatException('The profile DNS hosts field is invalid.');
-      }
-      final hosts = hostsValue is Map
-          ? Map<String, dynamic>.from(hostsValue)
-          : <String, dynamic>{};
+    }
 
-      // Remove only mappings previously inserted by Nexo. Leave unrelated
-      // imported host overrides untouched.
-      for (final resolver in NexoDnsMode.values) {
-        final host = resolver.endpointHost;
-        final bootstrap = resolver.bootstrapAddress;
-        if (host != null && hosts[host] == bootstrap) {
-          hosts.remove(host);
-        }
+    final hostsValue = dns['hosts'];
+    if (hostsValue != null && hostsValue is! Map) {
+      throw const FormatException('The profile DNS hosts field is invalid.');
+    }
+    final hosts = hostsValue is Map
+        ? Map<String, dynamic>.from(hostsValue)
+        : <String, dynamic>{};
+
+    // Remove only mappings previously inserted by Nexo. Leave unrelated
+    // imported host overrides untouched, including when returning to profile DNS.
+    for (final resolver in NexoDnsMode.values) {
+      final host = resolver.endpointHost;
+      final bootstrap = resolver.bootstrapAddress;
+      if (host != null && hosts[host] == bootstrap) {
+        hosts.remove(host);
       }
+    }
+    if (endpoint != null) {
       hosts[mode.endpointHost!] = mode.bootstrapAddress!;
-      if (hosts.isEmpty) {
-        dns.remove('hosts');
-      } else {
-        dns['hosts'] = hosts;
-      }
+    }
+    if (hosts.isEmpty) {
+      dns.remove('hosts');
+    } else if (hostsValue is Map) {
+      dns['hosts'] = hosts;
     }
 
     if (endpoint != null || existing is List) {
