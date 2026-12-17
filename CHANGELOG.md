@@ -11,6 +11,7 @@ All notable changes to Nexo are documented in this file.
 
 ### Changed
 - Bump app version to 2.5.6 and Android build number to 11 for the next manual device-test build.
+- Update both Settings version displays to 2.5.6.
 
 ### Review
 - Keep the supplied Nexo logo as the single in-app asset and generate launcher icon densities from that artwork in CI.
