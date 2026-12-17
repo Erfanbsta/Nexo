@@ -106,7 +106,9 @@ class DnsProfileCustomizer {
     }
     if (hosts.isEmpty) {
       dns.remove('hosts');
-    } else if (hostsValue is Map) {
+    } else {
+      // The selected resolver may have created the hosts map even when the
+      // imported profile did not contain a hosts section.
       dns['hosts'] = hosts;
     }
 
