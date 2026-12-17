@@ -46,6 +46,9 @@ class FakeVpnConnectionPort extends ChangeNotifier
   }
 
   @override
+  Future<String> getCoreVersion() async => 'Xray 26.11.9';
+
+  @override
   Future<void> connect(String shareLink) async {
     connectCalls++;
     lastConnectedLink = shareLink;
@@ -108,6 +111,7 @@ void main() {
       final controller = VpnConnectionController(service: service);
 
       await controller.initialize();
+      expect(await controller.getCoreVersion(), 'Xray 26.11.9');
       await controller.connect('vless://example');
       expect(controller.isConnected, isTrue);
       await controller.disconnect();
