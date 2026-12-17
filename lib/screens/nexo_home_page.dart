@@ -119,11 +119,27 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
   }
 
+  bool _canEditProfiles() {
+    if (_loading) {
+      _showMessage('Please wait while saved configurations are loading.');
+      return false;
+    }
+    if (_storageLoadFailed) {
+      _showMessage(
+        'Saved configurations could not be loaded. Changes are disabled to protect your data.',
+      );
+      return false;
+    }
+    return true;
+  }
+
   Future<void> _saveData() async {
     // Never overwrite persistent profiles with an empty in-memory list after
     // startup loading failed. The original on-device data may still be intact.
-    if (_storageLoadFailed) {
-      _showMessage('Saved configurations could not be loaded. Changes are disabled to protect your data.');
+    if (_storageLoadFailed || _loading) {
+      _showMessage(
+        'Saved configurations are not ready. Changes were not saved.',
+      );
       return;
     }
 
@@ -156,6 +172,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _addServer() async {
+    if (!_canEditProfiles()) return;
+
     final controller = TextEditingController();
 
     final link = await showDialog<String>(
@@ -342,7 +360,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
     controller.dispose();
 
-    if (link == null || link.isEmpty) return;
+    if (link == null || link.isEmpty || !mounted) return;
+    if (!_canEditProfiles()) return;
 
     try {
       final inputUri = Uri.tryParse(link);
@@ -385,7 +404,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
 
   Future<void> _refreshSubscriptions() async {
-    if (_refreshingSubscriptions) return;
+    if (!_canEditProfiles() || _refreshingSubscriptions) return;
 
     final subscriptionUrls = _servers
         .map((server) => server.subscriptionUrl)
@@ -460,6 +479,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _renameServer(ServerModel server) async {
+    if (!_canEditProfiles()) return;
+
     final controller = TextEditingController(text: server.name);
     final name = await showDialog<String>(
       context: context,
@@ -485,7 +506,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
       ),
     );
     controller.dispose();
-    if (name == null || name.trim().isEmpty || name.trim() == server.name) return;
+    if (name == null || name.trim().isEmpty || name.trim() == server.name ||
+        !mounted || !_canEditProfiles()) return;
     setState(() {
       _servers = _servers
           .map((item) => item.id == server.id ? item.copyWith(name: name.trim()) : item)
@@ -496,6 +518,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _duplicateServer(ServerModel server) async {
+    if (!_canEditProfiles()) return;
+
     final duplicate = ServerModel.fromUri(
       server.uri,
       name: '${server.name} copy',
@@ -512,6 +536,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _moveServerToGroup(ServerModel server) async {
+    if (!_canEditProfiles()) return;
+
     final controller = TextEditingController(text: server.groupName ?? '');
     final group = await showDialog<String>(
       context: context,
@@ -544,7 +570,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       ),
     );
     controller.dispose();
-    if (group == null) return;
+    if (group == null || !mounted || !_canEditProfiles()) return;
     final normalized = group.trim();
     setState(() {
       _servers = _servers.map((item) {
@@ -560,6 +586,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _deleteServer(ServerModel server) async {
+    if (!_canEditProfiles()) return;
+
     if (_connection.phase != VpnPhase.disconnected &&
         server.id == _selectedServerId) {
       _showMessage('Disconnect or wait for the VPN tunnel to stop before deleting the active server.');
@@ -589,7 +617,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed != true || !mounted || !_canEditProfiles()) return;
 
     setState(() {
       _servers.removeWhere((s) => s.id == server.id);
@@ -605,6 +633,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _selectServer(ServerModel server) async {
+    if (!_canEditProfiles()) return;
+
     if (_connection.phase != VpnPhase.disconnected) {
       _showMessage('Disconnect or wait for the VPN tunnel to stop before changing servers.');
       return;
