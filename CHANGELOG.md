@@ -8,7 +8,8 @@ All notable changes to Nexo are documented in this file.
 
 ### Fixed
 - Fix the Home and Settings content layout by preventing the bottom navigation from consuming the available screen height.
-- Reconcile re-imported subscriptions with existing profiles to prevent duplicate server entries while preserving stable IDs, local names, groups and selection when matches are safe.
+- Reconcile re-imported subscriptions with existing profiles to prevent duplicate server entries while preserving stable IDs, local names, groups and selection when matches are safe; automatically select the first profile when importing the first subscription.
+- Handle early native VPN shutdown events promptly and avoid restoring a stale connected state if the engine confirms disconnection while reporting a stop error.
 - Display the current 2.6.1 app version consistently in Settings.
 
 ### Changed
