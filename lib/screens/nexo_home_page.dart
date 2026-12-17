@@ -32,6 +32,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   bool _connected = false;
   bool _loading = true;
+  bool _storageLoadFailed = false;
   bool _connecting = false;
   bool _refreshingSubscriptions = false;
 
@@ -111,6 +112,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       setState(() {
         _servers = [];
         _selectedServerId = null;
+        _storageLoadFailed = true;
         _loading = false;
       });
       _showMessage('Could not load saved configurations. Please restart the app.');
@@ -119,6 +121,13 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _saveData() async {
+    // Never overwrite persistent profiles with an empty in-memory list after
+    // startup loading failed. The original on-device data may still be intact.
+    if (_storageLoadFailed) {
+      _showMessage('Saved configurations could not be loaded. Changes are disabled to protect your data.');
+      return;
+    }
+
     await _storage.saveServers(_servers);
     await _storage.saveSelectedServer(_selectedServerId);
   }
