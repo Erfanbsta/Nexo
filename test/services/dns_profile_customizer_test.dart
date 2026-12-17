@@ -33,7 +33,7 @@ void main() {
     final dns = result['dns'] as Map<String, dynamic>;
     final servers = dns['servers'] as List;
     expect(servers.first, {
-      'address': 'https://1.1.1.1/dns-query',
+      'address': 'https://cloudflare-dns.com/dns-query',
       'tag': 'nexo-app-dns',
     });
     expect(servers.skip(1).toList(), [
@@ -41,6 +41,7 @@ void main() {
       {'address': '9.9.9.9', 'domains': ['domain:internal.test']},
     ]);
     expect(dns['queryStrategy'], 'UseIPv4');
+    expect(dns['hosts'], {'cloudflare-dns.com': '1.1.1.1'});
     expect(result['routing'], (jsonDecode(source) as Map)['routing']);
   });
 
@@ -52,12 +53,14 @@ void main() {
     final google = DnsProfileCustomizer.apply(cloudflare, NexoDnsMode.google);
     final servers = (jsonDecode(google) as Map)['dns']['servers'] as List;
     expect(servers.first, {
-      'address': 'https://8.8.8.8/dns-query',
+      'address': 'https://dns.google/dns-query',
       'tag': 'nexo-app-dns',
     });
     expect(servers.where((entry) =>
         entry is Map && entry['tag'] == 'nexo-app-dns'), hasLength(1));
     expect(servers, hasLength(3));
+    final hosts = (jsonDecode(google) as Map)['dns']['hosts'] as Map;
+    expect(hosts, {'dns.google': '8.8.8.8'});
   });
 
   test('invalid DNS servers field is rejected instead of overwritten', () {
