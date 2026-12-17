@@ -4,6 +4,16 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-18
+
+### Fixed
+- Fix the Home and Settings content layout by preventing the bottom navigation from consuming the available screen height.
+- Reconcile re-imported subscriptions with existing profiles to prevent duplicate server entries while preserving stable IDs, local names, groups and selection when matches are safe.
+- Display the current 2.6.1 app version consistently in Settings.
+
+### Changed
+- Bump app version to 2.6.1 and Android build number to 15.
+
 ## [2.6.0] - 2026-12-18
 
 ### Fixed
