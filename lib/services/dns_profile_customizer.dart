@@ -43,9 +43,13 @@ class DnsProfileCustomizer {
     }
 
     final profile = Map<String, dynamic>.from(decoded);
-    final dns = Map<String, dynamic>.from(
-      profile['dns'] is Map ? profile['dns'] as Map : const <String, dynamic>{},
-    );
+    final dnsValue = profile['dns'];
+    if (dnsValue != null && dnsValue is! Map) {
+      throw const FormatException('The profile DNS section is invalid.');
+    }
+    final dns = dnsValue is Map
+        ? Map<String, dynamic>.from(dnsValue)
+        : <String, dynamic>{};
     final existing = dns['servers'];
     if (existing != null && existing is! List) {
       throw const FormatException('The profile DNS servers field is invalid.');
@@ -65,8 +69,10 @@ class DnsProfileCustomizer {
       });
     }
 
-    if (servers.isNotEmpty || dns.isNotEmpty) {
+    if (endpoint != null || existing is List) {
       dns['servers'] = servers;
+    }
+    if (dns.isNotEmpty || profile.containsKey('dns')) {
       profile['dns'] = dns;
     }
 
