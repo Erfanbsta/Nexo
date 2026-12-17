@@ -674,7 +674,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
     if (server == null) {
       _showMessage('Please import a configuration first.');
-      setState(() => _currentTab = 1);
+      await _addServer();
       return;
     }
 
