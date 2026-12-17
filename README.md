@@ -16,6 +16,10 @@ Nexo is an Android VPN client for managing and using proxy and VPN server config
 
 > Import and parsing support does not guarantee that every configuration is compatible with every server, device or runtime. Test your profiles on the device and network you intend to use.
 
+## VPN runtime
+
+Nexo uses the native Android Xray runtime delivered by the pinned `flutter_vless` integration package. The 2.7.0 build pins `flutter_vless` 1.1.8+1, whose Android AAR is based on the official [XTLS/Xray-core v26.11.9 release](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9). Flutter is the application framework and platform bridge; Xray-core performs proxy protocol processing.
+
 ## Project status
 
 Nexo is actively developed. Check [GitHub Releases](https://github.com/Erfanhs2003/Nexo/releases) for published Android builds and the [Changelog](CHANGELOG.md) for version updates.
