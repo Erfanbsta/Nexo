@@ -765,7 +765,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         const SizedBox(height: 24),
         const Center(child: Text('CONNECTION TIME', style: TextStyle(color: muted, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
         const SizedBox(height: 7),
-        Center(child: Text(_connected ? _formatDuration(_connection.durationSeconds) : '00:00:00', style: const TextStyle(color: ink, fontSize: 25, fontFeatures: [FontFeature.tabularFigures()]))),
+        Center(child: Text(_connected ? _formatDuration(_connection.durationSeconds) : '00:00:00', style: const TextStyle(color: ink, fontSize: 25))),
         const SizedBox(height: 24),
         Center(child: GestureDetector(
           onTap: _connecting ? null : _toggleConnection,
