@@ -44,7 +44,8 @@ void main() {
 
     final core = find.text('Core');
     expect(core, findsOneWidget);
-    expect(tester.getSize(core).width, greaterThan(40));
+    final titleColumn = find.ancestor(of: core, matching: find.byType(Column)).first;
+    expect(tester.getSize(titleColumn).width, greaterThan(40));
     expect(tester.takeException(), isNull);
   });
 }
