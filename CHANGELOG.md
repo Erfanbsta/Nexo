@@ -4,6 +4,22 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-18
+
+### Major release — architecture, engine and UI consolidation
+- Complete the stability and lifecycle audit, repository extraction, and storage/controller resilience work from the 1.x–2.x development roadmap.
+- Harden native Xray engine integration, real-delay probing, DNS resolver customization, routing composition, and split-tunnel package visibility.
+- Introduce the shared bright minimalist iOS-inspired UI system across Home, server profiles, Settings, cards, dialogs, and controls.
+- Improve profile import and validation for share links, multi-profile text, and Xray JSON; retain source inputs for safe copy/export and refresh.
+- Harden subscription refresh reconciliation to preserve local profile identity, names, groups, selection, and unrelated profiles; guard against unexpectedly destructive shrink results.
+- Keep explicit opt-in for insecure HTTP/TLS subscriptions and scope certificate exceptions to the subscription host.
+- Preserve Android application ID, permanent release signing, encrypted settings/profile persistence, and existing user-data compatibility.
+
+### Release verification
+- CI: Flutter analyze/tests, Android VPN configuration, merged package visibility, and manifest verification.
+- Build: signed split-ABI APKs plus universal APK, with arm64-v8a and universal assets named explicitly.
+- Physical-device acceptance (Galaxy A55 / Android 17), installation over existing 2.7.x, connect/disconnect, import, subscription refresh, DNS/routing, split tunnelling, Real Delay, notifications, and UI accessibility remain tester verification items; CI alone does not certify these network/device behaviors.
+
 ## [2.7.6] - 2026-12-18
 
 ### Release assets
