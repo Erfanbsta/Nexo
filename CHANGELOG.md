@@ -4,6 +4,14 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-18
+
+### Test build preparation
+- Bump the app version to 3.1.0 and Android build number to 23 for the next installable device-test build.
+- Preserve the Android application ID, permanent signing configuration, stored user data compatibility, and existing VPN behavior.
+- No VPN engine, protocol, profile parsing, or persistence behavior changes are included in this version-preparation update.
+- Pin the Android build runner to Ubuntu 24.04 for a stable, reproducible CI environment instead of following the moving ubuntu-latest image.
+
 ## [3.0.0] - 2026-12-18
 
 ### Major release — architecture, engine and UI consolidation
