@@ -252,6 +252,10 @@ class IosPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
+    final effectiveLeading = leading ??
+        (Navigator.of(context).canPop()
+            ? const CupertinoNavigationBarBackButton()
+            : null);
     return Scaffold(
       backgroundColor: iosBackground,
       body: CustomScrollView(
@@ -263,7 +267,7 @@ class IosPage extends StatelessWidget {
             backgroundColor: iosBackground,
             surfaceTintColor: Colors.transparent,
             foregroundColor: iosLabel,
-            leading: leading,
+            leading: effectiveLeading,
             actions: actions,
             title: Text(
               title,
