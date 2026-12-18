@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexo_vpn/models/server_model.dart';
 import 'package:nexo_vpn/widgets/server_card.dart';
@@ -32,7 +33,7 @@ void main() {
     final accessibleCard = find.bySemanticsLabel('Demo server, VLESS, selected');
     expect(accessibleCard, findsOneWidget);
     expect(
-      tester.getSemantics(accessibleCard).hasAction(SemanticsAction.tap),
+      tester.getSemantics(accessibleCard).getSemanticsData().hasAction(SemanticsAction.tap),
       isTrue,
     );
     await tester.tap(accessibleCard);
