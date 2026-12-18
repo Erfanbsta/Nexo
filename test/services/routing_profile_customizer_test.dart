@@ -41,7 +41,7 @@ void main() {
       'outboundTag': 'direct',
     });
     expect(rules[2], (jsonDecode(source) as Map)['routing']['rules'][0]);
-    expect(routing['domainStrategy'], 'AsIs');
+    expect(routing['domainStrategy'], 'IPIfNonMatch');
     expect(result['outbounds'], (jsonDecode(source) as Map)['outbounds']);
   });
 
@@ -72,6 +72,37 @@ void main() {
       ),
       isTrue,
     );
+  });
+
+  test('IP and GeoIP rules add IPIfNonMatch when domainStrategy is missing', () {
+    const profile = '{"outbounds":[{"tag":"proxy","protocol":"vless"}]}';
+    final result = jsonDecode(RoutingProfileCustomizer.apply(
+      profile,
+      'geoip:private => direct',
+    )) as Map<String, dynamic>;
+    expect((result['routing'] as Map)['domainStrategy'], 'IPIfNonMatch');
+  });
+
+  test('explicit IPOnDemand strategy is preserved', () {
+    const profile = '''
+{
+  "outbounds": [{"tag":"proxy","protocol":"vless"}],
+  "routing": {"domainStrategy":"IPOnDemand","rules":[]}
+}
+''';
+    final result = jsonDecode(RoutingProfileCustomizer.apply(
+      profile,
+      'ip:192.168.0.0/16 => direct',
+    )) as Map<String, dynamic>;
+    expect((result['routing'] as Map)['domainStrategy'], 'IPOnDemand');
+  });
+
+  test('domain-only rules preserve AsIs strategy', () {
+    final result = jsonDecode(RoutingProfileCustomizer.apply(
+      source,
+      'domain:example.com => direct',
+    )) as Map<String, dynamic>;
+    expect((result['routing'] as Map)['domainStrategy'], 'AsIs');
   });
 
   test('malformed CIDR and unsupported matcher are rejected', () {
