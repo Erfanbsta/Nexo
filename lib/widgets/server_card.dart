@@ -7,6 +7,7 @@ class ServerCard extends StatelessWidget {
   final ServerModel server;
   final bool selected;
   final String? pingText;
+  final String? pingTooltip;
   final VoidCallback onTap;
   final VoidCallback onDelete;
   final VoidCallback onRename;
@@ -18,6 +19,7 @@ class ServerCard extends StatelessWidget {
     required this.server,
     required this.selected,
     this.pingText,
+    this.pingTooltip,
     required this.onTap,
     required this.onDelete,
     required this.onRename,
@@ -35,7 +37,10 @@ class ServerCard extends StatelessWidget {
         filter: ui.ImageFilter.blur(sigmaX: 15, sigmaY: 15),
         child: Material(
           color: Colors.transparent,
-      child: InkWell(
+      child: Semantics(
+        button: true,
+        label: '${server.name}, ${server.protocol}${selected ? ', selected' : ''}',
+        child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: AnimatedContainer(
@@ -122,7 +127,18 @@ class ServerCard extends StatelessWidget {
               if (pingText != null)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: Text(pingText!, style: const TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w700)),
+                  child: pingTooltip == null
+                      ? Text(
+                          pingText!,
+                          style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700),
+                        )
+                      : Tooltip(
+                          message: pingTooltip!,
+                          child: Text(
+                            pingText!,
+                            style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ),
                 ),
               if (selected)
                 const Padding(
@@ -190,6 +206,7 @@ class ServerCard extends StatelessWidget {
               ),
             ],
               ),
+            ),
             ),
           ),
         ),
