@@ -786,7 +786,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
         _showMessage('VPN disconnected.');
       } catch (e) {
         _showMessage('Disconnect failed: $e');
-      } finally {
       }
 
       return;
@@ -812,7 +811,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
       if (!mounted) return;
 
       _showMessage('Connection failed: $e');
-    } finally {
     }
   }
 
@@ -863,6 +861,67 @@ class _NexoHomePageState extends State<NexoHomePage> {
     } finally {
       if (mounted) setState(() => _pingingAllServers = false);
     }
+  }
+
+  Widget _buildServerListSkeleton() {
+    const placeholder = Color(0xFFE9EEF5);
+    return Column(
+      children: List.generate(
+        3,
+        (index) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: GlassPanel(
+            radius: 16,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(
+                    color: placeholder,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: index == 1 ? 112 : 148,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: placeholder,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        width: 78,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: placeholder,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 40,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: placeholder,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildHome() {
@@ -920,7 +979,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           )),
         ]),
         const SizedBox(height: 10),
-        if (_loading) const Center(child: Padding(padding: EdgeInsets.all(22), child: CircularProgressIndicator()))
+        if (_loading) _buildServerListSkeleton()
         else if (_servers.isEmpty) GlassPanel(padding: const EdgeInsets.all(22), child: Column(children: [
           const Icon(Icons.add_link_rounded, color: blue, size: 30), const SizedBox(height: 8),
           const Text('No configurations yet', style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
