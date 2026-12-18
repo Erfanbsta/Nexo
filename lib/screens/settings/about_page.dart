@@ -64,7 +64,6 @@ class AboutPage extends StatelessWidget {
                 IosTile(title: 'Version', value: appVersion, showChevron: false),
                 IosTile(title: 'Flutter bridge', value: '1.1.8+1', showChevron: false),
                 const IosTile(title: 'Configuration storage', value: 'Encrypted', showChevron: false),
-                const IosTile(title: 'Appearance', value: 'Light', showChevron: false),
                 IosTile(
                   title: 'Core',
                   value: null,
