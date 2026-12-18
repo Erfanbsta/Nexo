@@ -33,9 +33,76 @@ abstract interface class VpnConnectionPort implements Listenable {
   Future<QuickTileAddResult> requestAddQuickTile();
   Future<void> connect(String shareLink, {List<String> blockedApps = const []});
   Future<void> disconnect();
+  Future<void> resetLocalStateAfterUserConfirmation({required bool userConfirmedVpnIsOff});
   Future<int> testCurrentConnection();
   Future<int> testServerDelay(String config);
   void dispose();
+}
+
+/// Small seam around the native plugin so shutdown and recovery behaviour
+/// can be tested without a real Android VPN service.
+abstract interface class VpnEngine {
+  Future<void> initialize();
+  Future<String> getCoreVersion();
+  Future<VlessCapabilities> getCapabilities();
+  Future<QuickTileAddResult> requestAddQuickTile();
+  Future<bool> requestPermission();
+  Future<void> start({
+    required String remark,
+    required String config,
+    required List<String> blockedApps,
+  });
+  Future<void> stop();
+  Future<int> getServerDelay(String config);
+  Future<int> getConnectedServerDelay();
+}
+
+typedef VpnEngineFactory = VpnEngine Function(
+  VlessOptions options,
+  void Function(VlessStatus) onStatusChanged,
+);
+
+class FlutterVlessEngine implements VpnEngine {
+  FlutterVlessEngine(
+    VlessOptions options,
+    void Function(VlessStatus) onStatusChanged,
+  ) : _delegate = FlutterVless(
+          options: options,
+          onStatusChanged: onStatusChanged,
+        );
+
+  final FlutterVless _delegate;
+
+  @override
+  Future<void> initialize() => _delegate.initializeVless();
+  @override
+  Future<String> getCoreVersion() => _delegate.getCoreVersion();
+  @override
+  Future<VlessCapabilities> getCapabilities() => _delegate.getCapabilities();
+  @override
+  Future<QuickTileAddResult> requestAddQuickTile() =>
+      _delegate.requestAddQuickTile();
+  @override
+  Future<bool> requestPermission() => _delegate.requestPermission();
+  @override
+  Future<void> start({
+    required String remark,
+    required String config,
+    required List<String> blockedApps,
+  }) =>
+      _delegate.startVless(
+        remark: remark,
+        config: config,
+        blockedApps: blockedApps,
+      );
+  @override
+  Future<void> stop() => _delegate.stopVless();
+  @override
+  Future<int> getServerDelay(String config) =>
+      _delegate.getServerDelay(config: config);
+  @override
+  Future<int> getConnectedServerDelay() =>
+      _delegate.getConnectedServerDelay();
 }
 
 /// Owns the connection to the VPN engine.
@@ -46,9 +113,19 @@ abstract interface class VpnConnectionPort implements Listenable {
 ///  * Connecting to another server while connected stops the old tunnel first.
 ///  * Errors are converted to short messages with links removed.
 class VpnService extends ChangeNotifier implements VpnConnectionPort {
-  VpnService() {
-    _engine = _createEngine(_options);
+  VpnService({
+    VpnEngineFactory? engineFactory,
+    Duration stopTimeout = const Duration(seconds: 8),
+  })  : _engineFactory = engineFactory ?? _defaultEngineFactory,
+        _stopTimeout = stopTimeout {
+    _engine = _engineFactory(_options, _onEngineStatus);
   }
+
+  static VpnEngine _defaultEngineFactory(
+    VlessOptions options,
+    void Function(VlessStatus) onStatusChanged,
+  ) =>
+      FlutterVlessEngine(options, onStatusChanged);
 
   VlessOptions _options = const VlessOptions(
     notification: NotificationOptions(
@@ -57,15 +134,11 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
     ),
   );
 
-  FlutterVless _createEngine(VlessOptions options) => FlutterVless(
-        options: options,
-        onStatusChanged: _onEngineStatus,
-      );
-
+  final VpnEngineFactory _engineFactory;
+  final Duration _stopTimeout;
   static const Duration _connectTimeout = Duration(seconds: 30);
-  static const Duration _stopTimeout = Duration(seconds: 8);
 
-  late FlutterVless _engine;
+  late VpnEngine _engine;
 
   Future<void>? _initFuture;
   bool _busy = false;
@@ -143,7 +216,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
     }
     final previous = _options;
     _options = options;
-    _engine = _createEngine(options);
+    _engine = _engineFactory(options, _onEngineStatus);
     _initFuture = null;
     try {
       await _ensureInitialized();
@@ -164,7 +237,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
     final existing = _initFuture;
     if (existing != null) return existing;
 
-    final future = _engine.initializeVless();
+    final future = _engine.initialize();
     _initFuture = future;
 
     try {
@@ -302,7 +375,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
       _connectWaiter = waiter;
 
       try {
-        await _engine.startVless(
+        await _engine.start(
           remark: prepared.remark,
           config: prepared.config,
           blockedApps: List<String>.unmodifiable(blockedApps),
@@ -360,6 +433,28 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   /// Measures delay through the active tunnel. Returns milliseconds, or a
   /// negative value if the probe failed.
   @override
+  Future<void> resetLocalStateAfterUserConfirmation({
+    required bool userConfirmedVpnIsOff,
+  }) async {
+    if (!userConfirmedVpnIsOff) {
+      throw const VpnException(
+        'Confirm that Android reports Nexo as disconnected before resetting.',
+      );
+    }
+    if (_phase != VpnPhase.disconnecting || _busy) {
+      throw const VpnException('There is no timed-out disconnect to reset.');
+    }
+
+    // flutter_vless does not expose a synchronous Android active-tunnel query.
+    // This action therefore requires an explicit user confirmation in the UI.
+    _stopWaiter = null;
+    _phase = VpnPhase.disconnected;
+    _resetStats();
+    _sawConnecting = false;
+    _notify();
+  }
+
+  @override
   Future<int> testCurrentConnection() async {
     if (!isConnected) {
       throw const VpnException('Connect first to test the connection.');
@@ -396,7 +491,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
     _delayProbeBusy = true;
     try {
       await _ensureInitialized();
-      return await _engine.getServerDelay(config: profile);
+      return await _engine.getServerDelay(profile);
     } catch (e) {
       if (e is VpnException) rethrow;
       throw VpnException(_friendly(e, 'Delay test failed'));
@@ -438,7 +533,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
     _notify();
 
     try {
-      await _engine.stopVless();
+      await _engine.stop();
     } catch (e) {
       _stopWaiter = null;
 
