@@ -155,6 +155,79 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
   }
 
+  Future<void> _saveVpnOptions(VlessOptions options) async {
+    if (_connection.phase != VpnPhase.disconnected) {
+      throw const VpnException(
+        'Disconnect the VPN before changing engine settings.',
+      );
+    }
+    final previous = _vpnOptions;
+    try {
+      await _storage.saveVpnOptions(options);
+      await _connection.updateOptions(options);
+      final capabilities = await _connection.getCapabilities();
+      if (!mounted) return;
+      setState(() {
+        _vpnOptions = options;
+        _vpnCapabilities = capabilities;
+      });
+    } catch (_) {
+      await _storage.saveVpnOptions(previous);
+      rethrow;
+    }
+  }
+
+  Future<QuickTileAddResult> _addQuickTile() =>
+      _connection.requestAddQuickTile();
+
+  Future<void> _saveDnsMode(NexoDnsMode mode) async {
+    if (_connection.phase != VpnPhase.disconnected) {
+      throw const VpnException(
+        'Disconnect the VPN before changing DNS settings.',
+      );
+    }
+    await _storage.saveDnsMode(mode.name);
+    if (!mounted) return;
+    setState(() => _dnsMode = mode);
+  }
+
+  Future<void> _saveRoutingRules(String rulesText) async {
+    if (_connection.phase != VpnPhase.disconnected) {
+      throw const VpnException(
+        'Disconnect the VPN before changing routing rules.',
+      );
+    }
+    NexoRoutingRule.parseText(rulesText);
+    await _storage.saveRoutingRules(rulesText);
+    if (!mounted) return;
+    setState(() => _routingRulesText = rulesText);
+  }
+
+  Future<void> _saveBlockedApps(List<String> packageNames) async {
+    if (_connection.phase != VpnPhase.disconnected) {
+      throw const VpnException(
+        'Disconnect the VPN before changing split-tunneling apps.',
+      );
+    }
+    final normalized = packageNames
+        .map((item) => item.trim())
+        .where((item) => item.isNotEmpty && item != 'com.nexo.nexo_vpn')
+        .toSet()
+        .toList()
+      ..sort();
+    await _storage.saveBlockedApps(normalized);
+    if (!mounted) return;
+    setState(() => _blockedApps = normalized);
+  }
+
+  Future<void> _saveSubscriptionUserAgent(String userAgent) async {
+    final normalized =
+        ConfigurationParserService.normalizeSubscriptionUserAgent(userAgent);
+    await _storage.saveSubscriptionUserAgent(normalized);
+    if (!mounted) return;
+    setState(() => _subscriptionUserAgent = normalized);
+  }
+
   void _handleVpnStateChanged() {
     if (!mounted) return;
     // Connection and loading indicators are derived from the controller phase.
@@ -317,7 +390,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       if (!isSubscriptionUrl) {
         parsedProfiles = _configurationParser.parseMany(link);
       } else {
-        final subscriptionUri = inputUri!;
+        final subscriptionUri = inputUri;
         final allowHttp = subscriptionUri.scheme.toLowerCase() == 'http';
         if (allowHttp &&
             !await _confirmInsecureHttpSubscription(subscriptionUri)) {
