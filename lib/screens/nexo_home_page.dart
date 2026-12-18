@@ -1,47 +1,22 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_vless/flutter_vless.dart';
 
 import '../models/server_model.dart';
+import '../models/ping_result.dart';
 import '../services/storage_service.dart';
 import '../services/vpn_service.dart';
 import '../services/vpn_connection_controller.dart';
 import '../services/configuration_parser_service.dart';
 import '../services/dns_profile_customizer.dart';
 import '../services/routing_profile_customizer.dart';
+import '../services/ping_profile_builder.dart';
 import '../services/subscription_reconciler.dart';
 import '../widgets/nexo_logo.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/server_card.dart';
 import 'settings_screen.dart';
 import '../theme/app_colors.dart';
-
-enum _PingStatus { success, timeout, error }
-
-class _PingResult {
-  const _PingResult.success(this.delayMs)
-      : status = _PingStatus.success,
-        reason = null;
-
-  const _PingResult.timeout([this.reason = 'The real-delay probe timed out.'])
-      : status = _PingStatus.timeout,
-        delayMs = null;
-
-  const _PingResult.error(this.reason)
-      : status = _PingStatus.error,
-        delayMs = null;
-
-  final _PingStatus status;
-  final int? delayMs;
-  final String? reason;
-
-  String get label => switch (status) {
-        _PingStatus.success => '${delayMs!} ms',
-        _PingStatus.timeout => 'Timeout',
-        _PingStatus.error => 'Error',
-      };
-}
 
 class NexoHomePage extends StatefulWidget {
   const NexoHomePage({super.key});
@@ -76,7 +51,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   bool _connecting = false;
   bool _refreshingSubscriptions = false;
   bool _pingingAllServers = false;
-  final Map<String, _PingResult> _pingResults = {};
+  final Map<String, PingResult> _pingResults = {};
   final Set<String> _pingingServers = {};
 
   int _currentTab = 0;
@@ -909,41 +884,20 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
 
     setState(() => _pingingServers.add(server.id));
-    _PingResult result;
+    PingResult result;
     try {
-      // Probe the exact generated profile used for connection. This keeps
-      // custom DNS bootstrap and user routing rules consistent with the tunnel.
-      final dnsProfile = DnsProfileCustomizer.apply(server.uri, _dnsMode);
-      final profile = RoutingProfileCustomizer.apply(dnsProfile, _routingRulesText);
+      final profile = PingProfileBuilder.build(
+        source: server.uri,
+        dnsMode: _dnsMode,
+        routingRules: _routingRulesText,
+      );
       final delay = await _connection.testServerDelay(profile);
-      result = delay >= 0
-          ? _PingResult.success(delay)
-          : const _PingResult.timeout(
-              'The native Xray delay probe returned a timeout/failure result.',
-            );
-    } on TimeoutException {
-      result = const _PingResult.timeout();
+      result = PingResult.fromDelay(delay);
     } catch (error) {
-      final reason = error
-          .toString()
-          .replaceAll(RegExp(r'[A-Za-z][A-Za-z0-9+.\\-]*://\\S+'), '<link>')
-          .replaceFirst(RegExp(r'^Exception: '), '')
-          .trim();
-      if (reason.toLowerCase().contains('timeout') ||
-          reason.toLowerCase().contains('timed out')) {
-        result = _PingResult.timeout(reason.isEmpty ? null : reason);
-      } else {
-        result = _PingResult.error(
-          reason.isEmpty
-              ? 'The delay probe failed for an unknown reason.'
-              : (reason.length > 100 ? '${reason.substring(0, 100)}…' : reason),
-        );
-      }
+      result = PingResult.fromError(error);
     } finally {
       if (mounted) {
-        setState(() {
-          _pingingServers.remove(server.id);
-        });
+        setState(() => _pingingServers.remove(server.id));
       }
     }
     if (mounted) setState(() => _pingResults[server.id] = result);
