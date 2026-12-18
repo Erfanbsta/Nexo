@@ -4,6 +4,19 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.7.6] - 2026-12-18
+
+### Release assets
+- Keep `Nexo-v2.7.6.apk` as the legacy ARM64-v8a installer filename.
+- Add the explicit `Nexo-v2.7.6-arm64-v8a.apk` asset for 64-bit ARM devices.
+- Add `Nexo-v2.7.6-universal.apk` containing Flutter-supported Android ABIs for broad device compatibility.
+- Continue providing separate `armeabi-v7a` and `x86_64` APKs.
+
+### Release preparation
+- Preserve Android application ID `com.nexo.nexo_vpn`, permanent signing setup, and existing app data compatibility.
+- Validate version/tag/changelog consistency and build signed split-ABI and universal APKs in the release workflow.
+- Complete manual installation and VPN feature verification on a physical device before considering the release fully device-tested.
+
 ## [2.7.5] - 2026-12-18
 
 ### Release preparation
