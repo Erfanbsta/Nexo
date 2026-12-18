@@ -81,6 +81,7 @@ class IosTile extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.value,
+    this.titleColor,
     this.trailing,
     this.onTap,
     this.showChevron = true,
@@ -94,6 +95,7 @@ class IosTile extends StatelessWidget {
   final String title;
   final String? subtitle;
   final String? value;
+  final Color? titleColor;
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool showChevron;
@@ -137,7 +139,7 @@ class IosTile extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: enabled ? iosLabel : iosSecondary,
+                          color: enabled ? (titleColor ?? iosLabel) : iosSecondary,
                           fontSize: 17,
                           fontWeight: FontWeight.w400,
                         ),
