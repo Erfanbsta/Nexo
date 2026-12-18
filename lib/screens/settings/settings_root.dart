@@ -325,7 +325,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   enabled: _quickTileEnabled,
                 ),
               IosTile(
-                icon: CupertinoIcons.shield_lefthalf_filled,
+                icon: CupertinoIcons.shield,
                 iconColor: iosGreen,
                 title: 'Traffic protection',
                 subtitle: widget.capabilities.killSwitch
