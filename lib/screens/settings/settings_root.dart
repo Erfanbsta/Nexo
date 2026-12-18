@@ -388,7 +388,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 enabled: canEdit,
               ),
               IosTile(
-                icon: CupertinoIcons.rss,
+                icon: CupertinoIcons.link,
                 iconColor: iosPurple,
                 title: 'Subscriptions',
                 value: widget.subscriptionUserAgent.trim().isEmpty ? 'Default' : 'Custom UA',
