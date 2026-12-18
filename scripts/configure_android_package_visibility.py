@@ -38,7 +38,13 @@ camera_permission = next(
     None,
 )
 if camera_permission is None:
-    ET.SubElement(root, "uses-permission", {f"{{{ANDROID_NS}}}name": CAMERA_PERMISSION})
+    camera_element = ET.Element(
+        "uses-permission",
+        {f"{{{ANDROID_NS}}}name": CAMERA_PERMISSION},
+    )
+    application = root.find("application")
+    insert_at = list(root).index(application) if application is not None else len(root)
+    root.insert(insert_at, camera_element)
 
 for permission_name in REMOVED_PERMISSIONS:
     removal = next(
