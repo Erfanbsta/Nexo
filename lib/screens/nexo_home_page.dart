@@ -1023,7 +1023,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     final statusColor = _connected ? green : (_connecting ? blue : muted);
     return ListView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
       children: [
         Row(children: [
           const Expanded(
@@ -1031,8 +1031,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
               'Home',
               style: TextStyle(
                 color: ink,
-                fontSize: 32,
-                height: 1.15,
+                fontSize: 34,
+                height: 1.12,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -.7,
               ),
@@ -1059,7 +1059,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
             ),
           ),
         ]),
-        const SizedBox(height: 24),
+        const SizedBox(height: 28),
         const Center(child: Text('CONNECTION TIME', style: TextStyle(color: muted, fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
         const SizedBox(height: 7),
         Center(child: Text(_connected ? _formatDuration(_connection.durationSeconds) : '00:00:00', style: const TextStyle(color: ink, fontSize: 25))),
@@ -1094,10 +1094,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
               ],
             ),
           ),
-        const SizedBox(height: 27),
+        const SizedBox(height: 30),
         Row(children: [
           const Expanded(child: Text('Configurations', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
-          Text('${_servers.length}', style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700)),
+          Text('${_servers.length}', style: const TextStyle(color: muted, fontSize: 11.5, fontWeight: FontWeight.w700)),
           const SizedBox(width: 8),
           Tooltip(
             message: 'Refresh subscriptions',
@@ -1206,8 +1206,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 190),
-          child: Panel(padding: const EdgeInsets.all(4), radius: 28, color: Colors.white,
+          constraints: const BoxConstraints(maxWidth: 208),
+          child: Panel(padding: const EdgeInsets.all(5), radius: 30, color: Colors.white,
             child: Row(children: [
               Expanded(child: _bottomTab(CupertinoIcons.house, CupertinoIcons.house_fill, 'Home', 0)),
               Expanded(child: _bottomTab(CupertinoIcons.settings, CupertinoIcons.settings_solid, 'Settings', 1)),
@@ -1226,8 +1226,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(vertical: 7),
-        decoration: BoxDecoration(color: selected ? paleBlue : Colors.transparent, borderRadius: BorderRadius.circular(22)),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(color: selected ? paleBlue : Colors.transparent, borderRadius: BorderRadius.circular(24)),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(selected ? selectedIcon : icon, color: selected ? blue : muted, size: 20),
           const SizedBox(height: 2),
