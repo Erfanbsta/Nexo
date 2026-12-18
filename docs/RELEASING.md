@@ -29,7 +29,7 @@ Before a release:
 
 ## Dependency reproducibility
 
-Commit `pubspec.lock` for every application release so CI resolves the same dependency versions that were tested. If it is missing or needs to be refreshed, run **Actions → Refresh Flutter lockfile**. Review and merge the generated lockfile pull request before preparing the release.
+Commit `pubspec.lock` for every application release so CI resolves the same dependency versions that were tested. If it is missing or needs to be refreshed, run **Actions → Refresh Flutter lockfile**. The workflow validates the resolved dependencies, analysis, tests and Android setup before committing the refreshed lockfile to `main`.
 
 ## Build and publish
 
