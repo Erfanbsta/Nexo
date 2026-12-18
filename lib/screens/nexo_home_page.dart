@@ -759,18 +759,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
-    setState(() => _connecting = true);
     try {
       await _connection.disconnect();
       if (!mounted) return;
-      setState(() {
-        _connected = false;
-        _connecting = false;
-      });
       _showMessage('VPN disconnected.');
     } catch (e) {
       if (!mounted) return;
-      setState(() => _connecting = false);
       _showMessage('Could not confirm VPN shutdown. Check Android VPN status and retry.');
       debugPrint('VPN disconnect retry failed: $e');
     }
@@ -784,24 +778,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
     if (_connecting) return;
 
     if (_connected) {
-      setState(() {
-        _connecting = true;
-      });
-
       try {
         await _connection.disconnect();
 
         if (!mounted) return;
 
-        setState(() {
-          _connected = false;
-        });
-
         _showMessage('VPN disconnected.');
       } catch (e) {
         _showMessage('Disconnect failed: $e');
       } finally {
-        if (mounted) setState(() => _connecting = false);
       }
 
       return;
@@ -815,10 +800,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
-    setState(() {
-      _connecting = true;
-    });
-
     try {
       final dnsProfile = DnsProfileCustomizer.apply(server.uri, _dnsMode);
       final profile = RoutingProfileCustomizer.apply(dnsProfile, _routingRulesText);
@@ -826,21 +807,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
       if (!mounted) return;
 
-      setState(() {
-        _connected = true;
-      });
-
       _showMessage('Secure connection established.');
     } catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        _connected = false;
-      });
-
       _showMessage('Connection failed: $e');
     } finally {
-      if (mounted) setState(() => _connecting = false);
     }
   }
 
