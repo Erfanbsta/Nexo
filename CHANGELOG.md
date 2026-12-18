@@ -26,6 +26,7 @@ All notable changes to Nexo are documented in this file.
 - Load encrypted startup settings concurrently and show server-list skeletons while data loads.
 - Raise Home/server-card typography to at least 12sp and add accessibility labels to connection, ping and server-card controls.
 - Refresh the lockfile only when pubspec.yaml changes; build split ABI APKs and publish arm64-v8a as the primary release asset.
+- Restrict split-tunnelling app visibility to launcher activities and remove the unused broad QUERY_ALL_PACKAGES and REQUEST_DELETE_PACKAGES permissions from the merged Android manifest.
 
 ### Notes
 - The flutter_vless Android adapter has no per-instance dispose API; its method-channel adapter replaces and cancels the previous status subscription on reinitialization. Nexo now reuses the engine for unchanged options.
