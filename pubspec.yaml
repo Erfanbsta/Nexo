@@ -2,7 +2,7 @@ name: nexo_vpn
 description: Nexo - Multi-protocol connection client
 publish_to: "none"
 
-version: 3.1.0+23
+version: 3.1.1+24
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
