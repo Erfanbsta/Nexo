@@ -30,7 +30,8 @@ class _DnsPageState extends State<DnsPage> {
   }
 
   Future<void> _select(NexoDnsMode mode) async {
-    if (_saving || mode == _selected) {
+    if (_saving) return;
+    if (mode == _selected) {
       Navigator.of(context).pop(mode);
       return;
     }
