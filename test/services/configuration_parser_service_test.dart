@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexo_vpn/services/configuration_parser_service.dart';
 
@@ -34,6 +36,61 @@ void main() {
       expect(requestedAgent, isNull);
     });
 
+    test('allows HTTP only after explicit opt-in and records the choice', () async {
+      final parser = ConfigurationParserService(
+        subscriptionLoader: (_, __) async =>
+            'vless://11111111-1111-1111-1111-111111111111@example.com:443?encryption=none&type=tcp#HTTPNode',
+      );
+      final url = Uri.parse('http://sub.example/list');
+
+      await expectLater(
+        parser.fetchSubscription(url),
+        throwsA(isA<FormatException>()),
+      );
+      final profiles = await parser.fetchSubscription(
+        url,
+        allowInsecureHttp: true,
+      );
+      expect(profiles.single.allowInsecureHttp, isTrue);
+      expect(profiles.single.allowInsecureCertificate, isFalse);
+    });
+
+    test('downloads plain HTTP only when explicit opt-in is supplied', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        request.response
+          ..statusCode = HttpStatus.ok
+          ..write(
+            'vless://11111111-1111-1111-1111-111111111111@example.com:443?encryption=none&type=tcp#LocalHTTP',
+          );
+        await request.response.close();
+      });
+
+      final parser = ConfigurationParserService();
+      final url = Uri.parse('http://127.0.0.1:${server.port}/subscription');
+
+      final profiles = await parser.fetchSubscription(
+        url,
+        allowInsecureHttp: true,
+      );
+      expect(profiles.single.name, 'LocalHTTP');
+      expect(profiles.single.allowInsecureHttp, isTrue);
+    });
+
+    test('records insecure certificate consent only when explicitly enabled', () async {
+      final parser = ConfigurationParserService(
+        subscriptionLoader: (_, __) async =>
+            'vless://11111111-1111-1111-1111-111111111111@example.com:443?encryption=none&type=tcp#TLSNode',
+      );
+      final profiles = await parser.fetchSubscription(
+        Uri.parse('https://sub.example/list'),
+        allowInsecureCertificate: true,
+      );
+      expect(profiles.single.allowInsecureCertificate, isTrue);
+      expect(profiles.single.allowInsecureHttp, isFalse);
+    });
+
     test('rejects unsafe URL and invalid User-Agent values', () async {
       final parser = ConfigurationParserService(subscriptionLoader: (_, __) async => '');
       expect(
@@ -53,6 +110,14 @@ void main() {
       );
     });
   });
+  group('ConfigurationParserService raw input', () {
+    test('retains the exact original share link', () {
+      const link = 'vless://11111111-1111-1111-1111-111111111111@example.com:443?encryption=none&type=tcp#Raw';
+      final parsed = ConfigurationParserService().parseShareLink(link);
+      expect(parsed.rawInput, link);
+    });
+  });
+
   group('ConfigurationParserService.protocolForShareLink', () {
     test('recognizes supported share-link schemes', () {
       expect(

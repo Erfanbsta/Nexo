@@ -1,20 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_vless/flutter_vless.dart';
 
 import '../models/server_model.dart';
+import '../models/ping_result.dart';
 import '../services/storage_service.dart';
 import '../services/vpn_service.dart';
 import '../services/vpn_connection_controller.dart';
 import '../services/configuration_parser_service.dart';
 import '../services/dns_profile_customizer.dart';
 import '../services/routing_profile_customizer.dart';
+import '../services/ping_profile_builder.dart';
 import '../services/subscription_reconciler.dart';
 import '../widgets/nexo_logo.dart';
-import '../widgets/liquid_glass.dart';
+import '../widgets/panel.dart';
 import '../widgets/server_card.dart';
+import '../widgets/add_server_dialog.dart';
+import '../widgets/server_text_entry_dialog.dart';
 import 'settings_screen.dart';
 import '../theme/app_colors.dart';
+
+enum _SubscriptionRefreshRoute { viaVpn, disconnectAndDirect }
 
 class NexoHomePage extends StatefulWidget {
   const NexoHomePage({super.key});
@@ -43,13 +50,11 @@ class _NexoHomePageState extends State<NexoHomePage> {
   List<ServerModel> _servers = [];
   String? _selectedServerId;
 
-  bool _connected = false;
   bool _loading = true;
   bool _storageLoadFailed = false;
-  bool _connecting = false;
   bool _refreshingSubscriptions = false;
   bool _pingingAllServers = false;
-  final Map<String, int?> _pingResults = {};
+  final Map<String, PingResult> _pingResults = {};
   final Set<String> _pingingServers = {};
 
   int _currentTab = 0;
@@ -61,6 +66,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
     return null;
   }
 
+  bool get _connected => _connection.phase == VpnPhase.connected;
+  bool get _connecting => _connection.phase == VpnPhase.connecting ||
+      _connection.phase == VpnPhase.disconnecting;
   bool get _disconnecting => _connection.phase == VpnPhase.disconnecting;
 
   @override
@@ -77,40 +85,75 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _initializeVpn() async {
-    try {
-      final options = await _storage.loadVpnOptions();
-      final dnsMode = NexoDnsMode.fromStorage(await _storage.loadDnsMode());
-      final routingRulesText = await _storage.loadRoutingRules() ?? '';
-      final blockedApps = await _storage.loadBlockedApps();
-      final subscriptionUserAgent = await _storage.loadSubscriptionUserAgent() ?? '';
-      await _connection.updateOptions(options);
-      final capabilities = await _connection.getCapabilities();
-      if (mounted) {
-        setState(() {
-          _vpnOptions = options;
-          _vpnCapabilities = capabilities;
-          _dnsMode = dnsMode;
-          _routingRulesText = routingRulesText;
-          _blockedApps = blockedApps;
-          _subscriptionUserAgent = subscriptionUserAgent;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        _showMessage(
-          'The VPN service could not initialize. Restart the app and try again.',
-        );
+    var storageReadFailed = false;
+
+    Future<T> readOrDefault<T>(
+      Future<T> future,
+      T fallback,
+      String key,
+    ) async {
+      try {
+        return await future;
+      } catch (error) {
+        storageReadFailed = true;
+        debugPrint('Could not load $key; using its default: $error');
+        return fallback;
       }
     }
-  }
 
-  @override
-  void dispose() {
-    _connection.removeListener(_handleVpnStateChanged);
-    _connection.dispose();
-    super.dispose();
-  }
+    const defaultOptions = VlessOptions(
+      notification: NotificationOptions(
+        iconResourceType: 'drawable',
+        iconResourceName: 'nexo_vpn_notification',
+      ),
+    );
 
+    final values = await Future.wait<Object?>([
+      readOrDefault(_storage.loadVpnOptions(), defaultOptions, 'VPN options'),
+      readOrDefault<String?>(_storage.loadDnsMode(), null, 'DNS mode'),
+      readOrDefault<String?>(_storage.loadRoutingRules(), null, 'routing rules'),
+      readOrDefault<List<String>>(_storage.loadBlockedApps(), const [], 'split-tunnelling apps'),
+      readOrDefault<String?>(_storage.loadSubscriptionUserAgent(), null, 'subscription User-Agent'),
+    ]);
+
+    final options = values[0] as VlessOptions;
+    final dnsMode = NexoDnsMode.fromStorage(values[1] as String?);
+    final routingRulesText = values[2] as String? ?? '';
+    final blockedApps = values[3] as List<String>;
+    final subscriptionUserAgent = values[4] as String? ?? '';
+
+    // Initialize the native status listener even if a persisted preference is
+    // malformed or the first options reconfiguration fails.
+    try {
+      await _connection.updateOptions(options);
+    } catch (error) {
+      // updateOptions restores the previous default options on failure.
+      // The unconditional initialize below reattaches the native status listener.
+      debugPrint('VPN options could not be applied during startup: $error');
+    }
+
+    VlessCapabilities capabilities;
+    try {
+      await _connection.initialize();
+      capabilities = await _connection.getCapabilities();
+    } catch (error) {
+      debugPrint('VPN capabilities unavailable during startup: $error');
+      capabilities = const VlessCapabilities();
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _vpnOptions = options;
+      _vpnCapabilities = capabilities;
+      _dnsMode = dnsMode;
+      _routingRulesText = routingRulesText;
+      _blockedApps = blockedApps;
+      _subscriptionUserAgent = subscriptionUserAgent;
+    });
+    if (storageReadFailed) {
+      _showMessage('Some saved settings could not be read. Safe defaults were loaded.');
+    }
+  }
 
   Future<void> _saveVpnOptions(VlessOptions options) async {
     if (_connection.phase != VpnPhase.disconnected) {
@@ -139,7 +182,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<void> _saveDnsMode(NexoDnsMode mode) async {
     if (_connection.phase != VpnPhase.disconnected) {
-      throw const VpnException('Disconnect the VPN before changing DNS settings.');
+      throw const VpnException(
+        'Disconnect the VPN before changing DNS settings.',
+      );
     }
     await _storage.saveDnsMode(mode.name);
     if (!mounted) return;
@@ -148,9 +193,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<void> _saveRoutingRules(String rulesText) async {
     if (_connection.phase != VpnPhase.disconnected) {
-      throw const VpnException('Disconnect the VPN before changing routing rules.');
+      throw const VpnException(
+        'Disconnect the VPN before changing routing rules.',
+      );
     }
-    // Validate the complete text before persisting it.
     NexoRoutingRule.parseText(rulesText);
     await _storage.saveRoutingRules(rulesText);
     if (!mounted) return;
@@ -159,7 +205,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<void> _saveBlockedApps(List<String> packageNames) async {
     if (_connection.phase != VpnPhase.disconnected) {
-      throw const VpnException('Disconnect the VPN before changing split-tunneling apps.');
+      throw const VpnException(
+        'Disconnect the VPN before changing split-tunneling apps.',
+      );
     }
     final normalized = packageNames
         .map((item) => item.trim())
@@ -171,8 +219,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
     if (!mounted) return;
     setState(() => _blockedApps = normalized);
   }
+
   Future<void> _saveSubscriptionUserAgent(String userAgent) async {
-    final normalized = ConfigurationParserService.normalizeSubscriptionUserAgent(userAgent);
+    final normalized =
+        ConfigurationParserService.normalizeSubscriptionUserAgent(userAgent);
     await _storage.saveSubscriptionUserAgent(normalized);
     if (!mounted) return;
     setState(() => _subscriptionUserAgent = normalized);
@@ -180,19 +230,18 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   void _handleVpnStateChanged() {
     if (!mounted) return;
-
-    final phase = _connection.phase;
-    setState(() {
-      _connected = phase == VpnPhase.connected;
-      _connecting = phase == VpnPhase.connecting ||
-          phase == VpnPhase.disconnecting;
-    });
+    // Connection and loading indicators are derived from the controller phase.
+    setState(() {});
   }
 
   Future<void> _loadData() async {
     try {
-      final servers = await _storage.loadServers();
-      final selectedId = await _storage.loadSelectedServer();
+      final values = await Future.wait<Object?>([
+        _storage.loadServers(),
+        _storage.loadSelectedServer(),
+      ]);
+      final servers = values[0] as List<ServerModel>;
+      final selectedId = values[1] as String?;
 
       if (!mounted) return;
 
@@ -271,195 +320,60 @@ class _NexoHomePageState extends State<NexoHomePage> {
       );
   }
 
+  Future<bool> _confirmInsecureHttpSubscription(Uri url) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Use an unencrypted subscription?'),
+            content: Text(
+              'This subscription uses HTTP ($url). The URL and response are not encrypted and may be read or modified in transit. Continue only if you trust this provider and network.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Allow HTTP'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<bool> _confirmInsecureCertificate(Uri url) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Allow an untrusted certificate?'),
+            content: Text(
+              'The TLS certificate for ${url.host} could not be verified. Allowing it disables certificate verification for this subscription host and can expose the response to interception.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Allow certificate'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
   Future<void> _addServer() async {
     if (!_canEditProfiles()) return;
-
-    final controller = TextEditingController();
 
     final link = await showDialog<String>(
       context: context,
       barrierDismissible: true,
-      builder: (dialogContext) {
-        return Dialog(
-          backgroundColor: surface,
-          elevation: 0,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 22),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-            side: const BorderSide(color: line),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: paleBlue,
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: const Icon(
-                        Icons.add_link_rounded,
-                        color: blue,
-                        size: 23,
-                      ),
-                    ),
-                    const SizedBox(width: 13),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Add configuration',
-                            style: TextStyle(
-                              color: ink,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          SizedBox(height: 3),
-                          Text(
-                            'Import links, subscriptions, JSON or YAML',
-                            style: TextStyle(
-                              color: muted,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: muted,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final clipboardText = await Clipboard.getData(
-                        Clipboard.kTextPlain,
-                      );
-                      if (!dialogContext.mounted) return;
-                      final value = clipboardText?.text?.trim();
-                      if (value == null || value.isEmpty) {
-                        ScaffoldMessenger.of(dialogContext).showSnackBar(
-                          const SnackBar(content: Text('Clipboard is empty.')),
-                        );
-                        return;
-                      }
-                      controller.text = value;
-                      controller.selection = TextSelection.collapsed(
-                        offset: controller.text.length,
-                      );
-                    },
-                    icon: const Icon(Icons.content_paste_rounded, size: 17),
-                    label: const Text('Paste from clipboard'),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'CONFIGURATION LINK',
-                  style: TextStyle(
-                    color: muted,
-                    fontSize: 10,
-                    letterSpacing: 1.2,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  minLines: 4,
-                  maxLines: 6,
-                  style: const TextStyle(
-                    color: ink,
-                    fontSize: 12,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Paste a link, subscription URL, base64, Xray JSON, Clash YAML or sing-box JSON. WireGuard profiles are imported through Clash or sing-box formats.',
-                    hintStyle: const TextStyle(
-                      color: muted,
-                      fontSize: 11,
-                    ),
-                    filled: true,
-                    fillColor: bg,
-                    contentPadding: const EdgeInsets.all(16),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(17),
-                      borderSide: const BorderSide(color: line),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(17),
-                      borderSide: const BorderSide(color: line),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(17),
-                      borderSide: const BorderSide(
-                        color: blue,
-                        width: 1.4,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 19),
-                SizedBox(
-                  width: double.infinity,
-                  height: 49,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pop(
-                        dialogContext,
-                        controller.text.trim(),
-                      );
-                    },
-                    icon: const Icon(Icons.download_rounded, size: 19),
-                    label: const Text(
-                      'IMPORT CONFIGURATION',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: blue,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 9),
-                const Center(
-                  child: Text(
-                    'Links · Subscriptions · Xray JSON · Clash YAML · sing-box JSON · WireGuard*',
-                    style: TextStyle(
-                      color: muted,
-                      fontSize: 10,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      builder: (_) => const AddServerDialog(),
     );
-
-    controller.dispose();
 
     if (link == null || link.isEmpty || !mounted) return;
     if (!_canEditProfiles()) return;
@@ -467,13 +381,40 @@ class _NexoHomePageState extends State<NexoHomePage> {
     try {
       final inputUri = Uri.tryParse(link);
       final isSubscriptionUrl = inputUri != null &&
-          inputUri.scheme.toLowerCase() == 'https' &&
+          (inputUri.scheme.toLowerCase() == 'https' ||
+              inputUri.scheme.toLowerCase() == 'http') &&
           inputUri.host.isNotEmpty &&
           !link.contains(RegExp(r'\s'));
 
-      final parsedProfiles = isSubscriptionUrl
-          ? await _configurationParser.fetchSubscription(inputUri, userAgent: _subscriptionUserAgent)
-          : _configurationParser.parseMany(link);
+      List<ParsedServerLink> parsedProfiles;
+      if (!isSubscriptionUrl) {
+        parsedProfiles = _configurationParser.parseMany(link);
+      } else {
+        final subscriptionUri = inputUri;
+        final allowHttp = subscriptionUri.scheme.toLowerCase() == 'http';
+        if (allowHttp &&
+            !await _confirmInsecureHttpSubscription(subscriptionUri)) {
+          return;
+        }
+        try {
+          parsedProfiles = await _configurationParser.fetchSubscription(
+            subscriptionUri,
+            userAgent: _subscriptionUserAgent,
+            allowInsecureHttp: allowHttp,
+          );
+        } on SubscriptionCertificateException {
+          if (!mounted ||
+              !await _confirmInsecureCertificate(subscriptionUri)) {
+            return;
+          }
+          parsedProfiles = await _configurationParser.fetchSubscription(
+            subscriptionUri,
+            userAgent: _subscriptionUserAgent,
+            allowInsecureHttp: allowHttp,
+            allowInsecureCertificate: true,
+          );
+        }
+      }
 
       if (!mounted) return;
 
@@ -489,9 +430,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
           );
 
       if (isSingleSubscription) {
-        // Reconcile re-imports with the existing subscription instead of
-        // appending a second copy of every server. Stable IDs, custom names,
-        // groups and the current selection are preserved when identities match.
         final result = SubscriptionReconciler.reconcile(
           allServers: _servers,
           subscriptionUrl: subscriptionUrl,
@@ -515,6 +453,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
             name: parsed.name,
             protocol: parsed.protocol,
             subscriptionUrl: parsed.subscriptionUrl,
+            rawInput: parsed.rawInput,
+            allowInsecureHttp: parsed.allowInsecureHttp,
+            allowInsecureCertificate: parsed.allowInsecureCertificate,
           );
         }).toList();
 
@@ -533,9 +474,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
   }
 
-
   Future<void> _refreshSubscriptions() async {
-    if (!_canEditProfiles() || _refreshingSubscriptions) return;
+    if (_refreshingSubscriptions) return;
 
     final subscriptionUrls = _servers
         .map((server) => server.subscriptionUrl)
@@ -547,9 +487,55 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
-    if (_connection.isConnected || _connection.isBusy) {
-      _showMessage('Disconnect and wait for the VPN to stop before refreshing subscriptions.');
+    if (_connection.phase == VpnPhase.connecting ||
+        _connection.phase == VpnPhase.disconnecting ||
+        _connection.isBusy) {
+      _showMessage('Wait until the VPN connection state is stable before refreshing.');
       return;
+    }
+
+    if (_connection.phase == VpnPhase.connected) {
+      final route = await showDialog<_SubscriptionRefreshRoute>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Refresh subscriptions'),
+          content: const Text(
+            'Choose how Nexo should download subscription updates. '
+            'Updating via VPN keeps the current tunnel active. Updating directly disconnects first.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                _SubscriptionRefreshRoute.viaVpn,
+              ),
+              child: const Text('Update via VPN'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                _SubscriptionRefreshRoute.disconnectAndDirect,
+              ),
+              child: const Text('Disconnect and update directly'),
+            ),
+          ],
+        ),
+      );
+      if (route == null || !mounted) return;
+      if (route == _SubscriptionRefreshRoute.disconnectAndDirect) {
+        try {
+          await _connection.disconnect();
+        } catch (error) {
+          if (mounted) {
+            _showMessage('Could not disconnect for a direct refresh: $error');
+          }
+          return;
+        }
+      }
     }
 
     setState(() => _refreshingSubscriptions = true);
@@ -561,12 +547,21 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
       for (final url in subscriptionUrls) {
         try {
-          final parsedProfiles =
-              await _configurationParser.fetchSubscription(Uri.parse(url), userAgent: _subscriptionUserAgent);
+          final subscriptionServers = _servers
+              .where((server) => server.subscriptionUrl == url)
+              .toList(growable: false);
+          final allowHttp =
+              subscriptionServers.any((server) => server.allowInsecureHttp);
+          final allowInsecureCertificate = subscriptionServers
+              .any((server) => server.allowInsecureCertificate);
+          final parsedProfiles = await _configurationParser.fetchSubscription(
+            Uri.parse(url),
+            userAgent: _subscriptionUserAgent,
+            allowInsecureHttp: allowHttp,
+            allowInsecureCertificate: allowInsecureCertificate,
+          );
           if (!mounted) return;
 
-          // Read the latest state after the network request so edits made
-          // during download are not overwritten by an old snapshot.
           final result = SubscriptionReconciler.reconcile(
             allServers: _servers,
             subscriptionUrl: url,
@@ -612,31 +607,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _renameServer(ServerModel server) async {
     if (!_canEditProfiles()) return;
 
-    final controller = TextEditingController(text: server.name);
     final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Rename server'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 48,
-          decoration: const InputDecoration(labelText: 'Server name'),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => ServerTextEntryDialog(
+        title: 'Rename server',
+        label: 'Server name',
+        initialValue: server.name,
+        maxLength: 48,
       ),
     );
-    controller.dispose();
     if (name == null || name.trim().isEmpty || name.trim() == server.name ||
         !mounted || !_canEditProfiles()) return;
     setState(() {
@@ -657,6 +636,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
       protocol: server.protocol,
       subscriptionUrl: server.subscriptionUrl,
       groupName: server.groupName,
+      rawInput: server.rawInput,
+      allowInsecureHttp: server.allowInsecureHttp,
+      allowInsecureCertificate: server.allowInsecureCertificate,
     );
     setState(() {
       final index = _servers.indexWhere((item) => item.id == server.id);
@@ -669,41 +651,18 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _moveServerToGroup(ServerModel server) async {
     if (!_canEditProfiles()) return;
 
-    final controller = TextEditingController(text: server.groupName ?? '');
     final group = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Move to group'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 32,
-          decoration: const InputDecoration(
-            labelText: 'Group name',
-            hintText: 'e.g. Europe, Work, Favorites',
-          ),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, ''),
-            child: const Text('Remove group'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => ServerTextEntryDialog(
+        title: 'Move to group',
+        label: 'Group name',
+        initialValue: server.groupName ?? '',
+        hint: 'e.g. Europe, Work, Favorites',
+        maxLength: 32,
+        allowClear: true,
       ),
     );
-    controller.dispose();
-    if (group == null || !mounted || !_canEditProfiles()) {
-      return;
-    }
+    if (group == null || !mounted || !_canEditProfiles()) return;
     final normalized = group.trim();
     setState(() {
       _servers = _servers.map((item) {
@@ -716,6 +675,106 @@ class _NexoHomePageState extends State<NexoHomePage> {
     });
     await _saveData();
     _showMessage(normalized.isEmpty ? 'Server removed from its group.' : 'Server moved to $normalized.');
+  }
+
+  Future<void> _toggleSubscriptionInsecureCertificate(ServerModel server) async {
+    final subscriptionUrl = server.subscriptionUrl;
+    if (subscriptionUrl == null) return;
+    final enable = !server.allowInsecureCertificate;
+    if (enable) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Allow insecure certificate?'),
+          content: Text(
+            'This applies to every profile from this subscription ($subscriptionUrl). '
+            'Nexo will accept an untrusted TLS certificate for this host during future refreshes.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Allow certificate'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    setState(() {
+      _servers = _servers.map((item) {
+        if (item.subscriptionUrl != subscriptionUrl) return item;
+        return item.copyWith(allowInsecureCertificate: enable);
+      }).toList();
+    });
+    await _saveData();
+    _showMessage(
+      enable
+          ? 'Insecure certificate allowed for this subscription.'
+          : 'Certificate verification restored for this subscription.',
+    );
+  }
+
+  Future<void> _copyServerLink(ServerModel server) async {
+    final original = server.rawInput?.trim();
+    final data = original == null || original.isEmpty ? server.uri : original;
+    await Clipboard.setData(ClipboardData(text: data));
+    if (!mounted) return;
+    _showMessage(
+      original == null || original.isEmpty
+          ? 'Generated configuration copied. Original share link was not stored.'
+          : 'Original configuration link copied.',
+    );
+  }
+
+  Future<void> _showServerQr(ServerModel server) async {
+    final original = server.rawInput?.trim();
+    final data = original == null || original.isEmpty ? server.uri : original;
+    if (data.codeUnits.length > 2000) {
+      _showMessage('This configuration is too large for a QR code. Use Copy original link.');
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                server.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 16),
+              QrImageView(
+                data: data,
+                version: QrVersions.auto,
+                size: 240,
+                backgroundColor: Colors.white,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Scan this code with a compatible Nexo client.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _deleteServer(ServerModel server) async {
@@ -785,20 +844,52 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
-    setState(() => _connecting = true);
     try {
       await _connection.disconnect();
       if (!mounted) return;
-      setState(() {
-        _connected = false;
-        _connecting = false;
-      });
       _showMessage('VPN disconnected.');
     } catch (e) {
       if (!mounted) return;
-      setState(() => _connecting = false);
       _showMessage('Could not confirm VPN shutdown. Check Android VPN status and retry.');
       debugPrint('VPN disconnect retry failed: $e');
+    }
+  }
+
+  Future<void> _confirmResetConnectionState() async {
+    if (_connection.phase != VpnPhase.disconnecting ||
+        _connection.isBusy ||
+        _refreshingSubscriptions) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset local VPN state?'),
+        content: const Text(
+          'The current native plugin does not expose a live Android tunnel-status query. '
+          'Only continue after checking Android Settings > VPN and confirming that Nexo '
+          'is disconnected. This clears Nexo’s local state; it cannot stop an active tunnel.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('I confirmed — reset'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _connection.resetLocalStateAfterUserConfirmation(
+        userConfirmedVpnIsOff: true,
+      );
+      if (mounted) _showMessage('Local VPN state reset. Check Android VPN status before reconnecting.');
+    } catch (error) {
+      if (mounted) _showMessage('Could not reset VPN state: $error');
     }
   }
 
@@ -810,24 +901,14 @@ class _NexoHomePageState extends State<NexoHomePage> {
     if (_connecting) return;
 
     if (_connected) {
-      setState(() {
-        _connecting = true;
-      });
-
       try {
         await _connection.disconnect();
 
         if (!mounted) return;
 
-        setState(() {
-          _connected = false;
-        });
-
         _showMessage('VPN disconnected.');
       } catch (e) {
         _showMessage('Disconnect failed: $e');
-      } finally {
-        if (mounted) setState(() => _connecting = false);
       }
 
       return;
@@ -841,10 +922,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
-    setState(() {
-      _connecting = true;
-    });
-
     try {
       final dnsProfile = DnsProfileCustomizer.apply(server.uri, _dnsMode);
       final profile = RoutingProfileCustomizer.apply(dnsProfile, _routingRulesText);
@@ -852,21 +929,11 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
       if (!mounted) return;
 
-      setState(() {
-        _connected = true;
-      });
-
       _showMessage('Secure connection established.');
     } catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        _connected = false;
-      });
-
       _showMessage('Connection failed: $e');
-    } finally {
-      if (mounted) setState(() => _connecting = false);
     }
   }
 
@@ -882,22 +949,23 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
 
     setState(() => _pingingServers.add(server.id));
-    int? delay;
+    PingResult result;
     try {
-      // Uses the native Xray delay probe with this saved profile. It tests
-      // the configured proxy route, not a direct TCP socket to the endpoint.
-      final result = await _connection.testServerDelay(server.uri);
-      if (result >= 0) delay = result;
-    } catch (_) {
-      // A failed or unsupported native probe is shown as unavailable.
+      final profile = PingProfileBuilder.build(
+        source: server.uri,
+        dnsMode: _dnsMode,
+        routingRules: _routingRulesText,
+      );
+      final delay = await _connection.testServerDelay(profile);
+      result = PingResult.fromDelay(delay);
+    } catch (error) {
+      result = PingResult.fromError(error);
     } finally {
       if (mounted) {
-        setState(() {
-          _pingingServers.remove(server.id);
-          _pingResults[server.id] = delay;
-        });
+        setState(() => _pingingServers.remove(server.id));
       }
     }
+    if (mounted) setState(() => _pingResults[server.id] = result);
   }
 
   Future<void> _pingAllServers() async {
@@ -916,6 +984,67 @@ class _NexoHomePageState extends State<NexoHomePage> {
     } finally {
       if (mounted) setState(() => _pingingAllServers = false);
     }
+  }
+
+  Widget _buildServerListSkeleton() {
+    const placeholder = Color(0xFFE9EEF5);
+    return Column(
+      children: List.generate(
+        3,
+        (index) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Panel(
+            radius: 16,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(
+                    color: placeholder,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: index == 1 ? 112 : 148,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: placeholder,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        width: 78,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: placeholder,
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  width: 40,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: placeholder,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildHome() {
@@ -939,11 +1068,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
           ),
         ]),
         const SizedBox(height: 24),
-        const Center(child: Text('CONNECTION TIME', style: TextStyle(color: muted, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
+        const Center(child: Text('CONNECTION TIME', style: TextStyle(color: muted, fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
         const SizedBox(height: 7),
         Center(child: Text(_connected ? _formatDuration(_connection.durationSeconds) : '00:00:00', style: const TextStyle(color: ink, fontSize: 25))),
         const SizedBox(height: 24),
-        Center(child: GestureDetector(
+        Center(child: Semantics(
+          button: true,
+          label: _connected ? 'Disconnect VPN' : (_connecting ? 'VPN connection in progress' : 'Connect VPN'),
+          enabled: !_connecting && !_pingingAllServers,
+          child: GestureDetector(
           onTap: (_connecting || _pingingAllServers) ? null : _toggleConnection,
           child: AnimatedContainer(duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic,
             width: 116, height: 116,
@@ -952,18 +1085,38 @@ class _NexoHomePageState extends State<NexoHomePage> {
             child: Center(child: AnimatedContainer(duration: const Duration(milliseconds: 350), width: 82, height: 82,
               decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: _connected ? const [Color(0xFF36C98A), Color(0xFF19A96D)] : const [Color(0xFF4598FF), Color(0xFF1672E8)])),
               child: Icon(_connecting ? Icons.hourglass_top_rounded : Icons.power_settings_new_rounded, color: Colors.white, size: 43)),
-        )))),
+        ))))),
         const SizedBox(height: 20),
         Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10), decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: line)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 7, height: 7, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)), const SizedBox(width: 9),
             Text(_disconnecting ? 'Disconnecting' : _connecting ? 'Connecting' : _connected ? 'Connected · Protected' : 'Not connected', style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w700))]))),
-        if (_disconnecting) Center(child: TextButton.icon(onPressed: _retryDisconnect, icon: const Icon(Icons.refresh_rounded), label: const Text('Retry disconnect'))),
+        if (_disconnecting)
+          Center(
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  onPressed: _connection.isBusy ? null : _retryDisconnect,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Retry disconnect'),
+                ),
+                TextButton(
+                  onPressed: _connection.isBusy ? null : _confirmResetConnectionState,
+                  child: const Text('Reset state'),
+                ),
+              ],
+            ),
+          ),
         const SizedBox(height: 27),
         Row(children: [
           const Expanded(child: Text('Configurations', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
-          Text('${_servers.length}', style: const TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w700)),
+          Text('${_servers.length}', style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700)),
           const SizedBox(width: 9),
-          Tooltip(message: 'Test real delay through each server', child: Material(
+          Semantics(
+            button: true,
+            label: 'Test real delay for all configurations',
+            child: Tooltip(message: 'Test real delay through each server', child: Material(
             color: paleBlue, shape: const CircleBorder(),
             child: InkWell(customBorder: const CircleBorder(), onTap: (_pingingAllServers || _connecting || _disconnecting || _connected) ? null : _pingAllServers,
               child: SizedBox(width: 36, height: 36, child: Center(child: _pingingAllServers
@@ -971,20 +1124,28 @@ class _NexoHomePageState extends State<NexoHomePage> {
                 : const Icon(Icons.speed_rounded, color: blue, size: 21))),
             ),
           )),
+          ),
         ]),
         const SizedBox(height: 10),
-        if (_loading) const Center(child: Padding(padding: EdgeInsets.all(22), child: CircularProgressIndicator()))
-        else if (_servers.isEmpty) GlassPanel(padding: const EdgeInsets.all(22), child: Column(children: [
+        if (_loading) _buildServerListSkeleton()
+        else if (_servers.isEmpty) Panel(padding: const EdgeInsets.all(22), child: Column(children: [
           const Icon(Icons.add_link_rounded, color: blue, size: 30), const SizedBox(height: 8),
           const Text('No configurations yet', style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
-          const Text('Tap + to import a server or subscription.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
+          const Text('Tap + to import a server or subscription.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12)),
           FilledButton.icon(onPressed: _addServer, icon: const Icon(Icons.add_rounded), label: const Text('Add configuration')),
         ]))
         else ..._servers.map((item) => Padding(padding: const EdgeInsets.only(bottom: 10), child: ServerCard(
           server: item, selected: item.id == _selectedServerId, onTap: () => _selectServer(item),
-          pingText: _pingingServers.contains(item.id) ? '…' : (_pingResults.containsKey(item.id) ? (_pingResults[item.id] == null ? '—' : '${_pingResults[item.id]} ms') : null),
+          pingText: _pingingServers.contains(item.id) ? '…' : _pingResults[item.id]?.label,
+          pingTooltip: _pingResults[item.id]?.reason,
           onDelete: () => _deleteServer(item), onRename: () => _renameServer(item),
           onDuplicate: () => _duplicateServer(item), onGroup: () => _moveServerToGroup(item),
+          allowInsecureCertificate: item.allowInsecureCertificate,
+          onToggleInsecureCertificate: item.subscriptionUrl == null
+              ? null
+              : () => _toggleSubscriptionInsecureCertificate(item),
+          onCopyLink: () => _copyServerLink(item),
+          onShowQr: () => _showServerQr(item),
         ))),
         if (_refreshingSubscriptions) const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator())),
       ],
@@ -1039,7 +1200,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           heightFactor: 1,
           child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 190),
-          child: GlassPanel(padding: const EdgeInsets.all(4), radius: 28, color: Colors.white,
+          child: Panel(padding: const EdgeInsets.all(4), radius: 28, color: Colors.white,
             child: Row(children: [
               Expanded(child: _bottomTab(Icons.home_outlined, Icons.home_rounded, 'Home', 0)),
               Expanded(child: _bottomTab(Icons.settings_outlined, Icons.settings_rounded, 'Settings', 1)),
@@ -1063,7 +1224,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(selected ? selectedIcon : icon, color: selected ? blue : muted, size: 20),
           const SizedBox(height: 2),
-          Text(label, style: TextStyle(color: selected ? blue : muted, fontSize: 9, fontWeight: FontWeight.w700)),
+          Text(label, style: TextStyle(color: selected ? blue : muted, fontSize: 12, fontWeight: FontWeight.w700)),
         ]),
       ),
     );

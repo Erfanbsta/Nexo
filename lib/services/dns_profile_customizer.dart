@@ -16,9 +16,9 @@ enum NexoDnsMode {
 
   String? get endpoint => switch (this) {
         profile => null,
-        cloudflare => 'https://cloudflare-dns.com/dns-query',
-        google => 'https://dns.google/dns-query',
-        quad9 => 'https://dns.quad9.net/dns-query',
+        cloudflare => 'https+local://cloudflare-dns.com/dns-query',
+        google => 'https+local://dns.google/dns-query',
+        quad9 => 'https+local://dns.quad9.net/dns-query',
       };
 
   String? get endpointHost => switch (this) {
@@ -46,8 +46,8 @@ enum NexoDnsMode {
 /// Applies an app-level resolver without changing the saved source profile.
 ///
 /// The selected resolver is placed first so it is the default resolver. Its
-/// hostname is pinned to the provider IP in Xray hosts, avoiding a DNS bootstrap
-/// loop while preserving TLS hostname verification. Imported entries remain.
+/// hostname is pinned to the provider IP in Xray hosts. The `https+local` scheme
+/// keeps resolver bootstrap outside the proxy route while preserving TLS checks. Imported entries remain.
 class DnsProfileCustomizer {
   static const String _ownedTag = 'nexo-app-dns';
 

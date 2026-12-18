@@ -233,6 +233,13 @@ jobs:
       - name: Configure Android launcher app visibility
         run: python3 scripts/configure_android_package_visibility.py
 
+      - name: Verify merged Android package visibility
+        run: |
+          cd android
+          ./gradlew :app:processDebugMainManifest --no-daemon
+          cd ..
+          python3 scripts/verify_android_package_visibility.py
+
       - name: Verify Android configuration
         run: |
           dart run flutter_vless:doctor \
@@ -329,14 +336,14 @@ jobs:
 
       - name: Build release APK
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        run: flutter build apk --release
+        run: flutter build apk --release --split-per-abi
 
       - name: Upload APK
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: Nexo-${{ (github.event_name == 'workflow_dispatch' && inputs.publish_release && inputs.release_tag) || github.ref_name }}
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/app-*-release.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -361,7 +368,10 @@ jobs:
       - name: Name release APK
         env:
           RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
-        run: cp release-assets/app-release.apk "release-assets/Nexo-${RELEASE_TAG}.apk"
+        run: |
+          cp release-assets/app-arm64-v8a-release.apk "release-assets/Nexo-${RELEASE_TAG}.apk"
+          cp release-assets/app-armeabi-v7a-release.apk "release-assets/Nexo-${RELEASE_TAG}-armeabi-v7a.apk"
+          cp release-assets/app-x86_64-release.apk "release-assets/Nexo-${RELEASE_TAG}-x86_64.apk"
 
       - name: Create draft release
         env:
@@ -387,7 +397,7 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           gh release upload "$RELEASE_TAG" \
-            "release-assets/Nexo-$RELEASE_TAG.apk" \
+            release-assets/Nexo-$RELEASE_TAG*.apk \
             --clobber
 
       - name: Publish release after APK upload

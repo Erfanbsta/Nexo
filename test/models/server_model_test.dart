@@ -17,6 +17,35 @@ void main() {
       expect(server.id, 'legacy-1');
     });
 
+    test('migrates legacy records with no raw input or insecure flags', () {
+      final server = ServerModel.fromJson({
+        'id': 'legacy-security',
+        'name': 'Legacy server',
+        'uri': '{"outbounds":[]}',
+        'protocol': 'VLESS',
+        'createdAt': '2026-01-01T00:00:00.000',
+      });
+
+      expect(server.rawInput, isNull);
+      expect(server.allowInsecureHttp, isFalse);
+      expect(server.allowInsecureCertificate, isFalse);
+    });
+
+    test('persists original input and per-subscription security choices', () {
+      final server = ServerModel.fromUri(
+        '{"outbounds":[]}',
+        rawInput: 'vless://original-share-link',
+        subscriptionUrl: 'https://example.com/sub',
+        allowInsecureHttp: true,
+        allowInsecureCertificate: true,
+      );
+      final restored = ServerModel.fromJson(server.toJson());
+
+      expect(restored.rawInput, 'vless://original-share-link');
+      expect(restored.allowInsecureHttp, isTrue);
+      expect(restored.allowInsecureCertificate, isTrue);
+    });
+
     test('generates collision-resistant UUID v4 profile identifiers', () {
       final ids = List.generate(
         100,

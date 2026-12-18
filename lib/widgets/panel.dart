@@ -1,20 +1,18 @@
 import 'package:flutter/material.dart';
 
-class GlassPanel extends StatelessWidget {
+class Panel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color color;
   final double radius;
-  final double blur;
   final Border? border;
 
-  const GlassPanel({
+  const Panel({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(18),
     this.color = Colors.white,
     this.radius = 26,
-    this.blur = 0,
     this.border,
   });
 

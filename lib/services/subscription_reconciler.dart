@@ -97,6 +97,11 @@ class SubscriptionReconciler {
           protocol: parsed.protocol,
           subscriptionUrl: subscriptionUrl,
           groupName: old?.groupName,
+          rawInput: parsed.rawInput ?? old?.rawInput,
+          allowInsecureHttp:
+              parsed.allowInsecureHttp || old?.allowInsecureHttp == true,
+          allowInsecureCertificate: parsed.allowInsecureCertificate ||
+              old?.allowInsecureCertificate == true,
         ),
       );
     }

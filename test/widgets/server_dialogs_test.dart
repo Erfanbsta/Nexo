@@ -1,0 +1,71 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nexo_vpn/widgets/add_server_dialog.dart';
+import 'package:nexo_vpn/widgets/server_text_entry_dialog.dart';
+
+void main() {
+  testWidgets('AddServerDialog owns its controller through route dismissal', (tester) async {
+    String? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                result = await showDialog<String>(
+                  context: context,
+                  builder: (_) => const AddServerDialog(),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'vless://example');
+    await tester.tap(find.text('IMPORT CONFIGURATION'));
+    await tester.pumpAndSettle();
+
+    expect(result, 'vless://example');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ServerTextEntryDialog owns rename controller until dismissal', (tester) async {
+    String? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                result = await showDialog<String>(
+                  context: context,
+                  builder: (_) => const ServerTextEntryDialog(
+                    title: 'Rename server',
+                    label: 'Server name',
+                    initialValue: 'Old name',
+                    maxLength: 48,
+                  ),
+                );
+              },
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'New name');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(result, 'New name');
+    expect(tester.takeException(), isNull);
+  });
+}

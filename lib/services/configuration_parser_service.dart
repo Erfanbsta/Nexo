@@ -17,6 +17,9 @@ class ParsedServerLink {
     required this.name,
     required this.configuration,
     this.subscriptionUrl,
+    this.rawInput,
+    this.allowInsecureHttp = false,
+    this.allowInsecureCertificate = false,
   });
 
   final String uri;
@@ -24,9 +27,19 @@ class ParsedServerLink {
   final String name;
   final String configuration;
   final String? subscriptionUrl;
+  final String? rawInput;
+  final bool allowInsecureHttp;
+  final bool allowInsecureCertificate;
 }
 
 typedef SubscriptionPayloadLoader = Future<String> Function(Uri url, String? userAgent);
+
+class SubscriptionCertificateException implements Exception {
+  const SubscriptionCertificateException();
+
+  @override
+  String toString() => 'The subscription TLS certificate is not trusted.';
+}
 
 class ConfigurationParserService {
   ConfigurationParserService({SubscriptionPayloadLoader? subscriptionLoader})
@@ -99,6 +112,7 @@ class ConfigurationParserService {
         protocol: protocol,
         name: remark.isEmpty ? 'New $protocol Server' : remark,
         configuration: configuration,
+        rawInput: value,
       );
     } on FormatException {
       rethrow;
@@ -142,6 +156,7 @@ class ConfigurationParserService {
           protocol: protocol,
           name: remark.isEmpty ? 'New $protocol Server' : remark,
           configuration: configuration,
+          rawInput: protocolForShareLink(profile.url) != null ? profile.url.trim() : value,
         );
       }).toList(growable: false);
     } on FormatException {
@@ -165,35 +180,89 @@ class ConfigurationParserService {
     return normalized;
   }
 
-  /// Fetches an HTTPS subscription with an optional custom User-Agent.
-  /// Redirects remain HTTPS-only, and response size/time are bounded.
-  Future<List<ParsedServerLink>> fetchSubscription(Uri url, {String? userAgent}) async {
-    if (url.scheme.toLowerCase() != 'https' || url.host.isEmpty || url.userInfo.isNotEmpty) {
-      throw const FormatException('Subscription links must use a valid HTTPS URL.');
+  /// Fetches a bounded subscription response with an optional custom User-Agent.
+  /// HTTP and untrusted TLS certificates require explicit per-subscription consent.
+  Future<List<ParsedServerLink>> fetchSubscription(
+    Uri url, {
+    String? userAgent,
+    bool allowInsecureHttp = false,
+    bool allowInsecureCertificate = false,
+  }) async {
+    final scheme = url.scheme.toLowerCase();
+    if ((scheme != 'https' && !(scheme == 'http' && allowInsecureHttp)) ||
+        url.host.isEmpty ||
+        url.userInfo.isNotEmpty) {
+      throw const FormatException(
+        'Subscription links must use HTTPS unless HTTP was explicitly allowed.',
+      );
     }
     final normalizedAgent = normalizeSubscriptionUserAgent(userAgent ?? '');
     try {
-      final payload = await (_subscriptionLoader?.call(url, normalizedAgent.isEmpty ? null : normalizedAgent) ??
-          _downloadSubscription(url, normalizedAgent.isEmpty ? null : normalizedAgent));
+      final payload = await (_subscriptionLoader?.call(
+                url,
+                normalizedAgent.isEmpty ? null : normalizedAgent,
+              ) ??
+              _downloadSubscription(
+                url,
+                normalizedAgent.isEmpty ? null : normalizedAgent,
+                allowInsecureHttp: allowInsecureHttp,
+                allowInsecureCertificate: allowInsecureCertificate,
+              ))
+          .timeout(_subscriptionTimeout);
       final parsed = parseMany(payload);
-      return parsed.map((profile) => ParsedServerLink(
-        uri: profile.uri, protocol: profile.protocol, name: profile.name,
-        configuration: profile.configuration, subscriptionUrl: url.toString(),
-      )).toList(growable: false);
+      return parsed
+          .map(
+            (profile) => ParsedServerLink(
+              uri: profile.uri,
+              protocol: profile.protocol,
+              name: profile.name,
+              configuration: profile.configuration,
+              subscriptionUrl: url.toString(),
+              rawInput: profile.rawInput,
+              allowInsecureHttp: allowInsecureHttp,
+              allowInsecureCertificate: allowInsecureCertificate,
+            ),
+          )
+          .toList(growable: false);
     } on FormatException {
       rethrow;
+    } on SubscriptionCertificateException {
+      rethrow;
     } catch (_) {
-      throw const FormatException('Could not download or parse this subscription. Check the URL and try again.');
+      throw const FormatException(
+        'Could not download or parse this subscription. Check the URL and try again.',
+      );
     }
   }
 
-  Future<String> _downloadSubscription(Uri url, String? userAgent) async {
+  Future<String> _downloadSubscription(
+    Uri url,
+    String? userAgent, {
+    required bool allowInsecureHttp,
+    required bool allowInsecureCertificate,
+  }) async {
     HttpClient? client;
     try {
       client = HttpClient();
-      return await _downloadWithClient(client, url, userAgent).timeout(_subscriptionTimeout);
+      final allowedCertificateHosts = <String>{url.host.toLowerCase()};
+      if (allowInsecureCertificate) {
+        client.badCertificateCallback = (_, host, __) =>
+            allowedCertificateHosts.contains(host.toLowerCase());
+      }
+      return await _downloadWithClient(
+        client,
+        url,
+        userAgent,
+        allowInsecureHttp: allowInsecureHttp,
+        allowInsecureCertificate: allowInsecureCertificate,
+        allowedCertificateHosts: allowedCertificateHosts,
+      ).timeout(_subscriptionTimeout);
     } on TimeoutException {
       throw const FormatException('Subscription download timed out.');
+    } on HandshakeException {
+      throw const SubscriptionCertificateException();
+    } on FormatException {
+      rethrow;
     } catch (_) {
       throw const FormatException('Unable to download the subscription.');
     } finally {
@@ -201,17 +270,38 @@ class ConfigurationParserService {
     }
   }
 
-  Future<String> _downloadWithClient(HttpClient client, Uri url, String? userAgent) async {
-    const redirectCodes = {HttpStatus.movedPermanently, HttpStatus.found, HttpStatus.seeOther, HttpStatus.temporaryRedirect, HttpStatus.permanentRedirect};
+  Future<String> _downloadWithClient(
+    HttpClient client,
+    Uri url,
+    String? userAgent, {
+    required bool allowInsecureHttp,
+    required bool allowInsecureCertificate,
+    required Set<String> allowedCertificateHosts,
+  }) async {
+    const redirectCodes = {
+      HttpStatus.movedPermanently,
+      HttpStatus.found,
+      HttpStatus.seeOther,
+      HttpStatus.temporaryRedirect,
+      HttpStatus.permanentRedirect,
+    };
     const maxRedirects = 5;
     var target = url.removeFragment();
     for (var redirects = 0;; redirects++) {
-      if (target.scheme.toLowerCase() != 'https' || target.host.isEmpty || target.userInfo.isNotEmpty) {
+      final scheme = target.scheme.toLowerCase();
+      if ((scheme != 'https' && !(scheme == 'http' && allowInsecureHttp)) ||
+          target.host.isEmpty ||
+          target.userInfo.isNotEmpty) {
         throw const FormatException('The subscription returned an invalid redirect.');
+      }
+      if (scheme == 'https' && allowInsecureCertificate) {
+        allowedCertificateHosts.add(target.host.toLowerCase());
       }
       final request = await client.getUrl(target);
       request.followRedirects = false;
-      if (userAgent != null) request.headers.set(HttpHeaders.userAgentHeader, userAgent);
+      if (userAgent != null) {
+        request.headers.set(HttpHeaders.userAgentHeader, userAgent);
+      }
       final response = await request.close();
       if (redirectCodes.contains(response.statusCode)) {
         final location = response.headers.value(HttpHeaders.locationHeader);
@@ -222,18 +312,27 @@ class ConfigurationParserService {
         await response.listen(null).cancel();
         continue;
       }
-      if (response.statusCode != HttpStatus.ok) throw const FormatException('The subscription server did not return a list.');
-      if (response.contentLength > _maxSubscriptionBytes) throw const FormatException('The subscription response is too large.');
+      if (response.statusCode != HttpStatus.ok) {
+        throw const FormatException('The subscription server did not return a list.');
+      }
+      if (response.contentLength > _maxSubscriptionBytes) {
+        throw const FormatException('The subscription response is too large.');
+      }
       final bytes = BytesBuilder(copy: false);
       await for (final chunk in response) {
-        if (bytes.length + chunk.length > _maxSubscriptionBytes) throw const FormatException('The subscription response is too large.');
+        if (bytes.length + chunk.length > _maxSubscriptionBytes) {
+          throw const FormatException('The subscription response is too large.');
+        }
         bytes.add(chunk);
       }
       final content = utf8.decode(bytes.takeBytes());
-      if (content.trim().isEmpty) throw const FormatException('The subscription is empty.');
+      if (content.trim().isEmpty) {
+        throw const FormatException('The subscription is empty.');
+      }
       return content;
     }
   }
+
   /// Selects the proxy outbound rather than Xray's direct/blocking helper routes.
   /// Some imports put freedom/blackhole before the actual proxy outbound.
   static String? _primaryOutboundProtocol(dynamic outbounds) {

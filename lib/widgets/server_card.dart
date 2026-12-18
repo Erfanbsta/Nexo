@@ -7,22 +7,32 @@ class ServerCard extends StatelessWidget {
   final ServerModel server;
   final bool selected;
   final String? pingText;
+  final String? pingTooltip;
   final VoidCallback onTap;
   final VoidCallback onDelete;
   final VoidCallback onRename;
   final VoidCallback onDuplicate;
   final VoidCallback onGroup;
+  final bool allowInsecureCertificate;
+  final VoidCallback? onToggleInsecureCertificate;
+  final VoidCallback? onCopyLink;
+  final VoidCallback? onShowQr;
 
   const ServerCard({
     super.key,
     required this.server,
     required this.selected,
     this.pingText,
+    this.pingTooltip,
     required this.onTap,
     required this.onDelete,
     required this.onRename,
     required this.onDuplicate,
     required this.onGroup,
+    this.allowInsecureCertificate = false,
+    this.onToggleInsecureCertificate,
+    this.onCopyLink,
+    this.onShowQr,
   });
 
   @override
@@ -35,7 +45,12 @@ class ServerCard extends StatelessWidget {
         filter: ui.ImageFilter.blur(sigmaX: 15, sigmaY: 15),
         child: Material(
           color: Colors.transparent,
-      child: InkWell(
+      child: Semantics(
+        button: true,
+        onTap: onTap,
+        explicitChildNodes: true,
+        label: '${server.name}, ${server.protocol}${selected ? ', selected' : ''}',
+        child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: AnimatedContainer(
@@ -112,7 +127,7 @@ class ServerCard extends StatelessWidget {
                           : '${server.protocol}  ·  ${server.groupName}',
                       style: const TextStyle(
                         color: muted,
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -122,7 +137,18 @@ class ServerCard extends StatelessWidget {
               if (pingText != null)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: Text(pingText!, style: const TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w700)),
+                  child: pingTooltip == null
+                      ? Text(
+                          pingText!,
+                          style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700),
+                        )
+                      : Tooltip(
+                          message: pingTooltip!,
+                          child: Text(
+                            pingText!,
+                            style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                        ),
                 ),
               if (selected)
                 const Padding(
@@ -147,10 +173,16 @@ class ServerCard extends StatelessWidget {
                       onGroup();
                     case 'delete':
                       onDelete();
+                    case 'copy':
+                      onCopyLink?.call();
+                    case 'qr':
+                      onShowQr?.call();
+                    case 'toggle_insecure':
+                      onToggleInsecureCertificate?.call();
                   }
                 },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
                     value: 'rename',
                     child: ListTile(
                       dense: true,
@@ -158,7 +190,7 @@ class ServerCard extends StatelessWidget {
                       title: Text('Rename'),
                     ),
                   ),
-                  PopupMenuItem(
+                  const PopupMenuItem(
                     value: 'duplicate',
                     child: ListTile(
                       dense: true,
@@ -166,7 +198,7 @@ class ServerCard extends StatelessWidget {
                       title: Text('Duplicate'),
                     ),
                   ),
-                  PopupMenuItem(
+                  const PopupMenuItem(
                     value: 'group',
                     child: ListTile(
                       dense: true,
@@ -174,7 +206,43 @@ class ServerCard extends StatelessWidget {
                       title: Text('Move to group'),
                     ),
                   ),
-                  PopupMenuItem(
+                  if (server.subscriptionUrl != null &&
+                      onToggleInsecureCertificate != null)
+                    PopupMenuItem(
+                      value: 'toggle_insecure',
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.verified_user_outlined),
+                        title: Text(
+                          allowInsecureCertificate
+                              ? 'Disable insecure certificate'
+                              : 'Allow insecure certificate',
+                        ),
+                      ),
+                    ),
+                  if (onCopyLink != null)
+                    PopupMenuItem(
+                      value: 'copy',
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.content_copy_rounded),
+                        title: Text(
+                          server.rawInput == null
+                              ? 'Copy generated configuration'
+                              : 'Copy original link',
+                        ),
+                      ),
+                    ),
+                  if (onShowQr != null)
+                    const PopupMenuItem(
+                      value: 'qr',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.qr_code_rounded),
+                        title: Text('Show QR code'),
+                      ),
+                    ),
+                  const PopupMenuItem(
                     value: 'delete',
                     child: ListTile(
                       dense: true,
@@ -188,8 +256,10 @@ class ServerCard extends StatelessWidget {
                   child: Icon(Icons.more_vert_rounded, color: muted, size: 19),
                 ),
               ),
+
             ],
               ),
+            ),
             ),
           ),
         ),

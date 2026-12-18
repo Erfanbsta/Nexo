@@ -4,6 +4,34 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.7.3] - 2026-12-18
+
+### Fixed
+- Use Xray's local DoH scheme for Cloudflare, Google and Quad9 so resolver bootstrap does not depend on the proxy route.
+- Enable IP/GeoIP routing against domain destinations by applying `IPIfNonMatch` only to generated profiles when the strategy is missing or `AsIs`.
+- Run real-delay probes against the same DNS- and routing-customized profile used by the VPN connection; show timeout/error states with a redacted reason tooltip.
+- Initialize the native VPN status listener even when individual encrypted settings fail to load, and derive connection UI state directly from the controller phase.
+- Recover the local UI from a disconnect timeout only after the user confirms Android reports Nexo as disconnected.
+- Require explicit consent before using HTTP subscriptions or accepting an untrusted TLS certificate; keep certificate exceptions scoped to the subscription host.
+- Preserve original share inputs through subscription reconciliation and server duplication.
+
+### Added
+- Add copy-link and QR export actions to server cards.
+- Add per-subscription controls for allowing or disabling untrusted TLS certificates.
+- Allow subscription refresh over the active VPN or after disconnecting for a direct refresh.
+- Add a testable VPN engine interface and recovery tests for a native engine that never reports DISCONNECTED.
+
+### Changed
+- Move text controllers into their owning dialogs, remove unused legacy screens/widgets, and replace the ignored-blur GlassPanel with Panel.
+- Load encrypted startup settings concurrently and show server-list skeletons while data loads.
+- Raise Home/server-card typography to at least 12sp and add accessibility labels to connection, ping and server-card controls.
+- Refresh the lockfile only when pubspec.yaml changes; build split ABI APKs and publish arm64-v8a as the primary release asset.
+- Restrict split-tunnelling app visibility to launcher activities and remove the unused broad QUERY_ALL_PACKAGES and REQUEST_DELETE_PACKAGES permissions from the merged Android manifest.
+
+### Notes
+- The flutter_vless Android adapter has no per-instance dispose API; its method-channel adapter replaces and cancels the previous status subscription on reinitialization. Nexo now reuses the engine for unchanged options.
+- The installed flutter_vless Android runtime bundles geoip.dat and geosite.dat, so no additional GeoIP/GeoSite warning is required.
+
 ## [2.7.2] - 2026-12-18
 
 ### Changed
