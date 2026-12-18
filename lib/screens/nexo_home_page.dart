@@ -317,23 +317,25 @@ class _NexoHomePageState extends State<NexoHomePage> {
       if (!isSubscriptionUrl) {
         parsedProfiles = _configurationParser.parseMany(link);
       } else {
-        final allowHttp = inputUri.scheme.toLowerCase() == 'http';
-        if (allowHttp && !await _confirmInsecureHttpSubscription(inputUri)) {
+        final subscriptionUri = inputUri!;
+        final allowHttp = subscriptionUri.scheme.toLowerCase() == 'http';
+        if (allowHttp &&
+            !await _confirmInsecureHttpSubscription(subscriptionUri)) {
           return;
         }
         try {
           parsedProfiles = await _configurationParser.fetchSubscription(
-            inputUri,
+            subscriptionUri,
             userAgent: _subscriptionUserAgent,
             allowInsecureHttp: allowHttp,
           );
         } on SubscriptionCertificateException {
           if (!mounted ||
-              !await _confirmInsecureCertificate(inputUri)) {
+              !await _confirmInsecureCertificate(subscriptionUri)) {
             return;
           }
           parsedProfiles = await _configurationParser.fetchSubscription(
-            inputUri,
+            subscriptionUri,
             userAgent: _subscriptionUserAgent,
             allowInsecureHttp: allowHttp,
             allowInsecureCertificate: true,
