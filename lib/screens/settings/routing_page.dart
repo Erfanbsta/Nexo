@@ -101,6 +101,7 @@ class _RoutingPageState extends State<RoutingPage> {
     final error = _validationError;
     return IosPage(
       title: 'Routing rules',
+      showBackButton: true,
       actions: [
         CupertinoButton(
           padding: const EdgeInsets.symmetric(horizontal: 16),
