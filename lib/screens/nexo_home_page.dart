@@ -1038,15 +1038,25 @@ class _NexoHomePageState extends State<NexoHomePage> {
               ),
             ),
           ),
-          PopupMenuButton<String>(
-            tooltip: 'Add configuration',
-            onSelected: (v) { if (v == 'import') _addServer(); if (v == 'refresh') _refreshSubscriptions(); },
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'import', child: ListTile(leading: Icon(Icons.link_rounded, color: blue), title: Text('Import configuration'), subtitle: Text('Link, clipboard or config text'))),
-              PopupMenuItem(value: 'refresh', child: ListTile(leading: Icon(Icons.sync_rounded, color: blue), title: Text('Refresh subscriptions'))),
-            ],
-            child: Container(width: 44, height: 44, decoration: BoxDecoration(color: surface, shape: BoxShape.circle, border: Border.all(color: line)), child: const Icon(Icons.add_rounded, color: blue, size: 27)),
+          Semantics(
+            button: true,
+            label: 'Add configuration',
+            child: Tooltip(
+              message: 'Add configuration',
+              child: Material(
+                color: surface,
+                shape: CircleBorder(side: BorderSide(color: line)),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _addServer,
+                  child: const SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(Icons.add_rounded, color: blue, size: 27),
+                  ),
+                ),
+              ),
+            ),
           ),
         ]),
         const SizedBox(height: 24),
@@ -1088,7 +1098,29 @@ class _NexoHomePageState extends State<NexoHomePage> {
         Row(children: [
           const Expanded(child: Text('Configurations', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
           Text('${_servers.length}', style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700)),
-          const SizedBox(width: 9),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: 'Refresh subscriptions',
+            child: Material(
+              color: surface,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _refreshingSubscriptions ? null : _refreshSubscriptions,
+                child: SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: _refreshingSubscriptions
+                      ? const Padding(
+                          padding: EdgeInsets.all(10),
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.sync_rounded, color: blue, size: 20),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
           Semantics(
             button: true,
             label: 'Test real delay for all configurations',
@@ -1123,7 +1155,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
           onCopyLink: () => _copyServerLink(item),
           onShowQr: () => _showServerQr(item),
         ))),
-        if (_refreshingSubscriptions) const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator())),
       ],
     );
   }

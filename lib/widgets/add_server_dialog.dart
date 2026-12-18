@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/nexo_design.dart';
 
 class AddServerDialog extends StatefulWidget {
   const AddServerDialog({super.key});
@@ -42,15 +42,15 @@ class _AddServerDialogState extends State<AddServerDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: surface,
+      backgroundColor: NexoDesign.surface,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 22),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
-        side: const BorderSide(color: line),
+        borderRadius: BorderRadius.circular(NexoDesign.radiusLarge),
+        side: const BorderSide(color: NexoDesign.separator),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(22),
+        padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,10 +61,10 @@ class _AddServerDialogState extends State<AddServerDialog> {
                   width: 46,
                   height: 46,
                   decoration: BoxDecoration(
-                    color: paleBlue,
-                    borderRadius: BorderRadius.circular(15),
+                    color: NexoDesign.selectedSurface,
+                    borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
                   ),
-                  child: const Icon(Icons.add_link_rounded, color: blue, size: 23),
+                  child: const Icon(Icons.add_link_rounded, color: NexoDesign.accent, size: 23),
                 ),
                 const SizedBox(width: 13),
                 const Expanded(
@@ -73,19 +73,19 @@ class _AddServerDialogState extends State<AddServerDialog> {
                     children: [
                       Text(
                         'Add configuration',
-                        style: TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w800),
+                        style: TextStyle(color: NexoDesign.ink, fontSize: 17, fontWeight: FontWeight.w800),
                       ),
                       SizedBox(height: 3),
                       Text(
                         'Import links, subscriptions, JSON or YAML',
-                        style: TextStyle(color: muted, fontSize: 12),
+                        style: TextStyle(color: NexoDesign.secondary, fontSize: 12),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close_rounded, color: muted),
+                  icon: const Icon(Icons.close_rounded, color: NexoDesign.secondary),
                 ),
               ],
             ),
@@ -101,7 +101,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
             const SizedBox(height: 12),
             const Text(
               'CONFIGURATION LINK',
-              style: TextStyle(color: muted, fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w800),
+              style: TextStyle(color: NexoDesign.secondary, fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
             TextField(
@@ -109,31 +109,31 @@ class _AddServerDialogState extends State<AddServerDialog> {
               autofocus: true,
               minLines: 4,
               maxLines: 6,
-              style: const TextStyle(color: ink, fontSize: 12),
+              style: const TextStyle(color: NexoDesign.ink, fontSize: 12),
               decoration: InputDecoration(
                 hintText: 'Paste a link, subscription URL, base64, Xray JSON, Clash YAML or sing-box JSON. WireGuard profiles are imported through Clash or sing-box formats.',
-                hintStyle: const TextStyle(color: muted, fontSize: 12),
+                hintStyle: const TextStyle(color: NexoDesign.secondary, fontSize: 12),
                 filled: true,
-                fillColor: bg,
+                fillColor: NexoDesign.background,
                 contentPadding: const EdgeInsets.all(16),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(17),
-                  borderSide: const BorderSide(color: line),
+                  borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
+                  borderSide: const BorderSide(color: NexoDesign.separator),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(17),
-                  borderSide: const BorderSide(color: line),
+                  borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
+                  borderSide: const BorderSide(color: NexoDesign.separator),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(17),
-                  borderSide: const BorderSide(color: blue, width: 1.4),
+                  borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
+                  borderSide: const BorderSide(color: NexoDesign.accent, width: 1.4),
                 ),
               ),
             ),
             const SizedBox(height: 19),
             SizedBox(
               width: double.infinity,
-              height: 49,
+              height: NexoDesign.controlHeight,
               child: FilledButton.icon(
                 onPressed: () => Navigator.pop(context, _controller.text.trim()),
                 icon: const Icon(Icons.download_rounded, size: 19),
@@ -142,9 +142,9 @@ class _AddServerDialogState extends State<AddServerDialog> {
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .6),
                 ),
                 style: FilledButton.styleFrom(
-                  backgroundColor: blue,
+                  backgroundColor: NexoDesign.accent,
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(NexoDesign.radiusMedium)),
                 ),
               ),
             ),
@@ -152,7 +152,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
             const Center(
               child: Text(
                 'Links · Subscriptions · Xray JSON · Clash YAML · sing-box JSON · WireGuard*',
-                style: TextStyle(color: muted, fontSize: 12),
+                style: TextStyle(color: NexoDesign.secondary, fontSize: 12),
               ),
             ),
           ],
