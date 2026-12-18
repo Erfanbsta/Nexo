@@ -29,7 +29,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CupertinoPopupSurface), findsOneWidget);
     await tester.enterText(find.byType(CupertinoTextField), 'vless://example');
-    await tester.tap(find.text('IMPORT CONFIGURATION'));
+    await tester.tap(find.text('Import configuration'));
     await tester.pumpAndSettle();
 
     expect(result, 'vless://example');
