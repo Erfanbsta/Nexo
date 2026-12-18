@@ -26,7 +26,27 @@ class _ConnectionControlState extends State<ConnectionControl>
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 2200),
-  )..repeat();
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.connecting) {
+      _pulse.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ConnectionControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.connecting && !oldWidget.connecting) {
+      _pulse.repeat();
+    } else if (!widget.connecting && oldWidget.connecting) {
+      _pulse
+        ..stop()
+        ..value = 0;
+    }
+  }
 
   @override
   void dispose() {
@@ -47,89 +67,93 @@ class _ConnectionControlState extends State<ConnectionControl>
               ? 'Disconnect VPN'
               : 'Connect VPN',
       enabled: widget.enabled,
-      child: AnimatedBuilder(
-        animation: _pulse,
-        builder: (context, child) {
-          final phase = _pulse.value;
-          return GestureDetector(
-            onTap: widget.enabled ? widget.onPressed : null,
-            behavior: HitTestBehavior.opaque,
-            child: SizedBox(
-              width: 164,
-              height: 164,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Transform.scale(
-                    scale: 1 + phase * .16,
-                    child: Container(
-                      width: 126,
-                      height: 126,
+      onTap: widget.enabled ? widget.onPressed : null,
+      child: ExcludeSemantics(
+        child: AnimatedBuilder(
+          key: const ValueKey('connection-halo-animation'),
+          animation: _pulse,
+          builder: (context, child) {
+            final phase = _pulse.value;
+            return GestureDetector(
+              onTap: widget.enabled ? widget.onPressed : null,
+              behavior: HitTestBehavior.opaque,
+              child: SizedBox(
+                width: 164,
+                height: 164,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Transform.scale(
+                      scale: 1 + phase * .16,
+                      child: Container(
+                        width: 126,
+                        height: 126,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: accent.withValues(alpha: (1 - phase) * .10),
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                    AnimatedContainer(
+                      duration: NexoDesign.motionSlow,
+                      curve: NexoDesign.curve,
+                      width: 116,
+                      height: 116,
                       decoration: BoxDecoration(
+                        color: Colors.white,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: accent.withValues(alpha: (1 - phase) * .10),
-                          width: 1.5,
+                          color: accent.withValues(alpha: .16),
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: accent.withValues(alpha: .10),
+                            blurRadius: 28,
+                            spreadRadius: 2,
+                            offset: const Offset(0, 8),
+                          ),
+                          const BoxShadow(
+                            color: Color(0x12000000),
+                            blurRadius: 16,
+                            offset: Offset(0, 5),
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-                  AnimatedContainer(
-                    duration: NexoDesign.motionSlow,
-                    curve: NexoDesign.curve,
-                    width: 116,
-                    height: 116,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: accent.withValues(alpha: .16),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: accent.withValues(alpha: .10),
-                          blurRadius: 28,
-                          spreadRadius: 2,
-                          offset: const Offset(0, 8),
-                        ),
-                        const BoxShadow(
-                          color: Color(0x12000000),
-                          blurRadius: 16,
-                          offset: Offset(0, 5),
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: AnimatedContainer(
-                        duration: NexoDesign.motionStandard,
-                        width: 78,
-                        height: 78,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: .10),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: AnimatedSwitcher(
-                            duration: NexoDesign.motionFast,
-                            switchInCurve: Curves.easeOutBack,
-                            child: Icon(
-                              widget.connecting
-                                  ? Icons.more_horiz_rounded
-                                  : Icons.power_settings_new_rounded,
-                              key: ValueKey('${widget.connecting}-$active'),
-                              color: accent,
-                              size: 39,
+                      child: Center(
+                        child: AnimatedContainer(
+                          duration: NexoDesign.motionStandard,
+                          width: 78,
+                          height: 78,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: .10),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Center(
+                            child: AnimatedSwitcher(
+                              duration: NexoDesign.motionFast,
+                              switchInCurve: Curves.easeOutBack,
+                              child: Icon(
+                                widget.connecting
+                                    ? Icons.more_horiz_rounded
+                                    : Icons.power_settings_new_rounded,
+                                key: ValueKey('${widget.connecting}-$active'),
+                                color: accent,
+                                size: 39,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
