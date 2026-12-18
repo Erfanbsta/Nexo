@@ -129,6 +129,50 @@ jobs:
           if 'android:allowBackup="false"' not in content:
               raise SystemExit("Could not disable Android app backup for sensitive profile data")
 
+          # installed_apps requests broad package visibility. Nexo only needs
+          # launchable apps for split tunnelling, so remove the restricted
+          # QUERY_ALL_PACKAGES permission and declare the narrow launcher query.
+          if 'xmlns:tools=' not in content:
+              content = re.sub(
+                  r'<manifest\b',
+                  '<manifest xmlns:tools="http://schemas.android.com/tools"',
+                  content,
+                  count=1
+              )
+
+          remove_permission = (
+              '<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" '
+              'tools:node="remove" />'
+          )
+          if remove_permission not in content:
+              content = re.sub(
+                  r'(<application\b)',
+                  remove_permission + r'\n\1',
+                  content,
+                  count=1
+              )
+
+          launcher_queries = """<queries>
+              <intent>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+              </intent>
+          </queries>"""
+          if '<queries>' not in content:
+              manifest_open = re.search(r'<manifest\b[^>]*>', content)
+              if manifest_open is None:
+                  raise SystemExit("Could not find Android manifest root")
+              content = (
+                  content[:manifest_open.end()]
+                  + '\n    ' + launcher_queries
+                  + content[manifest_open.end():]
+              )
+
+          if 'android.permission.QUERY_ALL_PACKAGES' not in content or 'tools:node="remove"' not in content:
+              raise SystemExit("Could not remove the broad package visibility permission")
+          if 'android.intent.action.MAIN' not in content or 'android.intent.category.LAUNCHER' not in content:
+              raise SystemExit("Could not configure launcher app visibility")
+
           manifest.write_text(content)
 
           # Generate an Android small-notification icon from the Nexo logo.
