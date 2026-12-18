@@ -4,6 +4,16 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Add configuration file import with extension and size validation.
+- Add appearance preferences for system/light/dark themes, app-wide text scaling, haptic feedback, and reduced motion.
+- Add Cloudflare, Google, Quad9, and validated custom DNS-over-HTTPS resolvers with bootstrap IP support.
+- Add a visual routing rule editor with matcher/action selection, rule reordering, validation, and an advanced text mode.
+
+### Changed
+- Preserve the operating system text scale when applying Nexo's in-app text-size preference.
+- Keep existing profile DNS entries and unrelated routing rules when applying Nexo-managed network overrides.
+
 ### Maintenance
 - Align the declared Dart and Flutter minimum SDK constraints with the resolved dependency graph.
 - Pin the dependency-lockfile workflow to Ubuntu 24.04 and remove redundant image-generation work from CI.
