@@ -49,7 +49,7 @@ class IosSection extends StatelessWidget {
                   for (var i = 0; i < children.length; i++) ...[
                     if (i > 0)
                       const Padding(
-                        padding: EdgeInsets.only(left: 60),
+                        padding: EdgeInsets.only(left: 58),
                         child: Divider(height: .5, thickness: .5, color: iosSeparator),
                       ),
                     children[i],
