@@ -13,7 +13,7 @@ void main() {
           builder: (context) => Scaffold(
             body: TextButton(
               onPressed: () async {
-                result = await showDialog<String>(
+                result = await showCupertinoDialog<String>(
                   context: context,
                   builder: (_) => const AddServerDialog(),
                 );
@@ -27,8 +27,9 @@ void main() {
 
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'vless://example');
-    await tester.tap(find.text('IMPORT CONFIGURATION'));
+    expect(find.byType(CupertinoPopupSurface), findsOneWidget);
+    await tester.enterText(find.byType(CupertinoTextField), 'vless://example');
+    await tester.tap(find.text('Import configuration'));
     await tester.pumpAndSettle();
 
     expect(result, 'vless://example');
