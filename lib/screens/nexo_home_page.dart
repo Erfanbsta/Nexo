@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_vless/flutter_vless.dart';
@@ -15,6 +16,32 @@ import '../widgets/liquid_glass.dart';
 import '../widgets/server_card.dart';
 import 'settings_screen.dart';
 import '../theme/app_colors.dart';
+
+enum _PingStatus { success, timeout, error }
+
+class _PingResult {
+  const _PingResult.success(this.delayMs)
+      : status = _PingStatus.success,
+        reason = null;
+
+  const _PingResult.timeout([this.reason = 'The real-delay probe timed out.'])
+      : status = _PingStatus.timeout,
+        delayMs = null;
+
+  const _PingResult.error(this.reason)
+      : status = _PingStatus.error,
+        delayMs = null;
+
+  final _PingStatus status;
+  final int? delayMs;
+  final String? reason;
+
+  String get label => switch (status) {
+        _PingStatus.success => '${delayMs!} ms',
+        _PingStatus.timeout => 'Timeout',
+        _PingStatus.error => 'Error',
+      };
+}
 
 class NexoHomePage extends StatefulWidget {
   const NexoHomePage({super.key});
@@ -49,7 +76,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   bool _connecting = false;
   bool _refreshingSubscriptions = false;
   bool _pingingAllServers = false;
-  final Map<String, int?> _pingResults = {};
+  final Map<String, _PingResult> _pingResults = {};
   final Set<String> _pingingServers = {};
 
   int _currentTab = 0;
@@ -882,22 +909,44 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
 
     setState(() => _pingingServers.add(server.id));
-    int? delay;
+    _PingResult result;
     try {
-      // Uses the native Xray delay probe with this saved profile. It tests
-      // the configured proxy route, not a direct TCP socket to the endpoint.
-      final result = await _connection.testServerDelay(server.uri);
-      if (result >= 0) delay = result;
-    } catch (_) {
-      // A failed or unsupported native probe is shown as unavailable.
+      // Probe the exact generated profile used for connection. This keeps
+      // custom DNS bootstrap and user routing rules consistent with the tunnel.
+      final dnsProfile = DnsProfileCustomizer.apply(server.uri, _dnsMode);
+      final profile = RoutingProfileCustomizer.apply(dnsProfile, _routingRulesText);
+      final delay = await _connection.testServerDelay(profile);
+      result = delay >= 0
+          ? _PingResult.success(delay)
+          : const _PingResult.timeout(
+              'The native Xray delay probe returned a timeout/failure result.',
+            );
+    } on TimeoutException {
+      result = const _PingResult.timeout();
+    } catch (error) {
+      final reason = error
+          .toString()
+          .replaceAll(RegExp(r'[A-Za-z][A-Za-z0-9+.\\-]*://\\S+'), '<link>')
+          .replaceFirst(RegExp(r'^Exception: '), '')
+          .trim();
+      if (reason.toLowerCase().contains('timeout') ||
+          reason.toLowerCase().contains('timed out')) {
+        result = _PingResult.timeout(reason.isEmpty ? null : reason);
+      } else {
+        result = _PingResult.error(
+          reason.isEmpty
+              ? 'The delay probe failed for an unknown reason.'
+              : (reason.length > 100 ? '${reason.substring(0, 100)}…' : reason),
+        );
+      }
     } finally {
       if (mounted) {
         setState(() {
           _pingingServers.remove(server.id);
-          _pingResults[server.id] = delay;
         });
       }
     }
+    if (mounted) setState(() => _pingResults[server.id] = result);
   }
 
   Future<void> _pingAllServers() async {
@@ -982,7 +1031,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
         ]))
         else ..._servers.map((item) => Padding(padding: const EdgeInsets.only(bottom: 10), child: ServerCard(
           server: item, selected: item.id == _selectedServerId, onTap: () => _selectServer(item),
-          pingText: _pingingServers.contains(item.id) ? '…' : (_pingResults.containsKey(item.id) ? (_pingResults[item.id] == null ? '—' : '${_pingResults[item.id]} ms') : null),
+          pingText: _pingingServers.contains(item.id) ? '…' : _pingResults[item.id]?.label,
+          pingTooltip: _pingResults[item.id]?.reason,
           onDelete: () => _deleteServer(item), onRename: () => _renameServer(item),
           onDuplicate: () => _duplicateServer(item), onGroup: () => _moveServerToGroup(item),
         ))),
