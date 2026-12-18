@@ -16,14 +16,14 @@ LAUNCHER_CATEGORY = "android.intent.category.LAUNCHER"
 # generated Android project rather than hard-coding one app/build location.
 candidates = [
     path
-    for path in Path("android/app/build").rglob("AndroidManifest.xml")
+    for path in Path("build/app").rglob("AndroidManifest.xml")
     if "debug" in str(path).lower()
     and ("merged_manifest" in str(path).lower()
          or "processDebugMainManifest" in str(path).lower())
 ]
 if not candidates:
     raise SystemExit(
-        "Could not locate the merged debug manifest under android/app/build. "
+        "Could not locate the merged debug manifest under build/app. "
         "Check the Gradle manifest task output before changing this assertion."
     )
 
