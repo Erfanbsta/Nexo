@@ -70,6 +70,36 @@ void main() {
     service.dispose();
   });
 
+  test('reuses the engine when VPN options are unchanged', () async {
+    var factoryCalls = 0;
+    final service = VpnService(
+      engineFactory: (_, onStatusChanged) {
+        factoryCalls++;
+        return NeverDisconnectingEngine(onStatusChanged);
+      },
+    );
+    const sameOptions = VlessOptions(
+      notification: NotificationOptions(
+        iconResourceType: 'drawable',
+        iconResourceName: 'nexo_vpn_notification',
+      ),
+    );
+
+    await service.updateOptions(sameOptions);
+    expect(factoryCalls, 1);
+
+    const changedOptions = VlessOptions(
+      notification: NotificationOptions(
+        iconResourceType: 'drawable',
+        iconResourceName: 'nexo_vpn_notification_alt',
+      ),
+    );
+    await service.updateOptions(changedOptions);
+    expect(factoryCalls, 2);
+
+    service.dispose();
+  });
+
   test('local reset cannot run without explicit user confirmation', () async {
     final service = VpnService(
       engineFactory: (_, onStatusChanged) =>
