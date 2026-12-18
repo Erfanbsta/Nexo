@@ -723,7 +723,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           ),
         ]),
         const SizedBox(height: 24),
-        const Center(child: Text('CONNECTION TIME', style: TextStyle(color: muted, fontSize: 10, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
+        const Center(child: Text('CONNECTION TIME', style: TextStyle(color: muted, fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
         const SizedBox(height: 7),
         Center(child: Text(_connected ? _formatDuration(_connection.durationSeconds) : '00:00:00', style: const TextStyle(color: ink, fontSize: 25))),
         const SizedBox(height: 24),
@@ -749,7 +749,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         const SizedBox(height: 27),
         Row(children: [
           const Expanded(child: Text('Configurations', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
-          Text('${_servers.length}', style: const TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w700)),
+          Text('${_servers.length}', style: const TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w700)),
           const SizedBox(width: 9),
           Semantics(
             button: true,
@@ -769,7 +769,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         else if (_servers.isEmpty) GlassPanel(padding: const EdgeInsets.all(22), child: Column(children: [
           const Icon(Icons.add_link_rounded, color: blue, size: 30), const SizedBox(height: 8),
           const Text('No configurations yet', style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
-          const Text('Tap + to import a server or subscription.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
+          const Text('Tap + to import a server or subscription.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12)),
           FilledButton.icon(onPressed: _addServer, icon: const Icon(Icons.add_rounded), label: const Text('Add configuration')),
         ]))
         else ..._servers.map((item) => Padding(padding: const EdgeInsets.only(bottom: 10), child: ServerCard(
@@ -856,7 +856,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(selected ? selectedIcon : icon, color: selected ? blue : muted, size: 20),
           const SizedBox(height: 2),
-          Text(label, style: TextStyle(color: selected ? blue : muted, fontSize: 9, fontWeight: FontWeight.w700)),
+          Text(label, style: TextStyle(color: selected ? blue : muted, fontSize: 12, fontWeight: FontWeight.w700)),
         ]),
       ),
     );
