@@ -264,7 +264,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       final isSubscriptionUrl = inputUri != null &&
           inputUri.scheme.toLowerCase() == 'https' &&
           inputUri.host.isNotEmpty &&
-          !link.contains(RegExp(r'\\s'));
+          !link.contains(RegExp(r'\s'));
 
       final parsedProfiles = isSubscriptionUrl
           ? await _configurationParser.fetchSubscription(inputUri, userAgent: _subscriptionUserAgent)
