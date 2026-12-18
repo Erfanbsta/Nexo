@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -10,7 +12,16 @@ class QrCodeScannerPage extends StatefulWidget {
 }
 
 class _QrCodeScannerPageState extends State<QrCodeScannerPage> {
+  final MobileScannerController _controller = MobileScannerController(
+    formats: const [BarcodeFormat.qrCode],
+  );
   bool _resultReturned = false;
+
+  @override
+  void dispose() {
+    unawaited(_controller.dispose());
+    super.dispose();
+  }
 
   void _handleDetection(BarcodeCapture capture) {
     if (_resultReturned) return;
@@ -47,8 +58,8 @@ class _QrCodeScannerPageState extends State<QrCodeScannerPage> {
         fit: StackFit.expand,
         children: [
           MobileScanner(
+            controller: _controller,
             onDetect: _handleDetection,
-            formats: const [BarcodeFormat.qrCode],
           ),
           IgnorePointer(
             child: Center(
