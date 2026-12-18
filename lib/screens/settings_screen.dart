@@ -1019,7 +1019,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 icon: Icons.info_outline_rounded,
                 title: 'App version',
                 subtitle: 'Installed Nexo version',
-                trailing: const Text(
+                trailing: Text(
                   _appVersion,
                   style: TextStyle(
                     color: blue,
