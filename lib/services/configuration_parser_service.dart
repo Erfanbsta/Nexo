@@ -254,6 +254,7 @@ class ConfigurationParserService {
         url,
         userAgent,
         allowInsecureHttp: allowInsecureHttp,
+        allowInsecureCertificate: allowInsecureCertificate,
         allowedCertificateHosts: allowedCertificateHosts,
       ).timeout(_subscriptionTimeout);
     } on TimeoutException {
@@ -274,6 +275,7 @@ class ConfigurationParserService {
     Uri url,
     String? userAgent, {
     required bool allowInsecureHttp,
+    required bool allowInsecureCertificate,
     required Set<String> allowedCertificateHosts,
   }) async {
     const redirectCodes = {
