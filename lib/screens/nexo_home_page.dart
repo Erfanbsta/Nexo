@@ -5,7 +5,7 @@ import 'package:flutter_vless/flutter_vless.dart';
 
 import '../models/server_model.dart';
 import '../models/ping_result.dart';
-import '../services/storage_service.dart';
+import '../services/server_profile_repository.dart';
 import '../services/vpn_service.dart';
 import '../services/vpn_connection_controller.dart';
 import '../services/configuration_parser_service.dart';
@@ -31,7 +31,7 @@ class NexoHomePage extends StatefulWidget {
 }
 
 class _NexoHomePageState extends State<NexoHomePage> {
-  final StorageService _storage = StorageService();
+  final ServerProfileRepository _profileRepository = ServerProfileRepository();
   final VpnConnectionController _connection = VpnConnectionController();
   VlessOptions _vpnOptions = const VlessOptions(
     notification: NotificationOptions(
@@ -236,12 +236,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<void> _loadData() async {
     try {
-      final values = await Future.wait<Object?>([
-        _storage.loadServers(),
-        _storage.loadSelectedServer(),
-      ]);
-      final servers = values[0] as List<ServerModel>;
-      final selectedId = values[1] as String?;
+      final snapshot = await _profileRepository.load();
+      final servers = snapshot.servers;
+      final selectedId = snapshot.selectedServerId;
 
       if (!mounted) return;
 
@@ -292,8 +289,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
-    await _storage.saveServers(_servers);
-    await _storage.saveSelectedServer(_selectedServerId);
+    await _profileRepository.save(
+      servers: _servers,
+      selectedServerId: _selectedServerId,
+    );
   }
 
   void _showMessage(String message) {
