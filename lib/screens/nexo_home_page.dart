@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_vless/flutter_vless.dart';
 
 import '../models/server_model.dart';
@@ -544,6 +546,106 @@ class _NexoHomePageState extends State<NexoHomePage> {
     _showMessage(normalized.isEmpty ? 'Server removed from its group.' : 'Server moved to $normalized.');
   }
 
+  Future<void> _toggleSubscriptionInsecureCertificate(ServerModel server) async {
+    final subscriptionUrl = server.subscriptionUrl;
+    if (subscriptionUrl == null) return;
+    final enable = !server.allowInsecureCertificate;
+    if (enable) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Allow insecure certificate?'),
+          content: Text(
+            'This applies to every profile from this subscription ($subscriptionUrl). '
+            'Nexo will accept an untrusted TLS certificate for this host during future refreshes.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Allow certificate'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    setState(() {
+      _servers = _servers.map((item) {
+        if (item.subscriptionUrl != subscriptionUrl) return item;
+        return item.copyWith(allowInsecureCertificate: enable);
+      }).toList();
+    });
+    await _saveData();
+    _showMessage(
+      enable
+          ? 'Insecure certificate allowed for this subscription.'
+          : 'Certificate verification restored for this subscription.',
+    );
+  }
+
+  Future<void> _copyServerLink(ServerModel server) async {
+    final original = server.rawInput?.trim();
+    final data = original == null || original.isEmpty ? server.uri : original;
+    await Clipboard.setData(ClipboardData(text: data));
+    if (!mounted) return;
+    _showMessage(
+      original == null || original.isEmpty
+          ? 'Generated configuration copied. Original share link was not stored.'
+          : 'Original configuration link copied.',
+    );
+  }
+
+  Future<void> _showServerQr(ServerModel server) async {
+    final original = server.rawInput?.trim();
+    final data = original == null || original.isEmpty ? server.uri : original;
+    if (data.codeUnits.length > 2500) {
+      _showMessage('This configuration is too large for a QR code. Use Copy original link.');
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.white,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                server.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 16),
+              QrImageView(
+                data: data,
+                version: QrVersions.auto,
+                size: 240,
+                backgroundColor: Colors.white,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Scan this code with a compatible Nexo client.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _deleteServer(ServerModel server) async {
     if (!_canEditProfiles()) return;
 
@@ -905,6 +1007,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
           pingTooltip: _pingResults[item.id]?.reason,
           onDelete: () => _deleteServer(item), onRename: () => _renameServer(item),
           onDuplicate: () => _duplicateServer(item), onGroup: () => _moveServerToGroup(item),
+          allowInsecureCertificate: item.allowInsecureCertificate,
+          onToggleInsecureCertificate: item.subscriptionUrl == null
+              ? null
+              : () => _toggleSubscriptionInsecureCertificate(item),
+          onCopyLink: () => _copyServerLink(item),
+          onShowQr: () => _showServerQr(item),
         ))),
         if (_refreshingSubscriptions) const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator())),
       ],
