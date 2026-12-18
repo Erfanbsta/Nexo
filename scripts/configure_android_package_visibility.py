@@ -7,6 +7,8 @@ import xml.etree.ElementTree as ET
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 TOOLS_NS = "http://schemas.android.com/tools"
 QUERY_ALL_PACKAGES = "android.permission.QUERY_ALL_PACKAGES"
+REQUEST_DELETE_PACKAGES = "android.permission.REQUEST_DELETE_PACKAGES"
+REMOVED_PERMISSIONS = {QUERY_ALL_PACKAGES, REQUEST_DELETE_PACKAGES}
 MAIN_ACTION = "android.intent.action.MAIN"
 LAUNCHER_CATEGORY = "android.intent.category.LAUNCHER"
 
@@ -26,27 +28,28 @@ if root.tag != "manifest":
 # for Split Tunnelling, which only lists launchable apps.
 for tag in ("uses-permission", "uses-permission-sdk-23"):
     for permission in list(root.findall(tag)):
-        if permission.get(f"{{{ANDROID_NS}}}name") == QUERY_ALL_PACKAGES:
+        if permission.get(f"{{{ANDROID_NS}}}name") in REMOVED_PERMISSIONS:
             root.remove(permission)
 
-removal = next(
-    (
-        permission
-        for permission in root.findall("uses-permission")
-        if permission.get(f"{{{ANDROID_NS}}}name") == QUERY_ALL_PACKAGES
-        and permission.get(f"{{{TOOLS_NS}}}node") == "remove"
-    ),
-    None,
-)
-if removal is None:
-    ET.SubElement(
-        root,
-        "uses-permission",
-        {
-            f"{{{ANDROID_NS}}}name": QUERY_ALL_PACKAGES,
-            f"{{{TOOLS_NS}}}node": "remove",
-        },
+for permission_name in REMOVED_PERMISSIONS:
+    removal = next(
+        (
+            permission
+            for permission in root.findall("uses-permission")
+            if permission.get(f"{{{ANDROID_NS}}}name") == permission_name
+            and permission.get(f"{{{TOOLS_NS}}}node") == "remove"
+        ),
+        None,
     )
+    if removal is None:
+        ET.SubElement(
+            root,
+            "uses-permission",
+            {
+                f"{{{ANDROID_NS}}}name": permission_name,
+                f"{{{TOOLS_NS}}}node": "remove",
+            },
+        )
 
 queries = root.find("queries")
 if queries is None:
@@ -78,10 +81,13 @@ manifest_path.write_bytes(
 )
 
 verified = ET.fromstring(manifest_path.read_text(encoding="utf-8"))
-remove_directive = any(
-    permission.get(f"{{{ANDROID_NS}}}name") == QUERY_ALL_PACKAGES
-    and permission.get(f"{{{TOOLS_NS}}}node") == "remove"
-    for permission in verified.findall("uses-permission")
+remove_directive = all(
+    any(
+        permission.get(f"{{{ANDROID_NS}}}name") == permission_name
+        and permission.get(f"{{{TOOLS_NS}}}node") == "remove"
+        for permission in verified.findall("uses-permission")
+    )
+    for permission_name in REMOVED_PERMISSIONS
 )
 queries = verified.find("queries")
 launcher_visible = False
@@ -101,4 +107,4 @@ if queries is not None:
 if not remove_directive or not launcher_visible:
     raise SystemExit("Could not configure targeted Android launcher visibility.")
 
-print("Configured launcher-only package visibility; QUERY_ALL_PACKAGES will be removed.")
+print("Configured launcher-only package visibility; broad and unused package permissions will be removed.")
