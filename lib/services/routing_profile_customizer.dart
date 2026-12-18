@@ -153,6 +153,17 @@ class RoutingProfileCustomizer {
     }
 
     if (existingRules is List) outputRules.addAll(existingRules);
+    final hasIpMatcher = rules.any(
+      (rule) => rule.matcher == 'ip' || rule.matcher == 'geoip',
+    );
+    final domainStrategy = routing['domainStrategy'];
+    if (hasIpMatcher &&
+        (domainStrategy == null ||
+            domainStrategy.toString().trim().toLowerCase() == 'asis')) {
+      // IP/GeoIP matchers need Xray to resolve domain targets when no earlier
+      // domain rule matched. This mutates only the generated profile copy.
+      routing['domainStrategy'] = 'IPIfNonMatch';
+    }
     routing['rules'] = outputRules;
     profile['routing'] = routing;
     profile['outbounds'] = outbounds;
