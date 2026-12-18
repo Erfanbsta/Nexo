@@ -39,6 +39,7 @@ class ServerCard extends StatelessWidget {
           color: Colors.transparent,
       child: Semantics(
         button: true,
+        explicitChildNodes: true,
         label: '${server.name}, ${server.protocol}${selected ? ', selected' : ''}',
         child: InkWell(
         onTap: onTap,
@@ -117,7 +118,7 @@ class ServerCard extends StatelessWidget {
                           : '${server.protocol}  ·  ${server.groupName}',
                       style: const TextStyle(
                         color: muted,
-                        fontSize: 10,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
