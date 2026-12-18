@@ -182,8 +182,6 @@ jobs:
           logo = Image.open("assets/images/nexo_logo.png").convert("RGBA")
           alpha = logo.getchannel("A")
           alpha = ImageOps.fit(alpha, (192, 192), method=Image.Resampling.LANCZOS)
-          notification_icon = Image.new("RGBA", (192, 192), (0, 0, 0, 0))
-          notification_icon.putalpha(alpha)
           white_glyph = Image.new("RGBA", (192, 192), (255, 255, 255, 0))
           white_glyph.putalpha(alpha)
           target = Path("android/app/src/main/res/drawable/nexo_vpn_notification.png")
@@ -191,7 +189,6 @@ jobs:
           white_glyph.save(target)
 
           # Generate all Android launcher densities from the exact supplied logo.
-          from PIL import Image, ImageOps
 
           source = Image.open("assets/images/nexo_logo.png").convert("RGBA")
           # Keep the logo's transparent artwork centered on a white square background.
@@ -363,7 +360,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Download built APK
         uses: actions/download-artifact@v4

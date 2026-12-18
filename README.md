@@ -22,11 +22,11 @@ Nexo is an Android VPN client for managing and using proxy and VPN server config
 
 ## VPN runtime
 
-Nexo uses the native Android Xray runtime delivered by the pinned flutter_vless integration package. The 2.7.0 build pins flutter_vless 1.1.8+1, whose Android AAR is based on the official [XTLS/Xray-core v26.11.9 release](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9). Flutter is the application framework and platform bridge; Xray-core performs proxy protocol processing.
+Nexo uses the native Android Xray runtime delivered by the pinned flutter_vless integration package. The app pins flutter_vless 1.1.8+1, whose Android AAR is based on the official [XTLS/Xray-core v26.11.9 release](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9). Flutter is the application framework and platform bridge; Xray-core performs proxy protocol processing.
 
 ## Project status
 
-Nexo is actively developed. Check [GitHub Releases](https://github.com/Erfanhs2003/Nexo/releases) for published Android builds and the [Changelog](CHANGELOG.md) for version updates.
+Nexo is actively developed. Check [GitHub Releases](https://github.com/Erfanbsta/Nexo/releases) for published Android builds and the [Changelog](CHANGELOG.md) for version updates.
 
 ## Build from source
 
@@ -66,19 +66,19 @@ The workflow is the canonical path for installable release APKs because it also 
 
 ### Dependency lockfile
 
-This is an application, so the resolved dependency graph is tracked in pubspec.lock. If the lockfile needs to be generated or refreshed, run **Actions → Refresh Flutter lockfile**. That workflow resolves dependencies using Flutter 3.50.3 and opens a pull request containing the generated lockfile; review and merge that pull request before relying on the updated dependency set.
+This is an application, so the resolved dependency graph is tracked in pubspec.lock. When pubspec.yaml changes, **Refresh Flutter lockfile** resolves dependencies using Flutter 3.50.3, runs analysis and tests, then commits an updated lockfile to main only after validation succeeds.
 
 For signed release builds and publishing, see [Release Guide](docs/RELEASING.md).
 
 ## Privacy and limitations
 
 - Imported profile data is stored using Android encrypted secure storage. Android app backup is disabled because profile links may contain server credentials. Export or transfer profiles manually only to a trusted destination.
-- Listing installed apps for split tunneling uses Android package visibility (QUERY_ALL_PACKAGES) through the app-list plugin. This permission is restricted by Google Play policy and may require a permitted core use and declaration; sideloaded builds are not subject to Play review.
+- Listing installed apps for split tunneling uses a narrow Android launcher-intent package visibility query. The merged app manifest removes QUERY_ALL_PACKAGES and REQUEST_DELETE_PACKAGES; only launchable apps are listed.
 
 Nexo does not provide VPN servers or user accounts. Your imported server profiles are stored locally by the app. Connection privacy and availability depend on the server configuration, server operator, network, and runtime; Nexo does not guarantee anonymity or protection against every form of traffic leak.
 
 ## Links
 
 - [Releases](https://github.com/Erfanhs2003/Nexo/releases)
-- [Issues and bug reports](https://github.com/Erfanhs2003/Nexo/issues)
+- [Issues and bug reports](https://github.com/Erfanbsta/Nexo/issues)
 - [Release guide](docs/RELEASING.md)
