@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 class ServerTextEntryDialog extends StatefulWidget {
@@ -41,26 +42,45 @@ class _ServerTextEntryDialogState extends State<ServerTextEntryDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    return CupertinoAlertDialog(
       title: Text(widget.title),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        maxLength: widget.maxLength,
-        decoration: InputDecoration(labelText: widget.label, hintText: widget.hint),
-        onSubmitted: (value) => Navigator.pop(context, value.trim()),
+      content: Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                widget.label,
+                style: const TextStyle(fontSize: 13, color: CupertinoColors.secondaryLabel),
+              ),
+            ),
+            const SizedBox(height: 7),
+            CupertinoTextField(
+              controller: _controller,
+              autofocus: true,
+              maxLength: widget.maxLength,
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+              placeholder: widget.hint,
+              onSubmitted: (value) => Navigator.pop(context, value.trim()),
+            ),
+          ],
+        ),
       ),
       actions: [
-        TextButton(
+        CupertinoDialogAction(
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         if (widget.allowClear)
-          TextButton(
+          CupertinoDialogAction(
+            isDestructiveAction: true,
             onPressed: () => Navigator.pop(context, ''),
             child: const Text('Remove group'),
           ),
-        FilledButton(
+        CupertinoDialogAction(
+          isDefaultAction: true,
           onPressed: () => Navigator.pop(context, _controller.text.trim()),
           child: Text(widget.saveLabel),
         ),
