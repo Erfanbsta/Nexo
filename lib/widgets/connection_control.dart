@@ -70,6 +70,7 @@ class _ConnectionControlState extends State<ConnectionControl>
       onTap: widget.enabled ? widget.onPressed : null,
       child: ExcludeSemantics(
         child: AnimatedBuilder(
+          key: const ValueKey('connection-halo-animation'),
           animation: _pulse,
           builder: (context, child) {
             final phase = _pulse.value;
