@@ -169,6 +169,40 @@ void main() {
       );
     });
 
+    test('preserves original input and insecure settings when refreshing', () {
+      final old = ServerModel.fromUri(
+        '{"outbounds":[{"protocol":"vless"}]}',
+        id: 'tls-old',
+        name: 'TLS node',
+        protocol: 'VLESS',
+        subscriptionUrl: url,
+        rawInput: 'vless://old-share-link',
+        allowInsecureHttp: true,
+        allowInsecureCertificate: true,
+      );
+      final result = SubscriptionReconciler.reconcile(
+        allServers: [old],
+        subscriptionUrl: url,
+        fetchedProfiles: [
+          ParsedServerLink(
+            uri: '{"outbounds":[{"protocol":"vless","tag":"new"}]}',
+            name: 'TLS node',
+            protocol: 'VLESS',
+            configuration: '{"outbounds":[{"protocol":"vless","tag":"new"}]}',
+            subscriptionUrl: url,
+            rawInput: 'vless://new-share-link',
+            allowInsecureHttp: true,
+            allowInsecureCertificate: true,
+          ),
+        ],
+        selectedServerId: old.id,
+      );
+
+      expect(result.servers.single.rawInput, 'vless://new-share-link');
+      expect(result.servers.single.allowInsecureHttp, isTrue);
+      expect(result.servers.single.allowInsecureCertificate, isTrue);
+    });
+
     test('selects the first profile when importing the first subscription', () {
       final result = SubscriptionReconciler.reconcile(
         allServers: const [],
