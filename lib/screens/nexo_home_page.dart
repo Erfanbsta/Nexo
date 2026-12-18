@@ -1022,7 +1022,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     final statusColor = _connected ? green : (_connecting ? blue : muted);
     return ListView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
       children: [
         Row(children: [
           const NexoLogo(size: 42), const SizedBox(width: 10),
@@ -1052,9 +1052,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
           child: AnimatedContainer(duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic,
             width: 116, height: 116,
             decoration: BoxDecoration(shape: BoxShape.circle, color: _connected ? const Color(0xFFE5F8EF) : const Color(0xFFEAF2FF),
-              boxShadow: [BoxShadow(color: (_connected ? green : blue).withValues(alpha: .18), blurRadius: _connecting ? 32 : 22, spreadRadius: _connecting ? 7 : 2)]),
+              border: Border.all(color: (_connected ? green : blue).withValues(alpha: .24), width: 1.2)),
             child: Center(child: AnimatedContainer(duration: const Duration(milliseconds: 350), width: 82, height: 82,
-              decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: _connected ? const [Color(0xFF36C98A), Color(0xFF19A96D)] : const [Color(0xFF4598FF), Color(0xFF1672E8)])),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: _connected ? green : blue),
               child: Icon(_connecting ? Icons.hourglass_top_rounded : Icons.power_settings_new_rounded, color: Colors.white, size: 43)),
         ))))),
         const SizedBox(height: 20),
