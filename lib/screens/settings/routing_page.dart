@@ -117,7 +117,6 @@ class _RoutingPageState extends State<RoutingPage> {
 
   void _reorderRule(int oldIndex, int newIndex) {
     setState(() {
-      if (newIndex > oldIndex) newIndex--;
       final reordered = [..._rules];
       final rule = reordered.removeAt(oldIndex);
       reordered.insert(newIndex, rule);
@@ -254,8 +253,8 @@ class _RoutingPageState extends State<RoutingPage> {
         ),
         const Divider(height: 1),
         if (_rules.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(20),
+          Padding(
+            padding: const EdgeInsets.all(20),
             child: Center(child: Text('No custom rules yet.', style: TextStyle(color: iosSecondary))),
           )
         else
@@ -264,7 +263,7 @@ class _RoutingPageState extends State<RoutingPage> {
             physics: const NeverScrollableScrollPhysics(),
             buildDefaultDragHandles: true,
             itemCount: _rules.length,
-            onReorder: widget.enabled && !_saving ? _reorderRule : (_, __) {},
+            onReorderItem: widget.enabled && !_saving ? _reorderRule : (_, __) {},
             itemBuilder: (context, index) {
               final rule = _rules[index];
               final color = switch (rule.action) {
@@ -274,7 +273,7 @@ class _RoutingPageState extends State<RoutingPage> {
               };
               return Container(
                 key: ValueKey('routing-rule-$index-${rule.matcher}-${rule.value}'),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   border: Border(bottom: BorderSide(color: iosSeparator, width: .5)),
                 ),
                 child: ListTile(
@@ -284,7 +283,7 @@ class _RoutingPageState extends State<RoutingPage> {
                   trailing: IconButton(
                     tooltip: 'Remove rule',
                     onPressed: widget.enabled && !_saving ? () => _removeRule(index) : null,
-                    icon: const Icon(CupertinoIcons.delete, color: iosSecondary, size: 18),
+                    icon: Icon(CupertinoIcons.delete, color: iosSecondary, size: 18),
                   ),
                 ),
               );
@@ -330,7 +329,7 @@ class _RoutingPageState extends State<RoutingPage> {
                       autocorrect: false,
                       enableSuggestions: false,
                       keyboardType: TextInputType.multiline,
-                      style: const TextStyle(color: iosLabel, fontSize: 14, fontFamily: 'monospace', height: 1.5),
+                      style: TextStyle(color: iosLabel, fontSize: 14, fontFamily: 'monospace', height: 1.5),
                       decoration: const InputDecoration(
                         hintText: 'domain:example.com => direct\nip:192.168.1.0/24 => proxy\ngeosite:category-ads-all => block',
                         hintStyle: TextStyle(color: iosGray, fontSize: 14, fontFamily: 'monospace'),
@@ -364,9 +363,9 @@ class _RoutingPageState extends State<RoutingPage> {
           ),
         ),
         if (!widget.enabled)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 32),
+              padding: const EdgeInsets.symmetric(horizontal: 32),
               child: Text('Disconnect the VPN to change routing rules.', style: TextStyle(color: iosSecondary, fontSize: 13)),
             ),
           ),
