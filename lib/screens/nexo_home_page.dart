@@ -663,7 +663,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _showServerQr(ServerModel server) async {
     final original = server.rawInput?.trim();
     final data = original == null || original.isEmpty ? server.uri : original;
-    if (data.codeUnits.length > 2500) {
+    if (data.codeUnits.length > 2000) {
       _showMessage('This configuration is too large for a QR code. Use Copy original link.');
       return;
     }
