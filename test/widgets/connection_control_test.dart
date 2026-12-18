@@ -31,6 +31,36 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   });
 
+  testWidgets('connection halo animates only while connecting',
+      (tester) async {
+    Widget buildControl({required bool connecting}) {
+      return MaterialApp(
+        home: Scaffold(
+          body: ConnectionControl(
+            connected: false,
+            connecting: connecting,
+            enabled: true,
+            onPressed: () {},
+          ),
+        ),
+      );
+    }
+
+    await tester.pumpWidget(buildControl(connecting: false));
+    AnimatedBuilder animatedBuilder() =>
+        tester.widget<AnimatedBuilder>(find.byType(AnimatedBuilder));
+    expect((animatedBuilder().animation as AnimationController).isAnimating,
+        isFalse);
+
+    await tester.pumpWidget(buildControl(connecting: true));
+    expect((animatedBuilder().animation as AnimationController).isAnimating,
+        isTrue);
+
+    await tester.pumpWidget(buildControl(connecting: false));
+    expect((animatedBuilder().animation as AnimationController).isAnimating,
+        isFalse);
+  });
+
   testWidgets('connection control exposes one actionable semantics node',
       (tester) async {
     final semantics = tester.ensureSemantics();
