@@ -15,7 +15,6 @@ import '../services/dns_profile_customizer.dart';
 import '../services/routing_profile_customizer.dart';
 import '../services/ping_profile_builder.dart';
 import '../services/subscription_reconciler.dart';
-import '../widgets/nexo_logo.dart';
 import '../widgets/panel.dart';
 import '../widgets/server_card.dart';
 import '../widgets/add_server_dialog.dart';
