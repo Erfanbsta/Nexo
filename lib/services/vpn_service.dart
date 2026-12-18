@@ -208,6 +208,10 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   /// restricted to a fully disconnected session so live tunnel state is never
   /// disrupted by a Settings change.
   @override
+  /// FlutterVless exposes no per-instance dispose/close method. Its
+  /// Android method-channel adapter owns one status subscription and cancels
+  /// the previous subscription when a new engine is initialized. Reuse the
+  /// current wrapper for identical options; replace it only for real changes.
   Future<void> updateOptions(VlessOptions options) async {
     if (jsonEncode(_options.toMap()) == jsonEncode(options.toMap())) {
       await _ensureInitialized();
