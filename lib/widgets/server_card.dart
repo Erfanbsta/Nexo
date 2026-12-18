@@ -13,6 +13,10 @@ class ServerCard extends StatelessWidget {
   final VoidCallback onRename;
   final VoidCallback onDuplicate;
   final VoidCallback onGroup;
+  final bool allowInsecureCertificate;
+  final VoidCallback? onToggleInsecureCertificate;
+  final VoidCallback? onCopyLink;
+  final VoidCallback? onShowQr;
 
   const ServerCard({
     super.key,
@@ -25,6 +29,10 @@ class ServerCard extends StatelessWidget {
     required this.onRename,
     required this.onDuplicate,
     required this.onGroup,
+    this.allowInsecureCertificate = false,
+    this.onToggleInsecureCertificate,
+    this.onCopyLink,
+    this.onShowQr,
   });
 
   @override
@@ -164,10 +172,16 @@ class ServerCard extends StatelessWidget {
                       onGroup();
                     case 'delete':
                       onDelete();
+                    case 'copy':
+                      onCopyLink?.call();
+                    case 'qr':
+                      onShowQr?.call();
+                    case 'toggle_insecure':
+                      onToggleInsecureCertificate?.call();
                   }
                 },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
                     value: 'rename',
                     child: ListTile(
                       dense: true,
@@ -175,7 +189,7 @@ class ServerCard extends StatelessWidget {
                       title: Text('Rename'),
                     ),
                   ),
-                  PopupMenuItem(
+                  const PopupMenuItem(
                     value: 'duplicate',
                     child: ListTile(
                       dense: true,
@@ -183,7 +197,7 @@ class ServerCard extends StatelessWidget {
                       title: Text('Duplicate'),
                     ),
                   ),
-                  PopupMenuItem(
+                  const PopupMenuItem(
                     value: 'group',
                     child: ListTile(
                       dense: true,
@@ -191,7 +205,39 @@ class ServerCard extends StatelessWidget {
                       title: Text('Move to group'),
                     ),
                   ),
-                  PopupMenuItem(
+                  if (server.subscriptionUrl != null &&
+                      onToggleInsecureCertificate != null)
+                    PopupMenuItem(
+                      value: 'toggle_insecure',
+                      child: ListTile(
+                        dense: true,
+                        leading: const Icon(Icons.verified_user_outlined),
+                        title: Text(
+                          allowInsecureCertificate
+                              ? 'Disable insecure certificate'
+                              : 'Allow insecure certificate',
+                        ),
+                      ),
+                    ),
+                  if (onCopyLink != null)
+                    const PopupMenuItem(
+                      value: 'copy',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.content_copy_rounded),
+                        title: Text('Copy original link'),
+                      ),
+                    ),
+                  if (onShowQr != null)
+                    const PopupMenuItem(
+                      value: 'qr',
+                      child: ListTile(
+                        dense: true,
+                        leading: Icon(Icons.qr_code_rounded),
+                        title: Text('Show QR code'),
+                      ),
+                    ),
+                  const PopupMenuItem(
                     value: 'delete',
                     child: ListTile(
                       dense: true,
@@ -205,6 +251,7 @@ class ServerCard extends StatelessWidget {
                   child: Icon(Icons.more_vert_rounded, color: muted, size: 19),
                 ),
               ),
+
             ],
               ),
             ),
