@@ -50,14 +50,17 @@ class ServerCard extends StatelessWidget {
           child: AnimatedContainer(
             duration: NexoDesign.motionStandard,
             curve: NexoDesign.curve,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: selected ? NexoDesign.selectedSurface : NexoDesign.surface,
-              borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
+              color: NexoDesign.surface,
+              borderRadius: BorderRadius.circular(17),
               border: Border.all(
-                color: selected ? NexoDesign.accent.withValues(alpha: .45) : NexoDesign.separator,
-                width: selected ? 1.4 : 1,
+                color: selected ? NexoDesign.accent.withValues(alpha: .42) : NexoDesign.separator,
+                width: selected ? 1.25 : .8,
               ),
+              boxShadow: selected
+                  ? [BoxShadow(color: NexoDesign.accent.withValues(alpha: .055), blurRadius: 14, offset: const Offset(0, 4))]
+                  : const [],
             ),
             child: Row(
               children: [
@@ -66,12 +69,12 @@ class ServerCard extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: selected ? NexoDesign.accent : const Color(0xFFE8F2FF),
-                    borderRadius: BorderRadius.circular(NexoDesign.radiusSmall),
+                    color: selected ? NexoDesign.accent.withValues(alpha: .12) : const Color(0xFFF2F2F7),
+                    shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Icons.public_rounded,
-                    color: selected ? Colors.white : NexoDesign.accent,
+                    color: NexoDesign.accent,
                     size: 20,
                   ),
                 ),
@@ -86,8 +89,9 @@ class ServerCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           color: NexoDesign.ink,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          letterSpacing: -.15,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 3),

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -14,11 +15,11 @@ import '../services/dns_profile_customizer.dart';
 import '../services/routing_profile_customizer.dart';
 import '../services/ping_profile_builder.dart';
 import '../services/subscription_reconciler.dart';
-import '../widgets/nexo_logo.dart';
 import '../widgets/panel.dart';
 import '../widgets/server_card.dart';
 import '../widgets/add_server_dialog.dart';
 import '../widgets/server_text_entry_dialog.dart';
+import '../widgets/connection_control.dart';
 import 'settings_screen.dart';
 import '../theme/app_colors.dart';
 
@@ -1025,8 +1026,18 @@ class _NexoHomePageState extends State<NexoHomePage> {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
       children: [
         Row(children: [
-          const NexoLogo(size: 42), const SizedBox(width: 10),
-          const Expanded(child: Text('Nexo', style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.w900))),
+          const Expanded(
+            child: Text(
+              'Home',
+              style: TextStyle(
+                color: ink,
+                fontSize: 32,
+                height: 1.15,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -.7,
+              ),
+            ),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Add configuration',
             onSelected: (v) { if (v == 'import') _addServer(); if (v == 'refresh') _refreshSubscriptions(); },
@@ -1043,20 +1054,14 @@ class _NexoHomePageState extends State<NexoHomePage> {
         const SizedBox(height: 7),
         Center(child: Text(_connected ? _formatDuration(_connection.durationSeconds) : '00:00:00', style: const TextStyle(color: ink, fontSize: 25))),
         const SizedBox(height: 24),
-        Center(child: Semantics(
-          button: true,
-          label: _connected ? 'Disconnect VPN' : (_connecting ? 'VPN connection in progress' : 'Connect VPN'),
-          enabled: !_connecting && !_pingingAllServers,
-          child: GestureDetector(
-          onTap: (_connecting || _pingingAllServers) ? null : _toggleConnection,
-          child: AnimatedContainer(duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic,
-            width: 116, height: 116,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: _connected ? const Color(0xFFE5F8EF) : const Color(0xFFEAF2FF),
-              border: Border.all(color: (_connected ? green : blue).withValues(alpha: .24), width: 1.2)),
-            child: Center(child: AnimatedContainer(duration: const Duration(milliseconds: 350), width: 82, height: 82,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: _connected ? green : blue),
-              child: Icon(_connecting ? Icons.hourglass_top_rounded : Icons.power_settings_new_rounded, color: Colors.white, size: 43)),
-        ))))),
+        Center(
+          child: ConnectionControl(
+            connected: _connected,
+            connecting: _connecting,
+            enabled: !_connecting && !_pingingAllServers,
+            onPressed: _toggleConnection,
+          ),
+        ),
         const SizedBox(height: 20),
         Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10), decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: line)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 7, height: 7, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)), const SizedBox(width: 9),
@@ -1173,8 +1178,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
           constraints: const BoxConstraints(maxWidth: 190),
           child: Panel(padding: const EdgeInsets.all(4), radius: 28, color: Colors.white,
             child: Row(children: [
-              Expanded(child: _bottomTab(Icons.home_outlined, Icons.home_rounded, 'Home', 0)),
-              Expanded(child: _bottomTab(Icons.settings_outlined, Icons.settings_rounded, 'Settings', 1)),
+              Expanded(child: _bottomTab(CupertinoIcons.house, CupertinoIcons.house_fill, 'Home', 0)),
+              Expanded(child: _bottomTab(CupertinoIcons.settings, CupertinoIcons.settings_solid, 'Settings', 1)),
             ]),
           ),
         )),
