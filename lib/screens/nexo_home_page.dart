@@ -19,6 +19,7 @@ import '../widgets/panel.dart';
 import '../widgets/server_card.dart';
 import '../widgets/add_server_dialog.dart';
 import '../widgets/server_text_entry_dialog.dart';
+import '../widgets/connection_control.dart';
 import 'settings_screen.dart';
 import '../theme/app_colors.dart';
 
@@ -1043,20 +1044,14 @@ class _NexoHomePageState extends State<NexoHomePage> {
         const SizedBox(height: 7),
         Center(child: Text(_connected ? _formatDuration(_connection.durationSeconds) : '00:00:00', style: const TextStyle(color: ink, fontSize: 25))),
         const SizedBox(height: 24),
-        Center(child: Semantics(
-          button: true,
-          label: _connected ? 'Disconnect VPN' : (_connecting ? 'VPN connection in progress' : 'Connect VPN'),
-          enabled: !_connecting && !_pingingAllServers,
-          child: GestureDetector(
-          onTap: (_connecting || _pingingAllServers) ? null : _toggleConnection,
-          child: AnimatedContainer(duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic,
-            width: 116, height: 116,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: _connected ? const Color(0xFFE5F8EF) : const Color(0xFFEAF2FF),
-              border: Border.all(color: (_connected ? green : blue).withValues(alpha: .24), width: 1.2)),
-            child: Center(child: AnimatedContainer(duration: const Duration(milliseconds: 350), width: 82, height: 82,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: _connected ? green : blue),
-              child: Icon(_connecting ? Icons.hourglass_top_rounded : Icons.power_settings_new_rounded, color: Colors.white, size: 43)),
-        ))))),
+        Center(
+          child: ConnectionControl(
+            connected: _connected,
+            connecting: _connecting,
+            enabled: !_connecting && !_pingingAllServers,
+            onPressed: _toggleConnection,
+          ),
+        ),
         const SizedBox(height: 20),
         Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10), decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: line)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 7, height: 7, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)), const SizedBox(width: 9),
