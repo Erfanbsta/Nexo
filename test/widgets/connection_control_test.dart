@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:nexo_vpn/widgets/connection_control.dart';
@@ -80,7 +81,7 @@ void main() {
     );
 
     final node = tester.getSemantics(find.bySemanticsLabel('Connect VPN'));
-    expect(node.hasAction(SemanticsAction.tap), isTrue);
+    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     expect(node.label, 'Connect VPN');
   });
 
