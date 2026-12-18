@@ -43,7 +43,7 @@ void main() {
     await tester.enterText(find.byType(CupertinoSearchTextField), 'Signal');
     await tester.pumpAndSettle();
 
-    expect(find.text('Signal'), findsOneWidget);
+    expect(find.descendant(of: find.byType(IosSwitchTile), matching: find.text('Signal')), findsOneWidget);
     expect(find.descendant(of: find.byType(IosSwitchTile), matching: find.text('Telegram')), findsNothing);
   });
 }
