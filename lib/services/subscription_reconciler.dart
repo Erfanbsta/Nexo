@@ -96,6 +96,7 @@ class SubscriptionReconciler {
           name: old?.name ?? parsed.name,
           protocol: parsed.protocol,
           subscriptionUrl: subscriptionUrl,
+          subscriptionUserAgent: old?.subscriptionUserAgent,
           groupName: old?.groupName,
           rawInput: parsed.rawInput ?? old?.rawInput,
           allowInsecureHttp:

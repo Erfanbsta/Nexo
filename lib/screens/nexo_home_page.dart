@@ -72,7 +72,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
   bool _testingCurrentDelay = false;
   PingResult? _currentConnectionDelay;
   final Map<String, String> _subscriptionStatuses = {};
-  final Map<String, DateTime> _subscriptionUpdatedAt = {};
 
   ServerModel? get _selectedServer {
     for (final server in _servers) {
@@ -470,7 +469,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         try {
           parsedProfiles = await _configurationParser.fetchSubscription(
             subscriptionUri,
-            userAgent: _subscriptionUserAgent,
+            userAgent: subscriptionServers.map((server) => server.subscriptionUserAgent?.trim() ?? '').firstWhere((value) => value.isNotEmpty, orElse: () => _subscriptionUserAgent),
             allowInsecureHttp: allowHttp,
           );
         } on SubscriptionCertificateException {
@@ -480,7 +479,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           }
           parsedProfiles = await _configurationParser.fetchSubscription(
             subscriptionUri,
-            userAgent: _subscriptionUserAgent,
+            userAgent: subscriptionServers.map((server) => server.subscriptionUserAgent?.trim() ?? '').firstWhere((value) => value.isNotEmpty, orElse: () => _subscriptionUserAgent),
             allowInsecureHttp: allowHttp,
             allowInsecureCertificate: true,
           );
@@ -545,13 +544,14 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
   }
 
-  Future<void> _refreshSubscriptions() async {
+  Future<void> _refreshSubscriptions({String? onlyUrl}) async {
     if (_refreshingSubscriptions) return;
 
     final subscriptionUrls = _servers
         .map((server) => server.subscriptionUrl)
         .whereType<String>()
         .toSet();
+    if (onlyUrl != null) subscriptionUrls.removeWhere((url) => url != onlyUrl);
 
     if (subscriptionUrls.isEmpty) {
       _showMessage('No subscriptions to refresh.');
@@ -647,7 +647,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
             _selectedServerId = result.selectedServerId;
           });
           await _saveData();
-          _subscriptionUpdatedAt[url] = DateTime.now();
           if (mounted) setState(() => _subscriptionStatuses[url] = 'Updated');
           refreshedCount += parsedProfiles.length;
         } on SubscriptionShrinkException {
@@ -656,8 +655,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           if (mounted) setState(() => _subscriptionStatuses[url] = 'Protected · fewer profiles returned');
         } catch (error) {
           failedCount++;
-          final message = error.toString().replaceFirst(RegExp(r'^Exception: '), '');
-          if (mounted) setState(() => _subscriptionStatuses[url] = 'Failed · ${message.length > 64 ? message.substring(0, 64) : message}');
+          if (mounted) setState(() => _subscriptionStatuses[url] = 'Failed · refresh to retry');
         }
       }
 
@@ -713,6 +711,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       name: '${server.name} copy',
       protocol: server.protocol,
       subscriptionUrl: server.subscriptionUrl,
+      subscriptionUserAgent: server.subscriptionUserAgent,
       groupName: server.groupName,
       rawInput: server.rawInput,
       allowInsecureHttp: server.allowInsecureHttp,
@@ -724,6 +723,45 @@ class _NexoHomePageState extends State<NexoHomePage> {
     });
     await _saveData();
     _showMessage('Server duplicated.');
+  }
+
+  Future<void> _editSubscriptionUserAgent(String url) async {
+    final current = _servers
+        .where((server) => server.subscriptionUrl == url)
+        .map((server) => server.subscriptionUserAgent?.trim() ?? '')
+        .firstWhere((value) => value.isNotEmpty, orElse: () => '');
+    final value = await showCupertinoDialog<String>(
+      context: context,
+      builder: (_) => ServerTextEntryDialog(
+        title: 'Subscription User-Agent',
+        label: 'User-Agent',
+        initialValue: current,
+        hint: 'Leave empty to use the global default',
+        maxLength: 256,
+        allowClear: true,
+      ),
+    );
+    if (value == null || !mounted || !_canEditProfiles()) return;
+    final normalized = ConfigurationParserService.normalizeSubscriptionUserAgent(value);
+    setState(() {
+      _servers = _servers.map((server) => server.subscriptionUrl == url
+          ? server.copyWith(subscriptionUserAgent: normalized)
+          : server).toList();
+    });
+    await _saveData();
+  }
+
+  Future<void> _pingSubscription(String url) async {
+    if (_connection.phase != VpnPhase.disconnected) {
+      _showMessage('Disconnect the VPN before testing subscription delays.');
+      return;
+    }
+    final profiles = _servers.where((server) => server.subscriptionUrl == url).toList();
+    if (profiles.isEmpty) return;
+    for (final server in profiles) {
+      if (!mounted) return;
+      await _pingServer(server);
+    }
   }
 
   Future<void> _toggleFavorite(ServerModel server) async {
@@ -1185,9 +1223,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
         ...groups.entries.map((entry) {
           final uri = Uri.tryParse(entry.key);
           final host = uri?.host.isNotEmpty == true ? uri!.host : 'Subscription';
-          final updated = _subscriptionUpdatedAt[entry.key];
-          final status = _subscriptionStatuses[entry.key] ??
-              (updated == null ? 'Not refreshed this session' : 'Updated');
+          final updated = entry.value.map((server) => server.createdAt).fold<DateTime?>(null,
+              (latest, value) => latest == null || value.isAfter(latest) ? value : latest);
+          final updatedLabel = updated == null
+              ? 'Last update unknown'
+              : 'Updated ${updated.year}-${updated.month.toString().padLeft(2, '0')}-${updated.day.toString().padLeft(2, '0')}';
+          final status = _subscriptionStatuses[entry.key] ?? updatedLabel;
           return Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Row(children: [
@@ -1200,6 +1241,22 @@ class _NexoHomePageState extends State<NexoHomePage> {
                   style: TextStyle(color: status.startsWith('Failed') || status.startsWith('Protected') ? Colors.orange.shade800 : NexoDesign.secondary, fontSize: 10)),
               ])),
               Text('${entry.value.length}', style: const TextStyle(color: NexoDesign.secondary, fontSize: 12, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 5),
+              PopupMenuButton<String>(
+                tooltip: 'Subscription actions',
+                padding: EdgeInsets.zero,
+                icon: const Icon(CupertinoIcons.ellipsis, size: 18, color: NexoDesign.secondary),
+                onSelected: (action) {
+                  if (action == 'refresh') _refreshSubscriptions(onlyUrl: entry.key);
+                  if (action == 'agent') _editSubscriptionUserAgent(entry.key);
+                  if (action == 'ping') _pingSubscription(entry.key);
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'refresh', child: Text('Refresh this subscription')),
+                  PopupMenuItem(value: 'agent', child: Text('Set User-Agent')),
+                  PopupMenuItem(value: 'ping', child: Text('Test real delay for profiles')),
+                ],
+              ),
             ]),
           );
         }),
