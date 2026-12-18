@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_vless/flutter_vless.dart';
 import 'package:nexo_vpn/services/vpn_connection_controller.dart';
 import 'package:nexo_vpn/services/vpn_service.dart';
 
 class FakeConnectionPort extends VpnService {
   @override
-  void dispose() {}
+  void dispose() {
+    super.dispose();
+  }
 
   void emit() => notifyListeners();
 }
