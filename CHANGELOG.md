@@ -4,6 +4,11 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Maintenance
+- Align the declared Dart and Flutter minimum SDK constraints with the resolved dependency graph.
+- Pin the dependency-lockfile workflow to Ubuntu 24.04 and remove redundant image-generation work from CI.
+- Correct repository links and document the actual lockfile and Android package-visibility behavior.
+
 ## [3.1.1] - 2026-12-19
 
 ### Added
