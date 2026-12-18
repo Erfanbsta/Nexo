@@ -66,6 +66,7 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
   Widget build(BuildContext context) {
     return IosPage(
       title: 'Subscriptions',
+      showBackButton: true,
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
