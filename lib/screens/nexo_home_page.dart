@@ -45,10 +45,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
   List<ServerModel> _servers = [];
   String? _selectedServerId;
 
-  bool _connected = false;
   bool _loading = true;
   bool _storageLoadFailed = false;
-  bool _connecting = false;
   bool _refreshingSubscriptions = false;
   bool _pingingAllServers = false;
   final Map<String, PingResult> _pingResults = {};
@@ -63,6 +61,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
     return null;
   }
 
+  bool get _connected => _connection.phase == VpnPhase.connected;
+  bool get _connecting => _connection.phase == VpnPhase.connecting ||
+      _connection.phase == VpnPhase.disconnecting;
   bool get _disconnecting => _connection.phase == VpnPhase.disconnecting;
 
   @override
@@ -79,122 +80,93 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _initializeVpn() async {
-    try {
-      final options = await _storage.loadVpnOptions();
-      final dnsMode = NexoDnsMode.fromStorage(await _storage.loadDnsMode());
-      final routingRulesText = await _storage.loadRoutingRules() ?? '';
-      final blockedApps = await _storage.loadBlockedApps();
-      final subscriptionUserAgent = await _storage.loadSubscriptionUserAgent() ?? '';
-      await _connection.updateOptions(options);
-      final capabilities = await _connection.getCapabilities();
-      if (mounted) {
-        setState(() {
-          _vpnOptions = options;
-          _vpnCapabilities = capabilities;
-          _dnsMode = dnsMode;
-          _routingRulesText = routingRulesText;
-          _blockedApps = blockedApps;
-          _subscriptionUserAgent = subscriptionUserAgent;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        _showMessage(
-          'The VPN service could not initialize. Restart the app and try again.',
-        );
+    var storageReadFailed = false;
+
+    Future<T> readOrDefault<T>(
+      Future<T> future,
+      T fallback,
+      String key,
+    ) async {
+      try {
+        return await future;
+      } catch (error) {
+        storageReadFailed = true;
+        debugPrint('Could not load $key; using its default: $error');
+        return fallback;
       }
     }
-  }
 
-  @override
-  void dispose() {
-    _connection.removeListener(_handleVpnStateChanged);
-    _connection.dispose();
-    super.dispose();
-  }
+    const defaultOptions = VlessOptions(
+      notification: NotificationOptions(
+        iconResourceType: 'drawable',
+        iconResourceName: 'nexo_vpn_notification',
+      ),
+    );
 
+    final values = await Future.wait<Object?>([
+      readOrDefault(_storage.loadVpnOptions(), defaultOptions, 'VPN options'),
+      readOrDefault<String?>(_storage.loadDnsMode(), null, 'DNS mode'),
+      readOrDefault<String?>(_storage.loadRoutingRules(), null, 'routing rules'),
+      readOrDefault<List<String>>(_storage.loadBlockedApps(), const [], 'split-tunnelling apps'),
+      readOrDefault<String?>(_storage.loadSubscriptionUserAgent(), null, 'subscription User-Agent'),
+    ]);
 
-  Future<void> _saveVpnOptions(VlessOptions options) async {
-    if (_connection.phase != VpnPhase.disconnected) {
-      throw const VpnException(
-        'Disconnect the VPN before changing engine settings.',
-      );
-    }
-    final previous = _vpnOptions;
+    final options = values[0] as VlessOptions;
+    final dnsMode = NexoDnsMode.fromStorage(values[1] as String?);
+    final routingRulesText = values[2] as String? ?? '';
+    final blockedApps = values[3] as List<String>;
+    final subscriptionUserAgent = values[4] as String? ?? '';
+
+    // Initialize the native status listener even if a persisted preference is
+    // malformed or the first options reconfiguration fails.
     try {
-      await _storage.saveVpnOptions(options);
       await _connection.updateOptions(options);
-      final capabilities = await _connection.getCapabilities();
-      if (!mounted) return;
-      setState(() {
-        _vpnOptions = options;
-        _vpnCapabilities = capabilities;
-      });
-    } catch (_) {
-      await _storage.saveVpnOptions(previous);
-      rethrow;
+    } catch (error) {
+      debugPrint('VPN options could not be applied during startup: $error');
+      try {
+        await _connection.initialize();
+      } catch (initializeError) {
+        debugPrint('Default VPN engine initialization failed: $initializeError');
+      }
     }
-  }
 
-  Future<QuickTileAddResult> _addQuickTile() =>
-      _connection.requestAddQuickTile();
-
-  Future<void> _saveDnsMode(NexoDnsMode mode) async {
-    if (_connection.phase != VpnPhase.disconnected) {
-      throw const VpnException('Disconnect the VPN before changing DNS settings.');
+    VlessCapabilities capabilities;
+    try {
+      await _connection.initialize();
+      capabilities = await _connection.getCapabilities();
+    } catch (error) {
+      debugPrint('VPN capabilities unavailable during startup: $error');
+      capabilities = const VlessCapabilities();
     }
-    await _storage.saveDnsMode(mode.name);
-    if (!mounted) return;
-    setState(() => _dnsMode = mode);
-  }
 
-  Future<void> _saveRoutingRules(String rulesText) async {
-    if (_connection.phase != VpnPhase.disconnected) {
-      throw const VpnException('Disconnect the VPN before changing routing rules.');
+    if (!mounted) return;
+    setState(() {
+      _vpnOptions = options;
+      _vpnCapabilities = capabilities;
+      _dnsMode = dnsMode;
+      _routingRulesText = routingRulesText;
+      _blockedApps = blockedApps;
+      _subscriptionUserAgent = subscriptionUserAgent;
+    });
+    if (storageReadFailed) {
+      _showMessage('Some saved settings could not be read. Safe defaults were loaded.');
     }
-    // Validate the complete text before persisting it.
-    NexoRoutingRule.parseText(rulesText);
-    await _storage.saveRoutingRules(rulesText);
-    if (!mounted) return;
-    setState(() => _routingRulesText = rulesText);
-  }
-
-  Future<void> _saveBlockedApps(List<String> packageNames) async {
-    if (_connection.phase != VpnPhase.disconnected) {
-      throw const VpnException('Disconnect the VPN before changing split-tunneling apps.');
-    }
-    final normalized = packageNames
-        .map((item) => item.trim())
-        .where((item) => item.isNotEmpty && item != 'com.nexo.nexo_vpn')
-        .toSet()
-        .toList()
-      ..sort();
-    await _storage.saveBlockedApps(normalized);
-    if (!mounted) return;
-    setState(() => _blockedApps = normalized);
-  }
-  Future<void> _saveSubscriptionUserAgent(String userAgent) async {
-    final normalized = ConfigurationParserService.normalizeSubscriptionUserAgent(userAgent);
-    await _storage.saveSubscriptionUserAgent(normalized);
-    if (!mounted) return;
-    setState(() => _subscriptionUserAgent = normalized);
   }
 
   void _handleVpnStateChanged() {
     if (!mounted) return;
-
-    final phase = _connection.phase;
-    setState(() {
-      _connected = phase == VpnPhase.connected;
-      _connecting = phase == VpnPhase.connecting ||
-          phase == VpnPhase.disconnecting;
-    });
+    // Connection and loading indicators are derived from the controller phase.
+    setState(() {});
   }
 
   Future<void> _loadData() async {
     try {
-      final servers = await _storage.loadServers();
-      final selectedId = await _storage.loadSelectedServer();
+      final values = await Future.wait<Object?>([
+        _storage.loadServers(),
+        _storage.loadSelectedServer(),
+      ]);
+      final servers = values[0] as List<ServerModel>;
+      final selectedId = values[1] as String?;
 
       if (!mounted) return;
 
