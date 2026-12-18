@@ -548,6 +548,42 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
   }
 
+  Future<void> _confirmResetConnectionState() async {
+    if (_connection.phase != VpnPhase.disconnecting || _refreshingSubscriptions) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset local VPN state?'),
+        content: const Text(
+          'The current native plugin does not expose a live Android tunnel-status query. '
+          'Only continue after checking Android Settings > VPN and confirming that Nexo '
+          'is disconnected. This clears Nexo’s local state; it cannot stop an active tunnel.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('I confirmed — reset'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await _connection.resetLocalStateAfterUserConfirmation(
+        userConfirmedVpnIsOff: true,
+      );
+      if (mounted) _showMessage('Local VPN state reset. Check Android VPN status before reconnecting.');
+    } catch (error) {
+      if (mounted) _showMessage('Could not reset VPN state: $error');
+    }
+  }
+
   Future<void> _toggleConnection() async {
     if (_refreshingSubscriptions) {
       _showMessage('Wait until subscription refresh finishes.');
@@ -745,7 +781,24 @@ class _NexoHomePageState extends State<NexoHomePage> {
         Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10), decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: line)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 7, height: 7, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)), const SizedBox(width: 9),
             Text(_disconnecting ? 'Disconnecting' : _connecting ? 'Connecting' : _connected ? 'Connected · Protected' : 'Not connected', style: const TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w700))]))),
-        if (_disconnecting) Center(child: TextButton.icon(onPressed: _retryDisconnect, icon: const Icon(Icons.refresh_rounded), label: const Text('Retry disconnect'))),
+        if (_disconnecting)
+          Center(
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  onPressed: _retryDisconnect,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Retry disconnect'),
+                ),
+                TextButton(
+                  onPressed: _confirmResetConnectionState,
+                  child: const Text('Reset state'),
+                ),
+              ],
+            ),
+          ),
         const SizedBox(height: 27),
         Row(children: [
           const Expanded(child: Text('Configurations', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
