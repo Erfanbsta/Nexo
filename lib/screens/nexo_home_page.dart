@@ -738,11 +738,17 @@ class _NexoHomePageState extends State<NexoHomePage> {
         initialValue: current,
         hint: 'Leave empty to use the global default',
         maxLength: 256,
-        allowClear: true,
+        allowClear: false,
       ),
     );
     if (value == null || !mounted || !_canEditProfiles()) return;
-    final normalized = ConfigurationParserService.normalizeSubscriptionUserAgent(value);
+    final String normalized;
+    try {
+      normalized = ConfigurationParserService.normalizeSubscriptionUserAgent(value);
+    } on FormatException catch (error) {
+      _showMessage(error.message.toString());
+      return;
+    }
     setState(() {
       _servers = _servers.map((server) => server.subscriptionUrl == url
           ? server.copyWith(subscriptionUserAgent: normalized)
