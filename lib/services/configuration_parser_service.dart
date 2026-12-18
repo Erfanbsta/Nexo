@@ -180,10 +180,8 @@ class ConfigurationParserService {
     return normalized;
   }
 
-  /// Fetches an HTTPS subscription with an optional custom User-Agent.
-  /// Redirects remain HTTPS-only, and response size/time are bounded.
-  /// Fetches a subscription. Plain HTTP and untrusted TLS certificates are
-  /// disabled by default and require explicit per-subscription consent.
+  /// Fetches a bounded subscription response with an optional custom User-Agent.
+  /// HTTP and untrusted TLS certificates require explicit per-subscription consent.
   Future<List<ParsedServerLink>> fetchSubscription(
     Uri url, {
     String? userAgent,
