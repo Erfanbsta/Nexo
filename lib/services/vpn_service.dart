@@ -213,8 +213,12 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   /// the previous subscription when a new engine is initialized. Reuse the
   /// current wrapper for identical options; replace it only for real changes.
   Future<void> updateOptions(VlessOptions options) async {
-    if (jsonEncode(_options.toMap()) == jsonEncode(options.toMap())) {
-      await _ensureInitialized();
+    final unchanged =
+        jsonEncode(_options.toMap()) == jsonEncode(options.toMap());
+    if (unchanged) {
+      if (_phase == VpnPhase.disconnected && !_busy && !_delayProbeBusy) {
+        await _ensureInitialized();
+      }
       return;
     }
     options.validate();
@@ -231,7 +235,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
       await _ensureInitialized();
     } catch (_) {
       _options = previous;
-      _engine = _createEngine(previous);
+      _engine = _engineFactory(previous, _onEngineStatus);
       _initFuture = null;
       try {
         await _ensureInitialized();
