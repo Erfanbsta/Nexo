@@ -13,6 +13,7 @@ class FakeVpnConnectionPort extends ChangeNotifier
   int disconnectCalls = 0;
   int initializeCalls = 0;
   int delayProbeCalls = 0;
+  int resetCalls = 0;
   String? lastDelayConfig;
   bool wasDisposed = false;
 
@@ -84,6 +85,16 @@ class FakeVpnConnectionPort extends ChangeNotifier
   }
 
   @override
+  Future<void> resetLocalStateAfterUserConfirmation({
+    required bool userConfirmedVpnIsOff,
+  }) async {
+    resetCalls++;
+    if (!userConfirmedVpnIsOff) throw StateError('confirmation required');
+    currentPhase = VpnPhase.disconnected;
+    notifyListeners();
+  }
+
+  @override
   Future<void> disconnect() async {
     disconnectCalls++;
     currentPhase = VpnPhase.disconnected;
@@ -149,6 +160,20 @@ void main() {
 
       controller.dispose();
       expect(service.wasDisposed, isFalse);
+    });
+
+    test('forwards a confirmed reset after a timed-out disconnect', () async {
+      final service = FakeVpnConnectionPort()
+        ..currentPhase = VpnPhase.disconnecting;
+      final controller = VpnConnectionController(service: service);
+
+      await controller.resetLocalStateAfterUserConfirmation(
+        userConfirmedVpnIsOff: true,
+      );
+
+      expect(service.resetCalls, 1);
+      expect(controller.phase, VpnPhase.disconnected);
+      controller.dispose();
     });
 
     test('stops forwarding notifications after disposal', () {
