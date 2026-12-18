@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../lib/services/app_settings_repository.dart';
 import '../../lib/services/storage_service.dart';
@@ -24,9 +25,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    // StorageService also checks legacy SharedPreferences during migration
-    // and after writes, so initialize its platform-backed store per test.
-    // The in-memory secure store keeps tests independent of Android Keystore.
+    SharedPreferences.setMockInitialValues({});
   });
 
   test('loads safe defaults when no preferences have been saved', () async {
