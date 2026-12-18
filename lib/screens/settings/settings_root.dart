@@ -335,11 +335,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      widget.capabilities.killSwitch ? 'Active' : 'Unavailable',
-                      style: TextStyle(
-                        color: widget.capabilities.killSwitch ? iosGreen : iosGray,
-                        fontSize: 13,
+                    Flexible(
+                      child: Text(
+                        widget.capabilities.killSwitch ? 'Active' : 'Unavailable',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: widget.capabilities.killSwitch ? iosGreen : iosGray,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 5),
