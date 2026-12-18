@@ -9,6 +9,7 @@ REMOVED_PERMISSIONS = {
     "android.permission.QUERY_ALL_PACKAGES",
     "android.permission.REQUEST_DELETE_PACKAGES",
 }
+CAMERA_PERMISSION = "android.permission.CAMERA"
 MAIN_ACTION = "android.intent.action.MAIN"
 LAUNCHER_CATEGORY = "android.intent.category.LAUNCHER"
 
@@ -36,6 +37,13 @@ for manifest_path in candidates:
                     f"Broad package visibility permission remains in {manifest_path}"
                 )
 
+    camera_declared = any(
+        permission.get(f"{{{ANDROID_NS}}}name") == CAMERA_PERMISSION
+        for permission in root.findall("uses-permission")
+    )
+    if not camera_declared:
+        raise SystemExit(f"Camera permission is missing from {manifest_path}")
+
     queries = root.find("queries")
     if queries is None:
         raise SystemExit(f"Launcher <queries> block is missing in {manifest_path}")
@@ -50,4 +58,4 @@ for manifest_path in candidates:
     if not launcher_visible:
         raise SystemExit(f"Launcher intent query is missing in {manifest_path}")
 
-print(f"Verified launcher-only package visibility in {len(candidates)} merged manifest(s).")
+print(f"Verified launcher-only package visibility and QR scanner camera permission in {len(candidates)} merged manifest(s).")
