@@ -4,6 +4,16 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-19
+
+### Added
+- Replace the cluttered add-configuration screen with four clear actions: import from clipboard, import manually, import subscription, and scan a QR code.
+- Add live QR scanning with camera permission and direct handoff to the existing configuration/subscription import pipeline.
+
+### Changed
+- Remove the redundant Home heading from the Home screen while keeping the top-right add button.
+- Bump the app version to 3.1.1 and Android build number to 24 for the next installable test build.
+
 ## [3.1.0] - 2026-12-18
 
 ### Test build preparation

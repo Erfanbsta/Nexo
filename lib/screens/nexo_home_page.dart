@@ -20,12 +20,15 @@ import '../services/subscription_reconciler.dart';
 import '../widgets/panel.dart';
 import '../widgets/server_card.dart';
 import '../widgets/add_server_dialog.dart';
+import 'qr_code_scanner_page.dart';
 import '../widgets/server_text_entry_dialog.dart';
 import '../widgets/connection_control.dart';
 import 'settings_screen.dart';
 import '../theme/nexo_design.dart';
 
 enum _SubscriptionRefreshRoute { viaVpn, disconnectAndDirect }
+
+enum _AddConfigurationMethod { clipboard, manual, subscription, qr }
 
 class NexoHomePage extends StatefulWidget {
   const NexoHomePage({super.key});
@@ -345,14 +348,99 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _addServer() async {
     if (!_canEditProfiles()) return;
 
-    final link = await showCupertinoDialog<String>(
+    final method = await showCupertinoModalPopup<_AddConfigurationMethod>(
       context: context,
-      barrierDismissible: true,
-      builder: (_) => const AddServerDialog(),
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: const Text('Add configuration'),
+        actions: [
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(
+              sheetContext,
+              _AddConfigurationMethod.clipboard,
+            ),
+            child: const Text('Import from clipboard'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(
+              sheetContext,
+              _AddConfigurationMethod.manual,
+            ),
+            child: const Text('Import manually'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(
+              sheetContext,
+              _AddConfigurationMethod.subscription,
+            ),
+            child: const Text('Import sub'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(
+              sheetContext,
+              _AddConfigurationMethod.qr,
+            ),
+            child: const Text('QR code scan'),
+          ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(sheetContext),
+          child: const Text('Cancel'),
+        ),
+      ),
     );
 
-    if (link == null || link.isEmpty || !mounted) return;
+    if (!mounted || method == null) return;
+
+    switch (method) {
+      case _AddConfigurationMethod.clipboard:
+        final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
+        if (!mounted) return;
+        final value = clipboard?.text?.trim();
+        if (value == null || value.isEmpty) {
+          _showMessage('Clipboard is empty.');
+          return;
+        }
+        await _importServerText(value);
+        return;
+      case _AddConfigurationMethod.manual:
+        final manualText = await showCupertinoDialog<String>(
+          context: context,
+          barrierDismissible: true,
+          builder: (_) => const AddServerDialog(),
+        );
+        if (manualText != null && manualText.trim().isNotEmpty && mounted) {
+          await _importServerText(manualText);
+        }
+        return;
+      case _AddConfigurationMethod.subscription:
+        final subscriptionUrl = await showCupertinoDialog<String>(
+          context: context,
+          barrierDismissible: true,
+          builder: (_) => const SubscriptionUrlDialog(),
+        );
+        if (subscriptionUrl != null &&
+            subscriptionUrl.trim().isNotEmpty &&
+            mounted) {
+          await _importServerText(subscriptionUrl);
+        }
+        return;
+      case _AddConfigurationMethod.qr:
+        final scannedValue = await Navigator.of(context).push<String>(
+          CupertinoPageRoute(
+            builder: (_) => const QrCodeScannerPage(),
+          ),
+        );
+        if (scannedValue != null && scannedValue.trim().isNotEmpty && mounted) {
+          await _importServerText(scannedValue);
+        }
+        return;
+    }
+  }
+
+  Future<void> _importServerText(String link) async {
+    if (link.trim().isEmpty || !mounted) return;
     if (!_canEditProfiles()) return;
+    link = link.trim();
 
     try {
       final inputUri = Uri.tryParse(link);
@@ -1028,20 +1116,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
       children: [
-        Row(children: [
-          const Expanded(
-            child: Text(
-              'Home',
-              style: TextStyle(
-                color: NexoDesign.ink,
-                fontSize: 34,
-                height: 1.12,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -.7,
-              ),
-            ),
-          ),
-          Semantics(
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Semantics(
             button: true,
             label: 'Add configuration',
             child: Tooltip(
@@ -1061,7 +1139,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
               ),
             ),
           ),
-        ]),
+          ],
+        ),
         const SizedBox(height: 28),
         const Center(child: Text('CONNECTION TIME', style: TextStyle(color: NexoDesign.secondary, fontSize: 11, letterSpacing: 1.15, fontWeight: FontWeight.w600))),
         const SizedBox(height: 7),
