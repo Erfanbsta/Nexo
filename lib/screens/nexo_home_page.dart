@@ -5,7 +5,7 @@ import 'package:flutter_vless/flutter_vless.dart';
 
 import '../models/server_model.dart';
 import '../models/ping_result.dart';
-import '../services/storage_service.dart';
+import '../services/app_settings_repository.dart';
 import '../services/server_profile_repository.dart';
 import '../services/vpn_service.dart';
 import '../services/vpn_connection_controller.dart';
@@ -32,7 +32,7 @@ class NexoHomePage extends StatefulWidget {
 }
 
 class _NexoHomePageState extends State<NexoHomePage> {
-  final StorageService _storage = StorageService();
+  final AppSettingsRepository _settingsRepository = AppSettingsRepository();
   final ServerProfileRepository _profileRepository = ServerProfileRepository();
   final VpnConnectionController _connection = VpnConnectionController();
   VlessOptions _vpnOptions = const VlessOptions(
@@ -87,42 +87,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _initializeVpn() async {
-    var storageReadFailed = false;
-
-    Future<T> readOrDefault<T>(
-      Future<T> future,
-      T fallback,
-      String key,
-    ) async {
-      try {
-        return await future;
-      } catch (error) {
-        storageReadFailed = true;
-        debugPrint('Could not load $key; using its default: $error');
-        return fallback;
-      }
-    }
-
-    const defaultOptions = VlessOptions(
-      notification: NotificationOptions(
-        iconResourceType: 'drawable',
-        iconResourceName: 'nexo_vpn_notification',
-      ),
-    );
-
-    final values = await Future.wait<Object?>([
-      readOrDefault(_storage.loadVpnOptions(), defaultOptions, 'VPN options'),
-      readOrDefault<String?>(_storage.loadDnsMode(), null, 'DNS mode'),
-      readOrDefault<String?>(_storage.loadRoutingRules(), null, 'routing rules'),
-      readOrDefault<List<String>>(_storage.loadBlockedApps(), const [], 'split-tunnelling apps'),
-      readOrDefault<String?>(_storage.loadSubscriptionUserAgent(), null, 'subscription User-Agent'),
-    ]);
-
-    final options = values[0] as VlessOptions;
-    final dnsMode = NexoDnsMode.fromStorage(values[1] as String?);
-    final routingRulesText = values[2] as String? ?? '';
-    final blockedApps = values[3] as List<String>;
-    final subscriptionUserAgent = values[4] as String? ?? '';
+    final settings = await _settingsRepository.load();
+    final options = settings.vpnOptions;
+    final dnsMode = NexoDnsMode.fromStorage(settings.dnsMode);
+    final routingRulesText = settings.routingRulesText;
+    final blockedApps = settings.blockedApps;
+    final subscriptionUserAgent = settings.subscriptionUserAgent;
 
     // Initialize the native status listener even if a persisted preference is
     // malformed or the first options reconfiguration fails.
@@ -152,7 +122,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       _blockedApps = blockedApps;
       _subscriptionUserAgent = subscriptionUserAgent;
     });
-    if (storageReadFailed) {
+    if (settings.readFailed) {
       _showMessage('Some saved settings could not be read. Safe defaults were loaded.');
     }
   }
@@ -165,7 +135,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
     final previous = _vpnOptions;
     try {
-      await _storage.saveVpnOptions(options);
+      await _settingsRepository.saveVpnOptions(options);
       await _connection.updateOptions(options);
       final capabilities = await _connection.getCapabilities();
       if (!mounted) return;
@@ -174,7 +144,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         _vpnCapabilities = capabilities;
       });
     } catch (_) {
-      await _storage.saveVpnOptions(previous);
+      await _settingsRepository.saveVpnOptions(previous);
       rethrow;
     }
   }
@@ -188,7 +158,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         'Disconnect the VPN before changing DNS settings.',
       );
     }
-    await _storage.saveDnsMode(mode.name);
+    await _settingsRepository.saveDnsMode(mode.name);
     if (!mounted) return;
     setState(() => _dnsMode = mode);
   }
@@ -200,7 +170,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       );
     }
     NexoRoutingRule.parseText(rulesText);
-    await _storage.saveRoutingRules(rulesText);
+    await _settingsRepository.saveRoutingRules(rulesText);
     if (!mounted) return;
     setState(() => _routingRulesText = rulesText);
   }
@@ -217,7 +187,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         .toSet()
         .toList()
       ..sort();
-    await _storage.saveBlockedApps(normalized);
+    await _settingsRepository.saveBlockedApps(normalized);
     if (!mounted) return;
     setState(() => _blockedApps = normalized);
   }
@@ -225,7 +195,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _saveSubscriptionUserAgent(String userAgent) async {
     final normalized =
         ConfigurationParserService.normalizeSubscriptionUserAgent(userAgent);
-    await _storage.saveSubscriptionUserAgent(normalized);
+    await _settingsRepository.saveSubscriptionUserAgent(normalized);
     if (!mounted) return;
     setState(() => _subscriptionUserAgent = normalized);
   }
