@@ -128,12 +128,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
     try {
       await _connection.updateOptions(options);
     } catch (error) {
+      // updateOptions restores the previous default options on failure.
+      // The unconditional initialize below reattaches the native status listener.
       debugPrint('VPN options could not be applied during startup: $error');
-      try {
-        await _connection.initialize();
-      } catch (initializeError) {
-        debugPrint('Default VPN engine initialization failed: $initializeError');
-      }
     }
 
     VlessCapabilities capabilities;
