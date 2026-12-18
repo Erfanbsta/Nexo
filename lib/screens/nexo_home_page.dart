@@ -15,6 +15,8 @@ import '../services/subscription_reconciler.dart';
 import '../widgets/nexo_logo.dart';
 import '../widgets/liquid_glass.dart';
 import '../widgets/server_card.dart';
+import '../widgets/add_server_dialog.dart';
+import '../widgets/server_text_entry_dialog.dart';
 import 'settings_screen.dart';
 import '../theme/app_colors.dart';
 
@@ -248,192 +250,11 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _addServer() async {
     if (!_canEditProfiles()) return;
 
-    final controller = TextEditingController();
-
     final link = await showDialog<String>(
       context: context,
       barrierDismissible: true,
-      builder: (dialogContext) {
-        return Dialog(
-          backgroundColor: surface,
-          elevation: 0,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 22),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-            side: const BorderSide(color: line),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color: paleBlue,
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: const Icon(
-                        Icons.add_link_rounded,
-                        color: blue,
-                        size: 23,
-                      ),
-                    ),
-                    const SizedBox(width: 13),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Add configuration',
-                            style: TextStyle(
-                              color: ink,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          SizedBox(height: 3),
-                          Text(
-                            'Import links, subscriptions, JSON or YAML',
-                            style: TextStyle(
-                              color: muted,
-                              fontSize: 10,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.pop(dialogContext),
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: muted,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final clipboardText = await Clipboard.getData(
-                        Clipboard.kTextPlain,
-                      );
-                      if (!dialogContext.mounted) return;
-                      final value = clipboardText?.text?.trim();
-                      if (value == null || value.isEmpty) {
-                        ScaffoldMessenger.of(dialogContext).showSnackBar(
-                          const SnackBar(content: Text('Clipboard is empty.')),
-                        );
-                        return;
-                      }
-                      controller.text = value;
-                      controller.selection = TextSelection.collapsed(
-                        offset: controller.text.length,
-                      );
-                    },
-                    icon: const Icon(Icons.content_paste_rounded, size: 17),
-                    label: const Text('Paste from clipboard'),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text(
-                  'CONFIGURATION LINK',
-                  style: TextStyle(
-                    color: muted,
-                    fontSize: 10,
-                    letterSpacing: 1.2,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  minLines: 4,
-                  maxLines: 6,
-                  style: const TextStyle(
-                    color: ink,
-                    fontSize: 12,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Paste a link, subscription URL, base64, Xray JSON, Clash YAML or sing-box JSON. WireGuard profiles are imported through Clash or sing-box formats.',
-                    hintStyle: const TextStyle(
-                      color: muted,
-                      fontSize: 11,
-                    ),
-                    filled: true,
-                    fillColor: bg,
-                    contentPadding: const EdgeInsets.all(16),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(17),
-                      borderSide: const BorderSide(color: line),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(17),
-                      borderSide: const BorderSide(color: line),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(17),
-                      borderSide: const BorderSide(
-                        color: blue,
-                        width: 1.4,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 19),
-                SizedBox(
-                  width: double.infinity,
-                  height: 49,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Navigator.pop(
-                        dialogContext,
-                        controller.text.trim(),
-                      );
-                    },
-                    icon: const Icon(Icons.download_rounded, size: 19),
-                    label: const Text(
-                      'IMPORT CONFIGURATION',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: blue,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 9),
-                const Center(
-                  child: Text(
-                    'Links · Subscriptions · Xray JSON · Clash YAML · sing-box JSON · WireGuard*',
-                    style: TextStyle(
-                      color: muted,
-                      fontSize: 10,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      builder: (_) => const AddServerDialog(),
     );
-
-    controller.dispose();
 
     if (link == null || link.isEmpty || !mounted) return;
     if (!_canEditProfiles()) return;
@@ -443,7 +264,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       final isSubscriptionUrl = inputUri != null &&
           inputUri.scheme.toLowerCase() == 'https' &&
           inputUri.host.isNotEmpty &&
-          !link.contains(RegExp(r'\s'));
+          !link.contains(RegExp(r'\\s'));
 
       final parsedProfiles = isSubscriptionUrl
           ? await _configurationParser.fetchSubscription(inputUri, userAgent: _subscriptionUserAgent)
@@ -463,9 +284,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
           );
 
       if (isSingleSubscription) {
-        // Reconcile re-imports with the existing subscription instead of
-        // appending a second copy of every server. Stable IDs, custom names,
-        // groups and the current selection are preserved when identities match.
         final result = SubscriptionReconciler.reconcile(
           allServers: _servers,
           subscriptionUrl: subscriptionUrl,
@@ -506,7 +324,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
       _showMessage('Could not import these configurations. Check the input and try again.');
     }
   }
-
 
   Future<void> _refreshSubscriptions() async {
     if (!_canEditProfiles() || _refreshingSubscriptions) return;
@@ -586,31 +403,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _renameServer(ServerModel server) async {
     if (!_canEditProfiles()) return;
 
-    final controller = TextEditingController(text: server.name);
     final name = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Rename server'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 48,
-          decoration: const InputDecoration(labelText: 'Server name'),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => ServerTextEntryDialog(
+        title: 'Rename server',
+        label: 'Server name',
+        initialValue: server.name,
+        maxLength: 48,
       ),
     );
-    controller.dispose();
     if (name == null || name.trim().isEmpty || name.trim() == server.name ||
         !mounted || !_canEditProfiles()) return;
     setState(() {
@@ -643,41 +444,18 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _moveServerToGroup(ServerModel server) async {
     if (!_canEditProfiles()) return;
 
-    final controller = TextEditingController(text: server.groupName ?? '');
     final group = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Move to group'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 32,
-          decoration: const InputDecoration(
-            labelText: 'Group name',
-            hintText: 'e.g. Europe, Work, Favorites',
-          ),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, ''),
-            child: const Text('Remove group'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => ServerTextEntryDialog(
+        title: 'Move to group',
+        label: 'Group name',
+        initialValue: server.groupName ?? '',
+        hint: 'e.g. Europe, Work, Favorites',
+        maxLength: 32,
+        allowClear: true,
       ),
     );
-    controller.dispose();
-    if (group == null || !mounted || !_canEditProfiles()) {
-      return;
-    }
+    if (group == null || !mounted || !_canEditProfiles()) return;
     final normalized = group.trim();
     setState(() {
       _servers = _servers.map((item) {
