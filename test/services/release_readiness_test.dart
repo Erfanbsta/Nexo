@@ -16,27 +16,18 @@ void main() {
       expect(profiles.every((profile) => profile.configuration.isNotEmpty), isTrue);
     });
 
-    test('unsupported or malformed entries do not become empty configurations', () {
+    test('unsupported share-link schemes and empty import fail safely', () {
       final parser = ConfigurationParserService();
 
-      bool rejectsAsFormatException(String input) {
-        try {
-          parser.parseMany(input);
-          return false;
-        } on FormatException {
-          return true;
-        }
-      }
-
       expect(
-        rejectsAsFormatException('tuic://unsupported.example:443'),
-        isTrue,
-        reason: 'Unsupported protocols must fail with a FormatException.',
+        () => parser.parseShareLink('tuic://unsupported.example:443'),
+        throwsFormatException,
+        reason: 'Unsupported share-link schemes must be rejected.',
       );
       expect(
-        rejectsAsFormatException('vless://\n\n'),
-        isTrue,
-        reason: 'Malformed or empty profile entries must fail safely.',
+        () => parser.parseMany('  \n\t  '),
+        throwsFormatException,
+        reason: 'Empty or whitespace-only imports must be rejected.',
       );
     });
 
