@@ -589,7 +589,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
     _notify();
 
     try {
-      await _engine.stopVless();
+      await _engine.stop();
       await waiter.future.timeout(_stopTimeout);
     } on TimeoutException {
       // A timeout means the engine did not confirm shutdown. Do not report
