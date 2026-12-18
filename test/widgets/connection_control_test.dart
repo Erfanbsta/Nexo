@@ -49,7 +49,8 @@ void main() {
 
     await tester.pumpWidget(buildControl(connecting: false));
     AnimatedBuilder animatedBuilder() =>
-        tester.widget<AnimatedBuilder>(find.byType(AnimatedBuilder));
+        tester.widget<AnimatedBuilder>(
+          find.byKey(const ValueKey('connection-halo-animation')));
     expect((animatedBuilder().animation as AnimationController).isAnimating,
         isFalse);
 
@@ -65,7 +66,6 @@ void main() {
   testWidgets('connection control exposes one actionable semantics node',
       (tester) async {
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -83,6 +83,7 @@ void main() {
     final node = tester.getSemantics(find.bySemanticsLabel('Connect VPN'));
     expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     expect(node.label, 'Connect VPN');
+    semantics.dispose();
   });
 
   testWidgets('connection control disables taps while connection is busy',
