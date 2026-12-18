@@ -15,9 +15,9 @@ import '../theme/app_colors.dart';
 const String _expectedCoreVersion = '26.11.9';
 
 String _shortCoreVersion(String raw) {
-  final match = RegExp(r'(\\d+\\.\\d+\\.\\d+)').firstMatch(raw);
+  final match = RegExp(r'(\d+\.\d+\.\d+)').firstMatch(raw);
   if (match != null) return 'Xray ${match.group(1)}';
-  final first = raw.split(RegExp(r'[\\n(]')).first.trim();
+  final first = raw.split(RegExp(r'[\n(]')).first.trim();
   return first.length > 24 ? '${first.substring(0, 24)}…' : first;
 }
 
