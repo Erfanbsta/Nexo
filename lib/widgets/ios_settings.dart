@@ -241,6 +241,7 @@ class IosPage extends StatelessWidget {
     this.actions = const [],
     this.bottomPadding = 116,
     this.leading,
+    this.showBackButton = false,
   });
 
   final String title;
@@ -248,13 +249,18 @@ class IosPage extends StatelessWidget {
   final List<Widget> actions;
   final double bottomPadding;
   final Widget? leading;
+  final bool showBackButton;
 
   @override
   Widget build(BuildContext context) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     final effectiveLeading = leading ??
-        (Navigator.of(context).canPop()
-            ? const CupertinoNavigationBarBackButton()
+        (showBackButton
+            ? CupertinoButton(
+                padding: EdgeInsets.zero,
+                onPressed: () => Navigator.of(context).maybePop(),
+                child: const Icon(CupertinoIcons.back, color: iosBlue, size: 24),
+              )
             : null);
     return Scaffold(
       backgroundColor: iosBackground,
