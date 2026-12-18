@@ -579,7 +579,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _renameServer(ServerModel server) async {
     if (!_canEditProfiles()) return;
 
-    final name = await showDialog<String>(
+    final name = await showCupertinoDialog<String>(
       context: context,
       builder: (_) => ServerTextEntryDialog(
         title: 'Rename server',
@@ -623,7 +623,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _moveServerToGroup(ServerModel server) async {
     if (!_canEditProfiles()) return;
 
-    final group = await showDialog<String>(
+    final group = await showCupertinoDialog<String> (
       context: context,
       builder: (_) => ServerTextEntryDialog(
         title: 'Move to group',
