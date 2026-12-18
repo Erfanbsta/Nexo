@@ -21,7 +21,7 @@ import '../widgets/add_server_dialog.dart';
 import '../widgets/server_text_entry_dialog.dart';
 import '../widgets/connection_control.dart';
 import 'settings_screen.dart';
-import '../theme/app_colors.dart';
+import '../theme/nexo_design.dart';
 
 enum _SubscriptionRefreshRoute { viaVpn, disconnectAndDirect }
 
@@ -343,7 +343,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _addServer() async {
     if (!_canEditProfiles()) return;
 
-    final link = await showDialog<String>(
+    final link = await showCupertinoDialog<String>(
       context: context,
       barrierDismissible: true,
       builder: (_) => const AddServerDialog(),
