@@ -37,7 +37,7 @@ After the four signing secrets are configured:
 - A pull request runs code analysis, tests, and Android VPN setup/doctor checks without producing an installable APK.
 - A push to `main` runs validation only; it does not build an APK.
 - A manual workflow run builds an APK signed with the permanent key and uploads a short-lived CI artifact. Enable `publish_release` and provide a matching version tag only when you intend to publish.
-- Pushing a version tag such as `v2.0.1` validates the tag and changelog, builds with the permanent key, and creates a GitHub Release containing `Nexo-v2.0.1.apk`.
+- Pushing a version tag such as `v2.0.1` validates the tag and changelog, builds with the permanent key, and creates a GitHub Release with architecture-specific APKs (`-arm64-v8a`, `-armeabi-v7a`, `-x86_64`), a larger `-universal.apk` for easy sideloading, and the legacy short `Nexo-vX.Y.Z.apk` name for ARM64.
 
 The workflow verifies the keystore and asserts the stable Android application ID `com.nexo.nexo_vpn` before building. Do not change that ID for an update; Android treats a different application ID as a separate app.
 
