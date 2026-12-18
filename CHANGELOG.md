@@ -8,6 +8,7 @@ All notable changes to Nexo are documented in this file.
 
 ### Fixed
 - Constrain native Core version details so long runtime strings cannot collapse the Settings row or overflow the screen; retain the full value in a tooltip.
+- Keep the VPN traffic-protection row's Material ink effects visible inside the decorated Settings panel.
 - Use the installed package version in Settings, restore the Nexo blue Material controls, soften Settings input fields, and restore spacing before Subscriptions.
 
 ### Changed
