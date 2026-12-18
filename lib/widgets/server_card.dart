@@ -176,7 +176,7 @@ class ServerCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    child: const Icon(Icons.more_horiz_rounded, color: NexoDesign.secondary, size: 21),
+                    child: const Icon(CupertinoIcons.ellipsis, color: NexoDesign.secondary, size: 21),
                   ),
                 ),
               ],
