@@ -29,6 +29,7 @@ import '../theme/nexo_design.dart';
 enum _SubscriptionRefreshRoute { viaVpn, disconnectAndDirect }
 
 enum _AddConfigurationMethod { clipboard, manual, subscription, qr }
+enum _ServerSort { custom, name, delay, favorites }
 
 class NexoHomePage extends StatefulWidget {
   const NexoHomePage({super.key});
@@ -66,6 +67,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
   final Set<String> _pingingServers = {};
 
   int _currentTab = 0;
+  String _serverSearchQuery = '';
+  _ServerSort _serverSort = _ServerSort.custom;
+  bool _testingCurrentDelay = false;
+  PingResult? _currentConnectionDelay;
+  final Map<String, String> _subscriptionStatuses = {};
+  final Map<String, DateTime> _subscriptionUpdatedAt = {};
 
   ServerModel? get _selectedServer {
     for (final server in _servers) {
@@ -611,6 +618,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       var protectedCount = 0;
 
       for (final url in subscriptionUrls) {
+        if (mounted) setState(() => _subscriptionStatuses[url] = 'Updating');
         try {
           final subscriptionServers = _servers
               .where((server) => server.subscriptionUrl == url)
@@ -639,12 +647,17 @@ class _NexoHomePageState extends State<NexoHomePage> {
             _selectedServerId = result.selectedServerId;
           });
           await _saveData();
+          _subscriptionUpdatedAt[url] = DateTime.now();
+          if (mounted) setState(() => _subscriptionStatuses[url] = 'Updated');
           refreshedCount += parsedProfiles.length;
         } on SubscriptionShrinkException {
           failedCount++;
           protectedCount++;
-        } catch (_) {
+          if (mounted) setState(() => _subscriptionStatuses[url] = 'Protected · fewer profiles returned');
+        } catch (error) {
           failedCount++;
+          final message = error.toString().replaceFirst(RegExp(r'^Exception: '), '');
+          if (mounted) setState(() => _subscriptionStatuses[url] = 'Failed · ${message.length > 64 ? message.substring(0, 64) : message}');
         }
       }
 
@@ -711,6 +724,16 @@ class _NexoHomePageState extends State<NexoHomePage> {
     });
     await _saveData();
     _showMessage('Server duplicated.');
+  }
+
+  Future<void> _toggleFavorite(ServerModel server) async {
+    if (!_canEditProfiles()) return;
+    setState(() {
+      _servers = _servers.map((item) => item.id == server.id
+          ? item.copyWith(isFavorite: !item.isFavorite)
+          : item).toList();
+    });
+    await _saveData();
   }
 
   Future<void> _moveServerToGroup(ServerModel server) async {
@@ -1110,6 +1133,103 @@ class _NexoHomePageState extends State<NexoHomePage> {
     );
   }
 
+  Future<void> _testCurrentConnectionDelay() async {
+    if (_testingCurrentDelay || !_connected) return;
+    setState(() => _testingCurrentDelay = true);
+    try {
+      final delay = await _connection.testCurrentConnection();
+      if (!mounted) return;
+      setState(() => _currentConnectionDelay = PingResult.fromDelay(delay));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _currentConnectionDelay = PingResult.fromError(error));
+    } finally {
+      if (mounted) setState(() => _testingCurrentDelay = false);
+    }
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    const units = ['KB', 'MB', 'GB', 'TB'];
+    var value = bytes / 1024;
+    var unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit++;
+    }
+    return '${value.toStringAsFixed(value >= 100 ? 0 : 1)} ${units[unit]}';
+  }
+
+  Widget _buildSubscriptionOverview() {
+    final groups = <String, List<ServerModel>>{};
+    for (final server in _servers) {
+      final url = server.subscriptionUrl;
+      if (url != null) groups.putIfAbsent(url, () => []).add(server);
+    }
+    if (groups.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(top: 12, bottom: 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: NexoDesign.surface,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: NexoDesign.separator),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: Text('Subscriptions', style: TextStyle(color: NexoDesign.ink, fontSize: 14, fontWeight: FontWeight.w700))),
+          Text('${groups.length} feeds · ${groups.values.fold<int>(0, (sum, items) => sum + items.length)} profiles',
+            style: const TextStyle(color: NexoDesign.secondary, fontSize: 11)),
+        ]),
+        const SizedBox(height: 10),
+        ...groups.entries.map((entry) {
+          final uri = Uri.tryParse(entry.key);
+          final host = uri?.host.isNotEmpty == true ? uri!.host : 'Subscription';
+          final updated = _subscriptionUpdatedAt[entry.key];
+          final status = _subscriptionStatuses[entry.key] ??
+              (updated == null ? 'Not refreshed this session' : 'Updated');
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(children: [
+              const Icon(CupertinoIcons.link, color: NexoDesign.accent, size: 17),
+              const SizedBox(width: 9),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(host, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: NexoDesign.ink, fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: status.startsWith('Failed') || status.startsWith('Protected') ? Colors.orange.shade800 : NexoDesign.secondary, fontSize: 10)),
+              ])),
+              Text('${entry.value.length}', style: const TextStyle(color: NexoDesign.secondary, fontSize: 12, fontWeight: FontWeight.w700)),
+            ]),
+          );
+        }),
+      ]),
+    );
+  }
+
+  Widget _buildTrafficMetric(String label, String value, IconData icon) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+        decoration: BoxDecoration(
+          color: NexoDesign.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: NexoDesign.separator),
+        ),
+        child: Row(children: [
+          Icon(icon, color: NexoDesign.accent, size: 18),
+          const SizedBox(width: 8),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: const TextStyle(color: NexoDesign.secondary, fontSize: 10)),
+            const SizedBox(height: 3),
+            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: NexoDesign.ink, fontSize: 13, fontWeight: FontWeight.w700)),
+          ])),
+        ]),
+      ),
+    );
+  }
+
   Widget _buildHome() {
     final statusColor = _connected ? NexoDesign.success : (_connecting ? NexoDesign.accent : NexoDesign.secondary);
     return ListView(
@@ -1155,6 +1275,27 @@ class _NexoHomePageState extends State<NexoHomePage> {
           ),
         ),
         const SizedBox(height: 20),
+        if (_connected) ...[
+          Row(children: [
+            _buildTrafficMetric('Download', '${_formatBytes(_connection.downloadSpeed)}/s', CupertinoIcons.arrow_down),
+            const SizedBox(width: 9),
+            _buildTrafficMetric('Upload', '${_formatBytes(_connection.uploadSpeed)}/s', CupertinoIcons.arrow_up),
+          ]),
+          const SizedBox(height: 9),
+          Row(children: [
+            _buildTrafficMetric('Received', _formatBytes(_connection.downloadBytes), Icons.download_rounded),
+            const SizedBox(width: 9),
+            _buildTrafficMetric('Sent', _formatBytes(_connection.uploadBytes), Icons.upload_rounded),
+          ]),
+          const SizedBox(height: 10),
+          Align(alignment: Alignment.centerRight, child: TextButton.icon(
+            onPressed: _testingCurrentDelay ? null : _testCurrentConnectionDelay,
+            icon: _testingCurrentDelay
+                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(CupertinoIcons.speedometer, size: 17),
+            label: Text(_testingCurrentDelay ? 'Testing real delay…' : 'Real Delay: ${_currentConnectionDelay?.label ?? 'Test'}'),
+          )),
+        ],
         Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10), decoration: BoxDecoration(color: NexoDesign.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: NexoDesign.separator)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 7, height: 7, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)), const SizedBox(width: 9),
             Text(_disconnecting ? 'Disconnecting' : _connecting ? 'Connecting' : _connected ? 'Connected · Protected' : 'Not connected', style: const TextStyle(color: NexoDesign.ink, fontSize: 12, fontWeight: FontWeight.w700))]))),
@@ -1216,7 +1357,33 @@ class _NexoHomePageState extends State<NexoHomePage> {
           )),
           ),
         ]),
+        _buildSubscriptionOverview(),
         const SizedBox(height: 10),
+        if (!_loading && _servers.isNotEmpty) ...[
+          TextField(
+            onChanged: (value) => setState(() => _serverSearchQuery = value.trim().toLowerCase()),
+            decoration: InputDecoration(
+              hintText: 'Search configurations',
+              prefixIcon: const Icon(CupertinoIcons.search, size: 18),
+              isDense: true,
+              filled: true,
+              fillColor: NexoDesign.surface,
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: NexoDesign.separator)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: NexoDesign.separator)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              _sortChip('Custom', _ServerSort.custom),
+              _sortChip('Name', _ServerSort.name),
+              _sortChip('Delay', _ServerSort.delay),
+              _sortChip('Favorites', _ServerSort.favorites),
+            ]),
+          ),
+        ],
         if (_loading) _buildServerListSkeleton()
         else if (_servers.isEmpty) Panel(padding: const EdgeInsets.all(22), child: Column(children: [
           const Icon(Icons.add_link_rounded, color: NexoDesign.accent, size: 30), const SizedBox(height: 8),
@@ -1224,11 +1391,11 @@ class _NexoHomePageState extends State<NexoHomePage> {
           const Text('Tap + to import a server or subscription.', textAlign: TextAlign.center, style: TextStyle(color: NexoDesign.secondary, fontSize: 12)),
           FilledButton.icon(onPressed: _addServer, icon: const Icon(Icons.add_rounded), label: const Text('Add configuration')),
         ]))
-        else ..._servers.map((item) => Padding(padding: const EdgeInsets.only(bottom: 10), child: ServerCard(
+        else ..._visibleServers.map((item) => Padding(padding: const EdgeInsets.only(bottom: 10), child: ServerCard(
           server: item, selected: item.id == _selectedServerId, onTap: () => _selectServer(item),
           pingText: _pingingServers.contains(item.id) ? '…' : _pingResults[item.id]?.label,
           pingTooltip: _pingResults[item.id]?.reason,
-          onDelete: () => _deleteServer(item), onRename: () => _renameServer(item),
+          onToggleFavorite: () => _toggleFavorite(item), onDelete: () => _deleteServer(item), onRename: () => _renameServer(item),
           onDuplicate: () => _duplicateServer(item), onGroup: () => _moveServerToGroup(item),
           allowInsecureCertificate: item.allowInsecureCertificate,
           onToggleInsecureCertificate: item.subscriptionUrl == null
@@ -1238,6 +1405,52 @@ class _NexoHomePageState extends State<NexoHomePage> {
           onShowQr: () => _showServerQr(item),
         ))),
       ],
+    );
+  }
+
+  List<ServerModel> get _visibleServers {
+    final query = _serverSearchQuery;
+    final result = _servers.where((server) {
+      if (query.isEmpty) return true;
+      return server.name.toLowerCase().contains(query) ||
+          server.protocol.toLowerCase().contains(query) ||
+          (server.groupName?.toLowerCase().contains(query) ?? false) ||
+          (server.subscriptionUrl?.toLowerCase().contains(query) ?? false);
+    }).toList();
+    switch (_serverSort) {
+      case _ServerSort.custom:
+        break;
+      case _ServerSort.name:
+        result.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      case _ServerSort.delay:
+        result.sort((a, b) {
+          final left = _pingResults[a.id]?.delayMs ?? 1 << 30;
+          final right = _pingResults[b.id]?.delayMs ?? 1 << 30;
+          return left.compareTo(right);
+        });
+      case _ServerSort.favorites:
+        result.sort((a, b) {
+          final favoriteOrder = (b.isFavorite ? 1 : 0).compareTo(a.isFavorite ? 1 : 0);
+          return favoriteOrder != 0 ? favoriteOrder : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+    }
+    return result;
+  }
+
+  Widget _sortChip(String label, _ServerSort value) {
+    final selected = _serverSort == value;
+    return Padding(
+      padding: const EdgeInsets.only(right: 7),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => setState(() => _serverSort = value),
+        labelStyle: TextStyle(fontSize: 12, color: selected ? Colors.white : NexoDesign.secondary),
+        selectedColor: NexoDesign.accent,
+        backgroundColor: NexoDesign.surface,
+        side: BorderSide(color: selected ? NexoDesign.accent : NexoDesign.separator),
+        visualDensity: VisualDensity.compact,
+      ),
     );
   }
 

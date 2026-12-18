@@ -24,6 +24,8 @@ class VpnConnectionController extends ChangeNotifier {
   bool get isBusy => _service.isBusy;
   int get uploadSpeed => _service.uploadSpeed;
   int get downloadSpeed => _service.downloadSpeed;
+  int get uploadBytes => _service.uploadBytes;
+  int get downloadBytes => _service.downloadBytes;
   int get durationSeconds => _service.durationSeconds;
 
   Future<void> initialize() => _service.initialize();

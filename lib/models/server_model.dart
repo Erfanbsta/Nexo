@@ -10,6 +10,7 @@ class ServerModel {
   final String? subscriptionUrl;
   final String? groupName;
   final String? rawInput;
+  final bool isFavorite;
   final bool allowInsecureHttp;
   final bool allowInsecureCertificate;
 
@@ -22,6 +23,7 @@ class ServerModel {
     this.subscriptionUrl,
     this.groupName,
     this.rawInput,
+    this.isFavorite = false,
     this.allowInsecureHttp = false,
     this.allowInsecureCertificate = false,
   });
@@ -82,6 +84,7 @@ class ServerModel {
       'subscriptionUrl': subscriptionUrl,
       'groupName': groupName,
       'rawInput': rawInput,
+      'isFavorite': isFavorite,
       'allowInsecureHttp': allowInsecureHttp,
       'allowInsecureCertificate': allowInsecureCertificate,
     };
@@ -97,6 +100,7 @@ class ServerModel {
       subscriptionUrl: json['subscriptionUrl'] as String?,
       groupName: json['groupName'] as String?,
       rawInput: json['rawInput'] as String?,
+      isFavorite: json['isFavorite'] as bool? ?? false,
       allowInsecureHttp: json['allowInsecureHttp'] as bool? ?? false,
       allowInsecureCertificate: json['allowInsecureCertificate'] as bool? ?? false,
     );
@@ -107,6 +111,7 @@ class ServerModel {
     String? groupName,
     bool clearGroupName = false,
     String? rawInput,
+    bool? isFavorite,
     bool? allowInsecureHttp,
     bool? allowInsecureCertificate,
   }) {
@@ -119,6 +124,7 @@ class ServerModel {
       subscriptionUrl: subscriptionUrl,
       groupName: clearGroupName ? null : (groupName ?? this.groupName),
       rawInput: rawInput ?? this.rawInput,
+      isFavorite: isFavorite ?? this.isFavorite,
       allowInsecureHttp: allowInsecureHttp ?? this.allowInsecureHttp,
       allowInsecureCertificate: allowInsecureCertificate ?? this.allowInsecureCertificate,
     );
