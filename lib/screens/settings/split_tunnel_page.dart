@@ -40,7 +40,9 @@ class SplitTunnelPage extends StatefulWidget {
 }
 
 class _SplitTunnelPageState extends State<SplitTunnelPage> {
-  late Future<List<InstalledAppItem>> _appsFuture;
+  List<InstalledAppItem>? _apps;
+  Object? _loadError;
+  bool _loading = true;
   late Set<String> _selected;
   final Map<String, Future<Uint8List?>> _iconCache = {};
   String _query = '';
@@ -51,25 +53,42 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
   void initState() {
     super.initState();
     _selected = Set<String>.of(widget.selectedPackages);
-    _appsFuture = _loadApps();
+    _loadApps();
   }
 
-  Future<List<InstalledAppItem>> _loadApps() async {
-    if (widget.loadApps != null) return widget.loadApps!();
-    final apps = await InstalledApps.getInstalledApps(
-      excludeSystemApps: false,
-      excludeNonLaunchableApps: true,
-      withIcon: false,
-      detectPlatformType: false,
-    );
-    return apps
-        .where((app) => app.packageName != 'com.nexo.nexo_vpn')
-        .map((app) => InstalledAppItem(
-              name: app.name,
-              packageName: app.packageName,
-              isSystemApp: app.isSystemApp,
-            ))
-        .toList();
+  Future<void> _loadApps() async {
+    try {
+      final List<InstalledAppItem> apps;
+      if (widget.loadApps != null) {
+        apps = await widget.loadApps!();
+      } else {
+        final installed = await InstalledApps.getInstalledApps(
+          excludeSystemApps: false,
+          excludeNonLaunchableApps: true,
+          withIcon: false,
+          detectPlatformType: false,
+        );
+        apps = installed
+            .where((app) => app.packageName != 'com.nexo.nexo_vpn')
+            .map((app) => InstalledAppItem(
+                  name: app.name,
+                  packageName: app.packageName,
+                  isSystemApp: app.isSystemApp,
+                ))
+            .toList();
+      }
+      if (!mounted) return;
+      setState(() {
+        _apps = apps;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = error;
+        _loading = false;
+      });
+    }
   }
 
   Future<Uint8List?> _loadIcon(String packageName) async {
@@ -193,81 +212,89 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
             ),
           ),
         ),
-        FutureBuilder<List<InstalledAppItem>>(
-          future: _appsFuture,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(child: CupertinoActivityIndicator(radius: 14)),
+        if (_loading)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(child: CupertinoActivityIndicator(radius: 14)),
+          )
+        else if (_loadError != null)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Text(
+                  'Could not load installed apps: $_loadError',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: iosSecondary, fontSize: 13),
+                ),
+              ),
+            ),
+          )
+        else
+          Builder(
+            builder: (context) {
+              final apps = filterApps(
+                _apps ?? const [],
+                query: _query,
+                showSystemApps: _showSystemApps,
+                selected: _selected,
               );
-            }
-            if (snapshot.hasError) {
-              return SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
+              if (apps.isEmpty) {
+                return const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(
                     child: Text(
-                      'Could not load installed apps: ${snapshot.error}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: iosSecondary, fontSize: 13),
+                      'No matching apps found.',
+                      style: TextStyle(color: iosSecondary, fontSize: 14),
                     ),
                   ),
-                ),
-              );
-            }
-            final apps = filterApps(
-              snapshot.data ?? const [],
-              query: _query,
-              showSystemApps: _showSystemApps,
-              selected: _selected,
-            );
-            if (apps.isEmpty) {
-              return const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Text('No matching apps found.', style: TextStyle(color: iosSecondary, fontSize: 14)),
-                ),
-              );
-            }
-            return SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              sliver: SliverList.builder(
-                itemCount: apps.length,
-                itemBuilder: (context, index) {
-                  final app = apps[index];
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: iosGroup,
-                      borderRadius: BorderRadius.vertical(
-                        top: index == 0 ? const Radius.circular(12) : Radius.zero,
-                        bottom: index == apps.length - 1 ? const Radius.circular(12) : Radius.zero,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        IosSwitchTile(
-                          leading: _appIcon(app.packageName),
-                          title: app.name,
-                          subtitle: app.packageName,
-                          value: _selected.contains(app.packageName),
-                          enabled: widget.enabled && !_savingPackages.contains(app.packageName),
-                          onChanged: (value) => _toggleApp(app, value),
+                );
+              }
+              return SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                sliver: SliverList.builder(
+                  itemCount: apps.length,
+                  itemBuilder: (context, index) {
+                    final app = apps[index];
+                    return Container(
+                      decoration: BoxDecoration(
+                        color: iosGroup,
+                        borderRadius: BorderRadius.vertical(
+                          top: index == 0 ? const Radius.circular(12) : Radius.zero,
+                          bottom: index == apps.length - 1
+                              ? const Radius.circular(12)
+                              : Radius.zero,
                         ),
-                        if (index != apps.length - 1)
-                          const Padding(
-                            padding: EdgeInsets.only(left: 64),
-                            child: Divider(height: .5, thickness: .5, color: iosSeparator),
+                      ),
+                      child: Column(
+                        children: [
+                          IosSwitchTile(
+                            leading: _appIcon(app.packageName),
+                            title: app.name,
+                            subtitle: app.packageName,
+                            value: _selected.contains(app.packageName),
+                            enabled: widget.enabled &&
+                                !_savingPackages.contains(app.packageName),
+                            onChanged: (value) => _toggleApp(app, value),
                           ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            );
-          },
-        ),
+                          if (index != apps.length - 1)
+                            const Padding(
+                              padding: EdgeInsets.only(left: 64),
+                              child: Divider(
+                                height: .5,
+                                thickness: .5,
+                                color: iosSeparator,
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
         if (!widget.enabled)
           const SliverToBoxAdapter(
             child: Padding(
