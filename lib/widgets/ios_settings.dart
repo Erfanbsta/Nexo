@@ -44,7 +44,6 @@ class IosSection extends StatelessWidget {
                 border: Border.all(color: iosSeparator.withValues(alpha: .72), width: .7),
               ),
               child: Column(
-              child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (var i = 0; i < children.length; i++) ...[
