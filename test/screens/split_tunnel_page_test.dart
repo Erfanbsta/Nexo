@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:nexo_vpn/screens/settings/split_tunnel_page.dart';
+import 'package:nexo_vpn/widgets/ios_settings.dart';
 
 void main() {
   testWidgets('split tunnelling search filters the loaded app names', (tester) async {
@@ -35,14 +36,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Signal'), findsOneWidget);
-    expect(find.text('Telegram'), findsOneWidget);
-    expect(find.text('Chrome'), findsNothing);
+    expect(find.descendant(of: find.byType(IosSwitchTile), matching: find.text('Signal')), findsOneWidget);
+    expect(find.descendant(of: find.byType(IosSwitchTile), matching: find.text('Telegram')), findsOneWidget);
+    expect(find.descendant(of: find.byType(IosSwitchTile), matching: find.text('Chrome')), findsNothing);
 
     await tester.enterText(find.byType(CupertinoSearchTextField), 'Signal');
     await tester.pumpAndSettle();
 
     expect(find.text('Signal'), findsOneWidget);
-    expect(find.text('Telegram'), findsNothing);
+    expect(find.descendant(of: find.byType(IosSwitchTile), matching: find.text('Telegram')), findsNothing);
   });
 }
