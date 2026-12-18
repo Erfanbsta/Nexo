@@ -247,6 +247,52 @@ class _NexoHomePageState extends State<NexoHomePage> {
       );
   }
 
+  Future<bool> _confirmInsecureHttpSubscription(Uri url) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Use an unencrypted subscription?'),
+            content: Text(
+              'This subscription uses HTTP ($url). The URL and response are not encrypted and may be read or modified in transit. Continue only if you trust this provider and network.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Allow HTTP'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Future<bool> _confirmInsecureCertificate(Uri url) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Allow an untrusted certificate?'),
+            content: Text(
+              'The TLS certificate for ${url.host} could not be verified. Allowing it disables certificate verification for this subscription host and can expose the response to interception.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Allow certificate'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
   Future<void> _addServer() async {
     if (!_canEditProfiles()) return;
 
@@ -262,13 +308,38 @@ class _NexoHomePageState extends State<NexoHomePage> {
     try {
       final inputUri = Uri.tryParse(link);
       final isSubscriptionUrl = inputUri != null &&
-          inputUri.scheme.toLowerCase() == 'https' &&
+          (inputUri.scheme.toLowerCase() == 'https' ||
+              inputUri.scheme.toLowerCase() == 'http') &&
           inputUri.host.isNotEmpty &&
           !link.contains(RegExp(r'\s'));
 
-      final parsedProfiles = isSubscriptionUrl
-          ? await _configurationParser.fetchSubscription(inputUri, userAgent: _subscriptionUserAgent)
-          : _configurationParser.parseMany(link);
+      List<ParsedServerLink> parsedProfiles;
+      if (!isSubscriptionUrl) {
+        parsedProfiles = _configurationParser.parseMany(link);
+      } else {
+        final allowHttp = inputUri.scheme.toLowerCase() == 'http';
+        if (allowHttp && !await _confirmInsecureHttpSubscription(inputUri)) {
+          return;
+        }
+        try {
+          parsedProfiles = await _configurationParser.fetchSubscription(
+            inputUri,
+            userAgent: _subscriptionUserAgent,
+            allowInsecureHttp: allowHttp,
+          );
+        } on SubscriptionCertificateException {
+          if (!mounted ||
+              !await _confirmInsecureCertificate(inputUri)) {
+            return;
+          }
+          parsedProfiles = await _configurationParser.fetchSubscription(
+            inputUri,
+            userAgent: _subscriptionUserAgent,
+            allowInsecureHttp: allowHttp,
+            allowInsecureCertificate: true,
+          );
+        }
+      }
 
       if (!mounted) return;
 
@@ -307,6 +378,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
             name: parsed.name,
             protocol: parsed.protocol,
             subscriptionUrl: parsed.subscriptionUrl,
+            rawInput: parsed.rawInput,
+            allowInsecureHttp: parsed.allowInsecureHttp,
+            allowInsecureCertificate: parsed.allowInsecureCertificate,
           );
         }).toList();
 
