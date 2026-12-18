@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexo_vpn/widgets/add_server_dialog.dart';
@@ -42,7 +43,7 @@ void main() {
           builder: (context) => Scaffold(
             body: TextButton(
               onPressed: () async {
-                result = await showDialog<String>(
+                result = await showCupertinoDialog<String>(
                   context: context,
                   builder: (_) => const ServerTextEntryDialog(
                     title: 'Rename server',
@@ -61,7 +62,8 @@ void main() {
 
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'New name');
+    expect(find.byType(CupertinoAlertDialog), findsOneWidget);
+    await tester.enterText(find.byType(CupertinoTextField), 'New name');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 

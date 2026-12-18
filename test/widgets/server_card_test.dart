@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,4 +42,41 @@ void main() {
 
     semantics.dispose();
   });
+  testWidgets('server actions open an iOS action sheet and invoke the selected action', (tester) async {
+    final server = ServerModel.fromUri(
+      '{"outbounds":[]}',
+      name: 'Demo server',
+      protocol: 'VLESS',
+    );
+    var renamed = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ServerCard(
+            server: server,
+            selected: false,
+            onTap: () {},
+            onDelete: () {},
+            onRename: () => renamed = true,
+            onDuplicate: () {},
+            onGroup: () {},
+          ),
+        ),
+      ),
+    );
+
+    // Tap the actual overflow control; semantics are covered by the dedicated accessibility test.
+    await tester.tap(find.byType(CupertinoButton));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CupertinoActionSheet), findsOneWidget);
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+
+    expect(renamed, isTrue);
+    expect(find.byType(CupertinoActionSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
 }

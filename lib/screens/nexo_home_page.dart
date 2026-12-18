@@ -293,19 +293,20 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<bool> _confirmInsecureHttpSubscription(Uri url) async {
-    return await showDialog<bool>(
+    return await showCupertinoDialog<bool>(
           context: context,
-          builder: (dialogContext) => AlertDialog(
+          builder: (dialogContext) => CupertinoAlertDialog(
             title: const Text('Use an unencrypted subscription?'),
             content: Text(
               'This subscription uses HTTP ($url). The URL and response are not encrypted and may be read or modified in transit. Continue only if you trust this provider and network.',
             ),
             actions: [
-              TextButton(
+              CupertinoDialogAction(
                 onPressed: () => Navigator.pop(dialogContext, false),
                 child: const Text('Cancel'),
               ),
-              FilledButton(
+              CupertinoDialogAction(
+                isDestructiveAction: true,
                 onPressed: () => Navigator.pop(dialogContext, true),
                 child: const Text('Allow HTTP'),
               ),
@@ -316,19 +317,20 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<bool> _confirmInsecureCertificate(Uri url) async {
-    return await showDialog<bool>(
+    return await showCupertinoDialog<bool>(
           context: context,
-          builder: (dialogContext) => AlertDialog(
+          builder: (dialogContext) => CupertinoAlertDialog(
             title: const Text('Allow an untrusted certificate?'),
             content: Text(
               'The TLS certificate for ${url.host} could not be verified. Allowing it disables certificate verification for this subscription host and can expose the response to interception.',
             ),
             actions: [
-              TextButton(
+              CupertinoDialogAction(
                 onPressed: () => Navigator.pop(dialogContext, false),
                 child: const Text('Cancel'),
               ),
-              FilledButton(
+              CupertinoDialogAction(
+                isDestructiveAction: true,
                 onPressed: () => Navigator.pop(dialogContext, true),
                 child: const Text('Allow certificate'),
               ),
@@ -467,27 +469,28 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
 
     if (_connection.phase == VpnPhase.connected) {
-      final route = await showDialog<_SubscriptionRefreshRoute>(
+      final route = await showCupertinoDialog<_SubscriptionRefreshRoute>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
+        builder: (dialogContext) => CupertinoAlertDialog(
           title: const Text('Refresh subscriptions'),
           content: const Text(
             'Choose how Nexo should download subscription updates. '
             'Updating via VPN keeps the current tunnel active. Updating directly disconnects first.',
           ),
           actions: [
-            TextButton(
+            CupertinoDialogAction(
               onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
             ),
-            TextButton(
+            CupertinoDialogAction(
               onPressed: () => Navigator.pop(
                 dialogContext,
                 _SubscriptionRefreshRoute.viaVpn,
               ),
               child: const Text('Update via VPN'),
             ),
-            FilledButton(
+            CupertinoDialogAction(
+              isDefaultAction: true,
               onPressed: () => Navigator.pop(
                 dialogContext,
                 _SubscriptionRefreshRoute.disconnectAndDirect,
@@ -579,7 +582,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _renameServer(ServerModel server) async {
     if (!_canEditProfiles()) return;
 
-    final name = await showDialog<String>(
+    final name = await showCupertinoDialog<String>(
       context: context,
       builder: (_) => ServerTextEntryDialog(
         title: 'Rename server',
@@ -623,7 +626,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   Future<void> _moveServerToGroup(ServerModel server) async {
     if (!_canEditProfiles()) return;
 
-    final group = await showDialog<String>(
+    final group = await showCupertinoDialog<String> (
       context: context,
       builder: (_) => ServerTextEntryDialog(
         title: 'Move to group',
@@ -654,20 +657,21 @@ class _NexoHomePageState extends State<NexoHomePage> {
     if (subscriptionUrl == null) return;
     final enable = !server.allowInsecureCertificate;
     if (enable) {
-      final confirmed = await showDialog<bool>(
+      final confirmed = await showCupertinoDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
+        builder: (dialogContext) => CupertinoAlertDialog(
           title: const Text('Allow insecure certificate?'),
           content: Text(
             'This applies to every profile from this subscription ($subscriptionUrl). '
             'Nexo will accept an untrusted TLS certificate for this host during future refreshes.',
           ),
           actions: [
-            TextButton(
+            CupertinoDialogAction(
               onPressed: () => Navigator.pop(dialogContext, false),
               child: const Text('Cancel'),
             ),
-            FilledButton(
+            CupertinoDialogAction(
+              isDestructiveAction: true,
               onPressed: () => Navigator.pop(dialogContext, true),
               child: const Text('Allow certificate'),
             ),
@@ -758,23 +762,20 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showCupertinoDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => CupertinoAlertDialog(
         title: const Text('Delete configuration?'),
         content: Text(
           '“${server.name}” will be removed from this device. This cannot be undone.',
         ),
         actions: [
-          TextButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Delete'),
           ),
@@ -787,8 +788,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       _servers.removeWhere((s) => s.id == server.id);
 
       if (_selectedServerId == server.id) {
-        _selectedServerId =
-            _servers.isEmpty ? null : _servers.first.id;
+        _selectedServerId = _servers.isEmpty ? null : _servers.first.id;
       }
     });
 
@@ -833,9 +833,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
         _refreshingSubscriptions) {
       return;
     }
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showCupertinoDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => CupertinoAlertDialog(
         title: const Text('Reset local VPN state?'),
         content: const Text(
           'The current native plugin does not expose a live Android tunnel-status query. '
@@ -843,11 +843,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
           'is disconnected. This clears Nexo’s local state; it cannot stop an active tunnel.',
         ),
         actions: [
-          TextButton(
+          CupertinoDialogAction(
             onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Cancel'),
           ),
-          FilledButton(
+          CupertinoDialogAction(
+            isDestructiveAction: true,
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('I confirmed — reset'),
           ),
