@@ -1155,7 +1155,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
           onCopyLink: () => _copyServerLink(item),
           onShowQr: () => _showServerQr(item),
         ))),
-        if (_refreshingSubscriptions) const Center(child: Padding(padding: EdgeInsets.all(8), child: CircularProgressIndicator())),
       ],
     );
   }
