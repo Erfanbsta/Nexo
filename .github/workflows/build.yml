@@ -2,7 +2,6 @@ name: Nexo Android Build
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
     tags:
