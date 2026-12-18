@@ -2,8 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../theme/nexo_design.dart';
-
 class QrCodeScannerPage extends StatefulWidget {
   const QrCodeScannerPage({super.key});
 
