@@ -49,6 +49,9 @@ class NexoRoutingRule {
   }
 
   static void _validateMatcher(String matcher, String value) {
+    if (value.isEmpty) {
+      throw const FormatException('Matcher values cannot be empty.');
+    }
     if (value.length > 253 || value.contains(RegExp(r'[\s,]'))) {
       throw const FormatException('Matcher values must be a single value up to 253 characters.');
     }
