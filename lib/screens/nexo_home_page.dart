@@ -22,6 +22,8 @@ import '../widgets/server_text_entry_dialog.dart';
 import 'settings_screen.dart';
 import '../theme/app_colors.dart';
 
+enum _SubscriptionRefreshRoute { viaVpn, disconnectAndDirect }
+
 class NexoHomePage extends StatefulWidget {
   const NexoHomePage({super.key});
 
@@ -402,7 +404,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _refreshSubscriptions() async {
-    if (!_canEditProfiles() || _refreshingSubscriptions) return;
+    if (_refreshingSubscriptions) return;
 
     final subscriptionUrls = _servers
         .map((server) => server.subscriptionUrl)
@@ -414,9 +416,55 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
-    if (_connection.isConnected || _connection.isBusy) {
-      _showMessage('Disconnect and wait for the VPN to stop before refreshing subscriptions.');
+    if (_connection.phase == VpnPhase.connecting ||
+        _connection.phase == VpnPhase.disconnecting ||
+        _connection.isBusy) {
+      _showMessage('Wait until the VPN connection state is stable before refreshing.');
       return;
+    }
+
+    if (_connection.phase == VpnPhase.connected) {
+      final route = await showDialog<_SubscriptionRefreshRoute>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Refresh subscriptions'),
+          content: const Text(
+            'Choose how Nexo should download subscription updates. '
+            'Updating via VPN keeps the current tunnel active. Updating directly disconnects first.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                _SubscriptionRefreshRoute.viaVpn,
+              ),
+              child: const Text('Update via VPN'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                _SubscriptionRefreshRoute.disconnectAndDirect,
+              ),
+              child: const Text('Disconnect and update directly'),
+            ),
+          ],
+        ),
+      );
+      if (route == null || !mounted) return;
+      if (route == _SubscriptionRefreshRoute.disconnectAndDirect) {
+        try {
+          await _connection.disconnect();
+        } catch (error) {
+          if (mounted) {
+            _showMessage('Could not disconnect for a direct refresh: $error');
+          }
+          return;
+        }
+      }
     }
 
     setState(() => _refreshingSubscriptions = true);
@@ -428,12 +476,21 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
       for (final url in subscriptionUrls) {
         try {
-          final parsedProfiles =
-              await _configurationParser.fetchSubscription(Uri.parse(url), userAgent: _subscriptionUserAgent);
+          final subscriptionServers = _servers
+              .where((server) => server.subscriptionUrl == url)
+              .toList(growable: false);
+          final allowHttp =
+              subscriptionServers.any((server) => server.allowInsecureHttp);
+          final allowInsecureCertificate = subscriptionServers
+              .any((server) => server.allowInsecureCertificate);
+          final parsedProfiles = await _configurationParser.fetchSubscription(
+            Uri.parse(url),
+            userAgent: _subscriptionUserAgent,
+            allowInsecureHttp: allowHttp,
+            allowInsecureCertificate: allowInsecureCertificate,
+          );
           if (!mounted) return;
 
-          // Read the latest state after the network request so edits made
-          // during download are not overwritten by an old snapshot.
           final result = SubscriptionReconciler.reconcile(
             allServers: _servers,
             subscriptionUrl: url,
@@ -508,6 +565,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
       protocol: server.protocol,
       subscriptionUrl: server.subscriptionUrl,
       groupName: server.groupName,
+      rawInput: server.rawInput,
+      allowInsecureHttp: server.allowInsecureHttp,
+      allowInsecureCertificate: server.allowInsecureCertificate,
     );
     setState(() {
       final index = _servers.indexWhere((item) => item.id == server.id);
