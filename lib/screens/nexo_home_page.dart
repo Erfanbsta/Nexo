@@ -5,6 +5,7 @@ import 'package:flutter_vless/flutter_vless.dart';
 
 import '../models/server_model.dart';
 import '../models/ping_result.dart';
+import '../services/storage_service.dart';
 import '../services/server_profile_repository.dart';
 import '../services/vpn_service.dart';
 import '../services/vpn_connection_controller.dart';
@@ -31,6 +32,7 @@ class NexoHomePage extends StatefulWidget {
 }
 
 class _NexoHomePageState extends State<NexoHomePage> {
+  final StorageService _storage = StorageService();
   final ServerProfileRepository _profileRepository = ServerProfileRepository();
   final VpnConnectionController _connection = VpnConnectionController();
   VlessOptions _vpnOptions = const VlessOptions(
