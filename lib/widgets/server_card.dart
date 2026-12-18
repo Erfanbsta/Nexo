@@ -194,7 +194,6 @@ class _DelayLabel extends StatelessWidget {
           color: NexoDesign.secondary,
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          fontFeatures: [FontFeature.tabularFigures()],
         ),
       );
 }
