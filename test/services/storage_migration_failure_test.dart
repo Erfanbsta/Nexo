@@ -21,18 +21,26 @@ class FailingVerificationStore implements SecureKeyValueStore {
 
 class ReadbackMismatchStore implements SecureKeyValueStore {
   final Map<String, String> values = {};
+  final Set<String> writtenKeys = {};
 
   @override
-  Future<String?> read(String key) async => 'wrong-value';
+  Future<String?> read(String key) async {
+    // First read represents an empty secure store; the migration's readback
+    // must then return a mismatched value to exercise verification failure.
+    if (!writtenKeys.contains(key)) return null;
+    return 'wrong-value';
+  }
 
   @override
   Future<void> write(String key, String value) async {
     values[key] = value;
+    writtenKeys.add(key);
   }
 
   @override
   Future<void> delete(String key) async {
     values.remove(key);
+    writtenKeys.remove(key);
   }
 }
 
