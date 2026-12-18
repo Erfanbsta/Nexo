@@ -8,6 +8,7 @@ ANDROID_NS = "http://schemas.android.com/apk/res/android"
 TOOLS_NS = "http://schemas.android.com/tools"
 QUERY_ALL_PACKAGES = "android.permission.QUERY_ALL_PACKAGES"
 REQUEST_DELETE_PACKAGES = "android.permission.REQUEST_DELETE_PACKAGES"
+CAMERA_PERMISSION = "android.permission.CAMERA"
 REMOVED_PERMISSIONS = {QUERY_ALL_PACKAGES, REQUEST_DELETE_PACKAGES}
 MAIN_ACTION = "android.intent.action.MAIN"
 LAUNCHER_CATEGORY = "android.intent.category.LAUNCHER"
@@ -30,6 +31,14 @@ for tag in ("uses-permission", "uses-permission-sdk-23"):
     for permission in list(root.findall(tag)):
         if permission.get(f"{{{ANDROID_NS}}}name") in REMOVED_PERMISSIONS:
             root.remove(permission)
+
+camera_permission = next(
+    (permission for permission in root.findall("uses-permission")
+     if permission.get(f"{{{ANDROID_NS}}}name") == CAMERA_PERMISSION),
+    None,
+)
+if camera_permission is None:
+    ET.SubElement(root, "uses-permission", {f"{{{ANDROID_NS}}}name": CAMERA_PERMISSION})
 
 for permission_name in REMOVED_PERMISSIONS:
     removal = next(
@@ -104,7 +113,11 @@ if queries is not None:
             launcher_visible = True
             break
 
-if not remove_directive or not launcher_visible:
-    raise SystemExit("Could not configure targeted Android launcher visibility.")
+camera_declared = any(
+    permission.get(f"{{{ANDROID_NS}}}name") == CAMERA_PERMISSION
+    for permission in verified.findall("uses-permission")
+)
+if not remove_directive or not launcher_visible or not camera_declared:
+    raise SystemExit("Could not configure launcher visibility and QR scanner camera permission.")
 
-print("Configured launcher-only package visibility; broad and unused package permissions will be removed.")
+print("Configured launcher-only package visibility and camera access for QR scanning.")
