@@ -46,7 +46,8 @@ All notable changes to Nexo are documented in this file.
 ### Release preparation
 - Consolidate the reviewed 2.7.3 fixes and Settings redesign for the 2.7.5 release build.
 - Keep Android application ID, permanent signing configuration and split-ABI release pipeline unchanged.
-- Final tagged release workflow will validate the version/changelog, build signed split-ABI APKs, and publish arm64-v8a as the primary release asset.
+- Final tagged release workflow will validate the version/changelog, build signed split-ABI APKs, and publish arm64-v8a as the primary APK.
+
 
 ## [2.7.3] - 2026-12-18
 
@@ -87,6 +88,7 @@ All notable changes to Nexo are documented in this file.
 ### Added
 - Add reusable iOS settings components, shared visual tokens and Cupertino navigation.
 
+
 ## [2.7.1] - 2026-12-18
 
 ### Fixed
@@ -94,14 +96,14 @@ All notable changes to Nexo are documented in this file.
 - Provide Material surfaces inside decorated panels so ListTile and SwitchListTile ink effects remain visible.
 - Use the installed package version in Settings, restore the Nexo blue Material controls, soften Settings input fields, and restore spacing before Subscriptions.
 
+### Changed
+- Bump app version to 2.7.1 and Android build number to 17 for the next device-test build.
+
 ### Added
 - Add selectable Cloudflare, Google and Quad9 DNS-over-HTTPS resolvers for new VPN sessions while preserving imported profile DNS entries and the original saved configuration.
 - Add custom domain, IP/CIDR, GeoIP and GeoSite routing rules with Proxy, Direct and Block actions while preserving imported profile rules.
 - Add Android per-app split tunneling with encrypted app-exclusion preferences applied by the native VPN engine.
 - Add configurable subscription User-Agent support for subscription imports and refreshes.
-
-### Changed
-- Bump app version to 2.7.1 and Android build number to 17.
 
 ## [2.7.0] - 2026-12-18
 
@@ -112,6 +114,7 @@ All notable changes to Nexo are documented in this file.
 - Add persisted native controls for automatic reconnect, Android Quick Settings tile, and privacy-filtered diagnostics, gated by runtime capabilities.
 - Apply engine option changes only while disconnected and store preferences in encrypted local storage.
 - Bump the app version to 2.7.0 and Android build number to 16.
+
 
 ## [2.6.1] - 2026-12-18
 
@@ -135,6 +138,7 @@ All notable changes to Nexo are documented in this file.
 - Show per-profile delay results in the compact server list and run probes sequentially to avoid overlapping native core sessions.
 - Bump app version to 2.6.0 and Android build number to 14.
 
+
 ## [2.5.8] - 2026-12-18
 
 ### Changed
@@ -143,6 +147,7 @@ All notable changes to Nexo are documented in this file.
 - Move configuration import and subscription refresh actions to the Home screen add menu.
 - Refresh server cards for the light Nexo interface and add current-connection ping testing.
 - Bump app version to 2.5.8 and Android build number to 13 for device testing.
+
 
 ## [2.5.7] - 2026-12-17
 
@@ -164,7 +169,7 @@ All notable changes to Nexo are documented in this file.
 - Update both Settings version displays to 2.5.6.
 
 ### Review
-- Keep the supplied Nexo logo as the single in-app asset and generate launcher icon densities from that PNG.
+- Keep the supplied Nexo logo as the single in-app asset and generate launcher icon densities from that artwork in CI.
 
 ## [2.5.5] - 2026-12-17
 
@@ -179,7 +184,7 @@ All notable changes to Nexo are documented in this file.
 - Preserve session metrics until the engine confirms disconnection.
 
 ### Security
-- Store imported server profiles and selected-profile metadata using Android encrypted secure storage.
+- Store imported server profiles and selected-profile metadata using encrypted Android secure storage.
 - Migrate existing SharedPreferences data with read-back verification before removing plaintext copies.
 - Preserve unreadable legacy profile data in an encrypted recovery backup.
 
@@ -198,11 +203,13 @@ All notable changes to Nexo are documented in this file.
 - Improve visibility of text and controls on light surfaces.
 - Remove the legacy shield visual from the connection centerpiece.
 
+
 ## [2.5.2] - 2026-12-17
 
 ### Changed
 - Apply the new Nexo visual identity with a minimal blue N logo and a clean light theme.
 - Standardize the in-app product name to Nexo and remove the shield branding.
+
 
 ## [2.5.1] - 2026-12-17
 
