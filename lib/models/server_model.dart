@@ -54,6 +54,7 @@ class ServerModel {
     String? subscriptionUserAgent,
     String? groupName,
     String? rawInput,
+    bool isFavorite = false,
     bool allowInsecureHttp = false,
     bool allowInsecureCertificate = false,
   }) {
@@ -73,6 +74,7 @@ class ServerModel {
       subscriptionUserAgent: subscriptionUserAgent,
       groupName: groupName,
       rawInput: rawInput,
+      isFavorite: isFavorite,
       allowInsecureHttp: allowInsecureHttp,
       allowInsecureCertificate: allowInsecureCertificate,
     );
