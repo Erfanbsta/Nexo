@@ -719,18 +719,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.shield_outlined, color: green),
-                title: const Text(
-                  'VPN traffic protection',
-                  style: TextStyle(color: ink, fontSize: 12, fontWeight: FontWeight.w800),
-                ),
-                subtitle: Text(
-                  widget.capabilities.killSwitch
-                      ? 'Required protection is provided by the native backend.'
-                      : 'The native backend does not advertise the protection capability.',
-                  style: const TextStyle(color: muted, fontSize: 9, height: 1.4),
-                ),
+                  title: const Text(
+                    'VPN traffic protection',
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  subtitle: Text(
+                    widget.capabilities.killSwitch
+                        ? 'Required protection is provided by the native backend.'
+                        : 'The native backend does not advertise the protection capability.',
+                    style: const TextStyle(
+                      color: muted,
+                      fontSize: 9,
+                      height: 1.4,
+                    ),
+                  ),
                   trailing: Icon(
-                    widget.capabilities.killSwitch ? Icons.verified_rounded : Icons.info_outline,
+                    widget.capabilities.killSwitch
+                        ? Icons.verified_rounded
+                        : Icons.info_outline,
                     color: widget.capabilities.killSwitch ? green : muted,
                   ),
                 ),
