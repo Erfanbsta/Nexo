@@ -402,6 +402,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           return;
         }
         await _importServerText(value);
+        return;
       case _AddConfigurationMethod.manual:
         final manualText = await showCupertinoDialog<String>(
           context: context,
@@ -411,6 +412,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         if (manualText != null && manualText.trim().isNotEmpty && mounted) {
           await _importServerText(manualText);
         }
+        return;
       case _AddConfigurationMethod.subscription:
         final subscriptionUrl = await showCupertinoDialog<String>(
           context: context,
@@ -422,6 +424,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
             mounted) {
           await _importServerText(subscriptionUrl);
         }
+        return;
       case _AddConfigurationMethod.qr:
         final scannedValue = await Navigator.of(context).push<String>(
           CupertinoPageRoute(
@@ -431,6 +434,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         if (scannedValue != null && scannedValue.trim().isNotEmpty && mounted) {
           await _importServerText(scannedValue);
         }
+        return;
     }
   }
 
