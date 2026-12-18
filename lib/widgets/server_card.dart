@@ -220,12 +220,16 @@ class ServerCard extends StatelessWidget {
                       ),
                     ),
                   if (onCopyLink != null)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'copy',
                       child: ListTile(
                         dense: true,
-                        leading: Icon(Icons.content_copy_rounded),
-                        title: Text('Copy original link'),
+                        leading: const Icon(Icons.content_copy_rounded),
+                        title: Text(
+                          server.rawInput == null
+                              ? 'Copy generated configuration'
+                              : 'Copy original link',
+                        ),
                       ),
                     ),
                   if (onShowQr != null)
