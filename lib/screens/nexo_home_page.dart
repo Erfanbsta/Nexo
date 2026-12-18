@@ -469,7 +469,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         try {
           parsedProfiles = await _configurationParser.fetchSubscription(
             subscriptionUri,
-            userAgent: subscriptionServers.map((server) => server.subscriptionUserAgent?.trim() ?? '').firstWhere((value) => value.isNotEmpty, orElse: () => _subscriptionUserAgent),
+            userAgent: _subscriptionUserAgent,
             allowInsecureHttp: allowHttp,
           );
         } on SubscriptionCertificateException {
@@ -479,7 +479,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           }
           parsedProfiles = await _configurationParser.fetchSubscription(
             subscriptionUri,
-            userAgent: subscriptionServers.map((server) => server.subscriptionUserAgent?.trim() ?? '').firstWhere((value) => value.isNotEmpty, orElse: () => _subscriptionUserAgent),
+            userAgent: _subscriptionUserAgent,
             allowInsecureHttp: allowHttp,
             allowInsecureCertificate: true,
           );
