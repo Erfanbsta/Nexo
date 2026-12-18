@@ -294,9 +294,9 @@ class ConfigurationParserService {
           target.userInfo.isNotEmpty) {
         throw const FormatException('The subscription returned an invalid redirect.');
       }
-      if (scheme == 'https' && allowInsecureCertificate) {
-        allowedCertificateHosts.add(target.host.toLowerCase());
-      }
+      // Certificate bypass is scoped to the original subscription host only.
+      // A redirect must not silently expand the user's trust exception to a
+      // different host.
       final request = await client.getUrl(target);
       request.followRedirects = false;
       if (userAgent != null) {
