@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../models/server_model.dart';
@@ -125,60 +126,59 @@ class ServerCard extends StatelessWidget {
                     padding: EdgeInsets.only(right: 3),
                     child: Icon(Icons.check_circle, color: NexoDesign.accent, size: 19),
                   ),
-                PopupMenuButton<String>(
-                  tooltip: 'Server actions',
-                  color: NexoDesign.surface,
-                  iconColor: NexoDesign.secondary,
-                  onSelected: (action) {
-                    switch (action) {
-                      case 'rename':
-                        onRename();
-                      case 'duplicate':
-                        onDuplicate();
-                      case 'group':
-                        onGroup();
-                      case 'delete':
-                        onDelete();
-                      case 'copy':
-                        onCopyLink?.call();
-                      case 'qr':
-                        onShowQr?.call();
-                      case 'toggle_insecure':
-                        onToggleInsecureCertificate?.call();
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    const PopupMenuItem(value: 'rename', child: ListTile(dense: true, leading: Icon(Icons.edit_outlined), title: Text('Rename'))),
-                    const PopupMenuItem(value: 'duplicate', child: ListTile(dense: true, leading: Icon(Icons.copy_rounded), title: Text('Duplicate'))),
-                    const PopupMenuItem(value: 'group', child: ListTile(dense: true, leading: Icon(Icons.folder_outlined), title: Text('Move to group'))),
-                    if (server.subscriptionUrl != null && onToggleInsecureCertificate != null)
-                      PopupMenuItem(
-                        value: 'toggle_insecure',
-                        child: ListTile(
-                          dense: true,
-                          leading: const Icon(Icons.verified_user_outlined),
-                          title: Text(allowInsecureCertificate ? 'Disable insecure certificate' : 'Allow insecure certificate'),
+                Semantics(
+                  button: true,
+                  label: 'Server actions',
+                  child: CupertinoButton(
+                    padding: const EdgeInsets.all(6),
+                    minSize: 0,
+                    onPressed: () => showCupertinoModalPopup<void>(
+                      context: context,
+                      builder: (sheetContext) => CupertinoActionSheet(
+                        title: Text(server.name),
+                        actions: [
+                          CupertinoActionSheetAction(
+                            onPressed: () { Navigator.pop(sheetContext); onRename(); },
+                            child: const Text('Rename'),
+                          ),
+                          CupertinoActionSheetAction(
+                            onPressed: () { Navigator.pop(sheetContext); onDuplicate(); },
+                            child: const Text('Duplicate'),
+                          ),
+                          CupertinoActionSheetAction(
+                            onPressed: () { Navigator.pop(sheetContext); onGroup(); },
+                            child: const Text('Move to group'),
+                          ),
+                          if (server.subscriptionUrl != null && onToggleInsecureCertificate != null)
+                            CupertinoActionSheetAction(
+                              onPressed: () { Navigator.pop(sheetContext); onToggleInsecureCertificate!.call(); },
+                              child: Text(allowInsecureCertificate ? 'Disable insecure certificate' : 'Allow insecure certificate'),
+                            ),
+                          if (onCopyLink != null)
+                            CupertinoActionSheetAction(
+                              onPressed: () { Navigator.pop(sheetContext); onCopyLink!.call(); },
+                              child: Text(server.rawInput == null ? 'Copy generated configuration' : 'Copy original link'),
+                            ),
+                          if (onShowQr != null)
+                            CupertinoActionSheetAction(
+                              onPressed: () { Navigator.pop(sheetContext); onShowQr!.call(); },
+                              child: const Text('Show QR code'),
+                            ),
+                          CupertinoActionSheetAction(
+                            isDestructiveAction: true,
+                            onPressed: () { Navigator.pop(sheetContext); onDelete(); },
+                            child: const Text('Delete'),
+                          ),
+                        ],
+                        cancelButton: CupertinoActionSheetAction(
+                          onPressed: () => Navigator.pop(sheetContext),
+                          child: const Text('Cancel'),
                         ),
                       ),
-                    if (onCopyLink != null)
-                      PopupMenuItem(
-                        value: 'copy',
-                        child: ListTile(
-                          dense: true,
-                          leading: const Icon(Icons.content_copy_rounded),
-                          title: Text(server.rawInput == null ? 'Copy generated configuration' : 'Copy original link'),
-                        ),
-                      ),
-                    if (onShowQr != null)
-                      const PopupMenuItem(value: 'qr', child: ListTile(dense: true, leading: Icon(Icons.qr_code_rounded), title: Text('Show QR code'))),
-                    const PopupMenuItem(value: 'delete', child: ListTile(dense: true, leading: Icon(Icons.delete_outline_rounded, color: NexoDesign.danger), title: Text('Delete'))),
-                  ],
-                  child: const Padding(
-                    padding: EdgeInsets.all(6),
-                    child: Icon(Icons.more_vert_rounded, color: NexoDesign.secondary, size: 19),
+                    ),
+                    child: const Icon(Icons.more_horiz_rounded, color: NexoDesign.secondary, size: 21),
                   ),
-                ),
-              ],
+                ),              ],
             ),
           ),
         ),
