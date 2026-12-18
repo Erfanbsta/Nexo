@@ -66,7 +66,8 @@ void main() {
       ),
     );
 
-    await tester.tap(find.bySemanticsLabel('Server actions'));
+    // Tap the actual overflow control; semantics are covered by the dedicated accessibility test.
+    await tester.tap(find.byType(CupertinoButton));
     await tester.pumpAndSettle();
 
     expect(find.byType(CupertinoActionSheet), findsOneWidget);
