@@ -347,7 +347,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Nexo-${{ (github.event_name == 'workflow_dispatch' && inputs.publish_release && inputs.release_tag) || github.ref_name }}
-          path: build/app/outputs/flutter-apk/app-*-release.apk
+          path: |
+            build/app/outputs/flutter-apk/app-*-release.apk
+            build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
 
