@@ -269,22 +269,7 @@ class IosPage extends StatelessWidget {
             foregroundColor: iosLabel,
             leading: effectiveLeading,
             actions: actions,
-            title: Text(
-              title,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-            ),
-            flexibleSpace: FlexibleSpaceBar(
-              titlePadding: const EdgeInsetsDirectional.only(start: 20, bottom: 16),
-              title: Text(
-                title,
-                style: const TextStyle(
-                  color: iosLabel,
-                  fontSize: 34,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.7,
-                ),
-              ),
-            ),
+            title: Text(title),
           ),
           ...slivers,
           SliverToBoxAdapter(child: SizedBox(height: bottomPadding + safeBottom)),
