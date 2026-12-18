@@ -45,6 +45,7 @@ class StorageService {
   static const String _routingRulesKey = 'nexo_routing_rules';
   static const String _blockedAppsKey = 'nexo_blocked_apps';
   static const String _subscriptionUserAgentKey = 'nexo_subscription_user_agent';
+  static const String _customDnsKey = 'nexo_custom_dns_settings';
 
   final SecureKeyValueStore _secureStore;
 
@@ -217,6 +218,25 @@ class StorageService {
       return const [];
     }
   }
+
+  Future<Map<String, String>> loadCustomDnsSettings() async {
+    final raw = await _readAndMigrate(_customDnsKey);
+    if (raw == null || raw.isEmpty) return const {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return const {};
+      return {
+        'endpoint': decoded['endpoint'] is String ? decoded['endpoint'] as String : '',
+        'bootstrap': decoded['bootstrap'] is String ? decoded['bootstrap'] as String : '',
+      };
+    } catch (_) {
+      debugPrint('Saved custom DNS settings were invalid; using defaults.');
+      return const {};
+    }
+  }
+
+  Future<void> saveCustomDnsSettings(String endpoint, String bootstrap) =>
+      _writeSecure(_customDnsKey, jsonEncode({'endpoint': endpoint, 'bootstrap': bootstrap}));
 
   Future<String?> loadSubscriptionUserAgent() =>
       _readAndMigrate(_subscriptionUserAgentKey);

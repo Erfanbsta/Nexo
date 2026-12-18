@@ -1,12 +1,16 @@
 import 'dart:ui' show FontFeature;
+import 'dart:convert';
+import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_vless/flutter_vless.dart';
+import 'package:file_picker/file_picker.dart';
 
 import '../models/server_model.dart';
+import '../models/appearance_preferences.dart';
 import '../models/ping_result.dart';
 import '../services/app_settings_repository.dart';
 import '../services/server_profile_repository.dart';
@@ -28,11 +32,30 @@ import '../theme/nexo_design.dart';
 
 enum _SubscriptionRefreshRoute { viaVpn, disconnectAndDirect }
 
-enum _AddConfigurationMethod { clipboard, manual, subscription, qr }
+enum _AddConfigurationMethod { clipboard, manual, subscription, qr, file }
 enum _ServerSort { custom, name, delay, favorites }
 
 class NexoHomePage extends StatefulWidget {
-  const NexoHomePage({super.key});
+  const NexoHomePage({
+    super.key,
+    required this.themePreference,
+    required this.hapticsEnabled,
+    required this.reduceMotion,
+    required this.textScale,
+    required this.onThemeChanged,
+    required this.onHapticsChanged,
+    required this.onReduceMotionChanged,
+    required this.onTextScaleChanged,
+  });
+
+  final NexoThemePreference themePreference;
+  final bool hapticsEnabled;
+  final bool reduceMotion;
+  final double textScale;
+  final Future<void> Function(NexoThemePreference) onThemeChanged;
+  final Future<void> Function(bool) onHapticsChanged;
+  final Future<void> Function(bool) onReduceMotionChanged;
+  final Future<void> Function(double) onTextScaleChanged;
 
   @override
   State<NexoHomePage> createState() => _NexoHomePageState();
@@ -50,6 +73,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
   );
   VlessCapabilities _vpnCapabilities = const VlessCapabilities();
   NexoDnsMode _dnsMode = NexoDnsMode.profile;
+  String _customDnsEndpoint = '';
+  String _customDnsBootstrap = '';
   String _routingRulesText = '';
   List<String> _blockedApps = const [];
   String _subscriptionUserAgent = '';
@@ -105,6 +130,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
     final routingRulesText = settings.routingRulesText;
     final blockedApps = settings.blockedApps;
     final subscriptionUserAgent = settings.subscriptionUserAgent;
+    final customDnsEndpoint = settings.customDnsEndpoint;
+    final customDnsBootstrap = settings.customDnsBootstrap;
 
     // Initialize the native status listener even if a persisted preference is
     // malformed or the first options reconfiguration fails.
@@ -133,6 +160,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
       _routingRulesText = routingRulesText;
       _blockedApps = blockedApps;
       _subscriptionUserAgent = subscriptionUserAgent;
+      _customDnsEndpoint = customDnsEndpoint;
+      _customDnsBootstrap = customDnsBootstrap;
     });
     if (settings.readFailed) {
       _showMessage('Some saved settings could not be read. Safe defaults were loaded.');
@@ -163,6 +192,19 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<QuickTileAddResult> _addQuickTile() =>
       _connection.requestAddQuickTile();
+
+  Future<void> _saveCustomDnsSettings(String endpoint, String bootstrap) async {
+    if (_connection.phase != VpnPhase.disconnected) {
+      throw const VpnException('Disconnect the VPN before changing DNS settings.');
+    }
+    final validated = DnsProfileCustomizer.validateCustomResolver(endpoint, bootstrap);
+    await _settingsRepository.saveCustomDnsSettings(endpoint.trim(), validated.bootstrap);
+    if (!mounted) return;
+    setState(() {
+      _customDnsEndpoint = endpoint.trim();
+      _customDnsBootstrap = validated.bootstrap;
+    });
+  }
 
   Future<void> _saveDnsMode(NexoDnsMode mode) async {
     if (_connection.phase != VpnPhase.disconnected) {
@@ -288,7 +330,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         SnackBar(
           content: Text(
             message,
-            style: const TextStyle(
+            style: TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w600,
             ),
@@ -307,19 +349,19 @@ class _NexoHomePageState extends State<NexoHomePage> {
     return await showCupertinoDialog<bool>(
           context: context,
           builder: (dialogContext) => CupertinoAlertDialog(
-            title: const Text('Use an unencrypted subscription?'),
+            title: Text('Use an unencrypted subscription?'),
             content: Text(
               'This subscription uses HTTP ($url). The URL and response are not encrypted and may be read or modified in transit. Continue only if you trust this provider and network.',
             ),
             actions: [
               CupertinoDialogAction(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel'),
+                child: Text('Cancel'),
               ),
               CupertinoDialogAction(
                 isDestructiveAction: true,
                 onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Allow HTTP'),
+                child: Text('Allow HTTP'),
               ),
             ],
           ),
@@ -331,19 +373,19 @@ class _NexoHomePageState extends State<NexoHomePage> {
     return await showCupertinoDialog<bool>(
           context: context,
           builder: (dialogContext) => CupertinoAlertDialog(
-            title: const Text('Allow an untrusted certificate?'),
+            title: Text('Allow an untrusted certificate?'),
             content: Text(
               'The TLS certificate for ${url.host} could not be verified. Allowing it disables certificate verification for this subscription host and can expose the response to interception.',
             ),
             actions: [
               CupertinoDialogAction(
                 onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancel'),
+                child: Text('Cancel'),
               ),
               CupertinoDialogAction(
                 isDestructiveAction: true,
                 onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Allow certificate'),
+                child: Text('Allow certificate'),
               ),
             ],
           ),
@@ -351,46 +393,58 @@ class _NexoHomePageState extends State<NexoHomePage> {
         false;
   }
 
+  void _selectionHaptic() {
+    if (widget.hapticsEnabled) unawaited(HapticFeedback.selectionClick());
+  }
+
   Future<void> _addServer() async {
     if (!_canEditProfiles()) return;
+    _selectionHaptic();
 
     final method = await showCupertinoModalPopup<_AddConfigurationMethod>(
       context: context,
       builder: (sheetContext) => CupertinoActionSheet(
-        title: const Text('Add configuration'),
+        title: Text('Add configuration'),
         actions: [
           CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(
               sheetContext,
               _AddConfigurationMethod.clipboard,
             ),
-            child: const Text('Import from clipboard'),
+            child: Text('Import from clipboard'),
           ),
           CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(
               sheetContext,
               _AddConfigurationMethod.manual,
             ),
-            child: const Text('Import manually'),
+            child: Text('Import manually'),
           ),
           CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(
               sheetContext,
               _AddConfigurationMethod.subscription,
             ),
-            child: const Text('Import sub'),
+            child: Text('Import sub'),
+          ),
+          CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(
+              sheetContext,
+              _AddConfigurationMethod.file,
+            ),
+            child: Text('Import from file'),
           ),
           CupertinoActionSheetAction(
             onPressed: () => Navigator.pop(
               sheetContext,
               _AddConfigurationMethod.qr,
             ),
-            child: const Text('QR code scan'),
+            child: Text('QR code scan'),
           ),
         ],
         cancelButton: CupertinoActionSheetAction(
           onPressed: () => Navigator.pop(sheetContext),
-          child: const Text('Cancel'),
+          child: Text('Cancel'),
         ),
       ),
     );
@@ -430,6 +484,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
           await _importServerText(subscriptionUrl);
         }
         return;
+      case _AddConfigurationMethod.file:
+        await _importFromFile();
+        return;
       case _AddConfigurationMethod.qr:
         final scannedValue = await Navigator.of(context).push<String>(
           CupertinoPageRoute(
@@ -440,6 +497,39 @@ class _NexoHomePageState extends State<NexoHomePage> {
           await _importServerText(scannedValue);
         }
         return;
+    }
+  }
+
+  Future<void> _importFromFile() async {
+    try {
+      final result = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['txt', 'json', 'yaml', 'yml', 'conf', 'config'],
+        allowMultiple: false,
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty || !mounted) return;
+      final file = result.files.single;
+      const maxImportBytes = 2 * 1024 * 1024;
+      if (file.size > maxImportBytes) {
+        _showMessage('The selected configuration file is larger than 2 MB.');
+        return;
+      }
+      final bytes = file.bytes;
+      if (bytes == null) {
+        _showMessage('Could not read the selected configuration file.');
+        return;
+      }
+      final contents = utf8.decode(bytes, allowMalformed: false).trim();
+      if (contents.isEmpty) {
+        _showMessage('The selected file is empty.');
+        return;
+      }
+      await _importServerText(contents);
+    } on FormatException {
+      _showMessage('The selected file is not valid UTF-8 text.');
+    } catch (error) {
+      if (mounted) _showMessage('Could not import the selected file: $error');
     }
   }
 
@@ -569,22 +659,22 @@ class _NexoHomePageState extends State<NexoHomePage> {
       final route = await showCupertinoDialog<_SubscriptionRefreshRoute>(
         context: context,
         builder: (dialogContext) => CupertinoAlertDialog(
-          title: const Text('Refresh subscriptions'),
-          content: const Text(
+          title: Text('Refresh subscriptions'),
+          content: Text(
             'Choose how Nexo should download subscription updates. '
             'Updating via VPN keeps the current tunnel active. Updating directly disconnects first.',
           ),
           actions: [
             CupertinoDialogAction(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel'),
+              child: Text('Cancel'),
             ),
             CupertinoDialogAction(
               onPressed: () => Navigator.pop(
                 dialogContext,
                 _SubscriptionRefreshRoute.viaVpn,
               ),
-              child: const Text('Update via VPN'),
+              child: Text('Update via VPN'),
             ),
             CupertinoDialogAction(
               isDefaultAction: true,
@@ -592,7 +682,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                 dialogContext,
                 _SubscriptionRefreshRoute.disconnectAndDirect,
               ),
-              child: const Text('Disconnect and update directly'),
+              child: Text('Disconnect and update directly'),
             ),
           ],
         ),
@@ -817,7 +907,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       final confirmed = await showCupertinoDialog<bool>(
         context: context,
         builder: (dialogContext) => CupertinoAlertDialog(
-          title: const Text('Allow insecure certificate?'),
+          title: Text('Allow insecure certificate?'),
           content: Text(
             'This applies to every profile from this subscription ($subscriptionUrl). '
             'Nexo will accept an untrusted TLS certificate for this host during future refreshes.',
@@ -825,12 +915,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
           actions: [
             CupertinoDialogAction(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
+              child: Text('Cancel'),
             ),
             CupertinoDialogAction(
               isDestructiveAction: true,
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Allow certificate'),
+              child: Text('Allow certificate'),
             ),
           ],
         ),
@@ -884,7 +974,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                 server.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 16),
               QrImageView(
@@ -894,14 +984,14 @@ class _NexoHomePageState extends State<NexoHomePage> {
                 backgroundColor: Colors.white,
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Scan this code with a compatible Nexo client.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: NexoDesign.secondary),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Close'),
+                child: Text('Close'),
               ),
             ],
           ),
@@ -922,19 +1012,19 @@ class _NexoHomePageState extends State<NexoHomePage> {
     final confirmed = await showCupertinoDialog<bool>(
       context: context,
       builder: (dialogContext) => CupertinoAlertDialog(
-        title: const Text('Delete configuration?'),
+        title: Text('Delete configuration?'),
         content: Text(
           '“${server.name}” will be removed from this device. This cannot be undone.',
         ),
         actions: [
           CupertinoDialogAction(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text('Cancel'),
           ),
           CupertinoDialogAction(
             isDestructiveAction: true,
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete'),
+            child: Text('Delete'),
           ),
         ],
       ),
@@ -993,8 +1083,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
     final confirmed = await showCupertinoDialog<bool>(
       context: context,
       builder: (dialogContext) => CupertinoAlertDialog(
-        title: const Text('Reset local VPN state?'),
-        content: const Text(
+        title: Text('Reset local VPN state?'),
+        content: Text(
           'The current native plugin does not expose a live Android tunnel-status query. '
           'Only continue after checking Android Settings > VPN and confirming that Nexo '
           'is disconnected. This clears Nexo’s local state; it cannot stop an active tunnel.',
@@ -1002,12 +1092,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
         actions: [
           CupertinoDialogAction(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text('Cancel'),
           ),
           CupertinoDialogAction(
             isDestructiveAction: true,
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('I confirmed — reset'),
+            child: Text('I confirmed — reset'),
           ),
         ],
       ),
@@ -1053,7 +1143,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
 
     try {
-      final dnsProfile = DnsProfileCustomizer.apply(server.uri, _dnsMode);
+      final dnsProfile = DnsProfileCustomizer.apply(server.uri, _dnsMode, customEndpoint: _customDnsEndpoint, customBootstrap: _customDnsBootstrap);
       final profile = RoutingProfileCustomizer.apply(dnsProfile, _routingRulesText);
       await _connection.connect(profile, blockedApps: _blockedApps);
 
@@ -1085,6 +1175,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
         source: server.uri,
         dnsMode: _dnsMode,
         routingRules: _routingRulesText,
+        customDnsEndpoint: _customDnsEndpoint,
+        customDnsBootstrap: _customDnsBootstrap,
       );
       final delay = await _connection.testServerDelay(profile);
       result = PingResult.fromDelay(delay);
@@ -1131,7 +1223,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                 Container(
                   width: 36,
                   height: 36,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: placeholder,
                     shape: BoxShape.circle,
                   ),
@@ -1221,9 +1313,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Expanded(child: Text('Subscriptions', style: TextStyle(color: NexoDesign.ink, fontSize: 14, fontWeight: FontWeight.w700))),
+          Expanded(child: Text('Subscriptions', style: TextStyle(color: NexoDesign.ink, fontSize: 14, fontWeight: FontWeight.w700))),
           Text('${groups.length} feeds · ${groups.values.fold<int>(0, (sum, items) => sum + items.length)} profiles',
-            style: const TextStyle(color: NexoDesign.secondary, fontSize: 11)),
+            style: TextStyle(color: NexoDesign.secondary, fontSize: 11)),
         ]),
         const SizedBox(height: 10),
         ...groups.entries.map((entry) {
@@ -1238,20 +1330,20 @@ class _NexoHomePageState extends State<NexoHomePage> {
           return Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Row(children: [
-              const Icon(CupertinoIcons.link, color: NexoDesign.accent, size: 17),
+              Icon(CupertinoIcons.link, color: NexoDesign.accent, size: 17),
               const SizedBox(width: 9),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(host, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: NexoDesign.ink, fontSize: 12, fontWeight: FontWeight.w600)),
+                  style: TextStyle(color: NexoDesign.ink, fontSize: 12, fontWeight: FontWeight.w600)),
                 Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: status.startsWith('Failed') || status.startsWith('Protected') ? Colors.orange.shade800 : NexoDesign.secondary, fontSize: 10)),
               ])),
-              Text('${entry.value.length}', style: const TextStyle(color: NexoDesign.secondary, fontSize: 12, fontWeight: FontWeight.w700)),
+              Text('${entry.value.length}', style: TextStyle(color: NexoDesign.secondary, fontSize: 12, fontWeight: FontWeight.w700)),
               const SizedBox(width: 5),
               PopupMenuButton<String>(
                 tooltip: 'Subscription actions',
                 padding: EdgeInsets.zero,
-                icon: const Icon(CupertinoIcons.ellipsis, size: 18, color: NexoDesign.secondary),
+                icon: Icon(CupertinoIcons.ellipsis, size: 18, color: NexoDesign.secondary),
                 onSelected: (action) {
                   if (action == 'refresh') _refreshSubscriptions(onlyUrl: entry.key);
                   if (action == 'agent') _editSubscriptionUserAgent(entry.key);
@@ -1283,10 +1375,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
           Icon(icon, color: NexoDesign.accent, size: 18),
           const SizedBox(width: 8),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: const TextStyle(color: NexoDesign.secondary, fontSize: 10)),
+            Text(label, style: TextStyle(color: NexoDesign.secondary, fontSize: 10)),
             const SizedBox(height: 3),
             Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: NexoDesign.ink, fontSize: 13, fontWeight: FontWeight.w700)),
+              style: TextStyle(color: NexoDesign.ink, fontSize: 13, fontWeight: FontWeight.w700)),
           ])),
         ]),
       ),
@@ -1325,16 +1417,17 @@ class _NexoHomePageState extends State<NexoHomePage> {
           ],
         ),
         const SizedBox(height: 28),
-        const Center(child: Text('CONNECTION TIME', style: TextStyle(color: NexoDesign.secondary, fontSize: 11, letterSpacing: 1.15, fontWeight: FontWeight.w600))),
+        Center(child: Text('CONNECTION TIME', style: TextStyle(color: NexoDesign.secondary, fontSize: 11, letterSpacing: 1.15, fontWeight: FontWeight.w600))),
         const SizedBox(height: 7),
-        Center(child: Text(_connected ? _formatDuration(_connection.durationSeconds) : '00:00:00', style: const TextStyle(color: NexoDesign.ink, fontSize: 27, fontWeight: FontWeight.w500, letterSpacing: -.5, fontFeatures: [FontFeature.tabularFigures()]))),
+        Center(child: Text(_connected ? _formatDuration(_connection.durationSeconds) : '00:00:00', style: TextStyle(color: NexoDesign.ink, fontSize: 27, fontWeight: FontWeight.w500, letterSpacing: -.5, fontFeatures: [FontFeature.tabularFigures()]))),
         const SizedBox(height: 24),
         Center(
           child: ConnectionControl(
             connected: _connected,
             connecting: _connecting,
+            reduceMotion: widget.reduceMotion,
             enabled: !_connecting && !_pingingAllServers,
-            onPressed: _toggleConnection,
+            onPressed: () { _selectionHaptic(); _toggleConnection(); },
           ),
         ),
         const SizedBox(height: 20),
@@ -1355,13 +1448,13 @@ class _NexoHomePageState extends State<NexoHomePage> {
             onPressed: _testingCurrentDelay ? null : _testCurrentConnectionDelay,
             icon: _testingCurrentDelay
                 ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(CupertinoIcons.speedometer, size: 17),
+                : Icon(CupertinoIcons.speedometer, size: 17),
             label: Text(_testingCurrentDelay ? 'Testing real delay…' : 'Real Delay: ${_currentConnectionDelay?.label ?? 'Test'}'),
           )),
         ],
         Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10), decoration: BoxDecoration(color: NexoDesign.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: NexoDesign.separator)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 7, height: 7, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)), const SizedBox(width: 9),
-            Text(_disconnecting ? 'Disconnecting' : _connecting ? 'Connecting' : _connected ? 'Connected · Protected' : 'Not connected', style: const TextStyle(color: NexoDesign.ink, fontSize: 12, fontWeight: FontWeight.w700))]))),
+            Text(_disconnecting ? 'Disconnecting' : _connecting ? 'Connecting' : _connected ? 'Connected · Protected' : 'Not connected', style: TextStyle(color: NexoDesign.ink, fontSize: 12, fontWeight: FontWeight.w700))]))),
         if (_disconnecting)
           Center(
             child: Wrap(
@@ -1370,20 +1463,20 @@ class _NexoHomePageState extends State<NexoHomePage> {
               children: [
                 TextButton.icon(
                   onPressed: _connection.isBusy ? null : _retryDisconnect,
-                  icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('Retry disconnect'),
+                  icon: Icon(Icons.refresh_rounded),
+                  label: Text('Retry disconnect'),
                 ),
                 TextButton(
                   onPressed: _connection.isBusy ? null : _confirmResetConnectionState,
-                  child: const Text('Reset state'),
+                  child: Text('Reset state'),
                 ),
               ],
             ),
           ),
         const SizedBox(height: 30),
         Row(children: [
-          const Expanded(child: Text('Configurations', style: TextStyle(color: NexoDesign.ink, fontSize: 16, fontWeight: FontWeight.w800))),
-          Text('${_servers.length}', style: const TextStyle(color: NexoDesign.secondary, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          Expanded(child: Text('Configurations', style: TextStyle(color: NexoDesign.ink, fontSize: 16, fontWeight: FontWeight.w800))),
+          Text('${_servers.length}', style: TextStyle(color: NexoDesign.secondary, fontSize: 11.5, fontWeight: FontWeight.w700)),
           const SizedBox(width: 8),
           Tooltip(
             message: 'Refresh subscriptions',
@@ -1397,11 +1490,11 @@ class _NexoHomePageState extends State<NexoHomePage> {
                   width: 36,
                   height: 36,
                   child: _refreshingSubscriptions
-                      ? const Padding(
+                      ? Padding(
                           padding: EdgeInsets.all(10),
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(CupertinoIcons.arrow_clockwise, color: NexoDesign.accent, size: 19),
+                      : Icon(CupertinoIcons.arrow_clockwise, color: NexoDesign.accent, size: 19),
                 ),
               ),
             ),
@@ -1415,7 +1508,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
             child: InkWell(customBorder: const CircleBorder(), onTap: (_pingingAllServers || _connecting || _disconnecting || _connected) ? null : _pingAllServers,
               child: SizedBox(width: 36, height: 36, child: Center(child: _pingingAllServers
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(CupertinoIcons.speedometer, color: NexoDesign.accent, size: 20))),
+                : Icon(CupertinoIcons.speedometer, color: NexoDesign.accent, size: 20))),
             ),
           )),
           ),
@@ -1427,13 +1520,13 @@ class _NexoHomePageState extends State<NexoHomePage> {
             onChanged: (value) => setState(() => _serverSearchQuery = value.trim().toLowerCase()),
             decoration: InputDecoration(
               hintText: 'Search configurations',
-              prefixIcon: const Icon(CupertinoIcons.search, size: 18),
+              prefixIcon: Icon(CupertinoIcons.search, size: 18),
               isDense: true,
               filled: true,
               fillColor: NexoDesign.surface,
               contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: NexoDesign.separator)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: NexoDesign.separator)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: NexoDesign.separator)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: NexoDesign.separator)),
             ),
           ),
           const SizedBox(height: 8),
@@ -1449,16 +1542,17 @@ class _NexoHomePageState extends State<NexoHomePage> {
         ],
         if (_loading) _buildServerListSkeleton()
         else if (_servers.isEmpty) Panel(padding: const EdgeInsets.all(22), child: Column(children: [
-          const Icon(Icons.add_link_rounded, color: NexoDesign.accent, size: 30), const SizedBox(height: 8),
-          const Text('No configurations yet', style: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w800)),
-          const Text('Tap + to import a server or subscription.', textAlign: TextAlign.center, style: TextStyle(color: NexoDesign.secondary, fontSize: 12)),
-          FilledButton.icon(onPressed: _addServer, icon: const Icon(Icons.add_rounded), label: const Text('Add configuration')),
+          Icon(Icons.add_link_rounded, color: NexoDesign.accent, size: 30), const SizedBox(height: 8),
+          Text('No configurations yet', style: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w800)),
+          Text('Tap + to import a server or subscription.', textAlign: TextAlign.center, style: TextStyle(color: NexoDesign.secondary, fontSize: 12)),
+          FilledButton.icon(onPressed: _addServer, icon: Icon(Icons.add_rounded), label: Text('Add configuration')),
         ]))
         else ..._visibleServers.map((item) => Padding(padding: const EdgeInsets.only(bottom: 10), child: ServerCard(
-          server: item, selected: item.id == _selectedServerId, onTap: () => _selectServer(item),
+          server: item, selected: item.id == _selectedServerId, onTap: () { _selectionHaptic(); _selectServer(item); },
           pingText: _pingingServers.contains(item.id) ? '…' : _pingResults[item.id]?.label,
           pingTooltip: _pingResults[item.id]?.reason,
-          onToggleFavorite: () => _toggleFavorite(item), onDelete: () => _deleteServer(item), onRename: () => _renameServer(item),
+          reduceMotion: widget.reduceMotion,
+          onToggleFavorite: () { _selectionHaptic(); _toggleFavorite(item); }, onDelete: () => _deleteServer(item), onRename: () => _renameServer(item),
           onDuplicate: () => _duplicateServer(item), onGroup: () => _moveServerToGroup(item),
           allowInsecureCertificate: item.allowInsecureCertificate,
           onToggleInsecureCertificate: item.subscriptionUrl == null
@@ -1544,12 +1638,23 @@ class _NexoHomePageState extends State<NexoHomePage> {
             onAddQuickTile: _addQuickTile,
             dnsMode: _dnsMode,
             onSaveDnsMode: _saveDnsMode,
+            customDnsEndpoint: _customDnsEndpoint,
+            customDnsBootstrap: _customDnsBootstrap,
+            onSaveCustomDns: _saveCustomDnsSettings,
             routingRulesText: _routingRulesText,
             onSaveRoutingRules: _saveRoutingRules,
             blockedApps: _blockedApps,
             onSaveBlockedApps: _saveBlockedApps,
             subscriptionUserAgent: _subscriptionUserAgent,
             onSaveSubscriptionUserAgent: _saveSubscriptionUserAgent,
+            themePreference: widget.themePreference,
+            hapticsEnabled: widget.hapticsEnabled,
+            reduceMotion: widget.reduceMotion,
+            textScale: widget.textScale,
+            onThemeChanged: widget.onThemeChanged,
+            onHapticsChanged: widget.onHapticsChanged,
+            onReduceMotionChanged: widget.onReduceMotionChanged,
+            onTextScaleChanged: widget.onTextScaleChanged,
           );
 
     return Scaffold(

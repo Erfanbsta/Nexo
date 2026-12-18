@@ -1,17 +1,20 @@
 import 'dart:convert';
+import 'dart:io';
 
 /// DNS resolver selected for newly started VPN sessions.
 enum NexoDnsMode {
   profile,
   cloudflare,
   google,
-  quad9;
+  quad9,
+  custom;
 
   String get label => switch (this) {
         profile => 'Profile default',
         cloudflare => 'Cloudflare',
         google => 'Google',
         quad9 => 'Quad9',
+        custom => 'Custom DoH',
       };
 
   String? get endpoint => switch (this) {
@@ -19,6 +22,7 @@ enum NexoDnsMode {
         cloudflare => 'https+local://cloudflare-dns.com/dns-query',
         google => 'https+local://dns.google/dns-query',
         quad9 => 'https+local://dns.quad9.net/dns-query',
+        custom => null,
       };
 
   String? get endpointHost => switch (this) {
@@ -26,6 +30,7 @@ enum NexoDnsMode {
         cloudflare => 'cloudflare-dns.com',
         google => 'dns.google',
         quad9 => 'dns.quad9.net',
+        custom => null,
       };
 
   String? get bootstrapAddress => switch (this) {
@@ -33,6 +38,7 @@ enum NexoDnsMode {
         cloudflare => '1.1.1.1',
         google => '8.8.8.8',
         quad9 => '9.9.9.9',
+        custom => null,
       };
 
   static NexoDnsMode fromStorage(String? value) {
@@ -51,7 +57,21 @@ enum NexoDnsMode {
 class DnsProfileCustomizer {
   static const String _ownedTag = 'nexo-app-dns';
 
-  static String apply(String source, NexoDnsMode mode) {
+  static ({String endpoint, String host, String bootstrap}) validateCustomResolver(String endpoint, String bootstrap) {
+    final uri = Uri.tryParse(endpoint.trim());
+    if (uri == null || uri.scheme.toLowerCase() != 'https' || uri.host.isEmpty || uri.userInfo.isNotEmpty || uri.hasQuery || uri.hasFragment) {
+      throw const FormatException('Enter a valid HTTPS DNS-over-HTTPS URL.');
+    }
+    final address = InternetAddress.tryParse(bootstrap.trim());
+    if (address == null) {
+      throw const FormatException('Enter a valid IPv4 or IPv6 bootstrap address.');
+    }
+    final path = uri.path.isEmpty ? '/dns-query' : uri.path;
+    final port = uri.hasPort ? ':' + uri.port.toString() : '';
+    return (endpoint: 'https+local://' + uri.host + port + path, host: uri.host, bootstrap: address.address);
+  }
+
+  static String apply(String source, NexoDnsMode mode, {String customEndpoint = '', String customBootstrap = ''}) {
     final decoded = jsonDecode(source);
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('The server profile must be a JSON object.');
@@ -76,7 +96,10 @@ class DnsProfileCustomizer {
       (server) => server is Map && server['tag'] == _ownedTag,
     );
 
-    final endpoint = mode.endpoint;
+    final custom = mode == NexoDnsMode.custom ? validateCustomResolver(customEndpoint, customBootstrap) : null;
+    final endpoint = custom?.endpoint ?? mode.endpoint;
+    final endpointHost = custom?.host ?? mode.endpointHost;
+    final bootstrapAddress = custom?.bootstrap ?? mode.bootstrapAddress;
     if (endpoint != null) {
       servers.insert(0, {
         'address': endpoint,
@@ -92,8 +115,8 @@ class DnsProfileCustomizer {
         ? Map<String, dynamic>.from(hostsValue)
         : <String, dynamic>{};
 
-    // Remove only mappings previously inserted by Nexo. Leave unrelated
-    // imported host overrides untouched, including when returning to profile DNS.
+    // Remove only mappings owned by the built-in resolver presets. Leave
+    // unrelated imported host overrides untouched.
     for (final resolver in NexoDnsMode.values) {
       final host = resolver.endpointHost;
       final bootstrap = resolver.bootstrapAddress;
@@ -102,7 +125,7 @@ class DnsProfileCustomizer {
       }
     }
     if (endpoint != null) {
-      hosts[mode.endpointHost!] = mode.bootstrapAddress!;
+      hosts[endpointHost!] = bootstrapAddress!;
     }
     if (hosts.isEmpty) {
       dns.remove('hosts');

@@ -89,8 +89,8 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                       color: iosBackground,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    style: const TextStyle(color: iosLabel, fontSize: 16),
-                    placeholderStyle: const TextStyle(color: iosGray, fontSize: 16),
+                    style: TextStyle(color: iosLabel, fontSize: 16),
+                    placeholderStyle: TextStyle(color: iosGray, fontSize: 16),
                     textCapitalization: TextCapitalization.none,
                     autocorrect: false,
                     onSubmitted: (_) => _saveIfChanged(),
@@ -101,7 +101,7 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
           ),
         ),
         if (_saving)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 32),
               child: Row(

@@ -8,12 +8,14 @@ class ConnectionControl extends StatefulWidget {
     super.key,
     required this.connected,
     required this.connecting,
+    this.reduceMotion = false,
     required this.enabled,
     required this.onPressed,
   });
 
   final bool connected;
   final bool connecting;
+  final bool reduceMotion;
   final bool enabled;
   final VoidCallback onPressed;
 
@@ -31,7 +33,7 @@ class _ConnectionControlState extends State<ConnectionControl>
   @override
   void initState() {
     super.initState();
-    if (widget.connecting) {
+    if (widget.connecting && !widget.reduceMotion) {
       _pulse.repeat();
     }
   }
@@ -39,9 +41,9 @@ class _ConnectionControlState extends State<ConnectionControl>
   @override
   void didUpdateWidget(covariant ConnectionControl oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.connecting && !oldWidget.connecting) {
+    if (widget.connecting && !oldWidget.connecting && !widget.reduceMotion) {
       _pulse.repeat();
-    } else if (!widget.connecting && oldWidget.connecting) {
+    } else if ((!widget.connecting || widget.reduceMotion) && oldWidget.connecting) {
       _pulse
         ..stop()
         ..value = 0;
@@ -98,7 +100,7 @@ class _ConnectionControlState extends State<ConnectionControl>
                       ),
                     ),
                     AnimatedContainer(
-                      duration: NexoDesign.motionSlow,
+                      duration: widget.reduceMotion ? Duration.zero : NexoDesign.motionSlow,
                       curve: NexoDesign.curve,
                       width: 116,
                       height: 116,
@@ -124,7 +126,7 @@ class _ConnectionControlState extends State<ConnectionControl>
                       ),
                       child: Center(
                         child: AnimatedContainer(
-                          duration: NexoDesign.motionStandard,
+                          duration: widget.reduceMotion ? Duration.zero : NexoDesign.motionStandard,
                           width: 78,
                           height: 78,
                           decoration: BoxDecoration(
@@ -133,7 +135,7 @@ class _ConnectionControlState extends State<ConnectionControl>
                           ),
                           child: Center(
                             child: AnimatedSwitcher(
-                              duration: NexoDesign.motionFast,
+                              duration: widget.reduceMotion ? Duration.zero : NexoDesign.motionFast,
                               switchInCurve: Curves.easeOutBack,
                               child: Icon(
                                 widget.connecting

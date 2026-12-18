@@ -39,12 +39,12 @@ class AboutPage extends StatelessWidget {
                     children: [
                       const NexoLogo(size: 68),
                       const SizedBox(height: 10),
-                      const Text(
+                      Text(
                         'Nexo',
                         style: TextStyle(color: iosLabel, fontSize: 22, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
+                      Text(
                         'Private connections, made simple.',
                         style: TextStyle(color: iosSecondary, fontSize: 13),
                       ),
@@ -75,7 +75,7 @@ class AboutPage extends StatelessWidget {
                         return const CupertinoActivityIndicator();
                       }
                       if (!snapshot.hasData || snapshot.data!.trim().isEmpty) {
-                        return const Text('Unavailable', style: TextStyle(color: iosGray, fontSize: 15));
+                        return Text('Unavailable', style: TextStyle(color: iosGray, fontSize: 15));
                       }
                       final raw = snapshot.data!.trim();
                       return Tooltip(
@@ -84,7 +84,7 @@ class AboutPage extends StatelessWidget {
                           _shortCoreVersion(raw),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: iosGray, fontSize: 15),
+                          style: TextStyle(color: iosGray, fontSize: 15),
                         ),
                       );
                     },
@@ -94,7 +94,7 @@ class AboutPage extends StatelessWidget {
             ),
           ),
         ),
-        const SliverToBoxAdapter(
+        SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 32),
             child: Text(

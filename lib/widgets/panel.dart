@@ -5,7 +5,7 @@ import '../theme/nexo_design.dart';
 class Panel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final Color color;
+  final Color? color;
   final double radius;
   final Border? border;
 
@@ -13,7 +13,7 @@ class Panel extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
-    this.color = NexoDesign.surface,
+    this.color,
     this.radius = NexoDesign.radiusLarge,
     this.border,
   });
@@ -23,7 +23,7 @@ class Panel extends StatelessWidget {
         width: double.infinity,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: color,
+            color: color ?? NexoDesign.surface,
             borderRadius: BorderRadius.circular(radius),
             border: border ?? Border.all(color: NexoDesign.separator),
           ),

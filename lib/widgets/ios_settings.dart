@@ -27,7 +27,7 @@ class IosSection extends StatelessWidget {
               padding: const EdgeInsets.only(left: 18, right: 18, bottom: 9),
               child: Text(
                 header!.toUpperCase(),
-                style: const TextStyle(
+                style: TextStyle(
                   color: iosSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -48,8 +48,8 @@ class IosSection extends StatelessWidget {
                 children: [
                   for (var i = 0; i < children.length; i++) ...[
                     if (i > 0)
-                      const Padding(
-                        padding: EdgeInsets.only(left: 58),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 58),
                         child: Divider(height: .5, thickness: .5, color: iosSeparator),
                       ),
                     children[i],
@@ -63,7 +63,7 @@ class IosSection extends StatelessWidget {
               padding: const EdgeInsets.only(left: 18, right: 18, top: 9),
               child: Text(
                 footer!,
-                style: const TextStyle(
+                style: TextStyle(
                   color: iosSecondary,
                   fontSize: 12.5,
                   height: 1.4,
@@ -159,7 +159,7 @@ class IosTile extends StatelessWidget {
                           subtitle!,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: iosSecondary,
                             fontSize: 12,
                             height: 1.3,
@@ -178,7 +178,7 @@ class IosTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
-                      style: const TextStyle(color: iosGray, fontSize: 14),
+                      style: TextStyle(color: iosGray, fontSize: 14),
                     ),
                   ),
                 ],
@@ -191,7 +191,7 @@ class IosTile extends StatelessWidget {
                 ],
                 if (showChevron && onTap != null) ...[
                   const SizedBox(width: 5),
-                  const Icon(CupertinoIcons.chevron_right, color: iosGray, size: 15),
+                  Icon(CupertinoIcons.chevron_right, color: iosGray, size: 15),
                 ],
               ],
             ),
@@ -270,7 +270,7 @@ class IosPage extends StatelessWidget {
             ? CupertinoButton(
                 padding: EdgeInsets.zero,
                 onPressed: () => Navigator.of(context).maybePop(),
-                child: const Icon(CupertinoIcons.back, color: iosBlue, size: 24),
+                child: Icon(CupertinoIcons.back, color: iosBlue, size: 24),
               )
             : null);
     return Scaffold(
