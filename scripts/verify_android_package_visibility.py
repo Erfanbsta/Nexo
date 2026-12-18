@@ -6,6 +6,8 @@ import xml.etree.ElementTree as ET
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 QUERY_ALL_PACKAGES = "android.permission.QUERY_ALL_PACKAGES"
+REQUEST_DELETE_PACKAGES = "android.permission.REQUEST_DELETE_PACKAGES"
+REMOVED_PERMISSIONS = {QUERY_ALL_PACKAGES, REQUEST_DELETE_PACKAGES}
 MAIN_ACTION = "android.intent.action.MAIN"
 LAUNCHER_CATEGORY = "android.intent.category.LAUNCHER"
 
@@ -26,7 +28,7 @@ for manifest_path in candidates:
     root = ET.parse(manifest_path).getroot()
     for tag in ("uses-permission", "uses-permission-sdk-23"):
         for permission in root.findall(tag):
-            if permission.get(f"{{{ANDROID_NS}}}name") == QUERY_ALL_PACKAGES:
+            if permission.get(f"{{{ANDROID_NS}}}name") in REMOVED_PERMISSIONS:
                 raise SystemExit(
                     f"Broad package visibility permission remains in {manifest_path}"
                 )
