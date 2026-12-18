@@ -4,6 +4,18 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.7.2] - 2026-12-18
+
+### Changed
+- Rebuild Settings as an iOS-style inset-grouped interface with dedicated DNS, split-tunnelling, routing, subscriptions and About pages.
+- Save engine switches and network preferences immediately, with rollback and feedback when persistence fails.
+- Load installed app names first and fetch app icons lazily; add an optional system-app filter.
+- Remove the broad QUERY_ALL_PACKAGES manifest permission and query launchable apps through Android package visibility declarations.
+
+### Added
+- Add reusable iOS settings components, shared visual tokens and Cupertino navigation.
+
+
 ## [2.7.1] - 2026-12-18
 
 ### Fixed
