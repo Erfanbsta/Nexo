@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_vless/flutter_vless.dart';
 import 'package:installed_apps/installed_apps.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../models/server_model.dart';
 import '../services/vpn_service.dart';
@@ -11,8 +12,14 @@ import '../widgets/nexo_logo.dart';
 import '../widgets/liquid_glass.dart';
 import '../theme/app_colors.dart';
 
-const String _appVersion = '2.7.0';
 const String _expectedCoreVersion = '26.11.9';
+
+String _shortCoreVersion(String raw) {
+  final match = RegExp(r'(\\d+\\.\\d+\\.\\d+)').firstMatch(raw);
+  if (match != null) return 'Xray ${match.group(1)}';
+  final first = raw.split(RegExp(r'[\\n(]')).first.trim();
+  return first.length > 24 ? '${first.substring(0, 24)}…' : first;
+}
 
 class SettingsScreen extends StatefulWidget {
   final List<ServerModel> servers;
@@ -70,11 +77,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _savingBlockedApps = false;
   late final TextEditingController _subscriptionUserAgentController;
   bool _savingSubscriptionUserAgent = false;
+  String _appVersion = '—';
 
   @override
   void initState() {
     super.initState();
     _coreVersionFuture = widget.loadCoreVersion();
+    _loadAppVersion();
     _autoReconnect = widget.vpnOptions.reconnect.enabled;
     _quickTileEnabled = widget.vpnOptions.quickAccess.enabled;
     _diagnosticsEnabled = widget.vpnOptions.diagnostics.enabled;
@@ -87,6 +96,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
 
+
+
+  Future<void> _loadAppVersion() async {
+    try {
+      final packageInfo = await PackageInfo.fromPlatform();
+      if (!mounted) return;
+      setState(() => _appVersion = packageInfo.version.isEmpty ? '—' : packageInfo.version);
+    } catch (_) {
+      if (mounted) setState(() => _appVersion = '—');
+    }
+  }
 
   @override
   void didUpdateWidget(covariant SettingsScreen oldWidget) {
@@ -538,27 +558,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     }
                     final actual = snapshot.data!.trim();
                     final matches = actual.contains(_expectedCoreVersion);
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          actual,
-                          style: const TextStyle(
-                            color: ink,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w900,
+                    return Tooltip(
+                      message: actual,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            _shortCoreVersion(actual),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(
+                              color: ink,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          matches ? 'Expected release' : 'Runtime version',
-                          style: TextStyle(
-                            color: matches ? green : muted,
-                            fontSize: 8,
-                            fontWeight: FontWeight.w700,
+                          const SizedBox(height: 3),
+                          Text(
+                            matches ? 'Expected release' : 'Runtime version',
+                            style: TextStyle(
+                              color: matches ? green : muted,
+                              fontSize: 8,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     );
                   },
                 ),
@@ -746,7 +773,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'DNS provider',
-                  border: OutlineInputBorder(),
+                  filled: true,
+                  fillColor: bg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide.none,
+                  ),
                   isDense: true,
                 ),
                 items: [
@@ -781,6 +821,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
 
+        const SizedBox(height: 25),
         _sectionTitle('SUBSCRIPTIONS'),
         const SizedBox(height: 10),
         GlassPanel(
@@ -802,7 +843,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 maxLines: 1,
                 autocorrect: false,
                 enableSuggestions: false,
-                decoration: const InputDecoration(hintText: 'NekoBox/1.4.2', counterText: '', isDense: true),
+                decoration: const InputDecoration(
+                  hintText: 'NekoBox/1.4.2',
+                  counterText: '',
+                  isDense: true,
+                  filled: true,
+                  fillColor: bg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
                 style: const TextStyle(color: ink, fontSize: 11),
               ),
               const SizedBox(height: 8),
@@ -906,7 +965,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 decoration: const InputDecoration(
                   hintText: 'domain:example.com => direct\nip:192.168.1.0/24 => proxy\ngeosite:category-ads-all => block\ngeoip:private => direct',
                   hintStyle: TextStyle(color: muted, fontSize: 10),
-                  border: OutlineInputBorder(),
+                  filled: true,
+                  fillColor: bg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                    borderSide: BorderSide.none,
+                  ),
                   isDense: true,
                 ),
               ),
@@ -1162,7 +1234,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          trailing,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 150),
+            child: trailing,
+          ),
         ],
       );
 }
