@@ -166,7 +166,17 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
         }
         return ClipRRect(
           borderRadius: BorderRadius.circular(9),
-          child: Image.memory(bytes, width: 36, height: 36, fit: BoxFit.cover),
+          child: Image.memory(
+            bytes,
+            width: 36,
+            height: 36,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox(
+              width: 36,
+              height: 36,
+              child: Icon(CupertinoIcons.app, color: iosSecondary, size: 20),
+            ),
+          ),
         );
       },
     );
