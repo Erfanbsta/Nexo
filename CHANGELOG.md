@@ -4,6 +4,14 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.7.5] - 2026-12-18
+
+### Release preparation
+- Consolidate the reviewed 2.7.3 fixes and Settings redesign for the 2.7.5 release build.
+- Keep Android application ID, permanent signing configuration and split-ABI release pipeline unchanged.
+- Final tagged release workflow will validate the version/changelog, build signed split-ABI APKs, and publish arm64-v8a as the primary APK.
+
+
 ## [2.7.3] - 2026-12-18
 
 ### Fixed
