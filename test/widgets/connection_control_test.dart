@@ -31,6 +31,29 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
   });
 
+  testWidgets('connection control exposes one actionable semantics node',
+      (tester) async {
+    final semantics = tester.ensureSemantics();
+    addTearDown(semantics.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ConnectionControl(
+            connected: false,
+            connecting: false,
+            enabled: true,
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+
+    final node = tester.getSemantics(find.bySemanticsLabel('Connect VPN'));
+    expect(node.hasAction(SemanticsAction.tap), isTrue);
+    expect(node.label, 'Connect VPN');
+  });
+
   testWidgets('connection control disables taps while connection is busy',
       (tester) async {
     var taps = 0;
