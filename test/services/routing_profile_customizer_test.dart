@@ -105,9 +105,13 @@ void main() {
     expect((result['routing'] as Map)['domainStrategy'], 'AsIs');
   });
 
-  test('malformed CIDR and unsupported matcher are rejected', () {
+  test('malformed CIDR, empty regexp and unsupported matcher are rejected', () {
     expect(
       () => NexoRoutingRule.parseText('ip:192.168.1.1/33 => direct'),
+      throwsFormatException,
+    );
+    expect(
+      () => NexoRoutingRule.parseText('regexp: => proxy'),
       throwsFormatException,
     );
     expect(
