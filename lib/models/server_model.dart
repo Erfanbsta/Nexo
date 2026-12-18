@@ -8,8 +8,10 @@ class ServerModel {
   final String protocol;
   final DateTime createdAt;
   final String? subscriptionUrl;
+  final String? subscriptionUserAgent;
   final String? groupName;
   final String? rawInput;
+  final bool isFavorite;
   final bool allowInsecureHttp;
   final bool allowInsecureCertificate;
 
@@ -20,8 +22,10 @@ class ServerModel {
     required this.protocol,
     required this.createdAt,
     this.subscriptionUrl,
+    this.subscriptionUserAgent,
     this.groupName,
     this.rawInput,
+    this.isFavorite = false,
     this.allowInsecureHttp = false,
     this.allowInsecureCertificate = false,
   });
@@ -47,8 +51,10 @@ class ServerModel {
     String? protocol,
     String? id,
     String? subscriptionUrl,
+    String? subscriptionUserAgent,
     String? groupName,
     String? rawInput,
+    bool isFavorite = false,
     bool allowInsecureHttp = false,
     bool allowInsecureCertificate = false,
   }) {
@@ -65,8 +71,10 @@ class ServerModel {
       protocol: resolvedProtocol,
       createdAt: DateTime.now(),
       subscriptionUrl: subscriptionUrl,
+      subscriptionUserAgent: subscriptionUserAgent,
       groupName: groupName,
       rawInput: rawInput,
+      isFavorite: isFavorite,
       allowInsecureHttp: allowInsecureHttp,
       allowInsecureCertificate: allowInsecureCertificate,
     );
@@ -80,8 +88,10 @@ class ServerModel {
       'protocol': protocol,
       'createdAt': createdAt.toIso8601String(),
       'subscriptionUrl': subscriptionUrl,
+      'subscriptionUserAgent': subscriptionUserAgent,
       'groupName': groupName,
       'rawInput': rawInput,
+      'isFavorite': isFavorite,
       'allowInsecureHttp': allowInsecureHttp,
       'allowInsecureCertificate': allowInsecureCertificate,
     };
@@ -95,8 +105,10 @@ class ServerModel {
       protocol: json['protocol'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
       subscriptionUrl: json['subscriptionUrl'] as String?,
+      subscriptionUserAgent: json['subscriptionUserAgent'] as String?,
       groupName: json['groupName'] as String?,
       rawInput: json['rawInput'] as String?,
+      isFavorite: json['isFavorite'] as bool? ?? false,
       allowInsecureHttp: json['allowInsecureHttp'] as bool? ?? false,
       allowInsecureCertificate: json['allowInsecureCertificate'] as bool? ?? false,
     );
@@ -105,8 +117,10 @@ class ServerModel {
   ServerModel copyWith({
     String? name,
     String? groupName,
+    String? subscriptionUserAgent,
     bool clearGroupName = false,
     String? rawInput,
+    bool? isFavorite,
     bool? allowInsecureHttp,
     bool? allowInsecureCertificate,
   }) {
@@ -117,8 +131,10 @@ class ServerModel {
       protocol: protocol,
       createdAt: createdAt,
       subscriptionUrl: subscriptionUrl,
+      subscriptionUserAgent: subscriptionUserAgent ?? this.subscriptionUserAgent,
       groupName: clearGroupName ? null : (groupName ?? this.groupName),
       rawInput: rawInput ?? this.rawInput,
+      isFavorite: isFavorite ?? this.isFavorite,
       allowInsecureHttp: allowInsecureHttp ?? this.allowInsecureHttp,
       allowInsecureCertificate: allowInsecureCertificate ?? this.allowInsecureCertificate,
     );

@@ -35,6 +35,12 @@ class FakeVpnConnectionPort extends ChangeNotifier
   int downloadSpeed = 0;
 
   @override
+  int uploadBytes = 0;
+
+  @override
+  int downloadBytes = 0;
+
+  @override
   int durationSeconds = 0;
 
   @override
@@ -120,6 +126,8 @@ void main() {
       service.uploadSpeed = 120;
       service.downloadSpeed = 450;
       service.durationSeconds = 30;
+      service.uploadBytes = 2048;
+      service.downloadBytes = 4096;
       service.notifyListeners();
 
       expect(controller.phase, VpnPhase.connected);
@@ -128,6 +136,8 @@ void main() {
       expect(controller.uploadSpeed, 120);
       expect(controller.downloadSpeed, 450);
       expect(controller.durationSeconds, 30);
+      expect(controller.uploadBytes, 2048);
+      expect(controller.downloadBytes, 4096);
       expect(notifications, 2);
 
       controller.dispose();

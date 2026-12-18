@@ -11,6 +11,7 @@ class ServerCard extends StatelessWidget {
   final String? pingTooltip;
   final VoidCallback onTap;
   final VoidCallback onDelete;
+  final VoidCallback? onToggleFavorite;
   final VoidCallback onRename;
   final VoidCallback onDuplicate;
   final VoidCallback onGroup;
@@ -27,6 +28,7 @@ class ServerCard extends StatelessWidget {
     this.pingTooltip,
     required this.onTap,
     required this.onDelete,
+    this.onToggleFavorite,
     required this.onRename,
     required this.onDuplicate,
     required this.onGroup,
@@ -137,6 +139,11 @@ class ServerCard extends StatelessWidget {
                       builder: (sheetContext) => CupertinoActionSheet(
                         title: Text(server.name),
                         actions: [
+                          if (onToggleFavorite != null)
+                            CupertinoActionSheetAction(
+                              onPressed: () { Navigator.pop(sheetContext); onToggleFavorite!.call(); },
+                              child: Text(server.isFavorite ? 'Remove from favorites' : 'Add to favorites'),
+                            ),
                           CupertinoActionSheetAction(
                             onPressed: () { Navigator.pop(sheetContext); onRename(); },
                             child: const Text('Rename'),

@@ -29,6 +29,7 @@ void main() {
         protocol: 'VLESS',
         subscriptionUrl: url,
         groupName: 'Favorites',
+        subscriptionUserAgent: 'CustomAgent/2.0',
       );
       final result = SubscriptionReconciler.reconcile(
         allServers: [old],
@@ -42,6 +43,7 @@ void main() {
       expect(result.servers.single.id, old.id);
       expect(result.servers.single.name, 'My renamed node');
       expect(result.servers.single.groupName, 'Favorites');
+      expect(result.servers.single.subscriptionUserAgent, 'CustomAgent/2.0');
       expect(result.selectedServerId, old.id);
       expect(result.updated, 1);
       expect(result.added, 0);

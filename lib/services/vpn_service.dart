@@ -25,6 +25,8 @@ abstract interface class VpnConnectionPort implements Listenable {
   bool get isBusy;
   int get uploadSpeed;
   int get downloadSpeed;
+  int get uploadBytes;
+  int get downloadBytes;
   int get durationSeconds;
 
   Future<void> initialize();
@@ -172,7 +174,9 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
       _phase == VpnPhase.connecting || _phase == VpnPhase.disconnecting;
 
   /// Real counters reported by the engine (bytes / bytes per second / seconds).
+  @override
   int get uploadBytes => _upload;
+  @override
   int get downloadBytes => _download;
   @override
   int get uploadSpeed => _uploadSpeed;

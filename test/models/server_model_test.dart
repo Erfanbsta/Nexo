@@ -14,6 +14,8 @@ void main() {
 
       expect(server.subscriptionUrl, isNull);
       expect(server.groupName, isNull);
+      expect(server.isFavorite, isFalse);
+      expect(server.subscriptionUserAgent, isNull);
       expect(server.id, 'legacy-1');
     });
 
@@ -44,6 +46,21 @@ void main() {
       expect(restored.rawInput, 'vless://original-share-link');
       expect(restored.allowInsecureHttp, isTrue);
       expect(restored.allowInsecureCertificate, isTrue);
+    });
+
+    test('persists favorite state and per-subscription User-Agent', () {
+      final server = ServerModel.fromUri(
+        'vless://example',
+        subscriptionUrl: 'https://example.com/sub',
+        subscriptionUserAgent: 'NekoBox/1.4.2',
+        isFavorite: true,
+      );
+      final restored = ServerModel.fromJson(server.toJson());
+
+      expect(restored.isFavorite, isTrue);
+      expect(restored.subscriptionUserAgent, 'NekoBox/1.4.2');
+      expect(restored.copyWith(isFavorite: false).isFavorite, isFalse);
+      expect(restored.copyWith(subscriptionUserAgent: '').subscriptionUserAgent, '');
     });
 
     test('generates collision-resistant UUID v4 profile identifiers', () {
