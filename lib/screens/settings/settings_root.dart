@@ -4,6 +4,7 @@ import 'package:flutter_vless/flutter_vless.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../models/server_model.dart';
+import '../../models/appearance_preferences.dart';
 import '../../services/dns_profile_customizer.dart';
 import '../../services/routing_profile_customizer.dart';
 import '../../services/vpn_service.dart';
@@ -11,6 +12,7 @@ import '../../theme/ios_tokens.dart';
 import '../../widgets/ios_settings.dart';
 import '../../widgets/nexo_logo.dart';
 import 'about_page.dart';
+import 'appearance_page.dart';
 import 'dns_page.dart';
 import 'routing_page.dart';
 import 'split_tunnel_page.dart';
@@ -26,12 +28,23 @@ class SettingsScreen extends StatefulWidget {
   final Future<QuickTileAddResult> Function() onAddQuickTile;
   final NexoDnsMode dnsMode;
   final Future<void> Function(NexoDnsMode) onSaveDnsMode;
+  final String customDnsEndpoint;
+  final String customDnsBootstrap;
+  final Future<void> Function(String, String)? onSaveCustomDns;
   final String routingRulesText;
   final Future<void> Function(String) onSaveRoutingRules;
   final List<String> blockedApps;
   final Future<void> Function(List<String>) onSaveBlockedApps;
   final String subscriptionUserAgent;
   final Future<void> Function(String) onSaveSubscriptionUserAgent;
+  final NexoThemePreference themePreference;
+  final bool hapticsEnabled;
+  final bool reduceMotion;
+  final double textScale;
+  final Future<void> Function(NexoThemePreference)? onThemeChanged;
+  final Future<void> Function(bool)? onHapticsChanged;
+  final Future<void> Function(bool)? onReduceMotionChanged;
+  final Future<void> Function(double)? onTextScaleChanged;
 
   const SettingsScreen({
     super.key,
@@ -44,12 +57,23 @@ class SettingsScreen extends StatefulWidget {
     required this.onAddQuickTile,
     required this.dnsMode,
     required this.onSaveDnsMode,
+    this.customDnsEndpoint = '',
+    this.customDnsBootstrap = '',
+    this.onSaveCustomDns,
     required this.routingRulesText,
     required this.onSaveRoutingRules,
     required this.blockedApps,
     required this.onSaveBlockedApps,
     required this.subscriptionUserAgent,
     required this.onSaveSubscriptionUserAgent,
+    this.themePreference = NexoThemePreference.system,
+    this.hapticsEnabled = true,
+    this.reduceMotion = false,
+    this.textScale = 1,
+    this.onThemeChanged,
+    this.onHapticsChanged,
+    this.onReduceMotionChanged,
+    this.onTextScaleChanged,
   });
 
   @override
@@ -215,6 +239,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         builder: (_) => DnsPage(
           selectedMode: widget.dnsMode,
           onSave: widget.onSaveDnsMode,
+          initialCustomEndpoint: widget.customDnsEndpoint,
+          initialCustomBootstrap: widget.customDnsBootstrap,
+          onSaveCustomDns: widget.onSaveCustomDns,
         ),
       ),
     );
@@ -245,6 +272,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+
+  Future<void> _openAppearance() => Navigator.of(context).push<void>(
+        CupertinoPageRoute<void>(
+          builder: (_) => AppearancePage(
+            themePreference: widget.themePreference,
+            hapticsEnabled: widget.hapticsEnabled,
+            reduceMotion: widget.reduceMotion,
+            textScale: widget.textScale,
+            onThemeChanged: widget.onThemeChanged ?? (_) async {},
+            onHapticsChanged: widget.onHapticsChanged ?? (_) async {},
+            onReduceMotionChanged: widget.onReduceMotionChanged ?? (_) async {},
+            onTextScaleChanged: widget.onTextScaleChanged ?? (_) async {},
+          ),
+        ),
+      );
 
   Future<void> _openSubscriptions() => Navigator.of(context).push<void>(
         CupertinoPageRoute<void>(
@@ -292,6 +334,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         _section(
           IosSection(
+            header: 'Appearance',
+            children: [
+              IosTile(
+                icon: CupertinoIcons.paintbrush,
+                iconColor: iosPurple,
+                title: 'Appearance & accessibility',
+                value: switch (widget.themePreference) {
+                  NexoThemePreference.system => 'System',
+                  NexoThemePreference.light => 'Light',
+                  NexoThemePreference.dark => 'Dark',
+                },
+                onTap: _openAppearance,
+              ),
+            ],
+          ),
+        ),
+        _section(
+          IosSection(
             header: 'Connection',
             footer: 'Automatic reconnect restores the tunnel after an unexpected runtime or network interruption.',
             children: [
@@ -321,7 +381,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   iconColor: iosBlue,
                   title: 'Add to Quick Settings',
                   titleColor: iosBlue,
-                  trailing: const Text(
+                  trailing: Text(
                     'Add',
                     style: TextStyle(color: iosBlue, fontSize: 15),
                   ),
@@ -434,7 +494,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-        const SliverToBoxAdapter(
+        SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.only(top: 2),
             child: Center(

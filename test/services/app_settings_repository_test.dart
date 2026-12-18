@@ -40,6 +40,8 @@ void main() {
     expect(snapshot.routingRulesText, isEmpty);
     expect(snapshot.blockedApps, isEmpty);
     expect(snapshot.subscriptionUserAgent, isEmpty);
+    expect(snapshot.customDnsEndpoint, isEmpty);
+    expect(snapshot.customDnsBootstrap, isEmpty);
     expect(snapshot.readFailed, isFalse);
     expect(
       snapshot.vpnOptions.notification.iconResourceName,
@@ -57,6 +59,7 @@ void main() {
     await repository.saveRoutingRules('domain:example.com');
     await repository.saveBlockedApps(['com.example.app']);
     await repository.saveSubscriptionUserAgent('Nexo-Test/1.0');
+    await repository.saveCustomDnsSettings('https://dns.example/dns-query', '9.9.9.9');
 
     final snapshot = await repository.load();
 
@@ -64,6 +67,8 @@ void main() {
     expect(snapshot.routingRulesText, 'domain:example.com');
     expect(snapshot.blockedApps, ['com.example.app']);
     expect(snapshot.subscriptionUserAgent, 'Nexo-Test/1.0');
+    expect(snapshot.customDnsEndpoint, 'https://dns.example/dns-query');
+    expect(snapshot.customDnsBootstrap, '9.9.9.9');
     expect(snapshot.readFailed, isFalse);
   });
 }

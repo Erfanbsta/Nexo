@@ -49,14 +49,14 @@ class _AddServerDialogState extends State<AddServerDialog> {
                       color: NexoDesign.selectedSurface,
                       borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       CupertinoIcons.link,
                       color: NexoDesign.accent,
                       size: 21,
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -83,7 +83,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
                     padding: const EdgeInsets.all(6),
                     minSize: 0,
                     onPressed: () => Navigator.pop(context),
-                    child: const Icon(
+                    child: Icon(
                       CupertinoIcons.xmark_circle_fill,
                       color: NexoDesign.secondary,
                       size: 22,
@@ -92,7 +92,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
                 ],
               ),
               const SizedBox(height: 18),
-              const Text(
+              Text(
                 'CONFIGURATION',
                 style: TextStyle(
                   color: NexoDesign.secondary,
@@ -108,14 +108,14 @@ class _AddServerDialogState extends State<AddServerDialog> {
                 minLines: 4,
                 maxLines: 7,
                 padding: const EdgeInsets.all(14),
-                style: const TextStyle(
+                style: TextStyle(
                   color: NexoDesign.ink,
                   fontSize: 13,
                   height: 1.4,
                 ),
                 placeholder:
                     'Enter a configuration link, base64 text, Xray JSON, Clash YAML or sing-box JSON.',
-                placeholderStyle: const TextStyle(
+                placeholderStyle: TextStyle(
                   color: NexoDesign.secondary,
                   fontSize: 12,
                   height: 1.4,
@@ -133,14 +133,14 @@ class _AddServerDialogState extends State<AddServerDialog> {
                   padding: const EdgeInsets.symmetric(vertical: 13),
                   borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
                   onPressed: () => Navigator.pop(context, _controller.text.trim()),
-                  child: const Text(
+                  child: Text(
                     'Import configuration',
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                   ),
                 ),
               ),
               const SizedBox(height: 10),
-              const Center(
+              Center(
                 child: Text(
                   'Links · Subscriptions · Xray JSON · Clash YAML · sing-box JSON · WireGuard*',
                   textAlign: TextAlign.center,
@@ -194,7 +194,7 @@ class _SubscriptionUrlDialogState extends State<SubscriptionUrlDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Import subscription',
                 style: TextStyle(
                   color: NexoDesign.ink,
@@ -203,7 +203,7 @@ class _SubscriptionUrlDialogState extends State<SubscriptionUrlDialog> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Paste the subscription URL provided by your service.',
                 style: TextStyle(color: NexoDesign.secondary, fontSize: 13),
               ),
@@ -215,7 +215,7 @@ class _SubscriptionUrlDialogState extends State<SubscriptionUrlDialog> {
                 textInputAction: TextInputAction.done,
                 placeholder: 'https://example.com/subscription',
                 padding: const EdgeInsets.all(14),
-                style: const TextStyle(color: NexoDesign.ink, fontSize: 14),
+                style: TextStyle(color: NexoDesign.ink, fontSize: 14),
                 decoration: BoxDecoration(
                   color: NexoDesign.background,
                   borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
@@ -233,7 +233,7 @@ class _SubscriptionUrlDialogState extends State<SubscriptionUrlDialog> {
                   Expanded(
                     child: CupertinoButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Cancel'),
+                      child: Text('Cancel'),
                     ),
                   ),
                   Expanded(
@@ -243,7 +243,7 @@ class _SubscriptionUrlDialogState extends State<SubscriptionUrlDialog> {
                         final value = _controller.text.trim();
                         if (value.isNotEmpty) Navigator.pop(context, value);
                       },
-                      child: const Text('Import'),
+                      child: Text('Import'),
                     ),
                   ),
                 ],

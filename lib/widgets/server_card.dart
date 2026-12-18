@@ -12,6 +12,7 @@ class ServerCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onDelete;
   final VoidCallback? onToggleFavorite;
+  final bool reduceMotion;
   final VoidCallback onRename;
   final VoidCallback onDuplicate;
   final VoidCallback onGroup;
@@ -29,6 +30,7 @@ class ServerCard extends StatelessWidget {
     required this.onTap,
     required this.onDelete,
     this.onToggleFavorite,
+    this.reduceMotion = false,
     required this.onRename,
     required this.onDuplicate,
     required this.onGroup,
@@ -51,7 +53,7 @@ class ServerCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
           child: AnimatedContainer(
-            duration: NexoDesign.motionStandard,
+            duration: reduceMotion ? Duration.zero : NexoDesign.motionStandard,
             curve: NexoDesign.curve,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
@@ -72,7 +74,7 @@ class ServerCard extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: selected ? NexoDesign.accent.withValues(alpha: .12) : const Color(0xFFF2F2F7),
+                    color: selected ? NexoDesign.accent.withValues(alpha: .12) : NexoDesign.subtleSurface,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -90,7 +92,7 @@ class ServerCard extends StatelessWidget {
                         server.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: NexoDesign.ink,
                           fontSize: 15,
                           letterSpacing: -.15,
@@ -104,7 +106,7 @@ class ServerCard extends StatelessWidget {
                             : '${server.protocol}  ·  ${server.groupName}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           color: NexoDesign.secondary,
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
@@ -124,7 +126,7 @@ class ServerCard extends StatelessWidget {
                           ),
                   ),
                 if (selected)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(right: 3),
                     child: Icon(Icons.check_circle, color: NexoDesign.accent, size: 19),
                   ),
@@ -146,15 +148,15 @@ class ServerCard extends StatelessWidget {
                             ),
                           CupertinoActionSheetAction(
                             onPressed: () { Navigator.pop(sheetContext); onRename(); },
-                            child: const Text('Rename'),
+                            child: Text('Rename'),
                           ),
                           CupertinoActionSheetAction(
                             onPressed: () { Navigator.pop(sheetContext); onDuplicate(); },
-                            child: const Text('Duplicate'),
+                            child: Text('Duplicate'),
                           ),
                           CupertinoActionSheetAction(
                             onPressed: () { Navigator.pop(sheetContext); onGroup(); },
-                            child: const Text('Move to group'),
+                            child: Text('Move to group'),
                           ),
                           if (server.subscriptionUrl != null && onToggleInsecureCertificate != null)
                             CupertinoActionSheetAction(
@@ -169,21 +171,21 @@ class ServerCard extends StatelessWidget {
                           if (onShowQr != null)
                             CupertinoActionSheetAction(
                               onPressed: () { Navigator.pop(sheetContext); onShowQr!.call(); },
-                              child: const Text('Show QR code'),
+                              child: Text('Show QR code'),
                             ),
                           CupertinoActionSheetAction(
                             isDestructiveAction: true,
                             onPressed: () { Navigator.pop(sheetContext); onDelete(); },
-                            child: const Text('Delete'),
+                            child: Text('Delete'),
                           ),
                         ],
                         cancelButton: CupertinoActionSheetAction(
                           onPressed: () => Navigator.pop(sheetContext),
-                          child: const Text('Cancel'),
+                          child: Text('Cancel'),
                         ),
                       ),
                     ),
-                    child: const Icon(CupertinoIcons.ellipsis, color: NexoDesign.secondary, size: 21),
+                    child: Icon(CupertinoIcons.ellipsis, color: NexoDesign.secondary, size: 21),
                   ),
                 ),
               ],
@@ -202,7 +204,7 @@ class _DelayLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           color: NexoDesign.secondary,
           fontSize: 12,
           fontWeight: FontWeight.w600,

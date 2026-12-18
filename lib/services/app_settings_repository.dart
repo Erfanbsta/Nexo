@@ -44,6 +44,11 @@ class AppSettingsRepository {
         null,
         'subscription User-Agent',
       ),
+      readOrDefault<Map<String, String>>(
+        _storage.loadCustomDnsSettings(),
+        const {},
+        'custom DNS settings',
+      ),
     ]);
 
     return AppSettingsSnapshot(
@@ -52,6 +57,8 @@ class AppSettingsRepository {
       routingRulesText: values[2] as String? ?? '',
       blockedApps: values[3] as List<String>,
       subscriptionUserAgent: values[4] as String? ?? '',
+      customDnsEndpoint: (values[5] as Map<String, String>)['endpoint'] ?? '',
+      customDnsBootstrap: (values[5] as Map<String, String>)['bootstrap'] ?? '',
       readFailed: readFailed,
     );
   }
@@ -67,6 +74,9 @@ class AppSettingsRepository {
   Future<void> saveBlockedApps(List<String> packageNames) =>
       _storage.saveBlockedApps(packageNames);
 
+  Future<void> saveCustomDnsSettings(String endpoint, String bootstrap) =>
+      _storage.saveCustomDnsSettings(endpoint, bootstrap);
+
   Future<void> saveSubscriptionUserAgent(String userAgent) =>
       _storage.saveSubscriptionUserAgent(userAgent);
 }
@@ -78,6 +88,8 @@ class AppSettingsSnapshot {
     required this.routingRulesText,
     required this.blockedApps,
     required this.subscriptionUserAgent,
+    this.customDnsEndpoint = '',
+    this.customDnsBootstrap = '',
     required this.readFailed,
   });
 
@@ -86,5 +98,7 @@ class AppSettingsSnapshot {
   final String routingRulesText;
   final List<String> blockedApps;
   final String subscriptionUserAgent;
+  final String customDnsEndpoint;
+  final String customDnsBootstrap;
   final bool readFailed;
 }

@@ -2,17 +2,19 @@ import 'package:flutter/material.dart';
 
 /// Shared visual language for Nexo's bright, quiet, iOS-inspired interface.
 abstract final class NexoDesign {
-  static const background = Color(0xFFF2F2F7);
-  static const surface = Colors.white;
-  static const ink = Color(0xFF1C1C1E);
-  static const secondary = Color(0xFF6D6D72);
+  static bool darkMode = false;
+
+  static Color get background => darkMode ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
+  static Color get surface => darkMode ? const Color(0xFF1C1C1E) : Colors.white;
+  static Color get ink => darkMode ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
+  static Color get secondary => darkMode ? const Color(0xFF98989D) : const Color(0xFF6D6D72);
   static const accent = Color(0xFF0A84FF);
   static const success = Color(0xFF34C759);
   static const warning = Color(0xFFFF9500);
   static const danger = Color(0xFFFF3B30);
-  static const separator = Color(0x1F3C3C43);
-  static const selectedSurface = Color(0xFFEAF3FF);
-  static const subtleSurface = Color(0xFFF8F8FA);
+  static Color get separator => darkMode ? const Color(0x3DFFFFFF) : const Color(0x1F3C3C43);
+  static Color get selectedSurface => darkMode ? const Color(0xFF152B43) : const Color(0xFFEAF3FF);
+  static Color get subtleSurface => darkMode ? const Color(0xFF2C2C2E) : const Color(0xFFF8F8FA);
 
   static const radiusSmall = 10.0;
   static const radiusMedium = 14.0;

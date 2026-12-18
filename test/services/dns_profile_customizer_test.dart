@@ -96,6 +96,19 @@ void main() {
     );
   });
 
+  test('custom DoH resolver is validated and installed with a bootstrap IP', () {
+    final result = jsonDecode(DnsProfileCustomizer.apply(source, NexoDnsMode.custom, customEndpoint: 'https://dns.example.net/dns-query', customBootstrap: '203.0.113.53')) as Map<String, dynamic>;
+    final dns = result['dns'] as Map<String, dynamic>;
+    final servers = dns['servers'] as List;
+    expect(servers.first, {'address': 'https+local://dns.example.net/dns-query', 'tag': 'nexo-app-dns'});
+    expect((dns['hosts'] as Map)['dns.example.net'], '203.0.113.53');
+  });
+
+  test('custom DoH rejects insecure URLs and invalid bootstrap addresses', () {
+    expect(() => DnsProfileCustomizer.validateCustomResolver('http://dns.example/dns-query', '1.1.1.1'), throwsFormatException);
+    expect(() => DnsProfileCustomizer.validateCustomResolver('https://dns.example/dns-query', 'not-an-ip'), throwsFormatException);
+  });
+
   test('unknown stored resolver safely falls back to profile default', () {
     expect(NexoDnsMode.fromStorage('unknown'), NexoDnsMode.profile);
     expect(NexoDnsMode.fromStorage('quad9'), NexoDnsMode.quad9);

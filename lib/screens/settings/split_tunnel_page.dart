@@ -161,7 +161,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
               color: iosBackground,
               borderRadius: BorderRadius.circular(9),
             ),
-            child: const Icon(CupertinoIcons.app, color: iosSecondary, size: 20),
+            child: Icon(CupertinoIcons.app, color: iosSecondary, size: 20),
           );
         }
         return ClipRRect(
@@ -171,7 +171,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
             width: 36,
             height: 36,
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const SizedBox(
+            errorBuilder: (_, __, ___) => SizedBox(
               width: 36,
               height: 36,
               child: Icon(CupertinoIcons.app, color: iosSecondary, size: 20),
@@ -193,7 +193,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
           child: Center(
             child: Text(
               '${_selected.length} apps',
-              style: const TextStyle(color: iosSecondary, fontSize: 13),
+              style: TextStyle(color: iosSecondary, fontSize: 13),
             ),
           ),
         ),
@@ -237,7 +237,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
                 child: Text(
                   'Could not load installed apps: $_loadError',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: iosSecondary, fontSize: 13),
+                  style: TextStyle(color: iosSecondary, fontSize: 13),
                 ),
               ),
             ),
@@ -252,7 +252,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
                 selected: _selected,
               );
               if (apps.isEmpty) {
-                return const SliverFillRemaining(
+                return SliverFillRemaining(
                   hasScrollBody: false,
                   child: Center(
                     child: Text(
@@ -290,7 +290,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
                             onChanged: (value) => _toggleApp(app, value),
                           ),
                           if (index != apps.length - 1)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.only(left: 64),
                               child: Divider(
                                 height: .5,
@@ -307,7 +307,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
             },
           ),
         if (!widget.enabled)
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(32, 14, 32, 0),
               child: Text(

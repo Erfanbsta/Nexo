@@ -54,6 +54,15 @@ void main() {
       expect(await storage.loadSubscriptionUserAgent(), 'NekoBox/1.4.2');
       expect(secureStore.values['nexo_subscription_user_agent'], 'NekoBox/1.4.2');
     });
+    test('round-trips custom DNS settings through encrypted storage', () async {
+      await storage.saveCustomDnsSettings('https://dns.example/dns-query', '1.1.1.1');
+      expect(await storage.loadCustomDnsSettings(), {
+        'endpoint': 'https://dns.example/dns-query',
+        'bootstrap': '1.1.1.1',
+      });
+      expect(secureStore.values['nexo_custom_dns_settings'], isNotNull);
+    });
+
     test('returns an empty list when no configurations are saved', () async {
       expect(await storage.loadServers(), isEmpty);
     });

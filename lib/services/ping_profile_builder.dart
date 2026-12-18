@@ -6,8 +6,10 @@ class PingProfileBuilder {
     required String source,
     required NexoDnsMode dnsMode,
     required String routingRules,
+    String customDnsEndpoint = '',
+    String customDnsBootstrap = '',
   }) {
-    final dnsProfile = DnsProfileCustomizer.apply(source, dnsMode);
+    final dnsProfile = DnsProfileCustomizer.apply(source, dnsMode, customEndpoint: customDnsEndpoint, customBootstrap: customDnsBootstrap);
     return RoutingProfileCustomizer.apply(dnsProfile, routingRules);
   }
 }
