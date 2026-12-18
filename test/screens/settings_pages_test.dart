@@ -13,18 +13,31 @@ void main() {
     NexoDnsMode? saved;
     await tester.pumpWidget(
       MaterialApp(
-        home: DnsPage(
-          selectedMode: NexoDnsMode.profile,
-          onSave: (mode) async => saved = mode,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push<NexoDnsMode>(
+                CupertinoPageRoute<NexoDnsMode>(
+                  builder: (_) => DnsPage(
+                    selectedMode: NexoDnsMode.profile,
+                    onSave: (mode) async => saved = mode,
+                  ),
+                ),
+              ),
+              child: const Text('Open DNS'),
+            ),
+          ),
         ),
       ),
     );
 
+    await tester.tap(find.text('Open DNS'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cloudflare').first);
     await tester.pumpAndSettle();
 
     expect(saved, NexoDnsMode.cloudflare);
-    expect(find.text('Cloudflare'), findsNothing);
+    expect(find.text('Open DNS'), findsOneWidget);
   });
 
   testWidgets('engine switch rolls back when autosave fails', (tester) async {
