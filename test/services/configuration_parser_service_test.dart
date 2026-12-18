@@ -34,6 +34,38 @@ void main() {
       expect(requestedAgent, isNull);
     });
 
+    test('allows HTTP only after explicit opt-in and records the choice', () async {
+      final parser = ConfigurationParserService(
+        subscriptionLoader: (_, __) async =>
+            'vless://11111111-1111-1111-1111-111111111111@example.com:443?encryption=none&type=tcp#HTTPNode',
+      );
+      final url = Uri.parse('http://sub.example/list');
+
+      await expectLater(
+        parser.fetchSubscription(url),
+        throwsA(isA<FormatException>()),
+      );
+      final profiles = await parser.fetchSubscription(
+        url,
+        allowInsecureHttp: true,
+      );
+      expect(profiles.single.allowInsecureHttp, isTrue);
+      expect(profiles.single.allowInsecureCertificate, isFalse);
+    });
+
+    test('records insecure certificate consent only when explicitly enabled', () async {
+      final parser = ConfigurationParserService(
+        subscriptionLoader: (_, __) async =>
+            'vless://11111111-1111-1111-1111-111111111111@example.com:443?encryption=none&type=tcp#TLSNode',
+      );
+      final profiles = await parser.fetchSubscription(
+        Uri.parse('https://sub.example/list'),
+        allowInsecureCertificate: true,
+      );
+      expect(profiles.single.allowInsecureCertificate, isTrue);
+      expect(profiles.single.allowInsecureHttp, isFalse);
+    });
+
     test('rejects unsafe URL and invalid User-Agent values', () async {
       final parser = ConfigurationParserService(subscriptionLoader: (_, __) async => '');
       expect(
