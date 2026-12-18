@@ -1179,7 +1179,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           child: Panel(padding: const EdgeInsets.all(4), radius: 28, color: Colors.white,
             child: Row(children: [
               Expanded(child: _bottomTab(CupertinoIcons.house, CupertinoIcons.house_fill, 'Home', 0)),
-              Expanded(child: _bottomTab(CupertinoIcons.gearshape, CupertinoIcons.gearshape_fill, 'Settings', 1)),
+              Expanded(child: _bottomTab(CupertinoIcons.settings, CupertinoIcons.settings_solid, 'Settings', 1)),
             ]),
           ),
         )),
