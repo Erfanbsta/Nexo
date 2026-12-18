@@ -785,7 +785,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _confirmResetConnectionState() async {
-    if (_connection.phase != VpnPhase.disconnecting || _refreshingSubscriptions) {
+    if (_connection.phase != VpnPhase.disconnecting ||
+        _connection.isBusy ||
+        _refreshingSubscriptions) {
       return;
     }
     final confirmed = await showDialog<bool>(
@@ -1024,12 +1026,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
               spacing: 8,
               children: [
                 TextButton.icon(
-                  onPressed: _retryDisconnect,
+                  onPressed: _connection.isBusy ? null : _retryDisconnect,
                   icon: const Icon(Icons.refresh_rounded),
                   label: const Text('Retry disconnect'),
                 ),
                 TextButton(
-                  onPressed: _confirmResetConnectionState,
+                  onPressed: _connection.isBusy ? null : _confirmResetConnectionState,
                   child: const Text('Reset state'),
                 ),
               ],
