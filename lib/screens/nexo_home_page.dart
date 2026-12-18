@@ -629,7 +629,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
               .any((server) => server.allowInsecureCertificate);
           final parsedProfiles = await _configurationParser.fetchSubscription(
             Uri.parse(url),
-            userAgent: _subscriptionUserAgent,
+            userAgent: subscriptionServers.map((server) => server.subscriptionUserAgent?.trim() ?? '').firstWhere((value) => value.isNotEmpty, orElse: () => _subscriptionUserAgent),
             allowInsecureHttp: allowHttp,
             allowInsecureCertificate: allowInsecureCertificate,
           );
