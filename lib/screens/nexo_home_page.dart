@@ -1119,7 +1119,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-          Semantics(
+            Semantics(
             button: true,
             label: 'Add configuration',
             child: Tooltip(
@@ -1139,7 +1139,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
               ),
             ),
           ),
-        ]),
+          ],
+        ),
         const SizedBox(height: 28),
         const Center(child: Text('CONNECTION TIME', style: TextStyle(color: NexoDesign.secondary, fontSize: 11, letterSpacing: 1.15, fontWeight: FontWeight.w600))),
         const SizedBox(height: 7),
