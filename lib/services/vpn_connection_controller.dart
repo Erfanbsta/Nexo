@@ -43,6 +43,13 @@ class VpnConnectionController extends ChangeNotifier {
 
   Future<void> disconnect() => _service.disconnect();
 
+  Future<void> resetLocalStateAfterUserConfirmation({
+    required bool userConfirmedVpnIsOff,
+  }) =>
+      _service.resetLocalStateAfterUserConfirmation(
+        userConfirmedVpnIsOff: userConfirmedVpnIsOff,
+      );
+
   Future<int> testCurrentConnection() => _service.testCurrentConnection();
 
   Future<int> testServerDelay(String config) => _service.testServerDelay(config);
