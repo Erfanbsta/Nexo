@@ -19,7 +19,7 @@ class PingResult {
   factory PingResult.fromError(Object error) {
     final raw = error is TimeoutException ? 'The real-delay probe timed out.' : error.toString();
     final reason = raw
-        .replaceAll(RegExp(r'[A-Za-z][A-Za-z0-9+.\\-]*://\\S+'), '<link>')
+        .replaceAll(RegExp(r'[A-Za-z][A-Za-z0-9+.-]*://\S+'), '<link>')
         .replaceFirst(RegExp(r'^Exception: '), '')
         .trim();
     final timeout = error is TimeoutException ||
