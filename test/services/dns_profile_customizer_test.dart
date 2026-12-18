@@ -33,7 +33,7 @@ void main() {
     final dns = result['dns'] as Map<String, dynamic>;
     final servers = dns['servers'] as List;
     expect(servers.first, {
-      'address': 'https://cloudflare-dns.com/dns-query',
+      'address': 'https+local://cloudflare-dns.com/dns-query',
       'tag': 'nexo-app-dns',
     });
     expect(servers.skip(1).toList(), [
@@ -53,7 +53,7 @@ void main() {
     final google = DnsProfileCustomizer.apply(cloudflare, NexoDnsMode.google);
     final servers = (jsonDecode(google) as Map)['dns']['servers'] as List;
     expect(servers.first, {
-      'address': 'https://dns.google/dns-query',
+      'address': 'https+local://dns.google/dns-query',
       'tag': 'nexo-app-dns',
     });
     expect(servers.where((entry) =>
