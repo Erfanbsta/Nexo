@@ -5,24 +5,27 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
-QUERY_ALL_PACKAGES = "android.permission.QUERY_ALL_PACKAGES"
-REQUEST_DELETE_PACKAGES = "android.permission.REQUEST_DELETE_PACKAGES"
-REMOVED_PERMISSIONS = {QUERY_ALL_PACKAGES, REQUEST_DELETE_PACKAGES}
+REMOVED_PERMISSIONS = {
+    "android.permission.QUERY_ALL_PACKAGES",
+    "android.permission.REQUEST_DELETE_PACKAGES",
+}
 MAIN_ACTION = "android.intent.action.MAIN"
 LAUNCHER_CATEGORY = "android.intent.category.LAUNCHER"
 
-intermediates = Path("android/app/build/intermediates")
-if not intermediates.is_dir():
-    raise SystemExit("Android Gradle intermediates were not generated.")
-
+# Gradle/AGP versions vary the intermediates directory layout. Search the
+# generated Android project rather than hard-coding one app/build location.
 candidates = [
     path
-    for path in intermediates.rglob("AndroidManifest.xml")
-    if "merged_manifest" in str(path).lower()
-    and "debug" in path.parts
+    for path in Path("android").rglob("AndroidManifest.xml")
+    if "debug" in str(path).lower()
+    and ("merged_manifest" in str(path).lower()
+         or "processDebugMainManifest" in str(path).lower())
 ]
 if not candidates:
-    raise SystemExit("Could not find the merged debug Android manifest.")
+    raise SystemExit(
+        "Could not locate the merged debug manifest under android/. "
+        "Check the Gradle manifest task output before changing this assertion."
+    )
 
 for manifest_path in candidates:
     root = ET.parse(manifest_path).getroot()
