@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -1026,8 +1027,18 @@ class _NexoHomePageState extends State<NexoHomePage> {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
       children: [
         Row(children: [
-          const NexoLogo(size: 42), const SizedBox(width: 10),
-          const Expanded(child: Text('Nexo', style: TextStyle(color: ink, fontSize: 22, fontWeight: FontWeight.w900))),
+          const Expanded(
+            child: Text(
+              'Home',
+              style: TextStyle(
+                color: ink,
+                fontSize: 32,
+                height: 1.15,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -.7,
+              ),
+            ),
+          ),
           PopupMenuButton<String>(
             tooltip: 'Add configuration',
             onSelected: (v) { if (v == 'import') _addServer(); if (v == 'refresh') _refreshSubscriptions(); },
@@ -1168,8 +1179,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
           constraints: const BoxConstraints(maxWidth: 190),
           child: Panel(padding: const EdgeInsets.all(4), radius: 28, color: Colors.white,
             child: Row(children: [
-              Expanded(child: _bottomTab(Icons.home_outlined, Icons.home_rounded, 'Home', 0)),
-              Expanded(child: _bottomTab(Icons.settings_outlined, Icons.settings_rounded, 'Settings', 1)),
+              Expanded(child: _bottomTab(CupertinoIcons.house, CupertinoIcons.house_fill, 'Home', 0)),
+              Expanded(child: _bottomTab(CupertinoIcons.gearshape, CupertinoIcons.gearshape_fill, 'Settings', 1)),
             ]),
           ),
         )),
