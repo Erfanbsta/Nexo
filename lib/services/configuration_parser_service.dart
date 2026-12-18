@@ -156,7 +156,7 @@ class ConfigurationParserService {
           protocol: protocol,
           name: remark.isEmpty ? 'New $protocol Server' : remark,
           configuration: configuration,
-          rawInput: profile.url.trim().isEmpty ? value : profile.url.trim(),
+          rawInput: protocolForShareLink(profile.url) != null ? profile.url.trim() : value,
         );
       }).toList(growable: false);
     } on FormatException {
