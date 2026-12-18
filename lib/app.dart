@@ -33,6 +33,32 @@ class NexoApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(
           seedColor: blue,
           brightness: Brightness.light,
+        ).copyWith(
+          primary: blue,
+          onPrimary: Colors.white,
+          primaryContainer: paleBlue,
+          onPrimaryContainer: blue,
+          surfaceTint: Colors.transparent,
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: blue,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(0, 48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
+        switchTheme: SwitchThemeData(
+          thumbColor: const WidgetStatePropertyAll(Colors.white),
+          trackColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected)
+                ? const Color(0xFF34C759)
+                : const Color(0xFFE5E5EA),
+          ),
+          trackOutlineColor:
+              const WidgetStatePropertyAll(Colors.transparent),
         ),
         useMaterial3: true,
         fontFamily: null,

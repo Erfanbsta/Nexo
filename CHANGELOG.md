@@ -4,6 +4,16 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-18
+
+### Fixed
+- Constrain native Core version details so long runtime strings cannot collapse the Settings row or overflow the screen; retain the full value in a tooltip.
+- Provide Material surfaces inside decorated panels so ListTile and SwitchListTile ink effects remain visible.
+- Use the installed package version in Settings, restore the Nexo blue Material controls, soften Settings input fields, and restore spacing before Subscriptions.
+
+### Changed
+- Bump app version to 2.7.1 and Android build number to 17 for the next device-test build.
+
 ### Added
 - Add selectable Cloudflare, Google and Quad9 DNS-over-HTTPS resolvers for new VPN sessions while preserving imported profile DNS entries and the original saved configuration.
 - Add custom domain, IP/CIDR, GeoIP and GeoSite routing rules with Proxy, Direct and Block actions while preserving imported profile rules.

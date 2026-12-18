@@ -27,7 +27,13 @@ class GlassPanel extends StatelessWidget {
             borderRadius: BorderRadius.circular(radius),
             border: border ?? Border.all(color: const Color(0xFFDCE5F0)),
           ),
-          child: Padding(padding: padding, child: child),
+          child: Padding(
+            padding: padding,
+            child: Material(
+              color: Colors.transparent,
+              child: child,
+            ),
+          ),
         ),
       );
 }
