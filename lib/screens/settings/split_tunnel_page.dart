@@ -186,6 +186,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
   Widget build(BuildContext context) {
     return IosPage(
       title: 'Split tunnelling',
+      showBackButton: true,
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: 16),
