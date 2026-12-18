@@ -26,6 +26,7 @@ class AboutPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return IosPage(
       title: 'About',
+      showBackButton: true,
       slivers: [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
