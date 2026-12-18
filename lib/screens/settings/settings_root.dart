@@ -320,7 +320,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: CupertinoIcons.add_circled,
                   iconColor: iosBlue,
                   title: 'Add to Quick Settings',
-                  value: 'Add',
+                  titleColor: iosBlue,
+                  trailing: const Text(
+                    'Add',
+                    style: TextStyle(color: iosBlue, fontSize: 15),
+                  ),
+                  showChevron: false,
                   onTap: _quickTileEnabled ? _addQuickTile : null,
                   enabled: _quickTileEnabled,
                 ),
