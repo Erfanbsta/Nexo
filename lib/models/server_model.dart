@@ -9,6 +9,9 @@ class ServerModel {
   final DateTime createdAt;
   final String? subscriptionUrl;
   final String? groupName;
+  final String? rawInput;
+  final bool allowInsecureHttp;
+  final bool allowInsecureCertificate;
 
   const ServerModel({
     required this.id,
@@ -18,6 +21,9 @@ class ServerModel {
     required this.createdAt,
     this.subscriptionUrl,
     this.groupName,
+    this.rawInput,
+    this.allowInsecureHttp = false,
+    this.allowInsecureCertificate = false,
   });
 
   static String _generateId() {
@@ -42,6 +48,9 @@ class ServerModel {
     String? id,
     String? subscriptionUrl,
     String? groupName,
+    String? rawInput,
+    bool allowInsecureHttp = false,
+    bool allowInsecureCertificate = false,
   }) {
     final value = uri.trim();
     final detectedProtocol = value.split('://').first.toUpperCase();
@@ -57,6 +66,9 @@ class ServerModel {
       createdAt: DateTime.now(),
       subscriptionUrl: subscriptionUrl,
       groupName: groupName,
+      rawInput: rawInput,
+      allowInsecureHttp: allowInsecureHttp,
+      allowInsecureCertificate: allowInsecureCertificate,
     );
   }
 
@@ -69,6 +81,9 @@ class ServerModel {
       'createdAt': createdAt.toIso8601String(),
       'subscriptionUrl': subscriptionUrl,
       'groupName': groupName,
+      'rawInput': rawInput,
+      'allowInsecureHttp': allowInsecureHttp,
+      'allowInsecureCertificate': allowInsecureCertificate,
     };
   }
 
@@ -81,10 +96,20 @@ class ServerModel {
       createdAt: DateTime.parse(json['createdAt'] as String),
       subscriptionUrl: json['subscriptionUrl'] as String?,
       groupName: json['groupName'] as String?,
+      rawInput: json['rawInput'] as String?,
+      allowInsecureHttp: json['allowInsecureHttp'] as bool? ?? false,
+      allowInsecureCertificate: json['allowInsecureCertificate'] as bool? ?? false,
     );
   }
 
-  ServerModel copyWith({String? name, String? groupName, bool clearGroupName = false}) {
+  ServerModel copyWith({
+    String? name,
+    String? groupName,
+    bool clearGroupName = false,
+    String? rawInput,
+    bool? allowInsecureHttp,
+    bool? allowInsecureCertificate,
+  }) {
     return ServerModel(
       id: id,
       name: name ?? this.name,
@@ -93,6 +118,9 @@ class ServerModel {
       createdAt: createdAt,
       subscriptionUrl: subscriptionUrl,
       groupName: clearGroupName ? null : (groupName ?? this.groupName),
+      rawInput: rawInput ?? this.rawInput,
+      allowInsecureHttp: allowInsecureHttp ?? this.allowInsecureHttp,
+      allowInsecureCertificate: allowInsecureCertificate ?? this.allowInsecureCertificate,
     );
   }
 }
