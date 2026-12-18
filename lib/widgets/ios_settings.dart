@@ -18,27 +18,32 @@ class IosSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 22),
+      padding: const EdgeInsets.only(bottom: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (header != null)
             Padding(
-              padding: const EdgeInsets.only(left: 32, right: 32, bottom: 8),
+              padding: const EdgeInsets.only(left: 18, right: 18, bottom: 9),
               child: Text(
                 header!.toUpperCase(),
                 style: const TextStyle(
                   color: iosSecondary,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: .2,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: .55,
                 ),
               ),
             ),
           ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: ColoredBox(
-              color: iosGroup,
+            borderRadius: BorderRadius.circular(14),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: iosGroup,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: iosSeparator.withValues(alpha: .72), width: .7),
+              ),
+              child: Column(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -56,13 +61,13 @@ class IosSection extends StatelessWidget {
           ),
           if (footer != null)
             Padding(
-              padding: const EdgeInsets.only(left: 32, right: 32, top: 8),
+              padding: const EdgeInsets.only(left: 18, right: 18, top: 9),
               child: Text(
                 footer!,
                 style: const TextStyle(
                   color: iosSecondary,
-                  fontSize: 13,
-                  height: 1.35,
+                  fontSize: 12.5,
+                  height: 1.4,
                 ),
               ),
             ),
@@ -86,7 +91,7 @@ class IosTile extends StatelessWidget {
     this.onTap,
     this.showChevron = true,
     this.enabled = true,
-    this.minHeight = 52,
+    this.minHeight = 56,
   });
 
   final IconData? icon;
@@ -112,19 +117,23 @@ class IosTile extends StatelessWidget {
                 height: 30,
                 decoration: BoxDecoration(
                   color: iconColor,
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(icon, color: Colors.white, size: 18),
+                child: Icon(icon, color: Colors.white, size: 17),
               ));
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: enabled ? onTap : null,
+        overlayColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.pressed)
+                ? iosBlue.withValues(alpha: .055)
+                : null),
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: minHeight),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
                 leadingWidget,
@@ -140,20 +149,21 @@ class IosTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: enabled ? (titleColor ?? iosLabel) : iosSecondary,
-                          fontSize: 17,
+                          fontSize: 16,
+                          letterSpacing: -.1,
                           fontWeight: FontWeight.w400,
                         ),
                       ),
                       if (subtitle != null) ...[
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Text(
                           subtitle!,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: iosSecondary,
-                            fontSize: 13,
-                            height: 1.25,
+                            fontSize: 12,
+                            height: 1.3,
                           ),
                         ),
                       ],
@@ -169,7 +179,7 @@ class IosTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
-                      style: const TextStyle(color: iosGray, fontSize: 15),
+                      style: const TextStyle(color: iosGray, fontSize: 14),
                     ),
                   ),
                 ],
@@ -182,7 +192,7 @@ class IosTile extends StatelessWidget {
                 ],
                 if (showChevron && onTap != null) ...[
                   const SizedBox(width: 5),
-                  const Icon(CupertinoIcons.chevron_right, color: iosGray, size: 16),
+                  const Icon(CupertinoIcons.chevron_right, color: iosGray, size: 15),
                 ],
               ],
             ),
