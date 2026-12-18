@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -208,6 +209,10 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   /// disrupted by a Settings change.
   @override
   Future<void> updateOptions(VlessOptions options) async {
+    if (jsonEncode(_options.toMap()) == jsonEncode(options.toMap())) {
+      await _ensureInitialized();
+      return;
+    }
     options.validate();
     if (_phase != VpnPhase.disconnected || _busy || _delayProbeBusy) {
       throw const VpnException(
