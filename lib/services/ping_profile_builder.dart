@@ -1,5 +1,5 @@
-import '../services/dns_profile_customizer.dart';
-import '../services/routing_profile_customizer.dart';
+import 'dns_profile_customizer.dart';
+import 'routing_profile_customizer.dart';
 
 class PingProfileBuilder {
   static String build({
