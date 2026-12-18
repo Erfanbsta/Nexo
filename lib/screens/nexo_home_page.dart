@@ -727,7 +727,11 @@ class _NexoHomePageState extends State<NexoHomePage> {
         const SizedBox(height: 7),
         Center(child: Text(_connected ? _formatDuration(_connection.durationSeconds) : '00:00:00', style: const TextStyle(color: ink, fontSize: 25))),
         const SizedBox(height: 24),
-        Center(child: GestureDetector(
+        Center(child: Semantics(
+          button: true,
+          label: _connected ? 'Disconnect VPN' : (_connecting ? 'VPN connection in progress' : 'Connect VPN'),
+          enabled: !_connecting && !_pingingAllServers,
+          child: GestureDetector(
           onTap: (_connecting || _pingingAllServers) ? null : _toggleConnection,
           child: AnimatedContainer(duration: const Duration(milliseconds: 400), curve: Curves.easeOutCubic,
             width: 116, height: 116,
@@ -736,7 +740,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
             child: Center(child: AnimatedContainer(duration: const Duration(milliseconds: 350), width: 82, height: 82,
               decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: _connected ? const [Color(0xFF36C98A), Color(0xFF19A96D)] : const [Color(0xFF4598FF), Color(0xFF1672E8)])),
               child: Icon(_connecting ? Icons.hourglass_top_rounded : Icons.power_settings_new_rounded, color: Colors.white, size: 43)),
-        )))),
+        ))))),
         const SizedBox(height: 20),
         Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10), decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: line)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 7, height: 7, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)), const SizedBox(width: 9),
@@ -747,7 +751,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
           const Expanded(child: Text('Configurations', style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w800))),
           Text('${_servers.length}', style: const TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w700)),
           const SizedBox(width: 9),
-          Tooltip(message: 'Test real delay through each server', child: Material(
+          Semantics(
+            button: true,
+            label: 'Test real delay for all configurations',
+            child: Tooltip(message: 'Test real delay through each server', child: Material(
             color: paleBlue, shape: const CircleBorder(),
             child: InkWell(customBorder: const CircleBorder(), onTap: (_pingingAllServers || _connecting || _disconnecting || _connected) ? null : _pingAllServers,
               child: SizedBox(width: 36, height: 36, child: Center(child: _pingingAllServers
@@ -755,6 +762,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                 : const Icon(Icons.speed_rounded, color: blue, size: 21))),
             ),
           )),
+          ),
         ]),
         const SizedBox(height: 10),
         if (_loading) _buildServerListSkeleton()
