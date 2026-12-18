@@ -14,7 +14,7 @@ on:
         type: boolean
         default: false
       release_tag:
-        description: Version tag to publish (for example v2.0.2)
+        description: Version tag to publish (for example v3.2.0)
         required: false
         type: string
 

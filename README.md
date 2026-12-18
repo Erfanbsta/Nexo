@@ -79,6 +79,6 @@ Nexo does not provide VPN servers or user accounts. Your imported server profile
 
 ## Links
 
-- [Releases](https://github.com/Erfanhs2003/Nexo/releases)
+- [Releases](https://github.com/Erfanbsta/Nexo/releases)
 - [Issues and bug reports](https://github.com/Erfanbsta/Nexo/issues)
 - [Release guide](docs/RELEASING.md)
