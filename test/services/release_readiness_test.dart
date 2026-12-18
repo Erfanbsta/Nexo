@@ -17,13 +17,26 @@ void main() {
     });
 
     test('unsupported or malformed entries do not become empty configurations', () {
+      final parser = ConfigurationParserService();
+
+      bool rejectsAsFormatException(String input) {
+        try {
+          parser.parseMany(input);
+          return false;
+        } on FormatException {
+          return true;
+        }
+      }
+
       expect(
-        () => ConfigurationParserService().parseMany('tuic://unsupported.example:443'),
-        throwsA(isA<FormatException>()),
+        rejectsAsFormatException('tuic://unsupported.example:443'),
+        isTrue,
+        reason: 'Unsupported protocols must fail with a FormatException.',
       );
       expect(
-        () => ConfigurationParserService().parseMany('vless://\n\n'),
-        throwsA(isA<FormatException>()),
+        rejectsAsFormatException('vless://\n\n'),
+        isTrue,
+        reason: 'Malformed or empty profile entries must fail safely.',
       );
     });
 
