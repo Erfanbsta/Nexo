@@ -15,7 +15,7 @@ import '../services/routing_profile_customizer.dart';
 import '../services/ping_profile_builder.dart';
 import '../services/subscription_reconciler.dart';
 import '../widgets/nexo_logo.dart';
-import '../widgets/liquid_glass.dart';
+import '../widgets/panel.dart';
 import '../widgets/server_card.dart';
 import '../widgets/add_server_dialog.dart';
 import '../widgets/server_text_entry_dialog.dart';
@@ -920,7 +920,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         3,
         (index) => Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: GlassPanel(
+          child: Panel(
             radius: 16,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
             child: Row(
@@ -1055,7 +1055,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         ]),
         const SizedBox(height: 10),
         if (_loading) _buildServerListSkeleton()
-        else if (_servers.isEmpty) GlassPanel(padding: const EdgeInsets.all(22), child: Column(children: [
+        else if (_servers.isEmpty) Panel(padding: const EdgeInsets.all(22), child: Column(children: [
           const Icon(Icons.add_link_rounded, color: blue, size: 30), const SizedBox(height: 8),
           const Text('No configurations yet', style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
           const Text('Tap + to import a server or subscription.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12)),
@@ -1127,7 +1127,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           heightFactor: 1,
           child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 190),
-          child: GlassPanel(padding: const EdgeInsets.all(4), radius: 28, color: Colors.white,
+          child: Panel(padding: const EdgeInsets.all(4), radius: 28, color: Colors.white,
             child: Row(children: [
               Expanded(child: _bottomTab(Icons.home_outlined, Icons.home_rounded, 'Home', 0)),
               Expanded(child: _bottomTab(Icons.settings_outlined, Icons.settings_rounded, 'Settings', 1)),
