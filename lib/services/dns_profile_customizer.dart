@@ -16,9 +16,9 @@ enum NexoDnsMode {
 
   String? get endpoint => switch (this) {
         profile => null,
-        cloudflare => 'https://cloudflare-dns.com/dns-query',
-        google => 'https://dns.google/dns-query',
-        quad9 => 'https://dns.quad9.net/dns-query',
+        cloudflare => 'https+local://cloudflare-dns.com/dns-query',
+        google => 'https+local://dns.google/dns-query',
+        quad9 => 'https+local://dns.quad9.net/dns-query',
       };
 
   String? get endpointHost => switch (this) {
