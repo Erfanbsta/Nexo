@@ -37,8 +37,7 @@ class _QrCodeScannerPageState extends State<QrCodeScannerPage> {
     );
   }
 
-  Widget _scannerError(BuildContext context, MobileScannerException error,
-      Widget child) {
+  Widget _scannerError(BuildContext context, MobileScannerException error) {
     final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
     final unsupported = error.errorCode == MobileScannerErrorCode.unsupported;
     final title = denied
