@@ -282,4 +282,62 @@ void main() {
     });
   });
 
+  group('Subscription redirect security', () {
+    test('never allows HTTPS to downgrade to HTTP despite HTTP opt-in', () {
+      expect(
+        ConfigurationParserService.isAllowedSubscriptionRedirect(
+          Uri.parse('https://secure.example/sub'),
+          Uri.parse('http://plain.example/sub'),
+          allowInsecureHttp: true,
+        ),
+        isFalse,
+      );
+    });
+
+    test('allows HTTPS redirects from HTTPS origins', () {
+      expect(
+        ConfigurationParserService.isAllowedSubscriptionRedirect(
+          Uri.parse('https://secure.example/sub'),
+          Uri.parse('https://cdn.example/sub'),
+          allowInsecureHttp: true,
+        ),
+        isTrue,
+      );
+    });
+
+    test('allows HTTP redirects only for explicitly opted-in HTTP sources', () {
+      final origin = Uri.parse('http://legacy.example/sub');
+      final target = Uri.parse('http://legacy.example/next');
+      expect(
+        ConfigurationParserService.isAllowedSubscriptionRedirect(
+          origin, target, allowInsecureHttp: true,
+        ),
+        isTrue,
+      );
+      expect(
+        ConfigurationParserService.isAllowedSubscriptionRedirect(
+          origin, target, allowInsecureHttp: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('rejects redirects containing URL credentials or missing host', () {
+      final origin = Uri.parse('https://secure.example/sub');
+      expect(
+        ConfigurationParserService.isAllowedSubscriptionRedirect(
+          origin, Uri.parse('https://user:pass@other.example/sub'),
+          allowInsecureHttp: false,
+        ),
+        isFalse,
+      );
+      expect(
+        ConfigurationParserService.isAllowedSubscriptionRedirect(
+          origin, Uri.parse('https:///sub'), allowInsecureHttp: false,
+        ),
+        isFalse,
+      );
+    });
+  });
+
 }
