@@ -56,29 +56,33 @@ class SubscriptionReconciler {
 
     final unmatched = List<ServerModel>.of(previous);
     final refreshed = <ServerModel>[];
+    final incomingIdentityCounts = <String, int>{};
+    for (final profile in fetchedProfiles) {
+      final identity = _canonicalShareLinkIdentity(profile.rawInput);
+      if (identity != null) {
+        incomingIdentityCounts.update(identity, (count) => count + 1,
+            ifAbsent: () => 1);
+      }
+    }
     var updated = 0;
 
     for (final parsed in fetchedProfiles) {
       var matchIndex = unmatched.indexWhere((old) => old.uri == parsed.uri);
 
-      // Providers sometimes regenerate their Xray JSON while keeping the
-      // profile's visible name and protocol. Preserve local metadata when
-      // that identity is still unique among the remaining old profiles.
-      if (matchIndex < 0) {
-        // Only use the weaker protocol+name identity when it is unambiguous.
-        // A provider may legitimately publish duplicate names/protocols; in
-        // that case assigning the first old profile could transfer a user's
-        // custom name, group, or selected ID to the wrong server.
+      // If the generated Xray JSON changed, only reuse identity when the
+      // canonical per-profile share link is unique on both sides. Names and
+      // protocol labels are not server identity and must never transfer
+      // selection or user metadata between unrelated endpoints.
+      final incomingIdentity = _canonicalShareLinkIdentity(parsed.rawInput);
+      if (matchIndex < 0 &&
+          incomingIdentity != null &&
+          incomingIdentityCounts[incomingIdentity] == 1) {
         final candidates = unmatched
             .asMap()
             .entries
-            .where(
-              (entry) =>
-                  entry.value.protocol.toUpperCase() ==
-                      parsed.protocol.toUpperCase() &&
-                  entry.value.name.trim().toLowerCase() ==
-                      parsed.name.trim().toLowerCase(),
-            )
+            .where((entry) =>
+                _canonicalShareLinkIdentity(entry.value.rawInput) ==
+                incomingIdentity)
             .toList(growable: false);
         if (candidates.length == 1) {
           matchIndex = candidates.single.key;
@@ -89,27 +93,39 @@ class SubscriptionReconciler {
           matchIndex >= 0 ? unmatched.removeAt(matchIndex) : null;
       if (old != null) updated++;
 
-      // Security exceptions are consent attached to a specific profile
-      // configuration, not general subscription metadata. The weaker
-      // protocol+name fallback may identify a regenerated profile, but must
-      // not carry HTTP/TLS bypass consent onto a changed endpoint/config.
+      // Legacy records did not persist providerName/customName separately.
+      // Their old display name is conservatively treated as a user override.
+      final customName = old?.customName ??
+          (old?.providerName == null ? old?.name : null);
+
+      // Security exceptions are consent attached to an exact configuration,
+      // not to a share-link identity that may have rotated credentials/settings.
       final preserveInsecureHttpConsent =
           old != null && old.uri == parsed.uri && old.allowInsecureHttp;
       final preserveInsecureCertificateConsent =
           old != null && old.uri == parsed.uri && old.allowInsecureCertificate;
 
+      final oldRawInput = old?.rawInput;
+      final safeOldRawInput = oldRawInput != null &&
+              ConfigurationParserService.protocolForShareLink(oldRawInput) !=
+                  null
+          ? oldRawInput
+          : null;
+
       refreshed.add(
         ServerModel.fromUri(
           parsed.uri,
           id: old?.id,
-          name: old?.name ?? parsed.name,
+          name: customName ?? parsed.name,
+          providerName: parsed.name,
+          customName: customName,
           protocol: parsed.protocol,
           subscriptionUrl: subscriptionUrl,
           subscriptionUserAgent: old?.subscriptionUserAgent,
           groupName: old?.groupName,
           createdAt: old?.createdAt,
           isFavorite: old?.isFavorite ?? false,
-          rawInput: parsed.rawInput ?? old?.rawInput,
+          rawInput: parsed.rawInput ?? safeOldRawInput,
           allowInsecureHttp: parsed.allowInsecureHttp ||
               preserveInsecureHttpConsent,
           allowInsecureCertificate: parsed.allowInsecureCertificate ||
@@ -146,4 +162,19 @@ class SubscriptionReconciler {
       removed: unmatched.length,
     );
   }
+}
+String? _canonicalShareLinkIdentity(String? value) {
+  if (value == null ||
+      ConfigurationParserService.protocolForShareLink(value) == null) {
+    return null;
+  }
+  final uri = Uri.tryParse(value.trim());
+  if (uri == null) return null;
+  return uri
+      .replace(
+        scheme: uri.scheme.toLowerCase(),
+        host: uri.host.isEmpty ? null : uri.host.toLowerCase(),
+        fragment: '',
+      )
+      .toString();
 }

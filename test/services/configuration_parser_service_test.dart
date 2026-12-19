@@ -261,6 +261,7 @@ void main() {
       expect(parsed.single.protocol, 'SHADOWSOCKS');
       expect(parsed.single.configuration, contains('shadowsocks'));
       expect(parsed.single.name, 'Xray JSON');
+      expect(parsed.single.rawInput, isNull);
     });
 
     test('detects the proxy protocol when a direct outbound is listed first', () {
@@ -279,6 +280,73 @@ void main() {
         () => ConfigurationParserService().parseMany('{"outbounds": [}'),
         throwsA(isA<FormatException>()),
       );
+    });
+  });
+
+  group('ConfigurationParserService multi-profile raw input', () {
+    test('keeps each share-link input with its own parsed profile', () {
+      const first = 'vless://00000000-0000-4000-8000-000000000001@one.example:443?encryption=none&type=tcp#One';
+      const second = 'vless://00000000-0000-4000-8000-000000000002@two.example:443?encryption=none&type=tcp#Two';
+      const third = 'vless://00000000-0000-4000-8000-000000000003@three.example:443?encryption=none&type=tcp#Three';
+
+      final parsed = ConfigurationParserService().parseMany(
+        '$first\n$second\n$third',
+      );
+
+      expect(parsed, hasLength(3));
+      expect(parsed.map((profile) => profile.rawInput), [first, second, third]);
+    });
+
+    test('does not copy the full Clash YAML payload into every profile', () {
+      const yaml = '''
+proxies:
+  - name: Alpha
+    type: vless
+    server: alpha.example
+    port: 443
+    uuid: 00000000-0000-4000-8000-000000000001
+    tls: true
+  - name: Beta
+    type: vless
+    server: beta.example
+    port: 443
+    uuid: 00000000-0000-4000-8000-000000000002
+    tls: true
+  - name: Gamma
+    type: vless
+    server: gamma.example
+    port: 443
+    uuid: 00000000-0000-4000-8000-000000000003
+    tls: true
+''';
+
+      final parsed = ConfigurationParserService().parseMany(yaml);
+
+      expect(parsed, hasLength(3));
+      expect(parsed.map((profile) => profile.name), ['Alpha', 'Beta', 'Gamma']);
+      expect(parsed.every((profile) => profile.rawInput != yaml), isTrue);
+      expect(parsed.map((profile) => profile.rawInput).toSet(), hasLength(3));
+      expect(parsed.map((profile) => profile.rawInput), everyElement(isNotNull));
+    });
+
+    test('does not copy the full sing-box JSON payload into every profile', () {
+      const json = '''
+{
+  "outbounds": [
+    {"type":"vless","tag":"Alpha","server":"alpha.example","server_port":443,"uuid":"00000000-0000-4000-8000-000000000001","tls":{"enabled":true}},
+    {"type":"vless","tag":"Beta","server":"beta.example","server_port":443,"uuid":"00000000-0000-4000-8000-000000000002","tls":{"enabled":true}},
+    {"type":"vless","tag":"Gamma","server":"gamma.example","server_port":443,"uuid":"00000000-0000-4000-8000-000000000003","tls":{"enabled":true}}
+  ]
+}
+''';
+
+      final parsed = ConfigurationParserService().parseMany(json);
+
+      expect(parsed, hasLength(3));
+      expect(parsed.map((profile) => profile.name), ['Alpha', 'Beta', 'Gamma']);
+      expect(parsed.every((profile) => profile.rawInput != json), isTrue);
+      expect(parsed.map((profile) => profile.rawInput).toSet(), hasLength(3));
+      expect(parsed.map((profile) => profile.rawInput), everyElement(isNotNull));
     });
   });
 

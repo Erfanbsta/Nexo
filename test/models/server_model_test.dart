@@ -13,6 +13,8 @@ void main() {
       });
 
       expect(server.subscriptionUrl, isNull);
+      expect(server.providerName, isNull);
+      expect(server.customName, 'Legacy server');
       expect(server.groupName, isNull);
       expect(server.isFavorite, isFalse);
       expect(server.subscriptionUserAgent, isNull);
@@ -31,6 +33,21 @@ void main() {
       expect(server.rawInput, isNull);
       expect(server.allowInsecureHttp, isFalse);
       expect(server.allowInsecureCertificate, isFalse);
+    });
+
+    test('persists provider and explicit custom names independently', () {
+      final server = ServerModel.fromUri(
+        'vless://example',
+        name: 'Provider label',
+      );
+      final renamed = server.copyWith(name: 'My label');
+      final restored = ServerModel.fromJson(renamed.toJson());
+
+      expect(restored.name, 'My label');
+      expect(restored.providerName, 'Provider label');
+      expect(restored.customName, 'My label');
+      expect(restored.copyWith(clearCustomName: true).name, 'Provider label');
+      expect(restored.copyWith(clearCustomName: true).customName, isNull);
     });
 
     test('persists original input and per-subscription security choices', () {

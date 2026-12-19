@@ -92,6 +92,23 @@ void main() {
       expect(engine.startCalls, 1);
     });
 
+    test('switching while connected stops the old tunnel before starting the new one',
+        () async {
+      const nextLink =
+          'vless://00000000-0000-4000-8000-000000000001@next.example:443?encryption=none&type=tcp#Next';
+
+      await service.connect(testLink);
+      expect(service.phase, VpnPhase.connected);
+      expect(engine.startCalls, 1);
+
+      await service.connect(nextLink);
+
+      expect(engine.stopCalls, 1);
+      expect(engine.startCalls, 2);
+      expect(service.phase, VpnPhase.connected);
+      expect(service.isConnected, isTrue);
+    });
+
     test('denied VPN permission never starts engine and returns disconnected',
         () async {
       engine.permissionGranted = false;
