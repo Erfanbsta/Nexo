@@ -175,7 +175,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<bool> _confirmDeepLinkImport(Uri uri, String protocol) async {
     final endpoint = uri.hasAuthority && uri.host.isNotEmpty
-        ? '${uri.host}${uri.hasPort ? ':\${uri.port}' : ''}'
+        ? uri.hasPort ? '${uri.host}:${uri.port}' : uri.host
         : 'Endpoint hidden in link';
     return await showCupertinoDialog<bool>(
           context: context,
