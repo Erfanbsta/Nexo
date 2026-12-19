@@ -108,9 +108,9 @@ class SubscriptionReconciler {
           isFavorite: old?.isFavorite ?? false,
           rawInput: parsed.rawInput ?? old?.rawInput,
           allowInsecureHttp: parsed.allowInsecureHttp ||
-              (sameConfiguration && old.allowInsecureHttp),
+              (sameConfiguration && old?.allowInsecureHttp == true),
           allowInsecureCertificate: parsed.allowInsecureCertificate ||
-              (sameConfiguration && old.allowInsecureCertificate),
+              (sameConfiguration && old?.allowInsecureCertificate == true),
         ),
       );
     }
