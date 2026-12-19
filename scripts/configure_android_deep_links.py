@@ -172,7 +172,7 @@ else:
         "refusing to overwrite custom or modified native code."
     )
 
-verified = ET.parse(manifest_path).getroot()
+verified = ET.fromstring(manifest_bytes)
 verified_app = verified.find("application")
 if verified_app is None:
     raise SystemExit("Android manifest application element disappeared.")
