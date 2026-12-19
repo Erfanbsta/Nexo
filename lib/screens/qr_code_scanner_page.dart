@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 class QrCodeScannerPage extends StatefulWidget {
@@ -16,6 +17,65 @@ class _QrCodeScannerPageState extends State<QrCodeScannerPage> {
     formats: const [BarcodeFormat.qrCode],
   );
   bool _resultReturned = false;
+
+  Future<void> _openAppSettings() async {
+    try {
+      await const MethodChannel('nexo/camera_permission')
+          .invokeMethod<void>('openAppSettings');
+    } on PlatformException {
+      if (!mounted) return;
+      _showScannerMessage('Could not open app settings. Please enable Camera permission in Android Settings.');
+    } on MissingPluginException {
+      if (!mounted) return;
+      _showScannerMessage('Camera settings are unavailable on this platform.');
+    }
+  }
+
+  void _showScannerMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  Widget _scannerError(BuildContext context, MobileScannerException error) {
+    final denied = error.errorCode == MobileScannerErrorCode.permissionDenied;
+    final unsupported = error.errorCode == MobileScannerErrorCode.unsupported;
+    final title = denied
+        ? 'Camera permission denied'
+        : unsupported
+            ? 'Camera unavailable'
+            : 'Could not start QR scanner';
+    final description = denied
+        ? 'Allow Nexo to use the camera to scan configuration QR codes.'
+        : unsupported
+            ? 'This device does not provide a supported camera for QR scanning.'
+            : 'Check camera access and try opening the QR scanner again.';
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(CupertinoIcons.camera, color: Colors.white, size: 42),
+            const SizedBox(height: 16),
+            Text(title, textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 18,
+                    fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            Text(description, textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 14)),
+            if (denied) ...[
+              const SizedBox(height: 16),
+              CupertinoButton.filled(
+                onPressed: _openAppSettings,
+                child: const Text('Open Settings'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -60,6 +120,7 @@ class _QrCodeScannerPageState extends State<QrCodeScannerPage> {
           MobileScanner(
             controller: _controller,
             onDetect: _handleDetection,
+            errorBuilder: _scannerError,
           ),
           IgnorePointer(
             child: Center(

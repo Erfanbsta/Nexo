@@ -93,33 +93,55 @@ kotlin_path.parent.mkdir(parents=True, exist_ok=True)
 kotlin_path.write_text(f"""package {namespace}
 
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.os.Handler
 import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {{
     private var deepLinkSink: EventChannel.EventSink? = null
-    private var pendingDeepLink: String? = null
+    private val pendingDeepLinks = mutableListOf<String>()
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {{
-        pendingDeepLink = intent?.dataString
+        intent?.dataString?.let {{ link ->
+            if (link.length <= 2 * 1024 * 1024) pendingDeepLinks.add(link)
+        }}
         super.onCreate(savedInstanceState)
     }}
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "nexo/camera_permission",
+        ).setMethodCallHandler {{ call, result ->
+            if (call.method == "openAppSettings") {{
+                val settingsIntent = Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:$packageName"),
+                )
+                settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(settingsIntent)
+                result.success(true)
+            }} else {{
+                result.notImplemented()
+            }}
+        }}
         EventChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "nexo/deep_link_events",
         ).setStreamHandler(object : EventChannel.StreamHandler {{
             override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {{
                 deepLinkSink = events
-                pendingDeepLink?.let {{ link ->
-                    Handler(Looper.getMainLooper()).post {{
-                        deepLinkSink?.success(link)
-                        pendingDeepLink = null
+                Handler(Looper.getMainLooper()).post {{
+                    val sink = deepLinkSink
+                    if (sink != null && pendingDeepLinks.isNotEmpty()) {{
+                        pendingDeepLinks.toList().forEach(sink::success)
+                        pendingDeepLinks.clear()
                     }}
                 }}
             }}
@@ -137,9 +159,12 @@ class MainActivity : FlutterActivity() {{
             val sink = deepLinkSink
             if (sink != null) {{
                 sink.success(link)
-                pendingDeepLink = null
+                // Delivered immediately to the active Flutter listener.
             }} else {{
-                pendingDeepLink = link
+                if (link.length <= 2 * 1024 * 1024 &&
+                    pendingDeepLinks.size < 5 && link !in pendingDeepLinks) {{
+                    pendingDeepLinks.add(link)
+                }}
             }}
         }}
     }}
