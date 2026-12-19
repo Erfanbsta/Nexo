@@ -326,6 +326,17 @@ jobs:
           BUILD_NUMBER: ${{ steps.regular-version.outputs.build_number }}
         run: flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
 
+      # Publish the already-built, debug-signed Release APK from PR CI so it can be installed for hands-on testing.
+      # This path needs no release tag, changelog entry, or upload-signing secrets.
+      - name: Upload pull-request test APK
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexo-test-PR-${{ github.event.pull_request.number }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Configure Android release signing
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
