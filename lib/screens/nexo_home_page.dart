@@ -502,22 +502,20 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<void> _importFromFile() async {
     try {
-      final result = await FilePicker.pickFiles(
+      final file = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const ['txt', 'json', 'yaml', 'yml', 'conf', 'config'],
-        allowMultiple: false,
-        withData: true,
       );
-      if (result == null || result.files.isEmpty || !mounted) return;
-      final file = result.files.single;
+      if (file == null || !mounted) return;
       const maxImportBytes = 2 * 1024 * 1024;
-      if (file.size > maxImportBytes) {
+      final reportedSize = file.lengthSync();
+      if (reportedSize != null && reportedSize > maxImportBytes) {
         _showMessage('The selected configuration file is larger than 2 MB.');
         return;
       }
-      final bytes = file.bytes;
-      if (bytes == null) {
-        _showMessage('Could not read the selected configuration file.');
+      final bytes = await file.readAsBytes();
+      if (bytes.length > maxImportBytes) {
+        _showMessage('The selected configuration file is larger than 2 MB.');
         return;
       }
       final contents = utf8.decode(bytes, allowMalformed: false).trim();
