@@ -157,7 +157,7 @@ class MainActivity : FlutterActivity() {{
             val sink = deepLinkSink
             if (sink != null) {{
                 sink.success(link)
-                pendingDeepLink = null
+                // Delivered immediately to the active Flutter listener.
             }} else {{
                 if (pendingDeepLinks.size < 5 && link !in pendingDeepLinks) {{
                     pendingDeepLinks.add(link)
