@@ -32,7 +32,7 @@ import 'settings_screen.dart';
 import '../theme/nexo_design.dart';
 import '../utils/session_duration_formatter.dart';
 
-enum _SubscriptionRefreshRoute { viaVpn, disconnectAndDirect }
+enum _SubscriptionRefreshRoute { keepTunnelActive, disconnectFirst }
 
 enum _AddConfigurationMethod { clipboard, manual, subscription, qr, file }
 enum _ServerSort { custom, name, delay, favorites }
@@ -741,8 +741,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         builder: (dialogContext) => CupertinoAlertDialog(
           title: Text('Refresh subscriptions'),
           content: Text(
-            'Choose how Nexo should download subscription updates. '
-            'Updating via VPN keeps the current tunnel active. Updating directly disconnects first.',
+            'Choose whether to keep the VPN connected while refreshing subscriptions or disconnect first.',
           ),
           actions: [
             CupertinoDialogAction(
@@ -752,28 +751,28 @@ class _NexoHomePageState extends State<NexoHomePage> {
             CupertinoDialogAction(
               onPressed: () => Navigator.pop(
                 dialogContext,
-                _SubscriptionRefreshRoute.viaVpn,
+                _SubscriptionRefreshRoute.keepTunnelActive,
               ),
-              child: Text('Update via VPN'),
+              child: Text('Keep VPN connected'),
             ),
             CupertinoDialogAction(
               isDefaultAction: true,
               onPressed: () => Navigator.pop(
                 dialogContext,
-                _SubscriptionRefreshRoute.disconnectAndDirect,
+                _SubscriptionRefreshRoute.disconnectFirst,
               ),
-              child: Text('Disconnect and update directly'),
+              child: Text('Disconnect first'),
             ),
           ],
         ),
       );
       if (route == null || !mounted) return;
-      if (route == _SubscriptionRefreshRoute.disconnectAndDirect) {
+      if (route == _SubscriptionRefreshRoute.disconnectFirst) {
         try {
           await _connection.disconnect();
         } catch (error) {
           if (mounted) {
-            _showMessage('Could not disconnect for a direct refresh: $error');
+            _showMessage('Could not disconnect before refreshing: $error');
           }
           return;
         }
@@ -1124,18 +1123,74 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _selectServer(ServerModel server) async {
-    if (!_canEditProfiles()) return;
+    if (!_canEditProfiles() || server.id == _selectedServerId) return;
 
-    if (_connection.phase != VpnPhase.disconnected) {
-      _showMessage('Disconnect or wait for the VPN tunnel to stop before changing servers.');
+    if (_connection.phase == VpnPhase.connecting ||
+        _connection.phase == VpnPhase.disconnecting ||
+        _connection.isBusy) {
+      _showMessage('Wait until the VPN connection state is stable before switching servers.');
       return;
     }
 
-    setState(() => _selectedServerId = server.id);
-    await _saveData();
+    if (_connection.phase == VpnPhase.connected) {
+      final confirmed = await showCupertinoDialog<bool>(
+        context: context,
+        builder: (dialogContext) => CupertinoAlertDialog(
+          title: Text('Switch server?'),
+          content: Text(
+            'Nexo will stop the current tunnel and connect to "${server.name}".',
+          ),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text('Cancel'),
+            ),
+            CupertinoDialogAction(
+              isDefaultAction: true,
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text('Switch and connect'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted || !_canEditProfiles()) return;
 
+      try {
+        final dnsProfile = DnsProfileCustomizer.apply(
+          server.uri,
+          _dnsMode,
+          customEndpoint: _customDnsEndpoint,
+          customBootstrap: _customDnsBootstrap,
+        );
+        final profile = RoutingProfileCustomizer.apply(
+          dnsProfile,
+          _routingRulesText,
+        );
+        await _connection.connect(profile, blockedApps: _blockedApps);
+        if (!mounted) return;
+
+        setState(() {
+          _selectedServerId = server.id;
+          _currentTab = 0;
+        });
+        await _saveData();
+        if (mounted) _showMessage('Connected to ${server.name}.');
+      } catch (_) {
+        if (mounted) {
+          _showMessage(
+            'Could not switch to ${server.name}. The previous tunnel may have stopped; check VPN status.',
+          );
+        }
+      }
+      return;
+    }
+
+    setState(() {
+      _selectedServerId = server.id;
+      _currentTab = 0;
+    });
+    await _saveData();
     _showMessage('Server selected: ${server.name}');
-    setState(() => _currentTab = 0);
   }
 
   Future<void> _retryDisconnect() async {
