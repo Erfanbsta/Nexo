@@ -190,7 +190,7 @@ registered_schemes = {
 }
 if not set(schemes).issubset(registered_schemes):
     raise SystemExit("Not all supported configuration schemes are registered.")
-final_source = kotlin_path.read_text(encoding="utf-8")
+final_source = managed_source if write_managed_source else current
 if not all(marker in final_source for marker in (
     "// NEXO_MANAGED_DEEP_LINK_MAIN_ACTIVITY",
     "nexo/deep_link_events",
