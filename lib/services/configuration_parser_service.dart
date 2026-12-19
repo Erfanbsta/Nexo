@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_vless/flutter_vless.dart';
 
 /// A successfully parsed single server share link.
@@ -182,8 +181,11 @@ class ConfigurationParserService {
   }
 
   /// Rejects HTTPS-to-HTTP redirects even when HTTP import is opted in.
-  @visibleForTesting
-  static bool isAllowedSubscriptionRedirect(Uri originalUrl, Uri target, {required bool allowInsecureHttp}) {
+  static bool isAllowedSubscriptionRedirect(
+    Uri originalUrl,
+    Uri target, {
+    required bool allowInsecureHttp,
+  }) {
     final originalScheme = originalUrl.scheme.toLowerCase();
     final targetScheme = target.scheme.toLowerCase();
     if (target.host.isEmpty || target.userInfo.isNotEmpty) return false;
@@ -298,7 +300,6 @@ class ConfigurationParserService {
     const maxRedirects = 5;
     var target = url.removeFragment();
     for (var redirects = 0;; redirects++) {
-      final scheme = target.scheme.toLowerCase();
       if (!isAllowedSubscriptionRedirect(url, target, allowInsecureHttp: allowInsecureHttp)) {
         throw const FormatException('The subscription returned an invalid or insecure redirect.');
       }
