@@ -75,7 +75,7 @@ else:
     for scheme in schemes:
         ET.SubElement(intent_filter, "data", {f"{{{ANDROID_NS}}}scheme": scheme})
 
-manifest_path.write_bytes(ET.tostring(root, encoding="utf-8", xml_declaration=True))
+manifest_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 kotlin_path = Path("android/app/src/main/kotlin") / Path(*namespace.split(".")) / "MainActivity.kt"
 if not kotlin_path.is_file():
@@ -161,12 +161,16 @@ class MainActivity : FlutterActivity() {{
 }}
 """
 current = kotlin_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+write_managed_source = False
 if current == managed_source:
     pass
 elif current.strip() == generated_template.strip():
-    kotlin_path.write_text(managed_source, encoding="utf-8")
+    write_managed_source = True
 else:
-    raise SystemExit(f"Unexpected MainActivity content at {kotlin_path}; refusing to overwrite custom or modified native code.")
+    raise SystemExit(
+        f"Unexpected MainActivity content at {kotlin_path}; "
+        "refusing to overwrite custom or modified native code."
+    )
 
 verified = ET.parse(manifest_path).getroot()
 verified_app = verified.find("application")
@@ -194,4 +198,8 @@ if not all(marker in final_source for marker in (
     "override fun onNewIntent",
 )):
     raise SystemExit("MainActivity deep-link integration failed verification.")
+# All preconditions have passed; only now mutate the generated native files.
+if write_managed_source:
+    kotlin_path.write_text(managed_source, encoding="utf-8")
+manifest_path.write_bytes(manifest_bytes)
 print("Configured and verified Nexo Android deep links.")
