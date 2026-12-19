@@ -16,9 +16,12 @@ When a compatible link is opened from another Android app, Android can offer Nex
 ## Cold and warm launch handling
 
 - Cold-start URIs are held by the native activity until Flutter subscribes to the event channel.
-- New intents are forwarded while Nexo is already running.
+- New intents are forwarded while Nexo is already running; the native bridge buffers up to five unique links until Flutter subscribes.
+- Flutter keeps a bounded queue of five links, suppresses duplicates, and displays one confirmation at a time. Overflow is reported to the user.
+- The confirmation displays only the protocol and host:port (or a generic endpoint label), never credentials, path, query, or fragment. Cancel does not import, and import does not auto-select or connect the profile.
 - The app waits for saved profiles to finish loading before import, and cancels rather than saving if profile storage failed to load.
-- Unsupported schemes, whitespace-containing input, empty input, and payloads larger than 2 MiB are rejected before import.
+- URI-shaped unknown schemes are passed through for an explicit `Unsupported protocol: X` message; malformed candidates, whitespace-containing input, empty input, and payloads larger than 2 MiB are rejected before import.
+- QR scanning provides explicit camera-permission denied and unsupported-camera states. On permission denial, an Open Settings action deep-links to Android app settings; if that native action is unavailable, the UI provides manual instructions.
 
 ## Android build integration
 
