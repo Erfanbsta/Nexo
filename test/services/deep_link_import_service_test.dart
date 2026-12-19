@@ -27,14 +27,29 @@ void main() {
   });
   group('DeepLinkImportService.isConfigurationLinkCandidate', () {
     test('accepts supported and unsupported URI-shaped links for feedback', () {
-      expect(\n        DeepLinkImportService.isConfigurationLinkCandidate('vless://host:443'),\n        isTrue,\n      );
-      expect(\n        DeepLinkImportService.isConfigurationLinkCandidate('tuic://host:443'),\n        isTrue,\n      );
-      expect(\n        DeepLinkImportService.isConfigurationLinkCandidate('https://example.com/sub'),\n        isTrue,\n      );
+      expect(
+        DeepLinkImportService.isConfigurationLinkCandidate('vless://host:443'),
+        isTrue,
+      );
+      expect(
+        DeepLinkImportService.isConfigurationLinkCandidate('tuic://host:443'),
+        isTrue,
+      );
+      expect(
+        DeepLinkImportService.isConfigurationLinkCandidate('https://example.com/sub'),
+        isTrue,
+      );
     });
 
     test('rejects malformed, whitespace and oversized candidates', () {
-      expect(\n        DeepLinkImportService.isConfigurationLinkCandidate('not a link'),\n        isFalse,\n      );
-      expect(\n        DeepLinkImportService.isConfigurationLinkCandidate('vless://user name@host'),\n        isFalse,\n      );
+      expect(
+        DeepLinkImportService.isConfigurationLinkCandidate('not a link'),
+        isFalse,
+      );
+      expect(
+        DeepLinkImportService.isConfigurationLinkCandidate('vless://user name@host'),
+        isFalse,
+      );
       expect(
         DeepLinkImportService.isConfigurationLinkCandidate('vless://${List<String>.filled(2 * 1024 * 1024, 'x').join()}'),
         isFalse,
