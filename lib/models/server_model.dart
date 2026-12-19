@@ -174,4 +174,4 @@ class ServerModel {
       allowInsecureCertificate: allowInsecureCertificate ?? this.allowInsecureCertificate,
     );
   }
-}}
+}
