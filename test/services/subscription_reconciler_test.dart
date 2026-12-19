@@ -178,6 +178,32 @@ void main() {
       expect(result.selectedServerId, isNot(first.id));
     });
 
+    test('does not reuse profile metadata based on protocol and name alone', () {
+      final old = ServerModel.fromUri(
+        'old-endpoint-config',
+        id: 'old-endpoint-id',
+        name: 'Same provider label',
+        protocol: 'VLESS',
+        subscriptionUrl: url,
+        groupName: 'Private group',
+      );
+      final result = SubscriptionReconciler.reconcile(
+        allServers: [old],
+        subscriptionUrl: url,
+        fetchedProfiles: [
+          profile(uri: 'different-endpoint-config', name: 'Same provider label'),
+        ],
+        selectedServerId: old.id,
+      );
+
+      expect(result.updated, 0);
+      expect(result.added, 1);
+      expect(result.removed, 1);
+      expect(result.servers.single.id, isNot(old.id));
+      expect(result.servers.single.groupName, isNull);
+      expect(result.selectedServerId, result.servers.single.id);
+    });
+
     test('keeps unrelated local and other-subscription profiles in order', () {
       final local = ServerModel.fromUri('local', id: 'local', name: 'Local');
       final other = ServerModel.fromUri(
