@@ -63,6 +63,46 @@ jobs:
           echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=$([[ "$RELEASE_CHANNEL" == "beta" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
+      - name: Verify release tag and existing release state
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_CHANNEL: ${{ inputs.release_channel }}
+          BUILD_COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          # A pre-existing tag must identify exactly the commit being built.
+          # This also makes reruns safe while preventing old tags from receiving
+          # APKs built from newer source.
+          if git ls-remote --exit-code origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
+            git fetch --quiet origin "refs/tags/$RELEASE_TAG"
+            TAG_COMMIT=$(git rev-parse "$RELEASE_TAG^{commit}")
+            if [[ "$TAG_COMMIT" != "$BUILD_COMMIT" ]]; then
+              echo "::error::Tag $RELEASE_TAG already points to $TAG_COMMIT, not build commit $BUILD_COMMIT. Choose a new tag."
+              exit 1
+            fi
+          fi
+
+          # Published releases are immutable; reject before spending time on
+          # signed builds. Existing drafts may be resumed only in their channel.
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            RELEASE_STATE=$(gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq '[.isDraft,.isPrerelease] | @tsv')
+            IS_DRAFT=$(cut -f1 <<< "$RELEASE_STATE")
+            IS_PRERELEASE=$(cut -f2 <<< "$RELEASE_STATE")
+            if [[ "$IS_DRAFT" != "true" ]]; then
+              echo "::error::Release $RELEASE_TAG is already published. Use a new tag for another build."
+              exit 1
+            fi
+            EXPECTED_PRERELEASE=$([[ "$RELEASE_CHANNEL" == "beta" ]] && echo true || echo false)
+            if [[ "$IS_PRERELEASE" != "$EXPECTED_PRERELEASE" ]]; then
+              echo "::error::Existing draft $RELEASE_TAG has a different channel. Delete/recreate the draft or choose a new tag."
+              exit 1
+            fi
+          fi
+
       - name: Resolve regular build version
         id: regular-version
         if: github.event_name != 'workflow_dispatch' || !inputs.publish_release
@@ -421,6 +461,11 @@ jobs:
           cp release-assets/app-armeabi-v7a-release.apk "release-assets/Nexo-${RELEASE_TAG}-armeabi-v7a.apk"
           cp release-assets/app-x86_64-release.apk "release-assets/Nexo-${RELEASE_TAG}-x86_64.apk"
 
+      - name: Generate APK checksums
+        run: |
+          cd release-assets
+          sha256sum Nexo-${{ inputs.release_tag }}*.apk > SHA256SUMS.txt
+
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -437,6 +482,7 @@ jobs:
             gh release create "$RELEASE_TAG" \
               --draft \
               $([[ "$IS_PRERELEASE" == "true" ]] && echo --prerelease) \
+              --target "$GITHUB_SHA" \
               --title "Nexo $RELEASE_TAG" \
               --generate-notes
           fi
@@ -448,6 +494,7 @@ jobs:
         run: |
           gh release upload "$RELEASE_TAG" \
             release-assets/Nexo-$RELEASE_TAG*.apk \
+            release-assets/SHA256SUMS.txt \
             --clobber
 
       - name: Publish release after APK upload
