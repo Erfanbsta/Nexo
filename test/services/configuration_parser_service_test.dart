@@ -290,7 +290,7 @@ void main() {
       const third = 'vless://00000000-0000-4000-8000-000000000003@three.example:443?encryption=none&type=tcp#Three';
 
       final parsed = ConfigurationParserService().parseMany(
-        '$first\\n$second\\n$third',
+        '$first\n$second\n$third',
       );
 
       expect(parsed, hasLength(3));
