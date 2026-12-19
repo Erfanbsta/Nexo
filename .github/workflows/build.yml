@@ -9,12 +9,20 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: Publish the built APK to GitHub Releases
+        description: Build and publish APKs to GitHub Releases
         required: true
         type: boolean
         default: false
+      release_channel:
+        description: Release channel (Stable or Beta)
+        required: true
+        type: choice
+        options:
+          - stable
+          - beta
+        default: stable
       release_tag:
-        description: Version tag to publish (for example v3.2.0)
+        description: Release tag (Stable vX.Y.Z or Beta vX.Y.Z-beta.N)
         required: false
         type: string
 
@@ -40,13 +48,14 @@ jobs:
           APP_VERSION=$(awk '$1 == "version:" { split($2, parts, "+"); gsub(/"/, "", parts[1]); print parts[1]; exit }' pubspec.yaml)
           RELEASE_TAG="${RELEASE_TAG_INPUT:-${RELEASE_REF_NAME}}"
           TAG_VERSION="${RELEASE_TAG#v}"
+          BASE_TAG_VERSION="${TAG_VERSION%%-beta.*}"
 
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Invalid release tag: $RELEASE_TAG"
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]; then
+            echo "Invalid release tag: $RELEASE_TAG (expected vX.Y.Z or vX.Y.Z-beta.N)"
             exit 1
           fi
 
-          if [[ -z "$APP_VERSION" || "$APP_VERSION" != "$TAG_VERSION" ]]; then
+          if [[ -z "$APP_VERSION" || "$APP_VERSION" != "$BASE_TAG_VERSION" ]]; then
             echo "Release tag $RELEASE_TAG does not match pubspec.yaml version $APP_VERSION"
             exit 1
           fi
