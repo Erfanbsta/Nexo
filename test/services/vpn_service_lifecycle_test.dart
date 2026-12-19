@@ -11,6 +11,7 @@ class LifecycleFakeEngine implements VpnEngine {
   LifecycleFakeEngine(this.emit);
   final void Function(VlessStatus) emit;
   bool permissionGranted = true;
+  bool disconnectDuringPermission = false;
   bool failStart = false;
   bool disconnectImmediatelyOnStart = false;
   bool confirmStop = true;
@@ -27,7 +28,10 @@ class LifecycleFakeEngine implements VpnEngine {
   Future<QuickTileAddResult> requestAddQuickTile() async =>
       QuickTileAddResult.unsupported;
   @override
-  Future<bool> requestPermission() async => permissionGranted;
+  Future<bool> requestPermission() async {
+    if (disconnectDuringPermission) emit(VlessStatus(state: 'DISCONNECTED'));
+    return permissionGranted;
+  }
   @override
   Future<void> start({
     required String remark,
@@ -106,9 +110,9 @@ void main() {
       expect(engine.stopCalls, 1);
     });
 
-
-    test('immediate DISCONNECTED after native start fails without waiting for timeout',
-        () async {
+    test(
+      'immediate DISCONNECTED after native start fails without waiting for timeout',
+      () async {
       engine.disconnectImmediatelyOnStart = true;
 
       await expectLater(
@@ -124,6 +128,16 @@ void main() {
 
       expect(service.phase, VpnPhase.disconnected);
       expect(service.isBusy, isFalse);
+      expect(engine.startCalls, 1);
+    });
+
+    test('stale DISCONNECTED during VPN permission does not cancel connect',
+        () async {
+      engine.disconnectDuringPermission = true;
+
+      await service.connect(testLink);
+
+      expect(service.phase, VpnPhase.connected);
       expect(engine.startCalls, 1);
     });
 
