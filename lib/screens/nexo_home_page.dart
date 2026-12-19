@@ -140,7 +140,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     } catch (error) {
       // updateOptions restores the previous default options on failure.
       // The unconditional initialize below reattaches the native status listener.
-      debugPrint('VPN options could not be applied during startup: $error');
+      debugPrint('VPN options could not be applied during startup.');
     }
 
     VlessCapabilities capabilities;
@@ -148,7 +148,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       await _connection.initialize();
       capabilities = await _connection.getCapabilities();
     } catch (error) {
-      debugPrint('VPN capabilities unavailable during startup: $error');
+      debugPrint('VPN capabilities unavailable during startup.');
       capabilities = const VlessCapabilities();
     }
 
@@ -287,7 +287,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         _loading = false;
       });
       _showMessage('Could not load saved configurations. Please restart the app.');
-      debugPrint('Configuration loading failed: $error');
+      debugPrint('Configuration loading failed.');
     }
   }
 
@@ -1070,7 +1070,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     } catch (e) {
       if (!mounted) return;
       _showMessage('Could not confirm VPN shutdown. Check Android VPN status and retry.');
-      debugPrint('VPN disconnect retry failed: $e');
+      debugPrint('VPN disconnect retry failed.');
     }
   }
 
