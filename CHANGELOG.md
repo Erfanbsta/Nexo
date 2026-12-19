@@ -4,6 +4,16 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### UI / UX
+- Redesign the Home header and profile switcher around the approved Nexo bright iOS-inspired mockup.
+- Separate locally imported profiles from subscription-sourced profiles with a compact segmented selector while retaining the shared profile engine and existing server actions.
+- Show subscription overview only in the subscription view and expose per-feed refresh, subscription User-Agent settings, and real-delay testing as direct icon actions rather than a hidden overflow menu.
+- Keep Import manually, About, Settings, DNS, Routing, Split Tunnelling, and other secondary pages on the shared light/dark iOS-style component system.
+
+### Compatibility
+- UI-only; preserve profile persistence, subscription reconciliation, import/parser, VPN engine, DNS/routing, split tunnelling, application ID, signing identity, and release workflow.
+- No version bump or public release; 3.3.0+26 remains the current manual test version.
+
 ## [3.3.0] - 2026-12-19
 
 ### Fixed

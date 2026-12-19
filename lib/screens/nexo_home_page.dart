@@ -93,6 +93,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   final Set<String> _pingingServers = {};
 
   int _currentTab = 0;
+  bool _showSubscriptions = false;
   String _serverSearchQuery = '';
   _ServerSort _serverSort = _ServerSort.custom;
   bool _testingCurrentDelay = false;
@@ -1297,6 +1298,20 @@ class _NexoHomePageState extends State<NexoHomePage> {
     return '${value.toStringAsFixed(value >= 100 ? 0 : 1)} ${units[unit]}';
   }
 
+  Widget _subscriptionActionButton(IconData icon, String tooltip, VoidCallback onPressed, {bool busy = false}) {
+    return Tooltip(
+      message: tooltip,
+      child: CupertinoButton(
+        padding: const EdgeInsets.all(5),
+        minSize: 28,
+        onPressed: busy ? null : onPressed,
+        child: busy
+            ? const SizedBox(width: 15, height: 15, child: CupertinoActivityIndicator())
+            : Icon(icon, size: 17, color: NexoDesign.accent),
+      ),
+    );
+  }
+
   Widget _buildSubscriptionOverview() {
     final groups = <String, List<ServerModel>>{};
     for (final server in _servers) {
@@ -1340,22 +1355,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
                   style: TextStyle(color: status.startsWith('Failed') || status.startsWith('Protected') ? Colors.orange.shade800 : NexoDesign.secondary, fontSize: 10)),
               ])),
               Text('${entry.value.length}', style: TextStyle(color: NexoDesign.secondary, fontSize: 12, fontWeight: FontWeight.w700)),
-              const SizedBox(width: 5),
-              PopupMenuButton<String>(
-                tooltip: 'Subscription actions',
-                padding: EdgeInsets.zero,
-                icon: Icon(CupertinoIcons.ellipsis, size: 18, color: NexoDesign.secondary),
-                onSelected: (action) {
-                  if (action == 'refresh') _refreshSubscriptions(onlyUrl: entry.key);
-                  if (action == 'agent') _editSubscriptionUserAgent(entry.key);
-                  if (action == 'ping') _pingSubscription(entry.key);
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'refresh', child: Text('Refresh this subscription')),
-                  PopupMenuItem(value: 'agent', child: Text('Set User-Agent')),
-                  PopupMenuItem(value: 'ping', child: Text('Test real delay for profiles')),
-                ],
-              ),
+              const SizedBox(width: 8),
+              _subscriptionActionButton(CupertinoIcons.arrow_clockwise, 'Refresh subscription', () => _refreshSubscriptions(onlyUrl: entry.key), busy: _refreshingSubscriptions),
+              _subscriptionActionButton(CupertinoIcons.gear, 'Subscription settings', () => _editSubscriptionUserAgent(entry.key)),
+              _subscriptionActionButton(CupertinoIcons.speedometer, 'Test real delay', () => _pingSubscription(entry.key)),
             ]),
           );
         }),
@@ -1393,8 +1396,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.end,
           children: [
+            const Spacer(),
+            Text('Nexo', style: TextStyle(color: NexoDesign.ink, fontSize: 23, fontWeight: FontWeight.w700, letterSpacing: -.5)),
+            const Spacer(),
             Semantics(
             button: true,
             label: 'Add configuration',
@@ -1475,9 +1480,19 @@ class _NexoHomePageState extends State<NexoHomePage> {
             ),
           ),
         const SizedBox(height: 30),
+        Container(
+          margin: const EdgeInsets.only(top: 22, bottom: 14),
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: NexoDesign.surface, borderRadius: BorderRadius.circular(28), border: Border.all(color: NexoDesign.separator)),
+          child: Row(children: [
+            Expanded(child: _profileModeButton('Local Profiles', !_showSubscriptions, () => setState(() => _showSubscriptions = false))),
+            Expanded(child: _profileModeButton('Subscriptions', _showSubscriptions, () => setState(() => _showSubscriptions = true))),
+          ]),
+        ),
+        if (_showSubscriptions) _buildSubscriptionOverview(),
         Row(children: [
-          Expanded(child: Text('Configurations', style: TextStyle(color: NexoDesign.ink, fontSize: 16, fontWeight: FontWeight.w800))),
-          Text('${_servers.length}', style: TextStyle(color: NexoDesign.secondary, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          Expanded(child: Text(_showSubscriptions ? 'Subscription Profiles' : 'Local Profiles', style: TextStyle(color: NexoDesign.ink, fontSize: 16, fontWeight: FontWeight.w800))),
+          Text('${_visibleServers.length}', style: TextStyle(color: NexoDesign.secondary, fontSize: 11.5, fontWeight: FontWeight.w700)),
           const SizedBox(width: 8),
           Tooltip(
             message: 'Refresh subscriptions',
@@ -1514,7 +1529,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
           )),
           ),
         ]),
-        _buildSubscriptionOverview(),
         const SizedBox(height: 10),
         if (!_loading && _servers.isNotEmpty) ...[
           TextField(
@@ -1542,10 +1556,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
           ),
         ],
         if (_loading) _buildServerListSkeleton()
-        else if (_servers.isEmpty) Panel(padding: const EdgeInsets.all(22), child: Column(children: [
+        else if (_visibleServers.isEmpty) Panel(padding: const EdgeInsets.all(22), child: Column(children: [
           Icon(Icons.add_link_rounded, color: NexoDesign.accent, size: 30), const SizedBox(height: 8),
-          Text('No configurations yet', style: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w800)),
-          Text('Tap + to import a server or subscription.', textAlign: TextAlign.center, style: TextStyle(color: NexoDesign.secondary, fontSize: 12)),
+          Text(_showSubscriptions ? 'No subscriptions yet' : 'No local profiles yet', style: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w800)),
+          Text(_showSubscriptions ? 'Tap + to import a subscription source.' : 'Tap + to import a local server profile.', textAlign: TextAlign.center, style: TextStyle(color: NexoDesign.secondary, fontSize: 12)),
           FilledButton.icon(onPressed: _addServer, icon: Icon(Icons.add_rounded), label: Text('Add configuration')),
         ]))
         else ..._visibleServers.map((item) => Padding(padding: const EdgeInsets.only(bottom: 10), child: ServerCard(
@@ -1566,9 +1580,27 @@ class _NexoHomePageState extends State<NexoHomePage> {
     );
   }
 
+
+  Widget _profileModeButton(String label, bool selected, VoidCallback onTap) {
+    return AnimatedContainer(
+      duration: widget.reduceMotion ? Duration.zero : NexoDesign.motionFast,
+      decoration: BoxDecoration(color: selected ? NexoDesign.selectedSurface : Colors.transparent, borderRadius: BorderRadius.circular(24)),
+      child: CupertinoButton(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        onPressed: onTap,
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(label == 'Local Profiles' ? CupertinoIcons.list_bullet : CupertinoIcons.cloud, size: 16, color: selected ? NexoDesign.accent : NexoDesign.secondary),
+          const SizedBox(width: 6),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? NexoDesign.accent : NexoDesign.secondary, fontSize: 12, fontWeight: FontWeight.w700))),
+        ]),
+      ),
+    );
+  }
+
   List<ServerModel> get _visibleServers {
     final query = _serverSearchQuery;
     final result = _servers.where((server) {
+      if (_showSubscriptions != (server.subscriptionUrl != null)) return false;
       if (query.isEmpty) return true;
       return server.name.toLowerCase().contains(query) ||
           server.protocol.toLowerCase().contains(query) ||
