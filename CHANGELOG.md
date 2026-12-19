@@ -4,6 +4,11 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Import / Android Integration
+- Accept shared VPN configuration links through Android VIEW intents and route them into the existing parser, duplicate/profile handling, and secure storage flow.
+- Register VLESS, VMess, Trojan, Shadowsocks, SOCKS, and Hysteria2 share-link schemes without adding a third-party deep-link dependency.
+- Queue cold-start links until saved profiles finish loading; reject unsupported/oversized/whitespace payloads before import.
+
 ### VPN Engine / Network
 - Phase 3 review: retain native-event-authoritative connect/disconnect recovery, timeout handling, and real-delay probes with the same DNS/routing profile; add redirect-policy regression coverage for the profile/subscription network boundary.
 
