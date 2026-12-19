@@ -31,8 +31,25 @@ class DeepLinkImportService {
     return supportedSchemes.contains(input.substring(0, separator).toLowerCase());
   }
 
+  /// Accepts URI-shaped VIEW intents so unsupported protocols can be reported
+  /// explicitly instead of being silently dropped by the native bridge.
+  static bool isConfigurationLinkCandidate(String value) {
+    final input = value.trim();
+    if (input.isEmpty || input.length > 2 * 1024 * 1024 ||
+        input.contains(RegExp(r'\\s'))) {
+      return false;
+    }
+    final separator = input.indexOf('://');
+    if (separator <= 0) return false;
+    final scheme = input.substring(0, separator);
+    return RegExp(r'^[a-z][a-z0-9+.-]*
+}
+, caseSensitive: false)
+        .hasMatch(scheme);
+  }
+
   Stream<String> get links => _channel
       .receiveBroadcastStream()
-      .where((event) => event is String && isSupportedLink(event))
+      .where((event) => event is String && isConfigurationLinkCandidate(event))
       .cast<String>();
 }
