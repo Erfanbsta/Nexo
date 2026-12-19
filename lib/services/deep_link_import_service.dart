@@ -36,15 +36,13 @@ class DeepLinkImportService {
   static bool isConfigurationLinkCandidate(String value) {
     final input = value.trim();
     if (input.isEmpty || input.length > 2 * 1024 * 1024 ||
-        input.contains(RegExp(r'\\s'))) {
+        input.contains(RegExp(r'\s'))) {
       return false;
     }
     final separator = input.indexOf('://');
     if (separator <= 0) return false;
     final scheme = input.substring(0, separator);
-    return RegExp(r'^[a-z][a-z0-9+.-]*
-}
-, caseSensitive: false)
+    return RegExp(r'^[a-z][a-z0-9+.-]*$', caseSensitive: false)
         .hasMatch(scheme);
   }
 
