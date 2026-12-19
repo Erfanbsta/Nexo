@@ -134,8 +134,13 @@ class MainActivity : FlutterActivity() {{
         super.onNewIntent(intent)
         setIntent(intent)
         intent.dataString?.let {{ link ->
-            pendingDeepLink = link
-            deepLinkSink?.success(link)
+            val sink = deepLinkSink
+            if (sink != null) {{
+                sink.success(link)
+                pendingDeepLink = null
+            }} else {{
+                pendingDeepLink = link
+            }}
         }}
     }}
 }}
