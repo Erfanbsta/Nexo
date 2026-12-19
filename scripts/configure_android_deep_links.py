@@ -107,7 +107,9 @@ class MainActivity : FlutterActivity() {{
     private val pendingDeepLinks = mutableListOf<String>()
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {{
-        intent?.dataString?.let {{ link ->\n            if (link.length <= 2 * 1024 * 1024) pendingDeepLinks.add(link)\n        }}
+        intent?.dataString?.let {{ link ->
+            if (link.length <= 2 * 1024 * 1024) pendingDeepLinks.add(link)
+        }}
         super.onCreate(savedInstanceState)
     }}
 
@@ -159,7 +161,8 @@ class MainActivity : FlutterActivity() {{
                 sink.success(link)
                 // Delivered immediately to the active Flutter listener.
             }} else {{
-                if (link.length <= 2 * 1024 * 1024 &&\n                    pendingDeepLinks.size < 5 && link !in pendingDeepLinks) {{
+                if (link.length <= 2 * 1024 * 1024 &&
+                    pendingDeepLinks.size < 5 && link !in pendingDeepLinks) {{
                     pendingDeepLinks.add(link)
                 }}
             }}
