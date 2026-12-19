@@ -1492,7 +1492,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         if (_showSubscriptions) _buildSubscriptionOverview(),
         Row(children: [
           Expanded(child: Text(_showSubscriptions ? 'Subscription Profiles' : 'Local Profiles', style: TextStyle(color: NexoDesign.ink, fontSize: 16, fontWeight: FontWeight.w800))),
-          Text('${_servers.length}', style: TextStyle(color: NexoDesign.secondary, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          Text('${_visibleServers.length}', style: TextStyle(color: NexoDesign.secondary, fontSize: 11.5, fontWeight: FontWeight.w700)),
           const SizedBox(width: 8),
           Tooltip(
             message: 'Refresh subscriptions',
@@ -1556,10 +1556,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
           ),
         ],
         if (_loading) _buildServerListSkeleton()
-        else if (_servers.isEmpty) Panel(padding: const EdgeInsets.all(22), child: Column(children: [
+        else if (_visibleServers.isEmpty) Panel(padding: const EdgeInsets.all(22), child: Column(children: [
           Icon(Icons.add_link_rounded, color: NexoDesign.accent, size: 30), const SizedBox(height: 8),
-          Text('No configurations yet', style: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w800)),
-          Text('Tap + to import a server or subscription.', textAlign: TextAlign.center, style: TextStyle(color: NexoDesign.secondary, fontSize: 12)),
+          Text(_showSubscriptions ? 'No subscriptions yet' : 'No local profiles yet', style: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w800)),
+          Text(_showSubscriptions ? 'Tap + to import a subscription source.' : 'Tap + to import a local server profile.', textAlign: TextAlign.center, style: TextStyle(color: NexoDesign.secondary, fontSize: 12)),
           FilledButton.icon(onPressed: _addServer, icon: Icon(Icons.add_rounded), label: Text('Add configuration')),
         ]))
         else ..._visibleServers.map((item) => Padding(padding: const EdgeInsets.only(bottom: 10), child: ServerCard(
