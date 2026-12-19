@@ -63,6 +63,7 @@ class DeepLinkImportQueue {
 
   int get length => _items.length;
   bool get isEmpty => _items.isEmpty;
+  bool get isNotEmpty => _items.isNotEmpty;
   bool contains(String link) => _items.contains(link);
 
   /// Returns false for duplicates or when the queue is full.
