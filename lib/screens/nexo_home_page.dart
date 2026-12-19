@@ -1193,7 +1193,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _pingAllServers() async {
-    if (_pingingAllServers || _servers.isEmpty) return;
+    if (_pingingAllServers || _visibleServers.isEmpty) return;
     if (_connection.phase != VpnPhase.disconnected) {
       _showMessage('Disconnect the VPN before testing individual server delays.');
       return;
@@ -1201,7 +1201,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     setState(() => _pingingAllServers = true);
     try {
       // Probe sequentially: each native probe starts an isolated core runtime.
-      for (final server in List<ServerModel>.of(_servers)) {
+      for (final server in List<ServerModel>.of(_visibleServers)) {
         if (!mounted) return;
         await _pingServer(server);
       }
@@ -1337,12 +1337,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
         ...groups.entries.map((entry) {
           final uri = Uri.tryParse(entry.key);
           final host = uri?.host.isNotEmpty == true ? uri!.host : 'Subscription';
-          final updated = entry.value.map((server) => server.createdAt).fold<DateTime?>(null,
-              (latest, value) => latest == null || value.isAfter(latest) ? value : latest);
-          final updatedLabel = updated == null
-              ? 'Last update unknown'
-              : 'Updated ${updated.year}-${updated.month.toString().padLeft(2, '0')}-${updated.day.toString().padLeft(2, '0')}';
-          final status = _subscriptionStatuses[entry.key] ?? updatedLabel;
+          // createdAt belongs to each profile; it is not the subscription refresh time.
+          final status = _subscriptionStatuses[entry.key] ?? 'Profiles available';
           return Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Row(children: [
@@ -1494,32 +1490,34 @@ class _NexoHomePageState extends State<NexoHomePage> {
           Expanded(child: Text(_showSubscriptions ? 'Subscription Profiles' : 'Local Profiles', style: TextStyle(color: NexoDesign.ink, fontSize: 16, fontWeight: FontWeight.w800))),
           Text('${_visibleServers.length}', style: TextStyle(color: NexoDesign.secondary, fontSize: 11.5, fontWeight: FontWeight.w700)),
           const SizedBox(width: 8),
-          Tooltip(
-            message: 'Refresh subscriptions',
-            child: Material(
-              color: NexoDesign.surface,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: _refreshingSubscriptions ? null : _refreshSubscriptions,
-                child: SizedBox(
-                  width: 36,
-                  height: 36,
-                  child: _refreshingSubscriptions
-                      ? Padding(
-                          padding: EdgeInsets.all(10),
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(CupertinoIcons.arrow_clockwise, color: NexoDesign.accent, size: 19),
+          if (_showSubscriptions) ...[
+            Tooltip(
+              message: 'Refresh subscriptions',
+              child: Material(
+                color: NexoDesign.surface,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _refreshingSubscriptions ? null : _refreshSubscriptions,
+                  child: SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: _refreshingSubscriptions
+                        ? const Padding(
+                            padding: EdgeInsets.all(10),
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(CupertinoIcons.arrow_clockwise, color: NexoDesign.accent, size: 19),
+                  ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 6),
+            const SizedBox(width: 6),
+          ],
           Semantics(
             button: true,
-            label: 'Test real delay for all configurations',
-            child: Tooltip(message: 'Test real delay through each server', child: Material(
+            label: 'Test real delay for profiles in the selected section',
+            child: Tooltip(message: 'Test real delay through profiles in this section', child: Material(
             color: NexoDesign.selectedSurface, shape: const CircleBorder(),
             child: InkWell(customBorder: const CircleBorder(), onTap: (_pingingAllServers || _connecting || _disconnecting || _connected) ? null : _pingAllServers,
               child: SizedBox(width: 36, height: 36, child: Center(child: _pingingAllServers
