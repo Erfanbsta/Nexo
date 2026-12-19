@@ -156,6 +156,17 @@ jobs:
             --project-name nexo_vpn \
             --org com.nexo .
 
+      # The Flutter action caches pub packages. Cache Gradle after Android generation.
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Remove generated placeholder widget test
         run: rm -f test/widget_test.dart
 
@@ -302,8 +313,17 @@ jobs:
       - name: Analyze Dart code
         run: flutter analyze --no-fatal-infos
 
-      - name: Run Flutter tests
-        run: flutter test
+      - name: Run Flutter tests with coverage
+        run: flutter test --coverage
+
+      - name: Upload pull-request test coverage
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexo-coverage-PR-${{ github.event.pull_request.number }}
+          path: coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Configure Android VPN
         run: |

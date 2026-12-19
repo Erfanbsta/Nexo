@@ -1,0 +1,56 @@
+name: Bug report
+description: Report a reproducible problem in Nexo
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include VPN credentials, UUIDs, subscription URLs, private keys, or real server configurations.
+  - type: input
+    id: app-version
+    attributes:
+      label: Nexo version
+      placeholder: "3.7.0+27"
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version
+      placeholder: "Android 17"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device model
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use synthetic or fully redacted configuration data.
+      placeholder: "1. Open…"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs
+      description: Remove UUIDs, tokens, passwords, IPs, and full configuration or subscription URLs.
+    validations:
+      required: false
