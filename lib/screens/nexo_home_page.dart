@@ -1167,18 +1167,27 @@ class _NexoHomePageState extends State<NexoHomePage> {
           _routingRulesText,
         );
         await _connection.connect(profile, blockedApps: _blockedApps);
-        if (!mounted) return;
+      } catch (_) {
+        if (mounted) {
+          _showMessage(
+            'Could not switch to ${server.name}. The previous tunnel may have stopped; check VPN status.',
+          );
+        }
+        return;
+      }
 
-        setState(() {
-          _selectedServerId = server.id;
-          _currentTab = 0;
-        });
+      if (!mounted) return;
+      setState(() {
+        _selectedServerId = server.id;
+        _currentTab = 0;
+      });
+      try {
         await _saveData();
         if (mounted) _showMessage('Connected to ${server.name}.');
       } catch (_) {
         if (mounted) {
           _showMessage(
-            'Could not switch to ${server.name}. The previous tunnel may have stopped; check VPN status.',
+            'Connected to ${server.name}, but the selected profile could not be saved.',
           );
         }
       }
