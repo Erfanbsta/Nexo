@@ -93,7 +93,10 @@ class SubscriptionReconciler {
       // configuration, not general subscription metadata. The weaker
       // protocol+name fallback may identify a regenerated profile, but must
       // not carry HTTP/TLS bypass consent onto a changed endpoint/config.
-      final sameConfiguration = old != null && old.uri == parsed.uri;
+      final preserveInsecureHttpConsent =
+          old != null && old.uri == parsed.uri && old.allowInsecureHttp;
+      final preserveInsecureCertificateConsent =
+          old != null && old.uri == parsed.uri && old.allowInsecureCertificate;
 
       refreshed.add(
         ServerModel.fromUri(
@@ -108,9 +111,9 @@ class SubscriptionReconciler {
           isFavorite: old?.isFavorite ?? false,
           rawInput: parsed.rawInput ?? old?.rawInput,
           allowInsecureHttp: parsed.allowInsecureHttp ||
-              (sameConfiguration && old?.allowInsecureHttp == true),
+              preserveInsecureHttpConsent,
           allowInsecureCertificate: parsed.allowInsecureCertificate ||
-              (sameConfiguration && old?.allowInsecureCertificate == true),
+              preserveInsecureCertificateConsent,
         ),
       );
     }
