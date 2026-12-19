@@ -73,7 +73,7 @@ void main() {
         fetchedProfiles: [
           profile(
             uri: '{"outbounds":[{"protocol":"vless","tag":"new"}]}',
-            name: 'London',
+            name: 'Provider renamed London',
             rawInput: 'vless://id@london.example:443?type=tcp#London',
           ),
         ],
