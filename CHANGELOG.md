@@ -5,6 +5,16 @@ All notable changes to Nexo are documented in this file.
 ## [Unreleased]
 
 ### VPN Engine / Network
+- Phase 3 review: retain native-event-authoritative connect/disconnect recovery, timeout handling, and real-delay probes with the same DNS/routing profile; add redirect-policy regression coverage for the profile/subscription network boundary.
+
+### Profile Import / Subscription
+- Reject HTTPS subscription redirects to plain HTTP even when HTTP import consent is enabled for that subscription; HTTP consent remains limited to HTTP-origin subscriptions.
+- Add unit coverage for HTTPS redirect safety, explicit HTTP consent, and credential-bearing or hostless redirect targets.
+
+### Advanced Routing / Configurations
+- Phase 5 review: preserve existing imported routing/DNS settings when applying Nexo-managed overrides; validate the remaining configuration boundaries in CI before claiming new engine features.
+
+### VPN Engine / Network
 - Treat an immediate native DISCONNECTED callback after startVless is requested as a failed connect attempt, even if the engine skipped CONNECTING; continue ignoring stale shutdown events during initialization and the VPN permission prompt.
 
 ### UI / UX

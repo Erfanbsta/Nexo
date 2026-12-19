@@ -180,6 +180,22 @@ class ConfigurationParserService {
     return normalized;
   }
 
+  /// Rejects HTTPS-to-HTTP redirects even when HTTP import is opted in.
+  static bool isAllowedSubscriptionRedirect(
+    Uri originalUrl,
+    Uri target, {
+    required bool allowInsecureHttp,
+  }) {
+    final originalScheme = originalUrl.scheme.toLowerCase();
+    final targetScheme = target.scheme.toLowerCase();
+    if (target.host.isEmpty || target.userInfo.isNotEmpty) return false;
+    if (originalScheme == 'https') return targetScheme == 'https';
+    if (originalScheme == 'http') {
+      return targetScheme == 'https' || (targetScheme == 'http' && allowInsecureHttp);
+    }
+    return false;
+  }
+
   /// Fetches a bounded subscription response with an optional custom User-Agent.
   /// HTTP and untrusted TLS certificates require explicit per-subscription consent.
   Future<List<ParsedServerLink>> fetchSubscription(
@@ -284,11 +300,8 @@ class ConfigurationParserService {
     const maxRedirects = 5;
     var target = url.removeFragment();
     for (var redirects = 0;; redirects++) {
-      final scheme = target.scheme.toLowerCase();
-      if ((scheme != 'https' && !(scheme == 'http' && allowInsecureHttp)) ||
-          target.host.isEmpty ||
-          target.userInfo.isNotEmpty) {
-        throw const FormatException('The subscription returned an invalid redirect.');
+      if (!isAllowedSubscriptionRedirect(url, target, allowInsecureHttp: allowInsecureHttp)) {
+        throw const FormatException('The subscription returned an invalid or insecure redirect.');
       }
       // Certificate bypass is scoped to the original subscription host only.
       // A redirect must not silently expand the user's trust exception to a
