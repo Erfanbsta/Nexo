@@ -150,9 +150,10 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
 
   VpnPhase _phase = VpnPhase.disconnected;
 
-  // True once the engine has reported CONNECTING for the current attempt.
-  // Used to ignore a stale DISCONNECTED event that arrives before it.
-  bool _sawConnecting = false;
+  // True only after startVless has been requested for the current attempt.
+  // Ignore stale DISCONNECTED callbacks during permission/init, but treat an
+  // immediate native shutdown after start as a failed connection attempt.
+  bool _engineStartRequested = false;
 
   Completer<void>? _connectWaiter;
   Completer<void>? _stopWaiter;
@@ -291,7 +292,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
 
       case VlessConnectionState.connecting:
         if (_phase == VpnPhase.disconnecting) return;
-        _sawConnecting = true;
+        _engineStartRequested = true;
         _phase = VpnPhase.connecting;
         _notify();
         break;
@@ -316,12 +317,13 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
         break;
 
       case VlessConnectionState.disconnected:
-        if (_phase == VpnPhase.connecting && !_sawConnecting) {
+        if (_phase == VpnPhase.connecting && !_engineStartRequested) {
           // Stale event from before this attempt started.
           return;
         }
 
         final wasConnecting = _phase == VpnPhase.connecting;
+        _engineStartRequested = false;
         _resetStats();
         _phase = VpnPhase.disconnected;
 
@@ -375,7 +377,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
 
       // Show "connecting" immediately, including while the system VPN
       // permission dialog is open.
-      _sawConnecting = false;
+      _engineStartRequested = false;
       _phase = VpnPhase.connecting;
       _notify();
 
@@ -392,6 +394,9 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
       _connectWaiter = waiter;
 
       try {
+        // From this point, DISCONNECTED belongs to the active start attempt
+        // even if the engine never emitted CONNECTING first.
+        _engineStartRequested = true;
         await _engine.start(
           remark: prepared.remark,
           config: prepared.config,
@@ -411,6 +416,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
         throw VpnException(_friendly(e, 'Connection failed'));
       } finally {
         _connectWaiter = null;
+        _engineStartRequested = false;
       }
     } on VpnException {
       rethrow;
@@ -467,7 +473,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
     _stopWaiter = null;
     _phase = VpnPhase.disconnected;
     _resetStats();
-    _sawConnecting = false;
+    _engineStartRequested = false;
     _notify();
   }
 

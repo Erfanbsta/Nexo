@@ -4,6 +4,9 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### VPN Engine / Network
+- Treat an immediate native DISCONNECTED callback after startVless is requested as a failed connect attempt, even if the engine skipped CONNECTING; continue ignoring stale shutdown events during initialization and the VPN permission prompt.
+
 ### UI / UX
 - Redesign the Home header and profile switcher around the approved Nexo bright iOS-inspired mockup.
 - Separate locally imported profiles from subscription-sourced profiles with a compact segmented selector while retaining the shared profile engine and existing server actions.

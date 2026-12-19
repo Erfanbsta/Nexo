@@ -11,7 +11,9 @@ class LifecycleFakeEngine implements VpnEngine {
   LifecycleFakeEngine(this.emit);
   final void Function(VlessStatus) emit;
   bool permissionGranted = true;
+  bool disconnectDuringPermission = false;
   bool failStart = false;
+  bool disconnectImmediatelyOnStart = false;
   bool confirmStop = true;
   int startCalls = 0;
   int stopCalls = 0;
@@ -26,7 +28,10 @@ class LifecycleFakeEngine implements VpnEngine {
   Future<QuickTileAddResult> requestAddQuickTile() async =>
       QuickTileAddResult.unsupported;
   @override
-  Future<bool> requestPermission() async => permissionGranted;
+  Future<bool> requestPermission() async {
+    if (disconnectDuringPermission) emit(VlessStatus(state: 'DISCONNECTED'));
+    return permissionGranted;
+  }
   @override
   Future<void> start({
     required String remark,
@@ -35,6 +40,10 @@ class LifecycleFakeEngine implements VpnEngine {
   }) async {
     startCalls++;
     if (failStart) throw Exception('native start failed');
+    if (disconnectImmediatelyOnStart) {
+      emit(VlessStatus(state: 'DISCONNECTED'));
+      return;
+    }
     emit(VlessStatus(state: 'CONNECTING'));
     emit(VlessStatus(
       state: 'CONNECTED',
@@ -99,6 +108,37 @@ void main() {
       expect(service.phase, VpnPhase.disconnected);
       expect(service.isBusy, isFalse);
       expect(engine.stopCalls, 1);
+    });
+
+    test(
+      'immediate DISCONNECTED after native start fails without waiting for timeout',
+      () async {
+      engine.disconnectImmediatelyOnStart = true;
+
+      await expectLater(
+        service.connect(testLink),
+        throwsA(
+          isA<VpnException>().having(
+            (error) => error.message,
+            'message',
+            contains('engine stopped while connecting'),
+          ),
+        ),
+      );
+
+      expect(service.phase, VpnPhase.disconnected);
+      expect(service.isBusy, isFalse);
+      expect(engine.startCalls, 1);
+    });
+
+    test('stale DISCONNECTED during VPN permission does not cancel connect',
+        () async {
+      engine.disconnectDuringPermission = true;
+
+      await service.connect(testLink);
+
+      expect(service.phase, VpnPhase.connected);
+      expect(engine.startCalls, 1);
     });
 
     test('confirmed disconnect clears session counters', () async {
