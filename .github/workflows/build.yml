@@ -243,6 +243,13 @@ jobs:
             --vpn \
             --non-interactive
 
+      # Compile the real release variant on every PR, using the generated
+      # debug signing config. This catches release-only Kotlin/Java plugin
+      # registration failures without requiring or exposing signing secrets.
+      - name: Build unsigned release APK for pull-request validation
+        if: github.event_name == 'pull_request'
+        run: flutter build apk --release
+
       - name: Configure Android release signing
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
