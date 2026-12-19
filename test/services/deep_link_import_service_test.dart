@@ -2,6 +2,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexo_vpn/services/deep_link_import_service.dart';
 
 void main() {
+  group('DeepLinkImportService.isConfigurationLinkCandidate', () {
+    test('accepts supported and unsupported URI-shaped links for feedback', () {
+      expect(DeepLinkImportService.isConfigurationLinkCandidate('vless://host:443'), isTrue);
+      expect(DeepLinkImportService.isConfigurationLinkCandidate('tuic://host:443'), isTrue);
+      expect(DeepLinkImportService.isConfigurationLinkCandidate('https://example.com/sub'), isTrue);
+    });
+
+    test('rejects malformed, whitespace and oversized candidates', () {
+      expect(DeepLinkImportService.isConfigurationLinkCandidate('not a link'), isFalse);
+      expect(DeepLinkImportService.isConfigurationLinkCandidate('vless://user name@host'), isFalse);
+      expect(
+        DeepLinkImportService.isConfigurationLinkCandidate('vless://' + List<String>.filled(2 * 1024 * 1024, 'x').join()),
+        isFalse,
+      );
+    });
+  });
+
   group('DeepLinkImportService.isSupportedLink', () {
     test('accepts supported share-link schemes case-insensitively', () {
       for (final link in [
