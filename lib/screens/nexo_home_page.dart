@@ -101,7 +101,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   PingResult? _currentConnectionDelay;
   final Map<String, String> _subscriptionStatuses = {};
   StreamSubscription<String>? _deepLinkSubscription;
-  String? _pendingDeepLink;
+  final List<String> _pendingDeepLinks = <String>[];
   bool _processingDeepLink = false;
 
   ServerModel? get _selectedServer {
@@ -124,7 +124,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
     _handleVpnStateChanged();
     _deepLinkSubscription = DeepLinkImportService().links.listen((link) {
       if (!mounted) return;
-      _pendingDeepLink = link;
+      if (_pendingDeepLinks.contains(link)) return;
+      if (_pendingDeepLinks.length >= 5) {
+        _showMessage('Deep-link import queue is full. Open Nexo and try again.');
+        return;
+      }
+      _pendingDeepLinks.add(link);
       unawaited(_importPendingDeepLink());
     });
 
@@ -142,23 +147,57 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
   Future<void> _importPendingDeepLink() async {
-    if (_processingDeepLink || _loading || !mounted) return;
-    final link = _pendingDeepLink;
-    if (link == null) return;
-    _pendingDeepLink = null;
+    if (_processingDeepLink || _loading || !mounted || _pendingDeepLinks.isEmpty) {
+      return;
+    }
+    final link = _pendingDeepLinks.removeAt(0);
     if (_storageLoadFailed) {
-      _showMessage('Saved configurations could not be loaded. Deep link import was cancelled to protect your data.');
+      _showMessage('Saved configurations could not be loaded. Deep-link import was cancelled to protect your data.');
       return;
     }
     _processingDeepLink = true;
     try {
-      await _importServerText(link);
+      final uri = Uri.tryParse(link);
+      final protocol = uri?.scheme.toLowerCase() ?? 'unknown';
+      if (!DeepLinkImportService.supportedSchemes.contains(protocol)) {
+        _showMessage('Unsupported protocol: $protocol');
+        return;
+      }
+      if (!await _confirmDeepLinkImport(uri!, protocol)) return;
+      await _importServerText(link, selectImported: false);
     } finally {
       _processingDeepLink = false;
-      if (_pendingDeepLink != null && mounted) {
+      if (_pendingDeepLinks.isNotEmpty && mounted) {
         unawaited(_importPendingDeepLink());
       }
     }
+  }
+
+  Future<bool> _confirmDeepLinkImport(Uri uri, String protocol) async {
+    final endpoint = uri.hasAuthority && uri.host.isNotEmpty
+        ? '${uri.host}${uri.hasPort ? ':\${uri.port}' : ''}'
+        : 'Endpoint hidden in link';
+    return await showCupertinoDialog<bool>(
+          context: context,
+          builder: (dialogContext) => CupertinoAlertDialog(
+            title: Text('Import configuration?'),
+            content: Text(
+              'Nexo received a $protocol link.\n\nName: Incoming configuration\nServer: $endpoint\n\nImport it into your saved profiles? This will not connect automatically.',
+            ),
+            actions: [
+              CupertinoDialogAction(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text('Cancel'),
+              ),
+              CupertinoDialogAction(
+                isDefaultAction: true,
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text('Import'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   Future<void> _initializeVpn() async {
@@ -325,7 +364,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         _storageLoadFailed = true;
         _loading = false;
       });
-      _pendingDeepLink = null;
+      _pendingDeepLinks.clear();
       _showMessage('Could not load saved configurations. Please restart the app.');
       debugPrint('Configuration loading failed.');
     }
@@ -573,7 +612,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
   }
 
-  Future<void> _importServerText(String link) async {
+  Future<void> _importServerText(String link, {bool selectImported = true}) async {
     if (link.trim().isEmpty || !mounted) return;
     if (!_canEditProfiles()) return;
     link = link.trim();
@@ -661,7 +700,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
         setState(() {
           _servers.addAll(imported);
-          _selectedServerId = imported.first.id;
+          if (selectImported) _selectedServerId = imported.first.id;
         });
 
         await _saveData();
