@@ -287,6 +287,9 @@ jobs:
               canvas.resize((size, size), Image.Resampling.LANCZOS).convert("RGB").save(target)
           PY
 
+      - name: Configure Android deep links
+        run: python3 scripts/configure_android_deep_links.py
+
       - name: Get dependencies (enforce committed lockfile)
         run: flutter pub get --enforce-lockfile
 
@@ -318,6 +321,7 @@ jobs:
           ./gradlew :app:processDebugMainManifest --no-daemon
           cd ..
           python3 scripts/verify_android_package_visibility.py
+          python3 scripts/verify_android_deep_links.py
 
       - name: Verify Android configuration
         run: |

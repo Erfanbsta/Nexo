@@ -17,6 +17,7 @@ import '../services/server_profile_repository.dart';
 import '../services/vpn_service.dart';
 import '../services/vpn_connection_controller.dart';
 import '../services/configuration_parser_service.dart';
+import '../services/deep_link_import_service.dart';
 import '../services/dns_profile_customizer.dart';
 import '../services/routing_profile_customizer.dart';
 import '../services/ping_profile_builder.dart';
@@ -99,6 +100,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
   bool _testingCurrentDelay = false;
   PingResult? _currentConnectionDelay;
   final Map<String, String> _subscriptionStatuses = {};
+  StreamSubscription<String>? _deepLinkSubscription;
+  String? _pendingDeepLink;
+  bool _processingDeepLink = false;
 
   ServerModel? get _selectedServer {
     for (final server in _servers) {
@@ -118,11 +122,43 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
     _connection.addListener(_handleVpnStateChanged);
     _handleVpnStateChanged();
+    _deepLinkSubscription = DeepLinkImportService().links.listen((link) {
+      if (!mounted) return;
+      _pendingDeepLink = link;
+      unawaited(_importPendingDeepLink());
+    });
 
     // Subscribe to native VPN status as soon as the app starts. This lets the
     // UI recover the live tunnel state after Flutter activity/process recreation.
     _initializeVpn();
     _loadData();
+  }
+
+  @override
+  void dispose() {
+    _deepLinkSubscription?.cancel();
+    _connection.removeListener(_handleVpnStateChanged);
+    super.dispose();
+  }
+
+  Future<void> _importPendingDeepLink() async {
+    if (_processingDeepLink || _loading || !mounted) return;
+    final link = _pendingDeepLink;
+    if (link == null) return;
+    _pendingDeepLink = null;
+    if (_storageLoadFailed) {
+      _showMessage('Saved configurations could not be loaded. Deep link import was cancelled to protect your data.');
+      return;
+    }
+    _processingDeepLink = true;
+    try {
+      await _importServerText(link);
+    } finally {
+      _processingDeepLink = false;
+      if (_pendingDeepLink != null && mounted) {
+        unawaited(_importPendingDeepLink());
+      }
+    }
   }
 
   Future<void> _initializeVpn() async {
@@ -277,6 +313,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
             : null;
         _loading = false;
       });
+      unawaited(_importPendingDeepLink());
     } catch (error) {
       if (!mounted) return;
 
@@ -288,6 +325,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         _storageLoadFailed = true;
         _loading = false;
       });
+      _pendingDeepLink = null;
       _showMessage('Could not load saved configurations. Please restart the app.');
       debugPrint('Configuration loading failed.');
     }
