@@ -4,8 +4,6 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags:
-      - "v*"
   workflow_dispatch:
     inputs:
       publish_release:
@@ -23,7 +21,7 @@ on:
         default: stable
       release_tag:
         description: Release tag (Stable vX.Y.Z or Beta vX.Y.Z-beta.N)
-        required: false
+        required: true
         type: string
 
 permissions:
@@ -38,32 +36,55 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Validate release tag and changelog
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+      - name: Resolve and validate release version
+        id: app-version
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
         shell: bash
         env:
-          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
-          RELEASE_REF_NAME: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_CHANNEL: ${{ inputs.release_channel }}
         run: |
-          APP_VERSION=$(awk '$1 == "version:" { split($2, parts, "+"); gsub(/"/, "", parts[1]); print parts[1]; exit }' pubspec.yaml)
-          RELEASE_TAG="${RELEASE_TAG_INPUT:-${RELEASE_REF_NAME}}"
-          TAG_VERSION="${RELEASE_TAG#v}"
-          BASE_TAG_VERSION="${TAG_VERSION%%-beta.*}"
-
-          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]; then
-            echo "Invalid release tag: $RELEASE_TAG (expected vX.Y.Z or vX.Y.Z-beta.N)"
+          set -euo pipefail
+          if [[ "$RELEASE_CHANNEL" == "stable" && ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Stable releases require vX.Y.Z"
             exit 1
           fi
-
-          if [[ -z "$APP_VERSION" || "$APP_VERSION" != "$BASE_TAG_VERSION" ]]; then
-            echo "Release tag $RELEASE_TAG does not match pubspec.yaml version $APP_VERSION"
+          if [[ "$RELEASE_CHANNEL" == "beta" && ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
+            echo "::error::Beta releases require vX.Y.Z-beta.N"
             exit 1
           fi
-
-          if ! grep -Fq "## [$APP_VERSION]" CHANGELOG.md; then
-            echo "CHANGELOG.md is missing a section for $APP_VERSION"
+          VERSION="${RELEASE_TAG#v}"
+          BASE_VERSION="${VERSION%%-beta.*}"
+          if ! grep -Fq "## [$BASE_VERSION]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md is missing a section for $BASE_VERSION"
             exit 1
           fi
+          echo "build_name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$([[ "$RELEASE_CHANNEL" == "beta" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve regular build version
+        id: regular-version
+        if: github.event_name != 'workflow_dispatch' || !inputs.publish_release
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_LINE=$(awk '$1 == "version:" { print $2; exit }' pubspec.yaml | tr -d '"')
+          BUILD_NAME="${VERSION_LINE%%+*}"
+          BUILD_NUMBER="${VERSION_LINE##*+}"
+          echo "build_name=$BUILD_NAME" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve release build number
+        id: release-build-number
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_LINE=$(awk '$1 == "version:" { print $2; exit }' pubspec.yaml | tr -d '"')
+          BASE_BUILD_NUMBER="${VERSION_LINE##*+}"
+          BUILD_NUMBER=$((GITHUB_RUN_NUMBER + BASE_BUILD_NUMBER))
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -260,7 +281,10 @@ jobs:
       # registration failures without requiring or exposing signing secrets.
       - name: Build unsigned release APK for pull-request validation
         if: github.event_name == 'pull_request'
-        run: flutter build apk --release
+        env:
+          BUILD_NAME: ${{ steps.regular-version.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.regular-version.outputs.build_number }}
+        run: flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
 
       - name: Configure Android release signing
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -349,13 +373,14 @@ jobs:
           gradle.write_text(content)
           PY
 
-      - name: Build release APK
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        run: flutter build apk --release --split-per-abi
-
-      - name: Build universal release APK
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        run: flutter build apk --release
+      - name: Build release APKs
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          BUILD_NAME: ${{ steps.app-version.outputs.build_name }}
+          BUILD_NUMBER: ${{ steps.release-build-number.outputs.build_number }}
+        run: |
+          flutter build apk --release --split-per-abi --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
+          flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
 
       - name: Upload APKs
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -371,7 +396,7 @@ jobs:
   publish-release:
     name: Publish GitHub Release
     needs: build
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -399,7 +424,8 @@ jobs:
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          IS_PRERELEASE: ${{ steps.app-version.outputs.is_prerelease }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             IS_DRAFT=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')
@@ -410,6 +436,7 @@ jobs:
           else
             gh release create "$RELEASE_TAG" \
               --draft \
+              $([[ "$IS_PRERELEASE" == "true" ]] && echo --prerelease) \
               --title "Nexo $RELEASE_TAG" \
               --generate-notes
           fi
@@ -426,5 +453,5 @@ jobs:
       - name: Publish release after APK upload
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: gh release edit "$RELEASE_TAG" --draft=false
