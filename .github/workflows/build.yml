@@ -207,8 +207,8 @@ jobs:
               canvas.resize((size, size), Image.Resampling.LANCZOS).convert("RGB").save(target)
           PY
 
-      - name: Get dependencies
-        run: flutter pub get
+      - name: Get dependencies (enforce committed lockfile)
+        run: flutter pub get --enforce-lockfile
 
       - name: Patch file_picker AGP 9 Kotlin registration
         run: python3 scripts/patch_file_picker_agp9.py
