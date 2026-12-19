@@ -55,9 +55,19 @@ jobs:
           fi
           VERSION="${RELEASE_TAG#v}"
           BASE_VERSION="${VERSION%%-beta.*}"
-          if ! grep -Fq "## [$BASE_VERSION]" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md is missing a section for $BASE_VERSION"
-            exit 1
+          if [[ "$RELEASE_CHANNEL" == "stable" ]]; then
+            if ! grep -Fq "## [$BASE_VERSION]" CHANGELOG.md; then
+              echo "::error::Stable release requires a CHANGELOG.md section for $BASE_VERSION"
+              exit 1
+            fi
+          else
+            # Beta builds may be cut from the current Unreleased work before
+            # the version is finalized. If a version section already exists,
+            # it is accepted too; Stable releases always require an exact entry.
+            if ! grep -Fq "## [$BASE_VERSION]" CHANGELOG.md && ! grep -Fq "## [Unreleased]" CHANGELOG.md; then
+              echo "::error::Beta release requires either a CHANGELOG.md section for $BASE_VERSION or an [Unreleased] section"
+              exit 1
+            fi
           fi
           echo "build_name=$VERSION" >> "$GITHUB_OUTPUT"
           echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
