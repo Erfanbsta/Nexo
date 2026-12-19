@@ -101,7 +101,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   PingResult? _currentConnectionDelay;
   final Map<String, String> _subscriptionStatuses = {};
   StreamSubscription<String>? _deepLinkSubscription;
-  final List<String> _pendingDeepLinks = <String>[];
+  final DeepLinkImportQueue _pendingDeepLinks = DeepLinkImportQueue();
   bool _processingDeepLink = false;
 
   ServerModel? get _selectedServer {
@@ -124,12 +124,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
     _handleVpnStateChanged();
     _deepLinkSubscription = DeepLinkImportService().links.listen((link) {
       if (!mounted) return;
-      if (_pendingDeepLinks.contains(link)) return;
-      if (_pendingDeepLinks.length >= 5) {
-        _showMessage('Deep-link import queue is full. Open Nexo and try again.');
+      if (!_pendingDeepLinks.enqueue(link)) {
+        if (!_pendingDeepLinks.contains(link)) {
+          _showMessage('Deep-link import queue is full. Open Nexo and try again.');
+        }
         return;
       }
-      _pendingDeepLinks.add(link);
       unawaited(_importPendingDeepLink());
     });
 
@@ -150,7 +150,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
     if (_processingDeepLink || _loading || !mounted || _pendingDeepLinks.isEmpty) {
       return;
     }
-    final link = _pendingDeepLinks.removeAt(0);
+    final link = _pendingDeepLinks.removeNext();
+    if (link == null) return;
     if (_storageLoadFailed) {
       _showMessage('Saved configurations could not be loaded. Deep-link import was cancelled to protect your data.');
       return;
