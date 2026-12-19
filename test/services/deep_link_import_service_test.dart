@@ -23,7 +23,7 @@ void main() {
       expect(DeepLinkImportService.isSupportedLink('tuic://secret@example.com:443'), isFalse);
       expect(DeepLinkImportService.isSupportedLink('vless://id @example.com:443'), isFalse);
       expect(
-        DeepLinkImportService.isSupportedLink('vless://' + 'a' * (2 * 1024 * 1024)),
+        DeepLinkImportService.isSupportedLink('vless://' + List<String>.filled(2 * 1024 * 1024, 'a').join()),
         isFalse,
       );
     });
