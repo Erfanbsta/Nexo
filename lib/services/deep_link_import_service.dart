@@ -51,3 +51,31 @@ class DeepLinkImportService {
       .where((event) => event is String && isConfigurationLinkCandidate(event))
       .cast<String>();
 }
+
+
+/// Small FIFO for incoming share links while confirmation dialogs are active.
+class DeepLinkImportQueue {
+  DeepLinkImportQueue({this.maxLength = 5})
+      : assert(maxLength > 0);
+
+  final int maxLength;
+  final List<String> _items = <String>[];
+
+  int get length => _items.length;
+  bool get isEmpty => _items.isEmpty;
+  bool contains(String link) => _items.contains(link);
+
+  /// Returns false for duplicates or when the queue is full.
+  bool enqueue(String link) {
+    if (_items.contains(link) || _items.length >= maxLength) return false;
+    _items.add(link);
+    return true;
+  }
+
+  String? removeNext() {
+    if (_items.isEmpty) return null;
+    return _items.removeAt(0);
+  }
+
+  void clear() => _items.clear();
+}
