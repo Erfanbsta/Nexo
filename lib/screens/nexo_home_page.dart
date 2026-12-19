@@ -1298,6 +1298,20 @@ class _NexoHomePageState extends State<NexoHomePage> {
     return '${value.toStringAsFixed(value >= 100 ? 0 : 1)} ${units[unit]}';
   }
 
+  Widget _subscriptionActionButton(IconData icon, String tooltip, VoidCallback onPressed, {bool busy = false}) {
+    return Tooltip(
+      message: tooltip,
+      child: CupertinoButton(
+        padding: const EdgeInsets.all(5),
+        minSize: 28,
+        onPressed: busy ? null : onPressed,
+        child: busy
+            ? const SizedBox(width: 15, height: 15, child: CupertinoActivityIndicator())
+            : Icon(icon, size: 17, color: NexoDesign.accent),
+      ),
+    );
+  }
+
   Widget _buildSubscriptionOverview() {
     final groups = <String, List<ServerModel>>{};
     for (final server in _servers) {
@@ -1341,22 +1355,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
                   style: TextStyle(color: status.startsWith('Failed') || status.startsWith('Protected') ? Colors.orange.shade800 : NexoDesign.secondary, fontSize: 10)),
               ])),
               Text('${entry.value.length}', style: TextStyle(color: NexoDesign.secondary, fontSize: 12, fontWeight: FontWeight.w700)),
-              const SizedBox(width: 5),
-              PopupMenuButton<String>(
-                tooltip: 'Subscription actions',
-                padding: EdgeInsets.zero,
-                icon: Icon(CupertinoIcons.ellipsis, size: 18, color: NexoDesign.secondary),
-                onSelected: (action) {
-                  if (action == 'refresh') _refreshSubscriptions(onlyUrl: entry.key);
-                  if (action == 'agent') _editSubscriptionUserAgent(entry.key);
-                  if (action == 'ping') _pingSubscription(entry.key);
-                },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'refresh', child: Text('Refresh this subscription')),
-                  PopupMenuItem(value: 'agent', child: Text('Set User-Agent')),
-                  PopupMenuItem(value: 'ping', child: Text('Test real delay for profiles')),
-                ],
-              ),
+              const SizedBox(width: 8),
+              _subscriptionActionButton(CupertinoIcons.arrow_clockwise, 'Refresh subscription', () => _refreshSubscriptions(onlyUrl: entry.key), busy: _refreshingSubscriptions),
+              _subscriptionActionButton(CupertinoIcons.gear, 'Subscription settings', () => _editSubscriptionUserAgent(entry.key)),
+              _subscriptionActionButton(CupertinoIcons.speedometer, 'Test real delay', () => _pingSubscription(entry.key)),
             ]),
           );
         }),
