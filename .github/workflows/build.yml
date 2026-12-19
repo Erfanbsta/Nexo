@@ -210,6 +210,9 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
+      - name: Patch file_picker AGP 9 Kotlin registration
+        run: python3 scripts/patch_file_picker_agp9.py
+
       - name: Customize flutter_vless VPN notification
         run: python3 scripts/patch_flutter_vless_notification.py
 
@@ -242,6 +245,13 @@ jobs:
             --platform android \
             --vpn \
             --non-interactive
+
+      # Compile the real release variant on every PR, using the generated
+      # debug signing config. This catches release-only Kotlin/Java plugin
+      # registration failures without requiring or exposing signing secrets.
+      - name: Build unsigned release APK for pull-request validation
+        if: github.event_name == 'pull_request'
+        run: flutter build apk --release
 
       - name: Configure Android release signing
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'

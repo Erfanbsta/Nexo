@@ -8,6 +8,8 @@ All notable changes to Nexo are documented in this file.
 
 ### Fixed
 - Reject empty regular-expression routing matchers so an accidental blank expression cannot match every domain.
+- Patch the pinned `file_picker 11.0.3` Android Gradle script during CI so its Kotlin plugin is compiled with AGP 9 while Flutter keeps `android.builtInKotlin=false`; this resolves the missing `FilePickerPlugin` class without changing the file-import API or secure-storage major version.
+- Compile the unsigned Android Release variant in pull-request CI so release-only plugin registration and Java/Kotlin compilation failures are caught before merge.
 - Correct the GitHub Releases link in the README.
 
 ### Changed
