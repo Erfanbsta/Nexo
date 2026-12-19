@@ -121,6 +121,7 @@ class _QrCodeScannerPageState extends State<QrCodeScannerPage> {
           MobileScanner(
             controller: _controller,
             onDetect: _handleDetection,
+            errorBuilder: _scannerError,
           ),
           IgnorePointer(
             child: Center(
