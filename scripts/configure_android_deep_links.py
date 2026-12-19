@@ -104,10 +104,10 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {{
     private var deepLinkSink: EventChannel.EventSink? = null
-    private var pendingDeepLink: String? = null
+    private val pendingDeepLinks = mutableListOf<String>()
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {{
-        pendingDeepLink = intent?.dataString
+        intent?.dataString?.let {{ pendingDeepLinks.add(it) }}
         super.onCreate(savedInstanceState)
     }}
 
@@ -135,10 +135,11 @@ class MainActivity : FlutterActivity() {{
         ).setStreamHandler(object : EventChannel.StreamHandler {{
             override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {{
                 deepLinkSink = events
-                pendingDeepLink?.let {{ link ->
-                    Handler(Looper.getMainLooper()).post {{
-                        deepLinkSink?.success(link)
-                        pendingDeepLink = null
+                Handler(Looper.getMainLooper()).post {{
+                    val sink = deepLinkSink
+                    if (sink != null && pendingDeepLinks.isNotEmpty()) {{
+                        pendingDeepLinks.toList().forEach(sink::success)
+                        pendingDeepLinks.clear()
                     }}
                 }}
             }}
@@ -158,7 +159,9 @@ class MainActivity : FlutterActivity() {{
                 sink.success(link)
                 pendingDeepLink = null
             }} else {{
-                pendingDeepLink = link
+                if (pendingDeepLinks.size < 5 && link !in pendingDeepLinks) {{
+                    pendingDeepLinks.add(link)
+                }}
             }}
         }}
     }}
