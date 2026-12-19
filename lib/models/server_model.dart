@@ -4,6 +4,10 @@ import 'dart:math' as math;
 class ServerModel {
   final String id;
   final String name;
+  /// Latest display name supplied by the subscription provider.
+  final String? providerName;
+  /// Explicit user override; null means follow [providerName].
+  final String? customName;
   final String uri;
   final String protocol;
   final DateTime createdAt;
@@ -18,6 +22,8 @@ class ServerModel {
   const ServerModel({
     required this.id,
     required this.name,
+    this.providerName,
+    this.customName,
     required this.uri,
     required this.protocol,
     required this.createdAt,
@@ -48,6 +54,8 @@ class ServerModel {
   factory ServerModel.fromUri(
     String uri, {
     String? name,
+    String? providerName,
+    String? customName,
     String? protocol,
     String? id,
     String? subscriptionUrl,
@@ -62,12 +70,18 @@ class ServerModel {
     final value = uri.trim();
     final detectedProtocol = value.split('://').first.toUpperCase();
     final resolvedProtocol = protocol ?? detectedProtocol;
+    final resolvedName = name?.trim().isNotEmpty == true
+        ? name!.trim()
+        : 'New $resolvedProtocol Server';
+    final resolvedCustomName = customName?.trim().isNotEmpty == true
+        ? customName!.trim()
+        : null;
 
     return ServerModel(
       id: id ?? _generateId(),
-      name: name?.trim().isNotEmpty == true
-          ? name!.trim()
-          : 'New $resolvedProtocol Server',
+      name: resolvedCustomName ?? resolvedName,
+      providerName: providerName ?? resolvedName,
+      customName: resolvedCustomName,
       uri: value,
       protocol: resolvedProtocol,
       createdAt: createdAt ?? DateTime.now(),
@@ -85,6 +99,8 @@ class ServerModel {
     return {
       'id': id,
       'name': name,
+      'providerName': providerName,
+      'customName': customName,
       'uri': uri,
       'protocol': protocol,
       'createdAt': createdAt.toIso8601String(),
@@ -99,9 +115,18 @@ class ServerModel {
   }
 
   factory ServerModel.fromJson(Map<String, dynamic> json) {
+    final name = json['name'] as String;
+    final providerName = json['providerName'] as String?;
+    // Older records did not distinguish provider names from user renames.
+    // Preserve their visible name as a user override rather than risk
+    // overwriting a name the user may have customized.
+    final customName = json['customName'] as String? ??
+        (providerName == null ? name : null);
     return ServerModel(
       id: json['id'] as String,
-      name: json['name'] as String,
+      name: name,
+      providerName: providerName,
+      customName: customName,
       uri: json['uri'] as String,
       protocol: json['protocol'] as String,
       createdAt: DateTime.parse(json['createdAt'] as String),
@@ -120,14 +145,23 @@ class ServerModel {
     String? groupName,
     String? subscriptionUserAgent,
     bool clearGroupName = false,
+    bool clearCustomName = false,
     String? rawInput,
     bool? isFavorite,
     bool? allowInsecureHttp,
     bool? allowInsecureCertificate,
   }) {
+    final nextCustomName = clearCustomName
+        ? null
+        : (name != null ? name.trim() : customName);
+    final nextName = clearCustomName
+        ? (providerName ?? this.name)
+        : (name != null ? name.trim() : this.name);
     return ServerModel(
       id: id,
-      name: name ?? this.name,
+      name: nextName,
+      providerName: providerName,
+      customName: nextCustomName,
       uri: uri,
       protocol: protocol,
       createdAt: createdAt,
@@ -140,4 +174,4 @@ class ServerModel {
       allowInsecureCertificate: allowInsecureCertificate ?? this.allowInsecureCertificate,
     );
   }
-}
+}}
