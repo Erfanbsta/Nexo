@@ -8,8 +8,6 @@ import 'package:flutter/services.dart';
 /// VIEW intents over this event channel. Parsing and persistence remain in the
 /// existing configuration import pipeline.
 class DeepLinkImportService {
-  DeepLinkImportService._();
-
   static const EventChannel _channel = EventChannel('nexo/deep_link_events');
 
   static const Set<String> supportedSchemes = {
