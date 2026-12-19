@@ -10,6 +10,7 @@ void main() {
     required String uri,
     String name = 'Node',
     String protocol = 'VLESS',
+    String? rawInput,
   }) {
     return ParsedServerLink(
       uri: uri,
@@ -17,6 +18,7 @@ void main() {
       protocol: protocol,
       configuration: uri,
       subscriptionUrl: url,
+      rawInput: rawInput,
     );
   }
 
@@ -26,14 +28,14 @@ void main() {
       final old = ServerModel.fromUri(
         '{"outbounds":[{"protocol":"vless"}]}',
         id: 'old-id',
-        name: 'My renamed node',
+        name: 'London',
         protocol: 'VLESS',
         subscriptionUrl: url,
         groupName: 'Favorites',
         subscriptionUserAgent: 'CustomAgent/2.0',
         createdAt: createdAt,
         isFavorite: true,
-      );
+      ).copyWith(name: 'My renamed node');
       final result = SubscriptionReconciler.reconcile(
         allServers: [old],
         subscriptionUrl: url,
@@ -63,6 +65,7 @@ void main() {
         protocol: 'VLESS',
         subscriptionUrl: url,
         groupName: 'Europe',
+        rawInput: 'vless://id@london.example:443?type=tcp#OldLabel',
       );
       final result = SubscriptionReconciler.reconcile(
         allServers: [old],
@@ -71,14 +74,68 @@ void main() {
           profile(
             uri: '{"outbounds":[{"protocol":"vless","tag":"new"}]}',
             name: 'London',
+            rawInput: 'vless://id@london.example:443?type=tcp#London',
           ),
         ],
         selectedServerId: old.id,
       );
 
       expect(result.servers.single.id, old.id);
-      expect(result.servers.single.name, 'London');
+      expect(result.servers.single.name, 'Provider renamed London');
       expect(result.servers.single.groupName, 'Europe');
+      expect(result.selectedServerId, old.id);
+    });
+
+    test('updates provider name when no custom name is set', () {
+      final old = ServerModel.fromUri(
+        'same-config',
+        id: 'provider-name-id',
+        name: 'Old provider name',
+        protocol: 'VLESS',
+        subscriptionUrl: url,
+      );
+
+      final result = SubscriptionReconciler.reconcile(
+        allServers: [old],
+        subscriptionUrl: url,
+        fetchedProfiles: [
+          profile(uri: 'same-config', name: 'New provider name'),
+        ],
+        selectedServerId: old.id,
+      );
+
+      expect(result.servers.single.id, old.id);
+      expect(result.servers.single.name, 'New provider name');
+      expect(result.servers.single.providerName, 'New provider name');
+      expect(result.servers.single.customName, isNull);
+    });
+
+    test('matches regenerated configs only by a unique canonical share link', () {
+      final old = ServerModel.fromUri(
+        'old-generated-config',
+        id: 'stable-share-link-id',
+        name: 'Old provider name',
+        protocol: 'VLESS',
+        subscriptionUrl: url,
+        groupName: 'Pinned group',
+        rawInput: 'vless://user@node.example:443?type=tcp#OldName',
+      );
+      final result = SubscriptionReconciler.reconcile(
+        allServers: [old],
+        subscriptionUrl: url,
+        fetchedProfiles: [
+          profile(
+            uri: 'new-generated-config',
+            name: 'New provider name',
+            rawInput: 'VLESS://user@node.example:443?type=tcp#NewName',
+          ),
+        ],
+        selectedServerId: old.id,
+      );
+
+      expect(result.servers.single.id, old.id);
+      expect(result.servers.single.name, 'New provider name');
+      expect(result.servers.single.groupName, 'Pinned group');
       expect(result.selectedServerId, old.id);
     });
 
@@ -231,11 +288,11 @@ void main() {
       final first = ServerModel.fromUri(
         'same-config',
         id: 'stable-profile-id',
-        name: 'My custom name',
+        name: 'Provider node',
         protocol: 'VLESS',
         subscriptionUrl: url,
         groupName: 'Favorites',
-      );
+      ).copyWith(name: 'My custom name');
       final duplicate = ServerModel.fromUri(
         'same-config',
         id: 'duplicate-profile-id',
@@ -254,6 +311,8 @@ void main() {
       expect(result.servers, hasLength(1));
       expect(result.servers.single.id, first.id);
       expect(result.servers.single.name, 'My custom name');
+      expect(result.servers.single.providerName, 'Node');
+      expect(result.servers.single.customName, 'My custom name');
       expect(result.servers.single.groupName, 'Favorites');
       expect(result.selectedServerId, first.id);
       expect(result.removed, 1);
