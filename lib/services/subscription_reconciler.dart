@@ -89,6 +89,15 @@ class SubscriptionReconciler {
           matchIndex >= 0 ? unmatched.removeAt(matchIndex) : null;
       if (old != null) updated++;
 
+      // Security exceptions are consent attached to a specific profile
+      // configuration, not general subscription metadata. The weaker
+      // protocol+name fallback may identify a regenerated profile, but must
+      // not carry HTTP/TLS bypass consent onto a changed endpoint/config.
+      final preserveInsecureHttpConsent =
+          old != null && old.uri == parsed.uri && old.allowInsecureHttp;
+      final preserveInsecureCertificateConsent =
+          old != null && old.uri == parsed.uri && old.allowInsecureCertificate;
+
       refreshed.add(
         ServerModel.fromUri(
           parsed.uri,
@@ -101,10 +110,10 @@ class SubscriptionReconciler {
           createdAt: old?.createdAt,
           isFavorite: old?.isFavorite ?? false,
           rawInput: parsed.rawInput ?? old?.rawInput,
-          allowInsecureHttp:
-              parsed.allowInsecureHttp || old?.allowInsecureHttp == true,
+          allowInsecureHttp: parsed.allowInsecureHttp ||
+              preserveInsecureHttpConsent,
           allowInsecureCertificate: parsed.allowInsecureCertificate ||
-              old?.allowInsecureCertificate == true,
+              preserveInsecureCertificateConsent,
         ),
       );
     }

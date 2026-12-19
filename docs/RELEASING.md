@@ -2,6 +2,17 @@
 
 Nexo Android APKs are built by GitHub Actions. Release metadata and notes are maintained in English.
 
+## Stable 3.7.0 candidate acceptance
+
+The `3.7.0+27` version bump in a pull request is release preparation only. Before publishing the stable release, verify:
+
+- Pull request CI passes Flutter analyze, all Flutter tests, Android VPN setup/doctor, merged manifest/package visibility checks, deep-link verification, and unsigned Release APK compilation.
+- Run the release workflow manually against the merged `main` commit with the permanent signing secrets available.
+- Install the arm64-v8a and universal APKs over the previous signed Nexo build and verify the application ID and signing identity remain unchanged.
+- On a physical Android device, verify connect/disconnect, reconnect after network changes, long sessions and screen sleep/wake, DNS and routing behavior, split tunneling, real delay, notifications, deep-link imports, profile import/export, and subscription refresh.
+- Confirm Android VPN status and actual routed traffic for the selected profile. CI alone does not prove network routing or leak behavior.
+- Publish only after these checks pass; this PR does not create a release tag or GitHub Release.
+
 ## Permanent Android signing (required once)
 
 Every installable APK must use the same permanent upload key. CI deliberately refuses to create an installable APK when the signing secrets are missing. Pull requests still run analysis, tests, Android VPN setup, and doctor checks, but do not publish an APK.

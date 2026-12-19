@@ -4,6 +4,20 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-19
+
+### Security
+- Keep explicit insecure HTTP and untrusted TLS consent scoped to the exact saved subscription profile configuration; a regenerated profile matched only by protocol/name no longer inherits bypass consent from the previous configuration.
+
+### Fixed
+- Harden subscription reconciliation against carrying profile-specific security exceptions to changed server configurations while preserving stable profile identity and ordinary local metadata.
+- Retain the current Android deep-link import, VPN lifecycle recovery, DNS/routing customization, and profile reconciliation behaviors under the existing regression suite.
+
+### Compatibility
+- Prepare app version 3.7.0 with Android build number 27 for stable-release validation.
+- Preserve the Android application ID, signing identity and workflow, encrypted profile/settings storage, and pinned flutter_vless/Xray runtime.
+- This PR prepares the release candidate only; it does not create a tag, publish a GitHub Release, or claim physical-device acceptance.
+
 ### Import / Android Integration
 - Accept shared VPN configuration links through Android VIEW intents and route them into the existing parser, duplicate/profile handling, and secure storage flow.
 - Register VLESS, VMess, Trojan, Shadowsocks, SOCKS, and Hysteria2 share-link schemes without adding a third-party deep-link dependency.
