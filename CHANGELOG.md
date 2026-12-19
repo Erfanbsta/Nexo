@@ -4,6 +4,12 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- Preserve subscription profile `createdAt` and favorite state during refresh when a profile is matched, alongside the existing ID, name, group and other local metadata.
+
+### Security
+- Avoid writing raw platform/storage exception details to debug logs during settings loading, VPN startup, profile loading and disconnect retries; keep contextual diagnostic messages without potentially sensitive payloads.
+
 ## [3.2.0] - 2026-12-19
 
 ### Fixed

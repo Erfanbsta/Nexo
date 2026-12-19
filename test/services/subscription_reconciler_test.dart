@@ -21,7 +21,8 @@ void main() {
   }
 
   group('SubscriptionReconciler', () {
-    test('preserves IDs, local names, groups and selection on exact matches', () {
+    test('preserves IDs, names, groups, favorite and creation date on exact matches', () {
+      final createdAt = DateTime.utc(2024, 3, 15, 12, 30);
       final old = ServerModel.fromUri(
         '{"outbounds":[{"protocol":"vless"}]}',
         id: 'old-id',
@@ -30,6 +31,8 @@ void main() {
         subscriptionUrl: url,
         groupName: 'Favorites',
         subscriptionUserAgent: 'CustomAgent/2.0',
+        createdAt: createdAt,
+        isFavorite: true,
       );
       final result = SubscriptionReconciler.reconcile(
         allServers: [old],
@@ -44,6 +47,8 @@ void main() {
       expect(result.servers.single.name, 'My renamed node');
       expect(result.servers.single.groupName, 'Favorites');
       expect(result.servers.single.subscriptionUserAgent, 'CustomAgent/2.0');
+      expect(result.servers.single.createdAt, createdAt);
+      expect(result.servers.single.isFavorite, isTrue);
       expect(result.selectedServerId, old.id);
       expect(result.updated, 1);
       expect(result.added, 0);

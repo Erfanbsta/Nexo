@@ -18,7 +18,7 @@ class AppSettingsRepository {
         return await future;
       } catch (error) {
         readFailed = true;
-        debugPrint('Could not load $key; using its default: $error');
+        debugPrint('Could not load $key; using its default.');
         return fallback;
       }
     }

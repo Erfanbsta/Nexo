@@ -98,6 +98,8 @@ class SubscriptionReconciler {
           subscriptionUrl: subscriptionUrl,
           subscriptionUserAgent: old?.subscriptionUserAgent,
           groupName: old?.groupName,
+          createdAt: old?.createdAt,
+          isFavorite: old?.isFavorite ?? false,
           rawInput: parsed.rawInput ?? old?.rawInput,
           allowInsecureHttp:
               parsed.allowInsecureHttp || old?.allowInsecureHttp == true,
