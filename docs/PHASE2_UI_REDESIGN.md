@@ -28,3 +28,9 @@ No intentional changes to parsing, import methods (clipboard, manual, subscripti
 - [ ] Light/dark mode, reduced motion, text scaling, status/navigation bars, and keyboard behavior are checked on device.
 
 CI validates Flutter analysis/tests and Android configuration; physical VPN/network and visual acceptance still require device testing.
+
+## Post-merge review follow-up
+- Hide the global subscription refresh action in Local Profiles; it is shown only in Subscriptions.
+- Scope the all-profile delay test to the currently selected source tab, and update its accessibility label/tooltip accordingly.
+- Do not infer subscription refresh time from profile `createdAt`; use a neutral fallback status unless an actual refresh result is available.
+- Manual regression: switch tabs and verify Refresh only appears for Subscriptions and Ping/Delay tests only visible profiles.
