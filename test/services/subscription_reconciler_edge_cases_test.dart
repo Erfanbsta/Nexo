@@ -6,13 +6,20 @@ import 'package:nexo_vpn/services/subscription_reconciler.dart';
 void main() {
   const subscriptionUrl = 'https://example.com/sub';
 
-  ParsedServerLink profile(String uri, {String name = 'Node'}) {
+  ParsedServerLink profile(
+    String uri, {
+    String name = 'Node',
+    bool allowInsecureHttp = false,
+    bool allowInsecureCertificate = false,
+  }) {
     return ParsedServerLink(
       uri: uri,
       name: name,
       protocol: 'VLESS',
       configuration: uri,
       subscriptionUrl: subscriptionUrl,
+      allowInsecureHttp: allowInsecureHttp,
+      allowInsecureCertificate: allowInsecureCertificate,
     );
   }
 
@@ -83,5 +90,53 @@ void main() {
 
     expect(result.selectedServerId, result.servers.first.id);
     expect(result.selectedServerId, isNot(old.id));
+  });
+
+  test('does not carry insecure HTTP or TLS consent to a changed config', () {
+    final old = ServerModel.fromUri(
+      'old-config',
+      id: 'stable-id',
+      name: 'Node',
+      protocol: 'VLESS',
+      subscriptionUrl: subscriptionUrl,
+      allowInsecureHttp: true,
+      allowInsecureCertificate: true,
+    );
+
+    final result = SubscriptionReconciler.reconcile(
+      allServers: [old],
+      subscriptionUrl: subscriptionUrl,
+      fetchedProfiles: [profile('new-config', name: 'Node')],
+      selectedServerId: old.id,
+    );
+
+    final refreshed = result.servers.single;
+    expect(refreshed.id, old.id);
+    expect(refreshed.name, old.name);
+    expect(refreshed.allowInsecureHttp, isFalse);
+    expect(refreshed.allowInsecureCertificate, isFalse);
+  });
+
+  test('keeps explicit insecure consent when the exact config is unchanged', () {
+    final old = ServerModel.fromUri(
+      'same-config',
+      id: 'stable-id',
+      name: 'Node',
+      protocol: 'VLESS',
+      subscriptionUrl: subscriptionUrl,
+      allowInsecureHttp: true,
+      allowInsecureCertificate: true,
+    );
+
+    final result = SubscriptionReconciler.reconcile(
+      allServers: [old],
+      subscriptionUrl: subscriptionUrl,
+      fetchedProfiles: [profile('same-config', name: 'Node')],
+      selectedServerId: old.id,
+    );
+
+    final refreshed = result.servers.single;
+    expect(refreshed.allowInsecureHttp, isTrue);
+    expect(refreshed.allowInsecureCertificate, isTrue);
   });
 }
