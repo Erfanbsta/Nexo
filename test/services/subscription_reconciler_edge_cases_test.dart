@@ -111,7 +111,7 @@ void main() {
     );
 
     final refreshed = result.servers.single;
-    expect(refreshed.id, old.id);
+    expect(refreshed.id, isNot(old.id));
     expect(refreshed.name, old.name);
     expect(refreshed.allowInsecureHttp, isFalse);
     expect(refreshed.allowInsecureCertificate, isFalse);
