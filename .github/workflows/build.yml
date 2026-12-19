@@ -21,7 +21,7 @@ on:
         default: stable
       release_tag:
         description: Release tag (Stable vX.Y.Z or Beta vX.Y.Z-beta.N)
-        required: true
+        required: false
         type: string
 
 permissions:
@@ -376,8 +376,8 @@ jobs:
       - name: Build release APKs
         if: github.event_name == 'workflow_dispatch'
         env:
-          BUILD_NAME: ${{ steps.app-version.outputs.build_name }}
-          BUILD_NUMBER: ${{ steps.release-build-number.outputs.build_number }}
+          BUILD_NAME: ${{ inputs.publish_release && steps.app-version.outputs.build_name || steps.regular-version.outputs.build_name }}
+          BUILD_NUMBER: ${{ inputs.publish_release && steps.release-build-number.outputs.build_number || steps.regular-version.outputs.build_number }}
         run: |
           flutter build apk --release --split-per-abi --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
           flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
@@ -425,7 +425,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
-          IS_PRERELEASE: ${{ steps.app-version.outputs.is_prerelease }}
+          IS_PRERELEASE: ${{ inputs.release_channel == 'beta' }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             IS_DRAFT=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')
