@@ -4,11 +4,20 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-19
+
 ### Fixed
-- Preserve subscription profile `createdAt` and favorite state during refresh when a profile is matched, alongside the existing ID, name, group and other local metadata.
+- Keep the VPN session timer in a consistent HH:MM:SS format, including sessions longer than one hour.
+- Preserve subscription profile creation timestamps and favorite state during refresh when profiles are safely matched, alongside existing local metadata.
 
 ### Security
-- Avoid writing raw platform/storage exception details to debug logs during settings loading, VPN startup, profile loading and disconnect retries; keep contextual diagnostic messages without potentially sensitive payloads.
+- Avoid logging raw platform/storage exception details during settings loading, VPN startup, profile loading and disconnect retries, reducing the risk of sensitive configuration data appearing in diagnostics.
+
+### Test build preparation
+- Set app version to 3.3.0 and Android build number to 26 for the next manually triggered signed test APK.
+- Preserve the Android application ID, permanent signing identity, encrypted storage format, VPN engine dependency versions, and release workflow behavior.
+- No GitHub Release or release tag is created by this version-preparation change.
+
 
 ## [3.2.0] - 2026-12-19
 

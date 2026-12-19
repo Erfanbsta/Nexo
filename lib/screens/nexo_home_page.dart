@@ -29,6 +29,7 @@ import '../widgets/server_text_entry_dialog.dart';
 import '../widgets/connection_control.dart';
 import 'settings_screen.dart';
 import '../theme/nexo_design.dart';
+import '../utils/session_duration_formatter.dart';
 
 enum _SubscriptionRefreshRoute { viaVpn, disconnectAndDirect }
 
@@ -1419,7 +1420,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         const SizedBox(height: 28),
         Center(child: Text('CONNECTION TIME', style: TextStyle(color: NexoDesign.secondary, fontSize: 11, letterSpacing: 1.15, fontWeight: FontWeight.w600))),
         const SizedBox(height: 7),
-        Center(child: Text(_connected ? _formatDuration(_connection.durationSeconds) : '00:00:00', style: TextStyle(color: NexoDesign.ink, fontSize: 27, fontWeight: FontWeight.w500, letterSpacing: -.5, fontFeatures: [FontFeature.tabularFigures()]))),
+        Center(child: Text(_connected ? SessionDurationFormatter.format(_connection.durationSeconds) : '00:00:00', style: TextStyle(color: NexoDesign.ink, fontSize: 27, fontWeight: FontWeight.w500, letterSpacing: -.5, fontFeatures: [FontFeature.tabularFigures()]))),
         const SizedBox(height: 24),
         Center(
           child: ConnectionControl(
@@ -1609,16 +1610,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
         visualDensity: VisualDensity.compact,
       ),
     );
-  }
-
-  String _formatDuration(int totalSeconds) {
-    final hours = totalSeconds ~/ 3600;
-    final minutes = (totalSeconds % 3600) ~/ 60;
-    final seconds = totalSeconds % 60;
-    if (hours > 0) {
-      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}';
-    }
-    return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
   @override
