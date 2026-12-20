@@ -339,7 +339,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               IosTile(
                 icon: CupertinoIcons.paintbrush,
-                iconColor: iosPurple,
+                iconColor: context.nexoColors.accent,
                 title: 'Appearance & accessibility',
                 value: switch (widget.themePreference) {
                   NexoThemePreference.system => 'System',
