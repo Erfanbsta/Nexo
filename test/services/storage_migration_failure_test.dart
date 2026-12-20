@@ -21,6 +21,23 @@ class FailingVerificationStore implements SecureKeyValueStore {
   }
 }
 
+class MemorySecureStore implements SecureKeyValueStore {
+  final Map<String, String> values = {};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    values.remove(key);
+  }
+}
+
 class ReadbackMismatchStore implements SecureKeyValueStore {
   final Map<String, String> values = {};
   final Set<String> writtenKeys = {};
@@ -51,7 +68,7 @@ void main() {
 
   test('keeps encrypted recovery backup available and reads valid profiles without overwriting', () async {
     SharedPreferences.setMockInitialValues({});
-    final store = FailingVerificationStore();
+    final store = MemorySecureStore();
     final profile = ServerModel.fromUri(
       'vless://user@example.com:443',
       id: 'recovery-profile',
@@ -71,7 +88,7 @@ void main() {
 
   test('does not discard malformed encrypted recovery backup', () async {
     SharedPreferences.setMockInitialValues({});
-    final store = FailingVerificationStore();
+    final store = MemorySecureStore();
     store.values['nexo_servers_unreadable_backup'] = 'not-json';
     final storage = StorageService(secureStore: store);
 
