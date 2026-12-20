@@ -117,6 +117,26 @@ void main() {
     expect(restored.selectedServerId, original.id);
   });
 
+  test('does not persist a selected id that is absent from the profile list', () async {
+    final repository = ServerProfileRepository(
+      storage: StorageService(secureStore: _MemorySecureStore()),
+    );
+    final profile = ServerModel.fromUri(
+      'vless://available@example.com:443',
+      id: 'available-profile',
+      name: 'Available',
+    );
+
+    await repository.save(
+      servers: [profile],
+      selectedServerId: 'stale-profile-id',
+    );
+
+    final snapshot = await repository.load();
+    expect(snapshot.servers.map((server) => server.id), [profile.id]);
+    expect(snapshot.selectedServerId, isNull);
+  });
+
   test('clears selected profile without deleting stored profiles', () async {
     final repository = ServerProfileRepository(
       storage: StorageService(secureStore: _MemorySecureStore()),
