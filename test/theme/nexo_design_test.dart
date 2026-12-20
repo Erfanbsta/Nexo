@@ -14,6 +14,14 @@ void main() {
     expect(dark.surface, const Color(0xFF1C1C1E));
     expect(light.ink, isNot(light.surface));
     expect(dark.ink, isNot(dark.surface));
+    expect(_contrast(light.ink, light.surface), greaterThanOrEqualTo(4.5));
+    expect(_contrast(light.secondary, light.surface), greaterThanOrEqualTo(4.5));
+    expect(_contrast(dark.ink, dark.surface), greaterThanOrEqualTo(4.5));
+    expect(_contrast(dark.secondary, dark.surface), greaterThanOrEqualTo(4.5));
+    expect(_contrast(light.accent, light.surface), greaterThanOrEqualTo(4.5));
+    expect(_contrast(light.onAccent, light.accent), greaterThanOrEqualTo(4.5));
+    expect(_contrast(dark.accent, dark.surface), greaterThanOrEqualTo(4.5));
+    expect(_contrast(dark.onAccent, dark.accent), greaterThanOrEqualTo(4.5));
     expect(iosBlue, light.accent);
     expect(iosGreen, light.success);
   });
@@ -41,4 +49,13 @@ void main() {
     ));
     expect(resolved, NexoColors.light);
   });
+}
+
+
+double _contrast(Color foreground, Color background) {
+  final first = foreground.computeLuminance();
+  final second = background.computeLuminance();
+  final lighter = first > second ? first : second;
+  final darker = first > second ? second : first;
+  return (lighter + .05) / (darker + .05);
 }
