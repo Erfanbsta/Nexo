@@ -34,14 +34,14 @@ class NexoColors extends ThemeExtension<NexoColors> {
   final Color signal;
 
   static const light = NexoColors(
-    background: Color(0xFFF2F2F7),
+    background: Color(0xFFF1F6FD),
     surface: Colors.white,
     ink: Color(0xFF1C1C1E),
     secondary: Color(0xFF6D6D72),
     separator: Color(0x1F3C3C43),
-    selectedSurface: Color(0xFFEAF3FF),
-    subtleSurface: Color(0xFFF8F8FA),
-    accent: Color(0xFF006CE5),
+    selectedSurface: Color(0xFFE5F1FF),
+    subtleSurface: Color(0xFFF6F9FE),
+    accent: Color(0xFF0878F9),
     onAccent: Colors.white,
     success: Color(0xFF34C759),
     warning: Color(0xFFFF9500),
@@ -57,7 +57,7 @@ class NexoColors extends ThemeExtension<NexoColors> {
     separator: Color(0x3DFFFFFF),
     selectedSurface: Color(0xFF152B43),
     subtleSurface: Color(0xFF2C2C2E),
-    accent: Color(0xFF0A84FF),
+    accent: Color(0xFF3895FF),
     onAccent: Colors.black,
     success: Color(0xFF34C759),
     warning: Color(0xFFFF9500),
