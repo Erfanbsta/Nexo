@@ -10,10 +10,16 @@ on:
 permissions:
   contents: read
 
+# Prevent duplicate lockfile refresh jobs from piling up after rapid dependency PR merges.
+concurrency:
+  group: refresh-flutter-lockfile-main
+  cancel-in-progress: true
+
 jobs:
   refresh-lockfile:
     name: Resolve, validate, and commit pubspec.lock
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     # Only this job needs write access to push a validated lockfile to main.
     permissions:
       contents: write
@@ -64,7 +70,7 @@ jobs:
         run: flutter analyze --no-fatal-infos
 
       - name: Run Flutter tests with coverage
-        run: flutter test --coverage
+        run: flutter test --coverage --concurrency=1
 
       - name: Configure Android VPN
         run: |
