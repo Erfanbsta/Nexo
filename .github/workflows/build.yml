@@ -383,7 +383,7 @@ jobs:
       # This path needs no release tag, changelog entry, or upload-signing secrets.
       - name: Upload pull-request test APK
         if: github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Nexo-test-PR-${{ github.event.pull_request.number }}
           path: build/app/outputs/flutter-apk/app-release.apk
@@ -488,7 +488,7 @@ jobs:
 
       - name: Upload APKs
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Nexo-${{ (github.event_name == 'workflow_dispatch' && inputs.publish_release && inputs.release_tag) || github.ref_name }}
           path: |
