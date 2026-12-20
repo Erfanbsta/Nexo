@@ -30,10 +30,14 @@ class ServerProfileRepository {
     // previous snapshot so a failure in either write does not leave a new
     // profile list paired with a stale or partially updated selection.
     final previous = await load();
+    final validSelectedServerId = selectedServerId != null &&
+            servers.any((server) => server.id == selectedServerId)
+        ? selectedServerId
+        : null;
 
     try {
       await _storage.saveServers(servers);
-      await _storage.saveSelectedServer(selectedServerId);
+      await _storage.saveSelectedServer(validSelectedServerId);
     } catch (error, stackTrace) {
       try {
         await _storage.saveServers(previous.servers);
