@@ -105,10 +105,10 @@ class _ConnectionControlState extends State<ConnectionControl>
                       width: 116,
                       height: 116,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.nexoColors.surface,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: accent.withValues(alpha: .16),
+                          color: accent.withValues(alpha: .20),
                         ),
                         boxShadow: [
                           BoxShadow(
@@ -130,7 +130,7 @@ class _ConnectionControlState extends State<ConnectionControl>
                           width: 78,
                           height: 78,
                           decoration: BoxDecoration(
-                            color: accent.withValues(alpha: .10),
+                            color: accent,
                             shape: BoxShape.circle,
                           ),
                           child: Center(
@@ -142,7 +142,7 @@ class _ConnectionControlState extends State<ConnectionControl>
                                     ? Icons.more_horiz_rounded
                                     : Icons.power_settings_new_rounded,
                                 key: ValueKey('${widget.connecting}-$active'),
-                                color: accent,
+                                color: Colors.white,
                                 size: 39,
                               ),
                             ),
