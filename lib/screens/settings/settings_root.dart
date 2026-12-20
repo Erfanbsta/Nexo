@@ -9,6 +9,7 @@ import '../../services/dns_profile_customizer.dart';
 import '../../services/routing_profile_customizer.dart';
 import '../../services/vpn_service.dart';
 import '../../theme/ios_tokens.dart';
+import '../../theme/nexo_design.dart';
 import '../../widgets/ios_settings.dart';
 import '../../widgets/nexo_logo.dart';
 import 'about_page.dart';
@@ -357,7 +358,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               IosSwitchTile(
                 icon: CupertinoIcons.arrow_2_circlepath,
-                iconColor: iosGreen,
+                iconColor: context.nexoColors.success,
                 title: 'Automatic reconnect',
                 subtitle: 'Reconnect after an unexpected interruption.',
                 value: _autoReconnect,
@@ -366,7 +367,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               IosSwitchTile(
                 icon: CupertinoIcons.square_grid_2x2,
-                iconColor: iosBlue,
+                iconColor: context.nexoColors.accent,
                 title: 'Quick Settings tile',
                 subtitle: supportsQuickTile
                     ? 'Control Nexo from Android Quick Settings.'
@@ -378,12 +379,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (widget.capabilities.requestAddQuickTile)
                 IosTile(
                   icon: CupertinoIcons.add_circled,
-                  iconColor: iosBlue,
+                  iconColor: context.nexoColors.accent,
                   title: 'Add to Quick Settings',
-                  titleColor: iosBlue,
+                  titleColor: context.nexoColors.accent,
                   trailing: Text(
                     'Add',
-                    style: TextStyle(color: iosBlue, fontSize: 15),
+                    style: TextStyle(color: context.nexoColors.accent, fontSize: 15),
                   ),
                   showChevron: false,
                   onTap: _quickTileEnabled ? _addQuickTile : null,
@@ -391,7 +392,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               IosTile(
                 icon: CupertinoIcons.shield,
-                iconColor: iosGreen,
+                iconColor: context.nexoColors.success,
                 title: 'Traffic protection',
                 subtitle: widget.capabilities.killSwitch
                     ? 'Capability reported by the native VPN backend; not a live tunnel status.'
@@ -406,7 +407,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: widget.capabilities.killSwitch ? iosGreen : iosGray,
+                          color: widget.capabilities.killSwitch ? context.nexoColors.success : context.iosSecondary,
                           fontSize: 13,
                         ),
                       ),
@@ -416,7 +417,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       widget.capabilities.killSwitch
                           ? CupertinoIcons.checkmark_circle_fill
                           : CupertinoIcons.info_circle,
-                      color: widget.capabilities.killSwitch ? iosGreen : iosGray,
+                      color: widget.capabilities.killSwitch ? context.nexoColors.success : context.iosSecondary,
                       size: 17,
                     ),
                   ],
@@ -434,7 +435,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               IosTile(
                 icon: CupertinoIcons.globe,
-                iconColor: iosBlue,
+                iconColor: context.nexoColors.accent,
                 title: 'DNS',
                 value: widget.dnsMode.label,
                 onTap: canEdit ? _openDns : null,
@@ -442,7 +443,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               IosTile(
                 icon: CupertinoIcons.square_stack_3d_up,
-                iconColor: iosGreen,
+                iconColor: context.nexoColors.success,
                 title: 'Split tunnelling',
                 value: '${widget.blockedApps.length} apps',
                 onTap: canEdit ? _openSplitTunnel : null,
@@ -450,7 +451,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               IosTile(
                 icon: CupertinoIcons.arrow_branch,
-                iconColor: iosOrange,
+                iconColor: context.nexoColors.warning,
                 title: 'Routing rules',
                 value: '$_routingRuleCount rules',
                 onTap: canEdit ? _openRouting : null,
@@ -473,7 +474,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               IosSwitchTile(
                 icon: CupertinoIcons.lock_shield,
-                iconColor: iosGray,
+                iconColor: context.iosSecondary,
                 title: 'Private diagnostics',
                 subtitle: 'Keep limited runtime diagnostics on this device.',
                 value: _diagnosticsEnabled,
@@ -483,7 +484,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (widget.capabilities.balancerSelections)
                 IosSwitchTile(
                   icon: CupertinoIcons.list_bullet,
-                  iconColor: iosGray,
+                  iconColor: context.iosSecondary,
                   title: 'Record balancer selections',
                   subtitle: 'Session-local group and node selections.',
                   value: _recordBalancerSelections,
