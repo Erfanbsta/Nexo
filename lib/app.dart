@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models/appearance_preferences.dart';
 import 'screens/nexo_home_page.dart';
+import 'services/server_profile_repository.dart';
 import 'theme/nexo_design.dart';
 
 class NexoApp extends StatefulWidget {
@@ -298,6 +299,7 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
         );
       },
       home: NexoHomePage(
+        profileRepository: ServerProfileRepository(),
         themePreference: _themePreference,
         hapticsEnabled: _hapticsEnabled,
         reduceMotion: _reduceMotion,
