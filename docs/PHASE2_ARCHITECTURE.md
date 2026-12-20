@@ -1,6 +1,6 @@
 # Nexo Phase 2 — Architecture and Boundaries
 
-**Branch:** `phase2/architecture-boundaries`  
+**Branch:** `phase2/engine-neutral-settings-boundary` (final completion PR)  
 **Intent:** Establish safe, incremental boundaries in the existing Flutter application before native Android migration. This phase is not a UI redesign and does not replace the VPN runtime.
 
 ## Why this phase exists
