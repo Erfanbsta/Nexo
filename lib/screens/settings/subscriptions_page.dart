@@ -86,10 +86,10 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                     maxLines: 1,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     decoration: BoxDecoration(
-                      color: iosBackground,
+                      color: context.iosBackground,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    style: TextStyle(color: iosLabel, fontSize: 16),
+                    style: TextStyle(color: context.iosLabel, fontSize: 16),
                     placeholderStyle: TextStyle(color: iosGray, fontSize: 16),
                     textCapitalization: TextCapitalization.none,
                     autocorrect: false,
@@ -108,7 +108,7 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                 children: [
                   CupertinoActivityIndicator(),
                   SizedBox(width: 8),
-                  Text('Saving…', style: TextStyle(color: iosSecondary, fontSize: 13)),
+                  Text('Saving…', style: TextStyle(color: context.iosSecondary, fontSize: 13)),
                 ],
               ),
             ),
