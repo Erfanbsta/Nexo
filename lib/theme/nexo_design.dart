@@ -57,7 +57,7 @@ class NexoColors extends ThemeExtension<NexoColors> {
     separator: Color(0x3DFFFFFF),
     selectedSurface: Color(0xFF152B43),
     subtleSurface: Color(0xFF2C2C2E),
-    accent: Color(0xFF3895FF),
+    accent: Color(0xFF0068C8),
     onAccent: Colors.white,
     success: Color(0xFF34C759),
     warning: Color(0xFFFF9500),
