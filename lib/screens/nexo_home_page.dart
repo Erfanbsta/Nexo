@@ -1651,7 +1651,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                 child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: _addServer,
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 44,
                     height: 44,
                     child: Icon(CupertinoIcons.add, color: context.nexoColors.accent, size: 25),
