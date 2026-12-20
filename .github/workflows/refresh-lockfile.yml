@@ -69,8 +69,9 @@ jobs:
       - name: Analyze Dart code
         run: flutter analyze --no-fatal-infos
 
-      - name: Run Flutter tests with coverage
-        run: flutter test --coverage --concurrency=1
+      - name: Run Flutter tests
+        # Lockfile refresh only needs the test suite result; coverage collection is handled by the main build workflow.
+        run: flutter test --concurrency=1
 
       - name: Configure Android VPN
         run: |
