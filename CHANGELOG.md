@@ -4,6 +4,15 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [3.9.0-beta.1] - 2026-12-20
+
+### Beta test build preparation
+- Set the app version to 3.9.0-beta.1 and Android build number to 28 for manual beta testing.
+- Include the merged main-branch fixes through commit 3cd7eb9, including profile-save failure handling, encrypted backup recovery access, subscription URL secret redaction, and VPN connection controller lifecycle cleanup.
+- Preserve the Android application ID, permanent signing configuration, encrypted profile/settings storage, dependency lockfile, and pinned flutter_vless/Xray runtime.
+- This change prepares a manually built beta test APK only; it does not create a tag, publish a GitHub Release, or claim physical-device acceptance.
+- Install and test on the target Android device before treating the beta as accepted.
+
 ## [3.7.0] - 2026-12-19
 
 ### Security
