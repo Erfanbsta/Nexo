@@ -20,7 +20,7 @@ When the persisted selected ID was stale and did not match any current profile, 
 ## Remaining code-quality and validation priorities
 
 ### High — Home screen responsibility and size
-`lib/screens/nexo_home_page.dart` is roughly 1,945 lines / 73 KB. It combines lifecycle setup, deep-link queue processing, profile persistence/recovery, import, subscription refresh, VPN actions, delay probes, settings save callbacks, and UI composition. Existing service seams are useful, but Home remains the largest maintenance hotspot.
+`lib/screens/nexo_home_page.dart` is roughly 1,945 lines / 73 KB. It combines lifecycle setup, deep-link queue processing, profile persistence/recovery, import, subscription refresh, VPN actions, delay probes, settings save callbacks, and UI composition. Existing service seams are useful, but Home remains the largest maintenance hotspot. This PR begins the cleanup by moving deep-link and insecure-subscription confirmation dialogs into `lib/widgets/import_confirmation_dialogs.dart`; Home is still about 1,870 lines after that extraction.
 
 **Next:** Extract UI sections and orchestration responsibilities in small, behavior-preserving slices. Add focused tests before moving lifecycle or persistence behavior.
 
