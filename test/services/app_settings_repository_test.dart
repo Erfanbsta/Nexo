@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../lib/domain/repositories/app_settings_repository.dart';
 import '../../lib/services/app_settings_repository.dart';
 import '../../lib/services/storage_service.dart';
 
@@ -33,6 +34,7 @@ void main() {
     final repository = AppSettingsRepository(
       storage: StorageService(secureStore: store),
     );
+    expect(repository, isA<AppSettingsRepositoryContract>());
 
     final snapshot = await repository.load();
 
