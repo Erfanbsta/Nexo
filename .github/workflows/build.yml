@@ -159,7 +159,7 @@ jobs:
 
       # The Flutter action caches pub packages. Cache Gradle after Android generation.
       - name: Cache Gradle dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
