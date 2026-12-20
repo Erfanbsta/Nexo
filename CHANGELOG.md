@@ -66,8 +66,9 @@ All notable changes to Nexo are documented in this file.
 
 ### Test build preparation
 - Set app version to 3.3.0 and Android build number to 26 for the next manually triggered signed test APK.
-- Preserve the Android application ID, permanent signing configuration, encrypted storage format, VPN engine dependency versions, and release workflow behavior.
+- Preserve the Android application ID, permanent signing identity, encrypted storage format, VPN engine dependency versions, and release workflow behavior.
 - No GitHub Release or release tag is created by this version-preparation change.
+
 
 ## [3.2.0] - 2026-12-19
 
@@ -107,8 +108,268 @@ All notable changes to Nexo are documented in this file.
 ## [3.1.0] - 2026-12-18
 
 ### Test build preparation
-- Bump app version to 3.1.0 and Android build number to 23 for the next installable device-test build.
-- Preserve the Android application ID, permanent signing identity, stored user data compatibility, and existing VPN behavior.
+- Bump the app version to 3.1.0 and Android build number to 23 for the next installable device-test build.
+- Preserve the Android application ID, permanent signing configuration, stored user data compatibility, and existing VPN behavior.
 - No VPN engine, protocol, profile parsing, or persistence behavior changes are included in this version-preparation update.
 - Pin the Android build runner to Ubuntu 24.04 for a stable, reproducible CI environment instead of following the moving ubuntu-latest image.
 
+## [3.0.0] - 2026-12-18
+
+### Major release — architecture, engine and UI consolidation
+- Complete the stability and lifecycle audit, repository extraction, and storage/controller resilience work from the 1.x–2.x development roadmap.
+- Harden native Xray engine integration, real-delay probing, DNS resolver customization, routing composition, and split-tunnel package visibility.
+- Introduce the shared bright minimalist iOS-inspired UI system across Home, server profiles, Settings, cards, dialogs, and controls.
+- Improve profile import and validation for share links, multi-profile text, and Xray JSON; retain source inputs for safe copy/export and refresh.
+- Harden subscription refresh reconciliation to preserve local profile identity, names, groups, selection, and unrelated profiles; guard against unexpectedly destructive shrink results.
+- Keep explicit opt-in for insecure HTTP/TLS subscriptions and scope certificate exceptions to the subscription host.
+- Preserve Android application ID, permanent release signing, encrypted settings/profile persistence, and existing user-data compatibility.
+
+### Release verification
+- CI: Flutter analyze/tests, Android VPN configuration, merged package visibility, and manifest verification.
+- Build: signed split-ABI APKs plus universal APK, with arm64-v8a and universal assets named explicitly.
+- Physical-device acceptance (Galaxy A55 / Android 17), installation over existing 2.7.x, connect/disconnect, import, subscription refresh, DNS/routing, split tunnelling, Real Delay, notifications, and UI accessibility remain tester verification items; CI alone does not certify these network/device behaviors.
+
+## [2.7.6] - 2026-12-18
+
+### Release assets
+- Keep `Nexo-v2.7.6.apk` as the legacy ARM64-v8a installer filename.
+- Add the explicit `Nexo-v2.7.6-arm64-v8a.apk` asset for 64-bit ARM devices.
+- Add `Nexo-v2.7.6-universal.apk` containing Flutter-supported Android ABIs for broad device compatibility.
+- Continue providing separate `armeabi-v7a` and `x86_64` APKs.
+
+### Release preparation
+- Preserve Android application ID `com.nexo.nexo_vpn`, permanent signing setup, and existing app data compatibility.
+- Validate version/tag/changelog consistency and build signed split-ABI and universal APKs in the release workflow.
+- Complete manual installation and VPN feature verification on a physical device before considering the release fully device-tested.
+
+## [2.7.5] - 2026-12-18
+
+### Release preparation
+- Consolidate the reviewed 2.7.3 fixes and Settings redesign for the 2.7.5 release build.
+- Keep Android application ID, permanent signing configuration and split-ABI release pipeline unchanged.
+- Final tagged release workflow will validate the version/changelog, build signed split-ABI APKs, and publish arm64-v8a as the primary APK.
+
+
+## [2.7.3] - 2026-12-18
+
+### Fixed
+- Use Xray's local DoH scheme for Cloudflare, Google and Quad9 so resolver bootstrap does not depend on the proxy route.
+- Enable IP/GeoIP routing against domain destinations by applying `IPIfNonMatch` only to generated profiles when the strategy is missing or `AsIs`.
+- Run real-delay probes against the same DNS- and routing-customized profile used by the VPN connection; show timeout/error states with a redacted reason tooltip.
+- Initialize the native VPN status listener even when individual encrypted settings fail to load, and derive connection UI state directly from the controller phase.
+- Recover the local UI from a disconnect timeout only after the user confirms Android reports Nexo as disconnected.
+- Require explicit consent before using HTTP subscriptions or accepting an untrusted TLS certificate; keep certificate exceptions scoped to the subscription host.
+- Preserve original share inputs through subscription reconciliation and server duplication.
+
+### Added
+- Add copy-link and QR export actions to server cards.
+- Add per-subscription controls for allowing or disabling untrusted TLS certificates.
+- Allow subscription refresh over the active VPN or after disconnecting for a direct refresh.
+- Add a testable VPN engine interface and recovery tests for a native engine that never reports DISCONNECTED.
+
+### Changed
+- Move text controllers into their owning dialogs, remove unused legacy screens/widgets, and replace the ignored-blur GlassPanel with Panel.
+- Load encrypted startup settings concurrently and show server-list skeletons while data loads.
+- Raise Home/server-card typography to at least 12sp and add accessibility labels to connection, ping and server-card controls.
+- Refresh the lockfile only when pubspec.yaml changes; build split ABI APKs and publish arm64-v8a as the primary release asset.
+- Restrict split-tunnelling app visibility to launcher activities and remove the unused broad QUERY_ALL_PACKAGES and REQUEST_DELETE_PACKAGES permissions from the merged Android manifest.
+
+### Notes
+- The flutter_vless Android adapter has no per-instance dispose API; its method-channel adapter replaces and cancels the previous status subscription on reinitialization. Nexo now reuses the engine for unchanged options.
+- The installed flutter_vless Android runtime bundles geoip.dat and geosite.dat, so no additional GeoIP/GeoSite warning is required.
+
+## [2.7.2] - 2026-12-18
+
+### Changed
+- Rebuild Settings as an iOS-style inset-grouped interface with dedicated DNS, split-tunnelling, routing, subscriptions and About pages.
+- Save engine switches and network preferences immediately, with rollback and feedback when persistence fails.
+- Load installed app names first and fetch app icons lazily; add an optional system-app filter.
+- Remove the broad QUERY_ALL_PACKAGES manifest permission and query launchable apps through Android package visibility declarations.
+
+### Added
+- Add reusable iOS settings components, shared visual tokens and Cupertino navigation.
+
+
+## [2.7.1] - 2026-12-18
+
+### Fixed
+- Constrain native Core version details so long runtime strings cannot collapse the Settings row or overflow the screen; retain the full value in a tooltip.
+- Provide Material surfaces inside decorated panels so ListTile and SwitchListTile ink effects remain visible.
+- Use the installed package version in Settings, restore the Nexo blue Material controls, soften Settings input fields, and restore spacing before Subscriptions.
+
+### Changed
+- Bump app version to 2.7.1 and Android build number to 17 for the next device-test build.
+
+### Added
+- Add selectable Cloudflare, Google and Quad9 DNS-over-HTTPS resolvers for new VPN sessions while preserving imported profile DNS entries and the original saved configuration.
+- Add custom domain, IP/CIDR, GeoIP and GeoSite routing rules with Proxy, Direct and Block actions while preserving imported profile rules.
+- Add Android per-app split tunneling with encrypted app-exclusion preferences applied by the native VPN engine.
+- Add configurable subscription User-Agent support for subscription imports and refreshes.
+
+## [2.7.0] - 2026-12-18
+
+### Changed
+- Pin the Flutter integration package to flutter_vless 1.1.8+1, whose Android native runtime is built from the official Xray-core v26.11.9 release.
+- Redesign Settings with a clearer app overview and separate VPN engine/runtime information.
+- Query the loaded native runtime for its actual Xray version instead of labeling the Flutter integration as the VPN engine.
+- Add persisted native controls for automatic reconnect, Android Quick Settings tile, and privacy-filtered diagnostics, gated by runtime capabilities.
+- Apply engine option changes only while disconnected and store preferences in encrypted local storage.
+- Bump the app version to 2.7.0 and Android build number to 16.
+
+
+## [2.6.1] - 2026-12-18
+
+### Fixed
+- Fix the Home and Settings content layout by preventing the bottom navigation from consuming the available screen height.
+- Reconcile re-imported subscriptions with existing profiles to prevent duplicate server entries while preserving stable IDs, local names, groups and selection when matches are safe; automatically select the first profile when importing the first subscription.
+- Handle early native VPN shutdown events promptly and avoid restoring a stale connected state if the engine confirms disconnection while reporting a stop error.
+- Display the current 2.6.1 app version consistently in Settings.
+
+### Changed
+- Bump app version to 2.6.1 and Android build number to 15.
+
+## [2.6.0] - 2026-12-18
+
+### Fixed
+- Prevent profile changes while encrypted configuration storage is still loading or has failed to load, protecting existing saved profiles from accidental overwrite.
+- Show the Nexo app name and active profile in the Android VPN foreground notification, with the Nexo notification channel and icon.
+
+### Changed
+- Replace direct TCP socket timing with the native Xray profile-based real-delay probe, available before connecting.
+- Show per-profile delay results in the compact server list and run probes sequentially to avoid overlapping native core sessions.
+- Bump app version to 2.6.0 and Android build number to 14.
+
+
+## [2.5.8] - 2026-12-18
+
+### Changed
+- Redesign the Home screen around a centered animated connection control, connection status and session timer.
+- Simplify primary navigation to Home and Settings with an iOS-style pill navigation bar.
+- Move configuration import and subscription refresh actions to the Home screen add menu.
+- Refresh server cards for the light Nexo interface and add current-connection ping testing.
+- Bump app version to 2.5.8 and Android build number to 13 for device testing.
+
+
+## [2.5.7] - 2026-12-17
+
+### Changed
+- Set the Android VPN foreground notification title to Nexo and show the active profile name alongside the connection state.
+- Apply a guarded CI patch to the pinned flutter_vless Android notification implementation so the custom title/body survive generated Android project builds.
+- Bump app version to 2.5.7 and Android build number to 12 for the next manual device-test build.
+
+### Fixed
+- Keep the custom Nexo monochrome VPN notification icon and improve notification identity at a glance.
+
+## [2.5.6] - 2026-12-17
+
+### Fixed
+- Avoid ambiguous subscription refresh matches when multiple saved profiles share the same protocol and name; preserve local IDs and groups only when the fallback identity is unique.
+
+### Changed
+- Bump app version to 2.5.6 and Android build number to 11 for the next manual device-test build.
+- Update both Settings version displays to 2.5.6.
+
+### Review
+- Keep the supplied Nexo logo as the single in-app asset and generate launcher icon densities from that artwork in CI.
+
+## [2.5.5] - 2026-12-17
+
+### Changed
+- Prepare app version 2.5.5 and Android build number 10 for device testing.
+- Replace the hand-drawn in-app logo with the exact supplied Nexo PNG asset.
+- Generate Android launcher density icons from the same PNG so branding stays consistent across the app and launcher.
+
+### Fixed
+- Detect the actual proxy outbound when Xray JSON places direct or blocking outbounds before it, so imported profiles receive the correct protocol label.
+- Keep VPN state as disconnecting/unknown when native shutdown times out or throws; prevent reconnect until shutdown is confirmed.
+- Preserve session metrics until the engine confirms disconnection.
+
+### Security
+- Store imported server profiles and selected-profile metadata using encrypted Android secure storage.
+- Migrate existing SharedPreferences data with read-back verification before removing plaintext copies.
+- Preserve unreadable legacy profile data in an encrypted recovery backup.
+
+### Tests
+- Cover raw Xray JSON import, outbound protocol detection, malformed and empty configuration links, protocol normalization, and VPN controller busy/disconnecting state.
+- Verify disposing a controller does not dispose an injected service.
+
+## [2.5.3] - 2026-12-17
+
+### Changed
+- Refine the light UI with higher contrast and clean, opaque panels.
+- Reduce unnecessary visual effects and idle animations for smoother rendering.
+- Align Android launcher icon with the Nexo ribbon-style blue N branding.
+
+### Fixed
+- Improve visibility of text and controls on light surfaces.
+- Remove the legacy shield visual from the connection centerpiece.
+
+
+## [2.5.2] - 2026-12-17
+
+### Changed
+- Apply the new Nexo visual identity with a minimal blue N logo and a clean light theme.
+- Standardize the in-app product name to Nexo and remove the shield branding.
+
+
+## [2.5.1] - 2026-12-17
+
+### Fixed
+- Replace overlapping animated tab layers with an IndexedStack to prevent screen content bleeding through translucent panels and reduce unnecessary off-screen compositing.
+- Keep inactive tabs mounted while only rendering the selected page and disabling tickers on hidden tabs.
+
+## [2.5.0] - 2026-12-17
+
+### Added
+- Liquid Glass-inspired dark interface with animated connection status and reusable glass components.
+- Dedicated configuration management, scanner, and settings screens.
+- Configuration search, grouping, rename, duplicate, delete, and subscription refresh.
+- Expanded protocol/config import support through the flutter_vless engine, including VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2, Xray JSON, Clash YAML, sing-box JSON, and supported WireGuard imports.
+- Regression tests for storage recovery, scanner reachability, subscription reconciliation, VPN shutdown state, and connection-controller behavior.
+
+### Changed
+- Extract app bootstrap, screens, and VPN connection orchestration into separate modules.
+- Improve VPN connection/disconnection state handling and prevent premature disconnected status.
+- Keep Android app identity and permanent signing workflow stable for upgrade installs.
+
+### Fixed
+- Preserve local profile identity and metadata during subscription refresh when profiles can be matched safely.
+- Guard against unexpectedly small subscription refresh results deleting saved profiles.
+- Avoid disposing injected VPN service instances when the connection controller is disposed.
+
+## [2.0.2] - 2026-12-17
+
+### Fixed
+- Create GitHub Releases as drafts before uploading signed APKs.
+- Publish a release only after its APK has been uploaded successfully.
+- Keep already published immutable releases untouched during workflow reruns.
+
+## [2.0.1] - 2026-12-17
+
+### Changed
+- Require the permanent Android signing key for every installable APK.
+- Keep pull-request validation separate from installable release builds.
+- Verify the Android application ID remains stable across updates.
+- Increase Android versionCode for the next signed update.
+
+### Fixed
+- Prevent CI-only signing keys from being mistaken for distributable APKs.
+- Use version-specific artifact names and permanent GitHub Releases for distribution.
+
+## [2.0.0] - 2026-12-16
+
+### Added
+- Initial Nexo VPN Android application release.
+- Import individual configuration links and multi-profile subscriptions.
+- Support subscription refresh while preserving existing profile identities.
+- Search server profiles by name or protocol.
+- Rename, duplicate, and delete server profiles.
+- Slide-to-connect interaction with live VPN connection state.
+- Release APK build and validation through GitHub Actions.
+
+### Changed
+- Refresh the application interface with the Nexo VPN visual identity.
+
+### Fixed
+- Synchronize the VPN service state listener with the home screen.
+- Normalize imported subscription profiles before passing configurations to the VPN runtime.
