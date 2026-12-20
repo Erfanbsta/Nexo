@@ -1,15 +1,15 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter_vless/flutter_vless.dart';
-
+import '../domain/repositories/app_settings_repository.dart';
 import 'storage_service.dart';
 
 /// Reads and writes app-level VPN preferences independently from widget state.
-class AppSettingsRepository {
+class AppSettingsRepository implements AppSettingsRepositoryContract {
   AppSettingsRepository({StorageService? storage})
       : _storage = storage ?? StorageService();
 
   final StorageService _storage;
 
+  @override
   Future<AppSettingsSnapshot> load() async {
     var readFailed = false;
 
@@ -23,15 +23,7 @@ class AppSettingsRepository {
       }
     }
 
-    const defaultOptions = VlessOptions(
-      notification: NotificationOptions(
-        iconResourceType: 'drawable',
-        iconResourceName: 'nexo_vpn_notification',
-      ),
-    );
-
     final values = await Future.wait<Object?>([
-      readOrDefault(_storage.loadVpnOptions(), defaultOptions, 'VPN options'),
       readOrDefault<String?>(_storage.loadDnsMode(), null, 'DNS mode'),
       readOrDefault<String?>(_storage.loadRoutingRules(), null, 'routing rules'),
       readOrDefault<List<String>>(
@@ -52,53 +44,33 @@ class AppSettingsRepository {
     ]);
 
     return AppSettingsSnapshot(
-      vpnOptions: values[0] as VlessOptions,
-      dnsMode: values[1] as String?,
-      routingRulesText: values[2] as String? ?? '',
-      blockedApps: values[3] as List<String>,
-      subscriptionUserAgent: values[4] as String? ?? '',
-      customDnsEndpoint: (values[5] as Map<String, String>)['endpoint'] ?? '',
-      customDnsBootstrap: (values[5] as Map<String, String>)['bootstrap'] ?? '',
+      dnsMode: values[0] as String?,
+      routingRulesText: values[1] as String? ?? '',
+      blockedApps: values[2] as List<String>,
+      subscriptionUserAgent: values[3] as String? ?? '',
+      customDnsEndpoint: (values[4] as Map<String, String>)['endpoint'] ?? '',
+      customDnsBootstrap: (values[4] as Map<String, String>)['bootstrap'] ?? '',
       readFailed: readFailed,
     );
   }
 
-  Future<void> saveVpnOptions(VlessOptions options) =>
-      _storage.saveVpnOptions(options);
-
+  @override
   Future<void> saveDnsMode(String mode) => _storage.saveDnsMode(mode);
 
+  @override
   Future<void> saveRoutingRules(String rules) =>
       _storage.saveRoutingRules(rules);
 
+  @override
   Future<void> saveBlockedApps(List<String> packageNames) =>
       _storage.saveBlockedApps(packageNames);
 
+  @override
   Future<void> saveCustomDnsSettings(String endpoint, String bootstrap) =>
       _storage.saveCustomDnsSettings(endpoint, bootstrap);
 
+  @override
   Future<void> saveSubscriptionUserAgent(String userAgent) =>
       _storage.saveSubscriptionUserAgent(userAgent);
 }
 
-class AppSettingsSnapshot {
-  const AppSettingsSnapshot({
-    required this.vpnOptions,
-    required this.dnsMode,
-    required this.routingRulesText,
-    required this.blockedApps,
-    required this.subscriptionUserAgent,
-    this.customDnsEndpoint = '',
-    this.customDnsBootstrap = '',
-    required this.readFailed,
-  });
-
-  final VlessOptions vpnOptions;
-  final String? dnsMode;
-  final String routingRulesText;
-  final List<String> blockedApps;
-  final String subscriptionUserAgent;
-  final String customDnsEndpoint;
-  final String customDnsBootstrap;
-  final bool readFailed;
-}

@@ -10,10 +10,11 @@ import 'package:flutter_vless/flutter_vless.dart';
 import 'package:file_picker/file_picker.dart';
 
 import '../domain/repositories/profile_repository.dart';
+import '../domain/repositories/app_settings_repository.dart';
 import '../models/server_model.dart';
 import '../models/appearance_preferences.dart';
 import '../models/ping_result.dart';
-import '../services/app_settings_repository.dart';
+import '../services/vpn_engine_options_repository.dart';
 import '../services/vpn_service.dart';
 import '../services/vpn_connection_controller.dart';
 import '../services/configuration_parser_service.dart';
@@ -44,6 +45,7 @@ class NexoHomePage extends StatefulWidget {
     super.key,
     required this.profileRepository,
     required this.settingsRepository,
+    required this.vpnEngineOptionsRepository,
     required this.themePreference,
     required this.hapticsEnabled,
     required this.reduceMotion,
@@ -55,7 +57,8 @@ class NexoHomePage extends StatefulWidget {
   });
 
   final ProfileRepository profileRepository;
-  final AppSettingsRepository settingsRepository;
+  final AppSettingsRepositoryContract settingsRepository;
+  final VpnEngineOptionsRepository vpnEngineOptionsRepository;
   final NexoThemePreference themePreference;
   final bool hapticsEnabled;
   final bool reduceMotion;
@@ -70,7 +73,8 @@ class NexoHomePage extends StatefulWidget {
 }
 
 class _NexoHomePageState extends State<NexoHomePage> {
-  AppSettingsRepository get _settingsRepository => widget.settingsRepository;
+  AppSettingsRepositoryContract get _settingsRepository =>
+      widget.settingsRepository;
   ProfileRepository get _profileRepository => widget.profileRepository;
   final VpnConnectionController _connection = VpnConnectionController();
   VlessOptions _vpnOptions = const VlessOptions(
@@ -185,7 +189,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   Future<void> _initializeVpn() async {
     final settings = await _settingsRepository.load();
-    final options = settings.vpnOptions;
+    final engineSettings = await widget.vpnEngineOptionsRepository.load();
+    final options = engineSettings.options;
     final dnsMode = NexoDnsMode.fromStorage(settings.dnsMode);
     final routingRulesText = settings.routingRulesText;
     final blockedApps = settings.blockedApps;
@@ -223,7 +228,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       _customDnsEndpoint = customDnsEndpoint;
       _customDnsBootstrap = customDnsBootstrap;
     });
-    if (settings.readFailed) {
+    if (settings.readFailed || engineSettings.readFailed) {
       _showMessage('Some saved settings could not be read. Safe defaults were loaded.');
     }
   }
@@ -236,7 +241,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
     final previous = _vpnOptions;
     try {
-      await _settingsRepository.saveVpnOptions(options);
+      await widget.vpnEngineOptionsRepository.save(options);
       await _connection.updateOptions(options);
       final capabilities = await _connection.getCapabilities();
       if (!mounted) return;
@@ -245,7 +250,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         _vpnCapabilities = capabilities;
       });
     } catch (_) {
-      await _settingsRepository.saveVpnOptions(previous);
+      await widget.vpnEngineOptionsRepository.save(previous);
       rethrow;
     }
   }

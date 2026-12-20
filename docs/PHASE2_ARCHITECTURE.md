@@ -1,6 +1,6 @@
 # Nexo Phase 2 — Architecture and Boundaries
 
-**Branch:** `phase2/architecture-boundaries`  
+**Branch:** `phase2/engine-neutral-settings-boundary` (final completion PR)  
 **Intent:** Establish safe, incremental boundaries in the existing Flutter application before native Android migration. This phase is not a UI redesign and does not replace the VPN runtime.
 
 ## Why this phase exists
@@ -36,7 +36,10 @@ Rules:
 - Added `ProfileRepository` and `ProfileSnapshot` under `lib/domain/repositories/`.
 - Made `ServerProfileRepository` the data adapter implementing that contract; secure storage and rollback behavior remain in the adapter.
 - Injected the profile contract into `NexoHomePage`; the app root constructs the concrete adapter.
-- Moved `AppSettingsRepository` construction to the app composition root and injects the shared instance into `NexoHomePage`, avoiding screen-owned persistence adapter construction while preserving the existing settings snapshot and save semantics.
+- Moved `AppSettingsRepository` construction to the app composition root and injects the shared instance into `NexoHomePage`.
+- Added a domain-facing settings repository contract and moved the settings snapshot into the domain layer; the contract contains only engine-neutral app preferences.
+- Extracted `VlessOptions` persistence into a separate `VpnEngineOptionsRepository`, keeping the plugin type behind an engine-specific adapter and out of the app-settings domain contract.
+- Kept secure-storage keys, serialized payloads, defaults and Nexo notification branding unchanged during the split.
 - Added a contract assertion to the profile repository test suite.
 - Updated Phase 0/1 closeout records to reflect the agreed deferral of physical-device checks and remaining security/governance risks.
 
@@ -45,11 +48,12 @@ Rules:
 | Area | Current owner | Phase 2 status |
 |---|---|---|
 | Profile persistence | `ServerProfileRepository` | Contract introduced and injected |
-| App settings | `AppSettingsRepository` | Composition-root injected; still contains legacy `VlessOptions` dependency |
+| App settings | `AppSettingsRepository` | Domain contract + injected data adapter; engine-neutral |
+| Legacy VPN engine options | `VpnEngineOptionsRepository` | Isolated engine-specific adapter; `VlessOptions` stays outside domain |
 | VPN lifecycle | `VpnConnectionController` / `VpnService` | Existing service seam; native adapter remains later work |
 | Configuration parsing | `ConfigurationParserService` | Service boundary exists; parser behavior remains unchanged |
 | Subscription reconciliation | `SubscriptionReconciler` | Pure-ish service boundary; identity rules remain unchanged |
-| Home orchestration | `NexoHomePage` | Still oversized; incremental extraction remains required |
+| Home orchestration | `NexoHomePage` | Still coordinates feature flows; persistence and pure list/reconciliation logic are behind tested seams |
 | UI state | Stateful widgets | Not yet moved to view models/controllers |
 
 ## Explicit non-goals
@@ -64,9 +68,11 @@ Rules:
 
 - Dart analysis and the full existing Flutter test suite pass in the post-merge main CI run.
 - The profile repository contract is implemented by the production adapter and consumed through injection.
-- The app settings adapter is constructed once at the composition root and injected into the Home screen.
+- The app settings adapter is constructed once at the composition root and injected through the domain contract.
+- The domain app-settings contract and snapshot do not import Flutter or `flutter_vless` types.
+- Legacy `VlessOptions` persistence is isolated behind `VpnEngineOptionsRepository`.
 - No public GitHub Release is created by this phase.
-- The Home screen is not considered fully decomposed; the next phase should continue with a focused extraction only where it creates a reusable, testable boundary without changing behavior. The current `AppSettingsRepository` still exposes the legacy engine-specific `VlessOptions` snapshot; that type must not be promoted into a domain contract and remains to be isolated behind the future engine adapter.
+- The Home screen remains an orchestration widget and is intentionally not rewritten wholesale in this phase. Its profile persistence, app settings, engine options, list filtering, parsing, subscription reconciliation and VPN lifecycle already have explicit seams. Further screen decomposition can proceed incrementally alongside feature work without blocking the native engine proof of concept.
 
 ## Deferred follow-up
 

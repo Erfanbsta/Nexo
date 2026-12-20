@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'models/appearance_preferences.dart';
 import 'screens/nexo_home_page.dart';
 import 'services/app_settings_repository.dart';
+import 'services/vpn_engine_options_repository.dart';
 import 'services/server_profile_repository.dart';
 import 'theme/nexo_design.dart';
 
@@ -23,6 +24,8 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
   double _textScale = 1;
   final ServerProfileRepository _profileRepository = ServerProfileRepository();
   final AppSettingsRepository _appSettingsRepository = AppSettingsRepository();
+  final VpnEngineOptionsRepository _vpnEngineOptionsRepository =
+      VpnEngineOptionsRepository();
 
   @override
   void initState() {
@@ -304,6 +307,7 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
       home: NexoHomePage(
         profileRepository: _profileRepository,
         settingsRepository: _appSettingsRepository,
+        vpnEngineOptionsRepository: _vpnEngineOptionsRepository,
         themePreference: _themePreference,
         hapticsEnabled: _hapticsEnabled,
         reduceMotion: _reduceMotion,
