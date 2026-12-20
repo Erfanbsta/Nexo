@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Configure Android VIEW intents for Nexo configuration share links."""
+"""Configure Android share-link intents without overwriting unexpected native edits.
 
+Only Flutter's known generated MainActivity template is transformed. Re-running
+the script on its own output is a no-op; unknown/custom content fails loudly.
+"""
 from pathlib import Path
 import re
 import xml.etree.ElementTree as ET
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 ET.register_namespace("android", ANDROID_NS)
-
 manifest_path = Path("android/app/src/main/AndroidManifest.xml")
 gradle_path = Path("android/app/build.gradle.kts")
 if not manifest_path.is_file() or not gradle_path.is_file():
@@ -18,7 +20,6 @@ namespace_match = re.search(r'namespace\s*=\s*"([^"]+)"', gradle)
 if namespace_match is None:
     raise SystemExit("Could not determine Android namespace for MainActivity.")
 namespace = namespace_match.group(1)
-
 root = ET.fromstring(manifest_path.read_text(encoding="utf-8"))
 application = root.find("application")
 if application is None:
@@ -27,70 +28,66 @@ if application is None:
 launcher_activity = None
 for activity in application.findall("activity"):
     for intent_filter in activity.findall("intent-filter"):
-        actions = {
-            item.get(f"{{{ANDROID_NS}}}name")
-            for item in intent_filter.findall("action")
-        }
-        categories = {
-            item.get(f"{{{ANDROID_NS}}}name")
-            for item in intent_filter.findall("category")
-        }
+        actions = {item.get(f"{{{ANDROID_NS}}}name") for item in intent_filter.findall("action")}
+        categories = {item.get(f"{{{ANDROID_NS}}}name") for item in intent_filter.findall("category")}
         if "android.intent.action.MAIN" in actions and "android.intent.category.LAUNCHER" in categories:
             launcher_activity = activity
             break
     if launcher_activity is not None:
         break
-
 if launcher_activity is None:
     raise SystemExit("Could not find the generated Flutter launcher activity.")
 
+activity_name = launcher_activity.get(f"{{{ANDROID_NS}}}name")
+allowed_names = {None, ".MainActivity", "MainActivity", f"{namespace}.MainActivity",
+                 "io.flutter.embedding.android.FlutterActivity"}
+if activity_name not in allowed_names:
+    raise SystemExit(f"Unexpected launcher activity {activity_name!r}; refusing to replace custom Android code.")
 launcher_activity.set(f"{{{ANDROID_NS}}}name", f"{namespace}.MainActivity")
 launcher_activity.set(f"{{{ANDROID_NS}}}exported", "true")
 
 schemes = ("vless", "vmess", "trojan", "ss", "socks", "hysteria2", "hy2")
-existing = False
+matching_filters = []
 for intent_filter in launcher_activity.findall("intent-filter"):
-    actions = {
-        item.get(f"{{{ANDROID_NS}}}name")
-        for item in intent_filter.findall("action")
-    }
-    categories = {
-        item.get(f"{{{ANDROID_NS}}}name")
-        for item in intent_filter.findall("category")
-    }
-    data_schemes = {
+    actions = {item.get(f"{{{ANDROID_NS}}}name") for item in intent_filter.findall("action")}
+    categories = {item.get(f"{{{ANDROID_NS}}}name") for item in intent_filter.findall("category")}
+    if "android.intent.action.VIEW" in actions and "android.intent.category.BROWSABLE" in categories:
+        matching_filters.append(intent_filter)
+
+if matching_filters:
+    target_filter = matching_filters[0]
+    categories = {item.get(f"{{{ANDROID_NS}}}name") for item in target_filter.findall("category")}
+    if "android.intent.category.DEFAULT" not in categories:
+        ET.SubElement(target_filter, "category", {f"{{{ANDROID_NS}}}name": "android.intent.category.DEFAULT"})
+    registered = {
         item.get(f"{{{ANDROID_NS}}}scheme")
-        for item in intent_filter.findall("data")
+        for existing_filter in matching_filters
+        for item in existing_filter.findall("data")
     }
-    if (
-        "android.intent.action.VIEW" in actions
-        and "android.intent.category.BROWSABLE" in categories
-        and set(schemes).issubset(data_schemes)
-    ):
-        existing = True
-        break
-
-if not existing:
-    intent_filter = ET.SubElement(launcher_activity, "intent-filter")
-    ET.SubElement(intent_filter, "action", {
-        f"{{{ANDROID_NS}}}name": "android.intent.action.VIEW",
-    })
-    ET.SubElement(intent_filter, "category", {
-        f"{{{ANDROID_NS}}}name": "android.intent.category.DEFAULT",
-    })
-    ET.SubElement(intent_filter, "category", {
-        f"{{{ANDROID_NS}}}name": "android.intent.category.BROWSABLE",
-    })
     for scheme in schemes:
-        ET.SubElement(intent_filter, "data", {
-            f"{{{ANDROID_NS}}}scheme": scheme,
-        })
+        if scheme not in registered:
+            ET.SubElement(target_filter, "data", {f"{{{ANDROID_NS}}}scheme": scheme})
+else:
+    intent_filter = ET.SubElement(launcher_activity, "intent-filter")
+    ET.SubElement(intent_filter, "action", {f"{{{ANDROID_NS}}}name": "android.intent.action.VIEW"})
+    ET.SubElement(intent_filter, "category", {f"{{{ANDROID_NS}}}name": "android.intent.category.DEFAULT"})
+    ET.SubElement(intent_filter, "category", {f"{{{ANDROID_NS}}}name": "android.intent.category.BROWSABLE"})
+    for scheme in schemes:
+        ET.SubElement(intent_filter, "data", {f"{{{ANDROID_NS}}}scheme": scheme})
 
-manifest_path.write_bytes(ET.tostring(root, encoding="utf-8", xml_declaration=True))
+manifest_bytes = ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 kotlin_path = Path("android/app/src/main/kotlin") / Path(*namespace.split(".")) / "MainActivity.kt"
-kotlin_path.parent.mkdir(parents=True, exist_ok=True)
-kotlin_path.write_text(f"""package {namespace}
+if not kotlin_path.is_file():
+    raise SystemExit(f"Generated MainActivity is missing: {kotlin_path}")
+generated_template = f"""package {namespace}
+
+import io.flutter.embedding.android.FlutterActivity
+
+class MainActivity : FlutterActivity()
+"""
+managed_source = f"""// NEXO_MANAGED_DEEP_LINK_MAIN_ACTIVITY
+package {namespace}
 
 import android.content.Intent
 import android.net.Uri
@@ -115,41 +112,37 @@ class MainActivity : FlutterActivity() {{
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "nexo/camera_permission",
-        ).setMethodCallHandler {{ call, result ->
-            if (call.method == "openAppSettings") {{
-                val settingsIntent = Intent(
-                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                    Uri.parse("package:$packageName"),
-                )
-                settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(settingsIntent)
-                result.success(true)
-            }} else {{
-                result.notImplemented()
-            }}
-        }}
-        EventChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "nexo/deep_link_events",
-        ).setStreamHandler(object : EventChannel.StreamHandler {{
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {{
-                deepLinkSink = events
-                Handler(Looper.getMainLooper()).post {{
-                    val sink = deepLinkSink
-                    if (sink != null && pendingDeepLinks.isNotEmpty()) {{
-                        pendingDeepLinks.toList().forEach(sink::success)
-                        pendingDeepLinks.clear()
-                    }}
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nexo/camera_permission")
+            .setMethodCallHandler {{ call, result ->
+                if (call.method == "openAppSettings") {{
+                    val settingsIntent = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:$packageName"),
+                    )
+                    settingsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(settingsIntent)
+                    result.success(true)
+                }} else {{
+                    result.notImplemented()
                 }}
             }}
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "nexo/deep_link_events")
+            .setStreamHandler(object : EventChannel.StreamHandler {{
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {{
+                    deepLinkSink = events
+                    Handler(Looper.getMainLooper()).post {{
+                        val sink = deepLinkSink
+                        if (sink != null && pendingDeepLinks.isNotEmpty()) {{
+                            pendingDeepLinks.toList().forEach(sink::success)
+                            pendingDeepLinks.clear()
+                        }}
+                    }}
+                }}
 
-            override fun onCancel(arguments: Any?) {{
-                deepLinkSink = null
-            }}
-        }})
+                override fun onCancel(arguments: Any?) {{
+                    deepLinkSink = null
+                }}
+            }})
     }}
 
     override fun onNewIntent(intent: Intent) {{
@@ -159,35 +152,54 @@ class MainActivity : FlutterActivity() {{
             val sink = deepLinkSink
             if (sink != null) {{
                 sink.success(link)
-                // Delivered immediately to the active Flutter listener.
-            }} else {{
-                if (link.length <= 2 * 1024 * 1024 &&
-                    pendingDeepLinks.size < 5 && link !in pendingDeepLinks) {{
-                    pendingDeepLinks.add(link)
-                }}
+            }} else if (link.length <= 2 * 1024 * 1024 &&
+                pendingDeepLinks.size < 5 && link !in pendingDeepLinks) {{
+                pendingDeepLinks.add(link)
             }}
         }}
     }}
 }}
-""", encoding="utf-8")
+"""
+current = kotlin_path.read_text(encoding="utf-8").replace("\r\n", "\n")
+write_managed_source = False
+if current == managed_source:
+    pass
+elif current.strip() == generated_template.strip():
+    write_managed_source = True
+else:
+    raise SystemExit(
+        f"Unexpected MainActivity content at {kotlin_path}; "
+        "refusing to overwrite custom or modified native code."
+    )
 
-# Verify the resulting manifest and generated native entry point before CI proceeds.
-verified = ET.fromstring(manifest_path.read_text(encoding="utf-8"))
+verified = ET.fromstring(manifest_bytes)
+verified_app = verified.find("application")
+if verified_app is None:
+    raise SystemExit("Android manifest application element disappeared.")
 verified_activity = next(
-    (
-        activity for activity in verified.find("application").findall("activity")
-        if activity.get(f"{{{ANDROID_NS}}}name") == f"{namespace}.MainActivity"
-    ),
+    (a for a in verified_app.findall("activity")
+     if a.get(f"{{{ANDROID_NS}}}name") == f"{namespace}.MainActivity"),
     None,
 )
-if verified_activity is None or not kotlin_path.is_file():
-    raise SystemExit("Deep-link activity registration was not written.")
-verified_schemes = {
+if verified_activity is None:
+    raise SystemExit("Deep-link MainActivity registration was not written.")
+registered_schemes = {
     item.get(f"{{{ANDROID_NS}}}scheme")
     for intent_filter in verified_activity.findall("intent-filter")
     for item in intent_filter.findall("data")
 }
-if not set(schemes).issubset(verified_schemes):
+if not set(schemes).issubset(registered_schemes):
     raise SystemExit("Not all supported configuration schemes are registered.")
-
-print("Configured Nexo Android deep links for supported VPN share schemes.")
+final_source = managed_source if write_managed_source else current
+if not all(marker in final_source for marker in (
+    "// NEXO_MANAGED_DEEP_LINK_MAIN_ACTIVITY",
+    "nexo/deep_link_events",
+    "nexo/camera_permission",
+    "override fun onNewIntent",
+)):
+    raise SystemExit("MainActivity deep-link integration failed verification.")
+# All preconditions have passed; only now mutate the generated native files.
+if write_managed_source:
+    kotlin_path.write_text(managed_source, encoding="utf-8")
+manifest_path.write_bytes(manifest_bytes)
+print("Configured and verified Nexo Android deep links.")
