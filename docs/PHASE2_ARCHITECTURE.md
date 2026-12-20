@@ -35,7 +35,8 @@ Rules:
 
 - Added `ProfileRepository` and `ProfileSnapshot` under `lib/domain/repositories/`.
 - Made `ServerProfileRepository` the data adapter implementing that contract; secure storage and rollback behavior remain in the adapter.
-- Injected the profile contract into `NexoHomePage`; the app root now constructs the concrete adapter.
+- Injected the profile contract into `NexoHomePage`; the app root constructs the concrete adapter.
+- Moved `AppSettingsRepository` construction to the app composition root and injects the shared instance into `NexoHomePage`, avoiding screen-owned persistence adapter construction while preserving the existing settings snapshot and save semantics.
 - Added a contract assertion to the profile repository test suite.
 - Updated Phase 0/1 closeout records to reflect the agreed deferral of physical-device checks and remaining security/governance risks.
 
@@ -44,7 +45,7 @@ Rules:
 | Area | Current owner | Phase 2 status |
 |---|---|---|
 | Profile persistence | `ServerProfileRepository` | Contract introduced and injected |
-| App settings | `AppSettingsRepository` | Still concrete; contains `VlessOptions` dependency |
+| App settings | `AppSettingsRepository` | Composition-root injected; still contains legacy `VlessOptions` dependency |
 | VPN lifecycle | `VpnConnectionController` / `VpnService` | Existing service seam; native adapter remains later work |
 | Configuration parsing | `ConfigurationParserService` | Service boundary exists; parser behavior remains unchanged |
 | Subscription reconciliation | `SubscriptionReconciler` | Pure-ish service boundary; identity rules remain unchanged |
@@ -63,8 +64,9 @@ Rules:
 
 - Dart analysis and the full existing Flutter test suite pass in the post-merge main CI run.
 - The profile repository contract is implemented by the production adapter and consumed through injection.
+- The app settings adapter is constructed once at the composition root and injected into the Home screen.
 - No public GitHub Release is created by this phase.
-- The Home screen is not considered fully decomposed; the next phase should continue with a focused extraction only where it creates a reusable, testable boundary without changing behavior.
+- The Home screen is not considered fully decomposed; the next phase should continue with a focused extraction only where it creates a reusable, testable boundary without changing behavior. The current `AppSettingsRepository` still exposes the legacy engine-specific `VlessOptions` snapshot; that type must not be promoted into a domain contract and remains to be isolated behind the future engine adapter.
 
 ## Deferred follow-up
 

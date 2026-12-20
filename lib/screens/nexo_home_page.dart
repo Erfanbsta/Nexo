@@ -43,6 +43,7 @@ class NexoHomePage extends StatefulWidget {
   const NexoHomePage({
     super.key,
     required this.profileRepository,
+    required this.settingsRepository,
     required this.themePreference,
     required this.hapticsEnabled,
     required this.reduceMotion,
@@ -54,6 +55,7 @@ class NexoHomePage extends StatefulWidget {
   });
 
   final ProfileRepository profileRepository;
+  final AppSettingsRepository settingsRepository;
   final NexoThemePreference themePreference;
   final bool hapticsEnabled;
   final bool reduceMotion;
@@ -68,7 +70,7 @@ class NexoHomePage extends StatefulWidget {
 }
 
 class _NexoHomePageState extends State<NexoHomePage> {
-  final AppSettingsRepository _settingsRepository = AppSettingsRepository();
+  AppSettingsRepository get _settingsRepository => widget.settingsRepository;
   ProfileRepository get _profileRepository => widget.profileRepository;
   final VpnConnectionController _connection = VpnConnectionController();
   VlessOptions _vpnOptions = const VlessOptions(
