@@ -53,7 +53,7 @@ The repository intentionally does not track generated Android platform files. Th
 4. Wait for the workflow to finish successfully.
 5. Download the Nexo artifact from that workflow run.
 
-Pull-request validation also uploads a short-lived, debug-signed Release-variant APK for device testing; it is **not** signed with the permanent release key and must not be distributed as a production build. Pushes to main run validation only. A manually requested installable build requires the four permanent signing secrets described in [Release Guide](docs/RELEASING.md).
+The full validation pipeline runs after changes are merged into `main`, rather than on every pull request update. This keeps phase development from triggering repeated full builds; review the complete phase change set before merging, then use the main-branch run as the integrated validation gate. Main pushes validate the app but do not publish APKs. A manually requested installable build requires the four permanent signing secrets described in [Release Guide](docs/RELEASING.md).
 
 ### Local development setup
 
