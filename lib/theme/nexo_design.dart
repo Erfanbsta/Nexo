@@ -34,14 +34,14 @@ class NexoColors extends ThemeExtension<NexoColors> {
   final Color signal;
 
   static const light = NexoColors(
-    background: Color(0xFFF1F6FD),
+    background: Color(0xFFF2F5FC),
     surface: Colors.white,
     ink: Color(0xFF1C1C1E),
     secondary: Color(0xFF6D6D72),
     separator: Color(0x1F3C3C43),
     selectedSurface: Color(0xFFE5F1FF),
-    subtleSurface: Color(0xFFF6F9FE),
-    accent: Color(0xFF0878F9),
+    subtleSurface: Color(0xFFF7F9FD),
+    accent: Color(0xFF0876F9),
     onAccent: Colors.white,
     success: Color(0xFF34C759),
     warning: Color(0xFFFF9500),
@@ -58,7 +58,7 @@ class NexoColors extends ThemeExtension<NexoColors> {
     selectedSurface: Color(0xFF152B43),
     subtleSurface: Color(0xFF2C2C2E),
     accent: Color(0xFF3895FF),
-    onAccent: Colors.black,
+    onAccent: Colors.white,
     success: Color(0xFF34C759),
     warning: Color(0xFFFF9500),
     danger: Color(0xFFFF3B30),
@@ -125,8 +125,8 @@ extension NexoColorContext on BuildContext {
 /// Shared non-color layout and motion constants.
 abstract final class NexoDesign {
   static const radiusSmall = 10.0;
-  static const radiusMedium = 14.0;
-  static const radiusLarge = 20.0;
+  static const radiusMedium = 16.0;
+  static const radiusLarge = 22.0;
 
   static const pagePadding = 16.0;
   static const sectionSpacing = 20.0;
