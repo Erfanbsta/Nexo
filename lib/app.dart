@@ -99,7 +99,7 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
       brightness: brightness,
     ).copyWith(
       primary: colors.accent,
-      onPrimary: Colors.white,
+      onPrimary: colors.onAccent,
       secondary: colors.success,
       error: colors.danger,
       surface: colors.surface,
@@ -134,7 +134,7 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: colors.accent,
-          foregroundColor: Colors.white,
+          foregroundColor: colors.onAccent,
           minimumSize: const Size(0, NexoDesign.controlHeight),
           padding: const EdgeInsets.symmetric(horizontal: 20),
           shape: RoundedRectangleBorder(
