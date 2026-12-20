@@ -9,7 +9,7 @@
 
 - App version: `4.0.0+29`.
 - Current main commit includes merged PRs #139 and #140 (Phase 0 audit/dependency documentation refresh and audit completion).
-- Main Android Build run 519 completed successfully after PR #140 was merged. It passed analysis, Flutter tests, Android generation/configuration, manifest checks and VPN doctor; as a push run it did not build an APK or publish a release. It passed analysis, tests, Android generation/configuration, manifest checks and VPN doctor. A push-to-main run does not build an APK.
+- Main Android Build run 519 completed successfully after PR #140 was merged. It passed analysis, Flutter tests, Android generation/configuration, manifest checks and VPN doctor; as a push run it did not build an APK or publish a release.
 - [PR validation run 516](https://github.com/Erfanbsta/Nexo/actions/runs/50681651844) also passed, including the unsigned Release-variant APK build.
 - The repository has 35 test files and no dedicated `integration_test/` directory.
 - No generated Android project files or Kotlin app sources are tracked; CI creates the Android project from Flutter 3.50.3.
