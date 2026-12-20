@@ -75,7 +75,7 @@ class AboutPage extends StatelessWidget {
                         return const CupertinoActivityIndicator();
                       }
                       if (!snapshot.hasData || snapshot.data!.trim().isEmpty) {
-                        return Text('Unavailable', style: TextStyle(color: iosGray, fontSize: 15));
+                        return Text('Unavailable', style: TextStyle(color: context.iosSecondary, fontSize: 15));
                       }
                       final raw = snapshot.data!.trim();
                       return Tooltip(
@@ -84,7 +84,7 @@ class AboutPage extends StatelessWidget {
                           _shortCoreVersion(raw),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: iosGray, fontSize: 15),
+                          style: TextStyle(color: context.iosSecondary, fontSize: 15),
                         ),
                       );
                     },
