@@ -26,8 +26,28 @@ class ServerProfileRepository {
     required List<ServerModel> servers,
     required String? selectedServerId,
   }) async {
-    await _storage.saveServers(servers);
-    await _storage.saveSelectedServer(selectedServerId);
+    // These values are stored under separate secure-storage keys. Capture the
+    // previous snapshot so a failure in either write does not leave a new
+    // profile list paired with a stale or partially updated selection.
+    final previous = await load();
+
+    try {
+      await _storage.saveServers(servers);
+      await _storage.saveSelectedServer(selectedServerId);
+    } catch (error, stackTrace) {
+      try {
+        await _storage.saveServers(previous.servers);
+        await _storage.saveSelectedServer(previous.selectedServerId);
+      } catch (_) {
+        throw StateError(
+          'Profile persistence failed and the previous snapshot could not '
+          'be restored. Do not clear app data; inspect the encrypted profile '
+          'recovery state before retrying.',
+        );
+      }
+
+      Error.throwWithStackTrace(error, stackTrace);
+    }
   }
 
   Future<bool> hasRecoveryBackup() => _storage.hasUnreadableBackup();
