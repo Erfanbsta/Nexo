@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 
 import 'nexo_design.dart';
 
-Color get iosBackground => NexoDesign.background;
-Color get iosGroup => NexoDesign.surface;
-Color get iosLabel => NexoDesign.ink;
-Color get iosSecondary => NexoDesign.secondary;
-const Color iosBlue = NexoDesign.accent;
-const Color iosGreen = NexoDesign.success;
-const Color iosOrange = NexoDesign.warning;
+extension IosThemeTokens on BuildContext {
+  Color get iosBackground => nexoColors.background;
+  Color get iosGroup => nexoColors.surface;
+  Color get iosLabel => nexoColors.ink;
+  Color get iosSecondary => nexoColors.secondary;
+  Color get iosSeparator => nexoColors.separator;
+}
+
+const Color iosBlue = Color(0xFF0A84FF);
+const Color iosGreen = Color(0xFF34C759);
+const Color iosOrange = Color(0xFFFF9500);
 const Color iosPurple = Color(0xFFAF52DE);
 const Color iosGray = Color(0xFF8E8E93);
-Color get iosSeparator => NexoDesign.separator;
