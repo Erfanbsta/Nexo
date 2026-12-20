@@ -72,7 +72,7 @@ The workflow is the canonical path for installable release APKs because it also 
 
 ### Dependency lockfile
 
-This is an application, so the resolved dependency graph is tracked in pubspec.lock. When pubspec.yaml changes, **Refresh Flutter lockfile** resolves dependencies using Flutter 3.50.3, runs analysis and tests, then commits an updated lockfile to main only after validation succeeds.
+This is an application, so the resolved dependency graph is tracked in pubspec.lock. When dependencies change, resolve them with Flutter 3.50.3 using `flutter pub get`, review the resulting dependency changes, and commit `pubspec.yaml` and `pubspec.lock` together in the same phase pull request. The repository does not use an automation job that writes dependency changes directly to `main`.
 
 For signed release builds and publishing, see [Release Guide](docs/RELEASING.md).
 
