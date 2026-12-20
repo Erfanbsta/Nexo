@@ -31,6 +31,7 @@ jobs:
   build:
     name: Validate and build Nexo
     runs-on: ubuntu-24.04
+    timeout-minutes: 35
 
     steps:
       - name: Checkout repository
@@ -326,7 +327,8 @@ jobs:
             exit 1
           fi
 
-          picker_gradle="$(find "$PUB_CACHE/hosted/pub.dev" -path '*/file_picker-11.0.3/android/build.gradle' -print -quit)"
+          cache_dir="${PUB_CACHE:-$HOME/.pub-cache}"
+          picker_gradle="$(find "$cache_dir/hosted/pub.dev" -path '*/file_picker-11.0.3/android/build.gradle' -print -quit)"
           test -n "$picker_gradle"
           before="$(sha256sum "$picker_gradle")"
           python3 scripts/patch_file_picker_agp9.py
@@ -509,6 +511,7 @@ jobs:
     needs: build
     if: github.event_name == 'workflow_dispatch' && inputs.publish_release
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
 
