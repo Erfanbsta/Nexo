@@ -255,7 +255,7 @@ class _RoutingPageState extends State<RoutingPage> {
         if (_rules.isEmpty)
           Padding(
             padding: const EdgeInsets.all(20),
-            child: Center(child: Text('No custom rules yet.', style: TextStyle(color: iosSecondary))),
+            child: Center(child: Text('No custom rules yet.', style: TextStyle(color: context.iosSecondary))),
           )
         else
           ReorderableListView.builder(
@@ -274,7 +274,7 @@ class _RoutingPageState extends State<RoutingPage> {
               return Container(
                 key: ValueKey('routing-rule-$index-${rule.matcher}-${rule.value}'),
                 decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: iosSeparator, width: .5)),
+                  border: Border(bottom: BorderSide(color: context.iosSeparator, width: .5)),
                 ),
                 child: ListTile(
                   dense: true,
@@ -283,7 +283,7 @@ class _RoutingPageState extends State<RoutingPage> {
                   trailing: IconButton(
                     tooltip: 'Remove rule',
                     onPressed: widget.enabled && !_saving ? () => _removeRule(index) : null,
-                    icon: Icon(CupertinoIcons.delete, color: iosSecondary, size: 18),
+                    icon: Icon(CupertinoIcons.delete, color: context.iosSecondary, size: 18),
                   ),
                 ),
               );
@@ -329,7 +329,7 @@ class _RoutingPageState extends State<RoutingPage> {
                       autocorrect: false,
                       enableSuggestions: false,
                       keyboardType: TextInputType.multiline,
-                      style: TextStyle(color: iosLabel, fontSize: 14, fontFamily: 'monospace', height: 1.5),
+                      style: TextStyle(color: context.iosLabel, fontSize: 14, fontFamily: 'monospace', height: 1.5),
                       decoration: const InputDecoration(
                         hintText: 'domain:example.com => direct\nip:192.168.1.0/24 => proxy\ngeosite:category-ads-all => block',
                         hintStyle: TextStyle(color: iosGray, fontSize: 14, fontFamily: 'monospace'),
@@ -366,7 +366,7 @@ class _RoutingPageState extends State<RoutingPage> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text('Disconnect the VPN to change routing rules.', style: TextStyle(color: iosSecondary, fontSize: 13)),
+              child: Text('Disconnect the VPN to change routing rules.', style: TextStyle(color: context.iosSecondary, fontSize: 13)),
             ),
           ),
         if (error != null)
