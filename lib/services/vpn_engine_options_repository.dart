@@ -18,7 +18,7 @@ class VpnEngineOptionsRepository {
         options: await _storage.loadVpnOptions(),
         readFailed: false,
       );
-    } catch (error) {
+    } catch (_) {
       debugPrint('Could not load VPN engine options; using safe defaults.');
       return const VpnEngineOptionsSnapshot(
         options: VlessOptions(
@@ -36,7 +36,10 @@ class VpnEngineOptionsRepository {
 }
 
 class VpnEngineOptionsSnapshot {
-  const VpnEngineOptionsSnapshot({required this.options, required this.readFailed});
+  const VpnEngineOptionsSnapshot({
+    required this.options,
+    required this.readFailed,
+  });
 
   final VlessOptions options;
   final bool readFailed;
