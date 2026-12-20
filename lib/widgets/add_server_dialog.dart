@@ -135,7 +135,11 @@ class _AddServerDialogState extends State<AddServerDialog> {
                   onPressed: () => Navigator.pop(context, _controller.text.trim()),
                   child: Text(
                     'Import configuration',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      color: context.nexoColors.onAccent,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
