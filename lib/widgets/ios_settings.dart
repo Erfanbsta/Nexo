@@ -28,7 +28,7 @@ class IosSection extends StatelessWidget {
               child: Text(
                 header!.toUpperCase(),
                 style: TextStyle(
-                  color: iosSecondary,
+                  color: context.iosSecondary,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   letterSpacing: .55,
@@ -39,9 +39,9 @@ class IosSection extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: iosGroup,
+                color: context.iosGroup,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: iosSeparator.withValues(alpha: .72), width: .7),
+                border: Border.all(color: context.iosSeparator.withValues(alpha: .72), width: .7),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -50,7 +50,7 @@ class IosSection extends StatelessWidget {
                     if (i > 0)
                       Padding(
                         padding: const EdgeInsets.only(left: 58),
-                        child: Divider(height: .5, thickness: .5, color: iosSeparator),
+                        child: Divider(height: .5, thickness: .5, color: context.iosSeparator),
                       ),
                     children[i],
                   ],
@@ -64,7 +64,7 @@ class IosSection extends StatelessWidget {
               child: Text(
                 footer!,
                 style: TextStyle(
-                  color: iosSecondary,
+                  color: context.iosSecondary,
                   fontSize: 12.5,
                   height: 1.4,
                 ),
@@ -147,7 +147,7 @@ class IosTile extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: enabled ? (titleColor ?? iosLabel) : iosSecondary,
+                          color: enabled ? (titleColor ?? context.iosLabel) : context.iosSecondary,
                           fontSize: 16,
                           letterSpacing: -.1,
                           fontWeight: FontWeight.w400,
@@ -160,7 +160,7 @@ class IosTile extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: iosSecondary,
+                            color: context.iosSecondary,
                             fontSize: 12,
                             height: 1.3,
                           ),
@@ -274,16 +274,16 @@ class IosPage extends StatelessWidget {
               )
             : null);
     return Scaffold(
-      backgroundColor: iosBackground,
+      backgroundColor: context.iosBackground,
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
           SliverAppBar.large(
             pinned: true,
             expandedHeight: 116,
-            backgroundColor: iosBackground,
+            backgroundColor: context.iosBackground,
             surfaceTintColor: Colors.transparent,
-            foregroundColor: iosLabel,
+            foregroundColor: context.iosLabel,
             leading: effectiveLeading,
             actions: actions,
             title: Text(title),
