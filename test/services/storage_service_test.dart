@@ -7,12 +7,19 @@ import 'package:nexo_vpn/services/storage_service.dart';
 
 class FakeSecureStore implements SecureKeyValueStore {
   final Map<String, String> values = {};
+  String? mismatchReadKey;
+  String? failNextWriteKey;
 
   @override
-  Future<String?> read(String key) async => values[key];
+  Future<String?> read(String key) async =>
+      key == mismatchReadKey ? 'mismatched-value' : values[key];
 
   @override
   Future<void> write(String key, String value) async {
+    if (failNextWriteKey == key) {
+      failNextWriteKey = null;
+      throw StateError('Simulated secure-storage write failure.');
+    }
     values[key] = value;
   }
 
@@ -111,6 +118,29 @@ void main() {
       expect(restored.single.id, 'legacy-1');
       expect(secureStore.values['nexo_servers'], raw);
       expect(prefs.getString('nexo_servers'), isNull);
+    });
+
+    test('keeps legacy plaintext when secure migration verification fails', () async {
+      const raw = '[{"id":"legacy"}]';
+      SharedPreferences.setMockInitialValues({'nexo_servers': raw});
+      final prefs = await SharedPreferences.getInstance();
+      secureStore.mismatchReadKey = 'nexo_servers';
+
+      await expectLater(storage.loadServers(), throwsA(isA<StateError>()));
+
+      expect(prefs.getString('nexo_servers'), raw);
+      expect(secureStore.values['nexo_servers'], raw);
+    });
+
+    test('keeps original encrypted profiles when recovery backup cannot be written', () async {
+      const raw = '{malformed-profile-data';
+      secureStore.values['nexo_servers'] = raw;
+      secureStore.failNextWriteKey = 'nexo_servers_unreadable_backup';
+
+      await expectLater(storage.loadServers(), throwsA(isA<StateError>()));
+
+      expect(secureStore.values['nexo_servers'], raw);
+      expect(secureStore.values.containsKey('nexo_servers_unreadable_backup'), isFalse);
     });
 
     test('removes the selected server key when selection is cleared', () async {
