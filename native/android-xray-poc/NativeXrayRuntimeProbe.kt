@@ -1,7 +1,7 @@
 package com.nexo.nexo_vpn.nativeengine
 
+import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.concurrent.TimeUnit
 
 /**
  * Minimal process-level proof that the pinned Android Xray runtime is executable
@@ -32,17 +32,30 @@ internal class NativeXrayRuntimeProbe(
             }
             .start()
 
-        if (!process.waitFor(PROCESS_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
-            process.destroyForcibly()
-            process.waitFor(PROCESS_REAP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        val waiter = Thread({ process.waitFor() }, "nexo-xray-version-probe")
+            .apply { isDaemon = true; start() }
+        waiter.join(PROCESS_TIMEOUT_MILLIS)
+        if (waiter.isAlive) {
+            process.destroy()
+            waiter.join(PROCESS_REAP_TIMEOUT_MILLIS)
             error("The Xray version probe timed out")
         }
 
-        val output = process.inputStream.use { it.readNBytes(MAX_OUTPUT_BYTES + 1) }
-        check(output.size <= MAX_OUTPUT_BYTES) { "The Xray version response exceeded its limit" }
+        val output = ByteArrayOutputStream()
+        process.inputStream.use { input ->
+            val buffer = ByteArray(1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                check(output.size() + count <= MAX_OUTPUT_BYTES) {
+                    "The Xray version response exceeded its limit"
+                }
+                output.write(buffer, 0, count)
+            }
+        }
         check(process.exitValue() == 0) { "The Xray version probe failed" }
 
-        val text = output.toString(Charsets.UTF_8)
+        val text = String(output.toByteArray(), Charsets.UTF_8)
         val version = VERSION_PATTERN.find(text)?.groupValues?.get(1)
             ?: error("The packaged Xray runtime returned an unrecognized version")
 
@@ -50,8 +63,8 @@ internal class NativeXrayRuntimeProbe(
     }
 
     private companion object {
-        const val PROCESS_TIMEOUT_SECONDS = 5L
-        const val PROCESS_REAP_TIMEOUT_SECONDS = 1L
+        const val PROCESS_TIMEOUT_MILLIS = 5_000L
+        const val PROCESS_REAP_TIMEOUT_MILLIS = 1_000L
         const val MAX_OUTPUT_BYTES = 8 * 1024
         val VERSION_PATTERN = Regex("(?m)^Xray\\s+([0-9]+\\.[0-9]+\\.[0-9]+)(?:\\s|$)")
     }
