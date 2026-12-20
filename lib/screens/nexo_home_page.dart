@@ -435,7 +435,11 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
 
     final pendingServers = List<ServerModel>.of(_servers);
-    final pendingSelectedServerId = _selectedServerId;
+    final pendingSelectedServerId = pendingServers.any(
+      (server) => server.id == _selectedServerId,
+    )
+        ? _selectedServerId
+        : null;
     try {
       await _profileRepository.save(
         servers: pendingServers,
@@ -443,18 +447,14 @@ class _NexoHomePageState extends State<NexoHomePage> {
       );
       _lastPersistedServers = pendingServers;
       _lastPersistedSelectedServerId = pendingSelectedServerId;
+      if (_selectedServerId != pendingSelectedServerId) {
+        _selectedServerId = pendingSelectedServerId;
+      }
       return true;
     } catch (error) {
-      // A profile write can fail after the server list was saved but before
-      // the selected ID was persisted. Attempt to restore the previous pair.
-      try {
-        await _profileRepository.save(
-          servers: _lastPersistedServers,
-          selectedServerId: _lastPersistedSelectedServerId,
-        );
-      } catch (rollbackError) {
-        debugPrint('Profile persistence rollback failed.');
-      }
+      // ServerProfileRepository owns the two-key persistence transaction and
+      // has already attempted to restore the previous durable snapshot.
+      // Only restore the in-memory UI state here; do not start a second write.
       if (mounted && rollbackUiOnFailure) {
         setState(() {
           _servers = List<ServerModel>.of(_lastPersistedServers);
