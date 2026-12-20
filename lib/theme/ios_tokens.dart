@@ -11,7 +11,7 @@ extension IosThemeTokens on BuildContext {
 }
 
 const Color iosBlue = Color(0xFF0056B8);
-const Color iosGreen = Color(0xFF30B765);
+const Color iosGreen = Color(0xFF34C759);
 const Color iosOrange = Color(0xFFFF9500);
 const Color iosPurple = Color(0xFFAF52DE);
 const Color iosGray = Color(0xFF8E8E93);
