@@ -8,12 +8,15 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   refresh-lockfile:
     name: Resolve, validate, and commit pubspec.lock
     runs-on: ubuntu-24.04
+    # Only this job needs write access to push a validated lockfile to main.
+    permissions:
+      contents: write
     steps:
       - name: Checkout main
         uses: actions/checkout@v5
@@ -40,6 +43,17 @@ jobs:
             --project-name nexo_vpn \
             --org com.nexo .
 
+      # The Flutter action caches pub packages. Cache Gradle after Android generation.
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Remove generated placeholder widget test
         run: rm -f test/widget_test.dart
 
@@ -49,8 +63,8 @@ jobs:
       - name: Analyze Dart code
         run: flutter analyze --no-fatal-infos
 
-      - name: Run Flutter tests
-        run: flutter test
+      - name: Run Flutter tests with coverage
+        run: flutter test --coverage
 
       - name: Configure Android VPN
         run: |
