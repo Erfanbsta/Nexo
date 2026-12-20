@@ -31,6 +31,7 @@ jobs:
   build:
     name: Validate and build Nexo
     runs-on: ubuntu-24.04
+    timeout-minutes: 35
 
     steps:
       - name: Checkout repository
@@ -463,6 +464,7 @@ jobs:
     needs: build
     if: github.event_name == 'workflow_dispatch' && inputs.publish_release
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
 
