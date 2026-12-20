@@ -9,7 +9,7 @@ import sys
 import zipfile
 from pathlib import PurePosixPath
 
-ABIS = ("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+ABIS = ("armeabi-v7a", "arm64-v8a", "x86_64")
 LIBRARIES = ("libxray.so", "libtun2socks.so")
 REQUIRED_ASSETS = ("geoip.dat", "geosite.dat")
 PAGE_ALIGNMENT = 16 * 1024
