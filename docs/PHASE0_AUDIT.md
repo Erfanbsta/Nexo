@@ -1,7 +1,7 @@
 # Nexo Phase 0 — Repository Audit
 
 **Audit date:** 2026-12-21  
-**Current baseline:** `main` at `4ed6b851869a18326527d8bc2e0bdc7393e60600` (Nexo `4.0.0+29`)  
+**Current baseline:** `main` at `a6ff2c47a745f7be290a9fb212194dca7c0b5d7a` (Nexo `4.0.0+29`)  
 **Previous source baseline reviewed:** `1fcddb7bf42dcee18bff8bfe6aa0a51eacc73358`  
 **Method:** Static source, repository tree, workflow, dependency and GitHub Actions review. This is not a penetration test, OSV/CVE scan, local SDK run, traffic-leak test or physical-device acceptance test.
 
@@ -187,3 +187,35 @@ Phase 1 must not start merely because this report is merged. No application code
 - Records the latest main CI run and the separate PR Release-variant build result.
 - Adds the native migration readiness, test inventory, workflow governance and security boundaries.
 - Distinguishes completed static review from outstanding device/security validation.
+
+
+## Phase 0 closeout follow-up — 2026-12-21
+
+### Post-merge CI
+
+- PR #140 was merged as commit `a6ff2c47a745f7be290a9fb212194dca7c0b5d7a`.
+- Main push workflow run 519 completed successfully: Dart analysis, Flutter tests, Android project generation, merged-manifest/package-visibility checks and VPN doctor all passed.
+- This push run intentionally did not build an APK and did not publish a release. PR run 516 remains the evidence for unsigned Release-variant APK compilation.
+
+### Targeted advisory review (not a full SBOM scan)
+
+- Xray-core `v26.11.9` is later than the advisory's patched floor `v26.7.11` for GHSA-5wf9-h793-w73c. The reported issue concerns a specific `pinnedPeerCertSha256` CA-pinning path; this version comparison does not prove every runtime patch or configuration is safe.
+- `file_picker 11.0.3` is outside CVE-2026-38093's affected range (versions through `10.3.10`).
+- Upstream mobile_scanner has a GitHub `v7.5.2` release with a CameraX stop/dispose race fix. The package index inspected during this review still listed `7.5.1` as the latest stable Pub.dev version, so do not change the lockfile to an unpublished/unresolvable version. Re-check Pub.dev before the next dependency batch and upgrade once 7.5.2 is actually available there.
+- Targeted searches did not establish a matching advisory for the other direct dependencies. This is not equivalent to a complete OSV scan of every locked transitive package or a review of GitHub Dependabot alerts.
+
+### Native Xray/TUN feasibility — preliminary, not a PoC
+
+- The pinned Dart package is `flutter_vless 1.1.8+1`; its 1.1.8 changelog says the native runtime was updated to Xray-core `26.11.9`.
+- The upstream Android runtime guide describes a separately published Maven AAR, `dev.tfox.fluttervless:xray-android:26.11.9-protect1`, containing `libxray.so` and `libtun2socks.so`; it documents socket-based TUN-FD transfer using Unix sockets/SCM_RIGHTS and protected socket handling.
+- This makes a Kotlin-native migration technically plausible, but does not establish a supported public Kotlin API for launching/stopping the runtime independently of the plugin. The exact resolved AAR coordinate/checksum and wrapper API used by this repository still need to be captured from a generated Android build.
+- Phase 3 PoC acceptance criteria: (1) pin and verify the exact AAR/POM/checksums and all required ABIs; (2) inspect the AAR/JAR public classes and native exports; (3) identify documented, supported start/configure/stop entry points or prove that a small maintained bridge is required; (4) create a Kotlin `VpnService` that obtains the Android TUN descriptor, transfers/owns it correctly, starts Xray and tun2socks, and tears down deterministically; (5) prove socket protection, DNS, IPv4/IPv6 routing, app allow/deny lists, notifications, reconnect and process-death behavior on device; (6) confirm 16 KiB ELF alignment and ABI packaging; (7) compare behavior with the current Flutter implementation before any engine replacement.
+- Do not assume tun2socks can be removed or that copying the existing plugin's private classes creates a stable API. Keep the current engine intact until the PoC passes.
+
+### Remaining Phase 0 gates
+
+1. Owner-run Samsung / Android 17 VPN and upgrade matrix (including real DNS/routing and leak checks).
+2. Full lockfile/SBOM advisory scan and exact native AAR checksum/source review.
+3. Agreement on repository governance: recommended required CI checks on `main`, and changing lockfile refresh from direct-to-main commit to a PR.
+
+No app/runtime code, dependency, lockfile, storage schema, signing, workflow or repository setting was changed by this follow-up.
