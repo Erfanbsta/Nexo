@@ -1847,7 +1847,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         pingResults: _pingResults,
       );
 
-  Widget _sortChip(BuildContext context, String label, _ServerSort value) {
+  Widget _sortChip(BuildContext context, String label, ServerListSort value) {
     final selected = _serverSort == value;
     return Padding(
       padding: const EdgeInsets.only(right: 7),
