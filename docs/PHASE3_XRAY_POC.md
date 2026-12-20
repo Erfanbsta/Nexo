@@ -85,6 +85,8 @@ The upstream repository has a newer `26.11.9-protect3` candidate/release record,
 - Does not accept profile JSON, credentials, subscription URLs or arbitrary command arguments.
 - Does not start `VpnService`, tun2socks or a VPN session.
 
+The probe has JVM unit tests using a temporary executable fixture to verify version parsing and fail-closed behavior when the native binary is missing. The tests run in the post-merge main CI.
+
 The probe is deliberately a narrow process-execution PoC. It is not wired to the user-facing Connect action and cannot change the current VPN behavior.
 
 ## Phase 3 boundaries
@@ -114,7 +116,7 @@ The post-merge main CI must:
 1. Resolve the committed Flutter lockfile.
 2. Install the Kotlin probe and runtime verification metadata into the generated Android project.
 3. Resolve the pinned Maven AAR/POM under strict dependency verification.
-4. Compile the Kotlin probe as part of the Android app.
+4. Compile the Kotlin probe and run its JVM unit tests.
 5. Build the integrated universal APK.
 6. Verify all four ABIs, both native workers, both geodata files and 16 KiB ELF alignment in the APK.
 7. Upload only the existing short-lived main CI artifact; skip signed release APKs and GitHub Release publishing.
