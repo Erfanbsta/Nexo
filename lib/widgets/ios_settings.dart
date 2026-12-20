@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/ios_tokens.dart';
+import '../theme/nexo_design.dart';
 
 class IosSection extends StatelessWidget {
   const IosSection({
@@ -80,7 +81,7 @@ class IosTile extends StatelessWidget {
   const IosTile({
     super.key,
     this.icon,
-    this.iconColor = iosBlue,
+    this.iconColor,
     this.leading,
     required this.title,
     this.subtitle,
@@ -94,7 +95,7 @@ class IosTile extends StatelessWidget {
   });
 
   final IconData? icon;
-  final Color iconColor;
+  final Color? iconColor;
   final Widget? leading;
   final String title;
   final String? subtitle;
@@ -108,6 +109,7 @@ class IosTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolvedIconColor = iconColor ?? context.nexoColors.accent;
     final leadingWidget = leading ??
         (icon == null
             ? const SizedBox(width: 30, height: 30)
@@ -115,7 +117,7 @@ class IosTile extends StatelessWidget {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: .96),
+                  color: resolvedIconColor.withValues(alpha: .96),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Icon(icon, color: Colors.white, size: 17),
@@ -127,7 +129,7 @@ class IosTile extends StatelessWidget {
         onTap: enabled ? onTap : null,
         overlayColor: WidgetStateProperty.resolveWith((states) =>
             states.contains(WidgetState.pressed)
-                ? iosBlue.withValues(alpha: .055)
+                ? context.nexoColors.accent.withValues(alpha: .055)
                 : null),
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: minHeight),
@@ -178,7 +180,7 @@ class IosTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
-                      style: TextStyle(color: iosGray, fontSize: 14),
+                      style: TextStyle(color: context.iosSecondary, fontSize: 14),
                     ),
                   ),
                 ],
@@ -191,7 +193,7 @@ class IosTile extends StatelessWidget {
                 ],
                 if (showChevron && onTap != null) ...[
                   const SizedBox(width: 5),
-                  Icon(CupertinoIcons.chevron_right, color: iosGray, size: 15),
+                  Icon(CupertinoIcons.chevron_right, color: context.iosSecondary, size: 15),
                 ],
               ],
             ),
@@ -206,7 +208,7 @@ class IosSwitchTile extends StatelessWidget {
   const IosSwitchTile({
     super.key,
     this.icon,
-    this.iconColor = iosBlue,
+    this.iconColor,
     this.leading,
     required this.title,
     this.subtitle,
@@ -236,7 +238,7 @@ class IosSwitchTile extends StatelessWidget {
       enabled: enabled,
       trailing: CupertinoSwitch(
         value: value,
-        activeTrackColor: iosGreen,
+        activeTrackColor: context.nexoColors.success,
         onChanged: enabled ? onChanged : null,
       ),
       onTap: enabled && onChanged != null ? () => onChanged!(!value) : null,
@@ -270,7 +272,7 @@ class IosPage extends StatelessWidget {
             ? CupertinoButton(
                 padding: EdgeInsets.zero,
                 onPressed: () => Navigator.of(context).maybePop(),
-                child: Icon(CupertinoIcons.back, color: iosBlue, size: 24),
+                child: Icon(CupertinoIcons.back, color: context.nexoColors.accent, size: 24),
               )
             : null);
     return Scaffold(
