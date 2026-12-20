@@ -145,14 +145,14 @@ class SubscriptionReconciler {
         : firstPreviousIndex.clamp(0, nextServers.length).toInt();
     nextServers.insertAll(insertAt, refreshed);
 
-    final selectedWasRemoved = previous.any(
-          (server) => server.id == selectedServerId,
-        ) &&
-        !refreshed.any((server) => server.id == selectedServerId);
-    final nextSelectedId =
-        selectedWasRemoved || selectedServerId == null
-            ? refreshed.first.id
-            : selectedServerId;
+    // Preserve selection only if the ID still exists after reconciliation.
+    // A stale ID can come from legacy storage or an earlier partial update;
+    // leaving it untouched makes the UI appear to have no selected profile.
+    final selectedStillExists = selectedServerId != null &&
+        nextServers.any((server) => server.id == selectedServerId);
+    final nextSelectedId = selectedStillExists
+        ? selectedServerId
+        : refreshed.first.id;
 
     return SubscriptionReconciliationResult(
       servers: nextServers,
