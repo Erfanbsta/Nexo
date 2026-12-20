@@ -4,6 +4,36 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-20
+
+### Major release
+- Consolidate the bright, minimalist iOS-inspired Nexo interface and shared theme-scoped design tokens across Home and Settings.
+- Continue Home architecture cleanup with independently testable profile-list filtering and sorting while preserving existing profile actions and order modes.
+- Refresh the project foundation, dependency set, Android build workflow, and release validation checks for the 4.0.0 stable candidate.
+
+### Profile management and import
+- Separate locally imported profiles from subscription-sourced profiles while keeping their common profile engine and actions.
+- Import supported VPN share links from Android share/VIEW intents, with cold-start queueing, input validation, duplicate handling, and secure-storage handoff.
+- Improve profile persistence/recovery and subscription reconciliation to preserve stable profile identity, names, groups, favorites, timestamps, and unrelated profiles where matching is safe.
+- Guard subscription refresh against unexpectedly destructive partial or shrinking results.
+
+### VPN engine and network safety
+- Improve connect/disconnect lifecycle recovery, timeout handling, and response to immediate native disconnect events.
+- Keep real-delay checks aligned with the selected profile's DNS and routing behavior.
+- Harden subscription redirect handling against HTTPS-to-HTTP downgrade and scope explicit insecure transport consent to the intended profile/configuration.
+- Preserve user DNS, routing, and split-tunneling settings when applying Nexo-managed overrides.
+
+### Security and compatibility
+- Redact sensitive subscription URL material and reduce exposure of raw platform/storage exception details in logs.
+- Keep encrypted profile/settings persistence, the stable Android application ID, and permanent signing continuity.
+- Update secure storage to 10.3.4 after CI validation; existing-install data continuity and physical-device upgrade acceptance remain release checks.
+- Keep the Xray runtime pinned through flutter_vless 1.1.8+1; no unverified runtime upgrade is included.
+
+### Release candidate verification
+- Set the stable candidate version to 4.0.0 and Android build number to 29.
+- This version/changelog update prepares the release candidate only. It does not create a tag, publish a GitHub Release, or certify physical-device acceptance.
+- Complete the 4.0.0 checklist in docs/RELEASING.md before publishing.
+
 ## [3.9.0-beta.1] - 2026-12-20
 
 ### Beta test build preparation
