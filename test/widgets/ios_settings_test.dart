@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexo_vpn/widgets/ios_settings.dart';
+import 'package:nexo_vpn/theme/nexo_design.dart';
 
 void main() {
   testWidgets('IosTile keeps long values within a narrow phone width', (tester) async {
@@ -26,5 +27,27 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(IosTile)).width, 320);
+  });
+  testWidgets('legacy settings widgets use the active theme accent', (tester) async {
+    for (final colors in [NexoColors.light, NexoColors.dark]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: [colors]),
+          home: Scaffold(
+            body: IosTile(icon: Icons.wifi, title: 'Wi-Fi'),
+          ),
+        ),
+      );
+
+      final iconContainer = tester.widget<Container>(
+        find.ancestor(
+          of: find.byIcon(Icons.wifi),
+          matching: find.byType(Container),
+        ).first,
+      );
+      final decoration = iconContainer.decoration as BoxDecoration;
+      expect(decoration.color, colors.accent);
+      expect(tester.takeException(), isNull);
+    }
   });
 }
