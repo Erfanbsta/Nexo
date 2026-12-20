@@ -2,7 +2,7 @@
 
 **Branch:** `phase1/stabilization`  
 **Base:** `main` at `b07947bfbe93ca5b059f68d57e4f7ea281203e14`  
-**Status:** In progress; not yet locally validated or ready for merge.
+**Status:** Implementation ready for maintainer review. The post-merge main workflow remains the agreed integration gate.
 
 ## Phase-level delivery workflow
 
@@ -26,7 +26,7 @@ The source already contains several planned stabilization foundations:
 
 ## Changes in this phase branch
 
-- Profile repository saves now capture the previous profile/selection snapshot and attempt to restore it if either persistence write fails.
+- Profile repository saves now capture the previous profile/selection snapshot and attempt to restore it if either persistence write fails. The Home screen relies on this single persistence rollback boundary and only restores in-memory UI state after a failed save.
 - Stale selected-profile IDs are normalized to `null` rather than persisted alongside a profile list that does not contain them.
 - Added regression tests for partial profile-save rollback, stale selection IDs, secure migration verification failure, and recovery-backup write failure.
 - Added a subscription regression test ensuring insecure-consent flags do not transfer to a regenerated configuration.
@@ -36,6 +36,6 @@ The source already contains several planned stabilization foundations:
 ## Validation boundary and remaining work
 
 - No local Flutter/Dart SDK test or Android build is claimed for this branch yet.
-- The newly added regression tests must be run in the single integrated validation after the phase is merged.
-- Before the phase is declared complete, review the full diff for formatting, analyzer warnings, test coverage, workflow syntax and dependency lockfile consistency.
+- Flutter analysis, the full test suite, generated Android manifest checks, VPN doctor, and the integrated APK build are intentionally deferred to the single main-branch validation after merge. They have not been run locally in this environment.
+- Maintainer review should verify the full diff and the no-PR-CI trade-off. The integrated main run must pass before Phase 1 is considered technically closed.
 - The Samsung / Android 17 device matrix, full lockfile/SBOM advisory scan and exact native Xray AAR/API review remain open risks. They are still required before native engine replacement and production release.
