@@ -218,7 +218,7 @@ class IosSwitchTile extends StatelessWidget {
   });
 
   final IconData? icon;
-  final Color iconColor;
+  final Color? iconColor;
   final Widget? leading;
   final String title;
   final String? subtitle;
