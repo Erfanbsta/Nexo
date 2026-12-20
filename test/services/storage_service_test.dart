@@ -12,7 +12,9 @@ class FakeSecureStore implements SecureKeyValueStore {
 
   @override
   Future<String?> read(String key) async =>
-      key == mismatchReadKey ? 'mismatched-value' : values[key];
+      key == mismatchReadKey && values.containsKey(key)
+          ? 'mismatched-value'
+          : values[key];
 
   @override
   Future<void> write(String key, String value) async {
