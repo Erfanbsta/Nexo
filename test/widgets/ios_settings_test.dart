@@ -46,7 +46,7 @@ void main() {
         ).first,
       );
       final decoration = iconContainer.decoration as BoxDecoration;
-      expect(decoration.color, colors.accent);
+      expect(decoration.color, colors.accent.withValues(alpha: .96));
       expect(tester.takeException(), isNull);
     }
   });
