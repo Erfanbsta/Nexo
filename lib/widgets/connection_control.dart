@@ -108,7 +108,7 @@ class _ConnectionControlState extends State<ConnectionControl>
                         color: Colors.white,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: accent.withValues(alpha: .16),
+                          color: accent.withValues(alpha: .22),
                         ),
                         boxShadow: [
                           BoxShadow(
@@ -127,11 +127,12 @@ class _ConnectionControlState extends State<ConnectionControl>
                       child: Center(
                         child: AnimatedContainer(
                           duration: widget.reduceMotion ? Duration.zero : NexoDesign.motionStandard,
-                          width: 78,
-                          height: 78,
+                          width: 82,
+                          height: 82,
                           decoration: BoxDecoration(
-                            color: accent.withValues(alpha: .10),
+                            color: context.nexoColors.selectedSurface,
                             shape: BoxShape.circle,
+                            border: Border.all(color: accent.withValues(alpha: .08)),
                           ),
                           child: Center(
                             child: AnimatedSwitcher(

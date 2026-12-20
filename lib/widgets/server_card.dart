@@ -55,12 +55,12 @@ class ServerCard extends StatelessWidget {
           child: AnimatedContainer(
             duration: reduceMotion ? Duration.zero : NexoDesign.motionStandard,
             curve: NexoDesign.curve,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
             decoration: BoxDecoration(
-              color: context.nexoColors.surface,
-              borderRadius: BorderRadius.circular(17),
+              color: selected ? context.nexoColors.selectedSurface : context.nexoColors.surface,
+              borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
               border: Border.all(
-                color: selected ? context.nexoColors.accent.withValues(alpha: .42) : context.nexoColors.separator,
+                color: selected ? context.nexoColors.accent.withValues(alpha: .32) : context.nexoColors.separator,
                 width: selected ? 1.25 : .8,
               ),
               boxShadow: selected
@@ -74,7 +74,7 @@ class ServerCard extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: selected ? context.nexoColors.accent.withValues(alpha: .12) : context.nexoColors.subtleSurface,
+                    color: context.nexoColors.selectedSurface,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
