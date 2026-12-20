@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../services/dns_profile_customizer.dart';
-import '../../theme/ios_tokens.dart';
 import '../../theme/nexo_design.dart';
 import '../../widgets/ios_settings.dart';
 
@@ -127,7 +126,7 @@ class _DnsPageState extends State<DnsPage> {
                       NexoDnsMode.custom => 'Use your own HTTPS DNS-over-HTTPS resolver',
                     },
                     trailing: _selected == mode
-                        ? const Icon(CupertinoIcons.checkmark, color: context.nexoColors.accent, size: 20)
+                        ? Icon(CupertinoIcons.checkmark, color: context.nexoColors.accent, size: 20)
                         : null,
                     showChevron: false,
                     enabled: !_saving,
