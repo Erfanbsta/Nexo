@@ -8,7 +8,7 @@
     <trusted-artifacts>
       <!-- This policy pins the native runtime only; other dependency groups retain
            Gradle's existing trust policy. No wildcard trust is granted to this group. -->
-      <trust group="^(?!dev\.tfox\\.fluttervless$).*" regex="true" reason="Outside the native Xray runtime verification scope"/>
+      <trust group="^(?!dev\.tfox\.fluttervless$).*" regex="true" reason="Outside the native Xray runtime verification scope"/>
     </trusted-artifacts>
   </configuration>
   <components>
