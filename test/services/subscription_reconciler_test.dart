@@ -293,6 +293,36 @@ void main() {
       expect(result.servers.single.allowInsecureCertificate, isTrue);
     });
 
+    test('does not carry insecure-consent flags to a regenerated configuration', () {
+      final old = ServerModel.fromUri(
+        'old-generated-config',
+        id: 'stable-profile-id',
+        name: 'Old node',
+        protocol: 'VLESS',
+        subscriptionUrl: url,
+        rawInput: 'vless://user@node.example:443?type=tcp#Node',
+        allowInsecureHttp: true,
+        allowInsecureCertificate: true,
+      );
+
+      final result = SubscriptionReconciler.reconcile(
+        allServers: [old],
+        subscriptionUrl: url,
+        fetchedProfiles: [
+          profile(
+            uri: 'new-generated-config',
+            name: 'Updated node',
+            rawInput: 'vless://user@node.example:443?type=tcp#Node',
+          ),
+        ],
+        selectedServerId: old.id,
+      );
+
+      expect(result.servers.single.id, old.id);
+      expect(result.servers.single.allowInsecureHttp, isFalse);
+      expect(result.servers.single.allowInsecureCertificate, isFalse);
+    });
+
     test('selects the first profile when importing the first subscription', () {
       final result = SubscriptionReconciler.reconcile(
         allServers: const [],
