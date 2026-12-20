@@ -14,7 +14,6 @@ import '../domain/repositories/app_settings_repository.dart';
 import '../models/server_model.dart';
 import '../models/appearance_preferences.dart';
 import '../models/ping_result.dart';
-import '../services/app_settings_repository.dart';
 import '../services/vpn_engine_options_repository.dart';
 import '../services/vpn_service.dart';
 import '../services/vpn_connection_controller.dart';
@@ -58,7 +57,7 @@ class NexoHomePage extends StatefulWidget {
   });
 
   final ProfileRepository profileRepository;
-  final AppSettingsRepository settingsRepository;
+  final AppSettingsRepositoryContract settingsRepository;
   final VpnEngineOptionsRepository vpnEngineOptionsRepository;
   final NexoThemePreference themePreference;
   final bool hapticsEnabled;
@@ -74,7 +73,7 @@ class NexoHomePage extends StatefulWidget {
 }
 
 class _NexoHomePageState extends State<NexoHomePage> {
-  AppSettingsRepository get _settingsRepository => widget.settingsRepository;
+  AppSettingsRepositoryContract get _settingsRepository => widget.settingsRepository;
   ProfileRepository get _profileRepository => widget.profileRepository;
   final VpnConnectionController _connection = VpnConnectionController();
   VlessOptions _vpnOptions = const VlessOptions(
