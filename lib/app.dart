@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -115,7 +116,7 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
       canvasColor: colors.background,
       fontFamily: null,
       visualDensity: VisualDensity.standard,
-      splashFactory: InkSparkle.splashFactory,
+      splashFactory: InkRipple.splashFactory,
       textTheme: TextTheme(
         displayLarge: TextStyle(color: colors.ink, fontWeight: FontWeight.w700),
         displayMedium: TextStyle(color: colors.ink, fontWeight: FontWeight.w700),
@@ -281,7 +282,18 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
               textScaler: TextScaler.linear(systemTextScale * _textScale),
               disableAnimations: _reduceMotion,
             ),
-            child: child ?? const SizedBox.shrink(),
+            child: CupertinoTheme(
+              data: CupertinoThemeData(
+                brightness: effectiveBrightness,
+                primaryColor: effectiveBrightness == Brightness.dark
+                    ? NexoColors.dark.accent
+                    : NexoColors.light.accent,
+                scaffoldBackgroundColor: effectiveBrightness == Brightness.dark
+                    ? NexoColors.dark.background
+                    : NexoColors.light.background,
+              ),
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
       },
