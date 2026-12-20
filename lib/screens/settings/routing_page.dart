@@ -331,7 +331,7 @@ class _RoutingPageState extends State<RoutingPage> {
                       enableSuggestions: false,
                       keyboardType: TextInputType.multiline,
                       style: TextStyle(color: context.iosLabel, fontSize: 14, fontFamily: 'monospace', height: 1.5),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'domain:example.com => direct\nip:192.168.1.0/24 => proxy\ngeosite:category-ads-all => block',
                         hintStyle: TextStyle(color: context.iosSecondary, fontSize: 14, fontFamily: 'monospace'),
                         border: InputBorder.none,
