@@ -158,10 +158,10 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: iosBackground,
+              color: context.iosBackground,
               borderRadius: BorderRadius.circular(9),
             ),
-            child: Icon(CupertinoIcons.app, color: iosSecondary, size: 20),
+            child: Icon(CupertinoIcons.app, color: context.iosSecondary, size: 20),
           );
         }
         return ClipRRect(
@@ -174,7 +174,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
             errorBuilder: (_, __, ___) => SizedBox(
               width: 36,
               height: 36,
-              child: Icon(CupertinoIcons.app, color: iosSecondary, size: 20),
+              child: Icon(CupertinoIcons.app, color: context.iosSecondary, size: 20),
             ),
           ),
         );
@@ -193,7 +193,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
           child: Center(
             child: Text(
               '${_selected.length} apps',
-              style: TextStyle(color: iosSecondary, fontSize: 13),
+              style: TextStyle(color: context.iosSecondary, fontSize: 13),
             ),
           ),
         ),
@@ -237,7 +237,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
                 child: Text(
                   'Could not load installed apps: $_loadError',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: iosSecondary, fontSize: 13),
+                  style: TextStyle(color: context.iosSecondary, fontSize: 13),
                 ),
               ),
             ),
@@ -257,7 +257,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
                   child: Center(
                     child: Text(
                       'No matching apps found.',
-                      style: TextStyle(color: iosSecondary, fontSize: 14),
+                      style: TextStyle(color: context.iosSecondary, fontSize: 14),
                     ),
                   ),
                 );
@@ -270,7 +270,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
                     final app = apps[index];
                     return Container(
                       decoration: BoxDecoration(
-                        color: iosGroup,
+                        color: context.iosGroup,
                         borderRadius: BorderRadius.vertical(
                           top: index == 0 ? const Radius.circular(12) : Radius.zero,
                           bottom: index == apps.length - 1
@@ -295,7 +295,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
                               child: Divider(
                                 height: .5,
                                 thickness: .5,
-                                color: iosSeparator,
+                                color: context.iosSeparator,
                               ),
                             ),
                         ],
@@ -312,7 +312,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
               padding: EdgeInsets.fromLTRB(32, 14, 32, 0),
               child: Text(
                 'Disconnect the VPN to change split-tunnelling apps.',
-                style: TextStyle(color: iosSecondary, fontSize: 13),
+                style: TextStyle(color: context.iosSecondary, fontSize: 13),
               ),
             ),
           ),
