@@ -31,6 +31,7 @@ import '../widgets/connection_control.dart';
 import 'settings_screen.dart';
 import '../theme/nexo_design.dart';
 import '../utils/session_duration_formatter.dart';
+import '../utils/safe_subscription_display.dart';
 
 enum _SubscriptionRefreshRoute { keepTunnelActive, disconnectFirst }
 
@@ -85,6 +86,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
   List<ServerModel> _servers = [];
   String? _selectedServerId;
+  List<ServerModel> _lastPersistedServers = [];
+  String? _lastPersistedSelectedServerId;
 
   bool _loading = true;
   bool _storageLoadFailed = false;
@@ -143,6 +146,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   void dispose() {
     _deepLinkSubscription?.cancel();
     _connection.removeListener(_handleVpnStateChanged);
+    _connection.dispose();
     super.dispose();
   }
 
@@ -346,11 +350,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
 
       if (!mounted) return;
 
+      final validSelectedId = servers.any((s) => s.id == selectedId)
+          ? selectedId
+          : null;
+      _lastPersistedServers = List<ServerModel>.of(servers);
+      _lastPersistedSelectedServerId = validSelectedId;
+
       setState(() {
-        _servers = servers;
-        _selectedServerId = servers.any((s) => s.id == selectedId)
-            ? selectedId
-            : null;
+        _servers = List<ServerModel>.of(servers);
+        _selectedServerId = validSelectedId;
         _loading = false;
       });
       unawaited(_importPendingDeepLink());
@@ -395,10 +403,36 @@ class _NexoHomePageState extends State<NexoHomePage> {
       return;
     }
 
-    await _profileRepository.save(
-      servers: _servers,
-      selectedServerId: _selectedServerId,
-    );
+    final pendingServers = List<ServerModel>.of(_servers);
+    final pendingSelectedServerId = _selectedServerId;
+    try {
+      await _profileRepository.save(
+        servers: pendingServers,
+        selectedServerId: pendingSelectedServerId,
+      );
+      _lastPersistedServers = pendingServers;
+      _lastPersistedSelectedServerId = pendingSelectedServerId;
+    } catch (error) {
+      // A profile write can fail after the server list was saved but before
+      // the selected ID was persisted. Attempt to restore the previous pair
+      // so the UI and on-device snapshot stay aligned.
+      try {
+        await _profileRepository.save(
+          servers: _lastPersistedServers,
+          selectedServerId: _lastPersistedSelectedServerId,
+        );
+      } catch (rollbackError) {
+        debugPrint('Profile persistence rollback failed.');
+      }
+      if (mounted) {
+        setState(() {
+          _servers = List<ServerModel>.of(_lastPersistedServers);
+          _selectedServerId = _lastPersistedSelectedServerId;
+        });
+        _showMessage('Could not save changes. Previous profile state was restored.');
+      }
+      debugPrint('Profile changes could not be persisted.');
+    }
   }
 
   void _showMessage(String message) {
@@ -431,7 +465,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           builder: (dialogContext) => CupertinoAlertDialog(
             title: Text('Use an unencrypted subscription?'),
             content: Text(
-              'This subscription uses HTTP ($url). The URL and response are not encrypted and may be read or modified in transit. Continue only if you trust this provider and network.',
+              'This subscription uses HTTP (${safeSubscriptionOrigin(url)}). The URL and response are not encrypted and may be read or modified in transit. Continue only if you trust this provider and network.',
             ),
             actions: [
               CupertinoDialogAction(
@@ -988,7 +1022,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         builder: (dialogContext) => CupertinoAlertDialog(
           title: Text('Allow insecure certificate?'),
           content: Text(
-            'This applies to every profile from this subscription ($subscriptionUrl). '
+            'This applies to every profile from this subscription (${safeSubscriptionOrigin(Uri.tryParse(subscriptionUrl) ?? Uri())}). '
             'Nexo will accept an untrusted TLS certificate for this host during future refreshes.',
           ),
           actions: [
