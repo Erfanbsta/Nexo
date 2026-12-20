@@ -12,6 +12,7 @@ class NexoColors extends ThemeExtension<NexoColors> {
     required this.selectedSurface,
     required this.subtleSurface,
     required this.accent,
+    required this.onAccent,
     required this.success,
     required this.warning,
     required this.danger,
@@ -26,6 +27,7 @@ class NexoColors extends ThemeExtension<NexoColors> {
   final Color selectedSurface;
   final Color subtleSurface;
   final Color accent;
+  final Color onAccent;
   final Color success;
   final Color warning;
   final Color danger;
@@ -39,7 +41,8 @@ class NexoColors extends ThemeExtension<NexoColors> {
     separator: Color(0x1F3C3C43),
     selectedSurface: Color(0xFFEAF3FF),
     subtleSurface: Color(0xFFF8F8FA),
-    accent: Color(0xFF0A84FF),
+    accent: Color(0xFF006CE5),
+    onAccent: Colors.white,
     success: Color(0xFF34C759),
     warning: Color(0xFFFF9500),
     danger: Color(0xFFFF3B30),
@@ -55,6 +58,7 @@ class NexoColors extends ThemeExtension<NexoColors> {
     selectedSurface: Color(0xFF152B43),
     subtleSurface: Color(0xFF2C2C2E),
     accent: Color(0xFF0A84FF),
+    onAccent: Colors.black,
     success: Color(0xFF34C759),
     warning: Color(0xFFFF9500),
     danger: Color(0xFFFF3B30),
@@ -71,6 +75,7 @@ class NexoColors extends ThemeExtension<NexoColors> {
     Color? selectedSurface,
     Color? subtleSurface,
     Color? accent,
+    Color? onAccent,
     Color? success,
     Color? warning,
     Color? danger,
@@ -84,6 +89,7 @@ class NexoColors extends ThemeExtension<NexoColors> {
     selectedSurface: selectedSurface ?? this.selectedSurface,
     subtleSurface: subtleSurface ?? this.subtleSurface,
     accent: accent ?? this.accent,
+    onAccent: onAccent ?? this.onAccent,
     success: success ?? this.success,
     warning: warning ?? this.warning,
     danger: danger ?? this.danger,
@@ -102,6 +108,7 @@ class NexoColors extends ThemeExtension<NexoColors> {
       selectedSurface: Color.lerp(selectedSurface, other.selectedSurface, t)!,
       subtleSurface: Color.lerp(subtleSurface, other.subtleSurface, t)!,
       accent: Color.lerp(accent, other.accent, t)!,
+      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
       success: Color.lerp(success, other.success, t)!,
       warning: Color.lerp(warning, other.warning, t)!,
       danger: Color.lerp(danger, other.danger, t)!,
