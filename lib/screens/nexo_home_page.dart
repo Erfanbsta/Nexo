@@ -1913,7 +1913,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           heightFactor: 1,
           child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 208),
-          child: Panel(padding: const EdgeInsets.all(5), radius: 30, color: Colors.white,
+          child: Panel(padding: const EdgeInsets.all(5), radius: 30, color: context.nexoColors.surface,
             child: Row(children: [
               Expanded(child: _bottomTab(context, CupertinoIcons.house, CupertinoIcons.house_fill, 'Home', 0)),
               Expanded(child: _bottomTab(context, CupertinoIcons.settings, CupertinoIcons.settings_solid, 'Settings', 1)),
