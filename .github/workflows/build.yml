@@ -373,6 +373,11 @@ jobs:
             --vpn \
             --non-interactive
 
+      - name: Test native Xray process probe
+        run: |
+          cd android
+          ./gradlew testDebugUnitTest --no-daemon --dependency-verification=strict
+
       # Run one integrated Release-variant compile after the phase is merged.
       # This artifact uses the generated debug signing config and is only for
       # smoke testing; it is not a production-signed release.
