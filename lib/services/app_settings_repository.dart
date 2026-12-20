@@ -44,7 +44,6 @@ class AppSettingsRepository implements AppSettingsRepositoryContract {
     ]);
 
     return AppSettingsSnapshot(
-      vpnOptions: values[0] as VlessOptions,
       dnsMode: values[0] as String?,
       routingRulesText: values[1] as String? ?? '',
       blockedApps: values[2] as List<String>,
