@@ -451,7 +451,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         _selectedServerId = pendingSelectedServerId;
       }
       return true;
-    } catch (error) {
+    } catch (_) {
       // ServerProfileRepository owns the two-key persistence transaction and
       // has already attempted to restore the previous durable snapshot.
       // Only restore the in-memory UI state here; do not start a second write.
