@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/routing_profile_customizer.dart';
 import '../../theme/ios_tokens.dart';
+import '../../theme/nexo_design.dart';
 import '../../widgets/ios_settings.dart';
 
 class RoutingPage extends StatefulWidget {
@@ -205,7 +206,7 @@ class _RoutingPageState extends State<RoutingPage> {
                 child: DropdownButtonFormField<String>(
                   initialValue: _matcher,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Match', isDense: true),
+                  decoration: InputDecoration(labelText: 'Match', isDense: true),
                   items: _matchers.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
                   onChanged: _saving || !widget.enabled ? null : (value) => setState(() => _matcher = value ?? _matcher),
                 ),
@@ -267,9 +268,9 @@ class _RoutingPageState extends State<RoutingPage> {
             itemBuilder: (context, index) {
               final rule = _rules[index];
               final color = switch (rule.action) {
-                NexoRouteAction.proxy => iosBlue,
-                NexoRouteAction.direct => iosGreen,
-                NexoRouteAction.block => Colors.red,
+                NexoRouteAction.proxy => context.nexoColors.accent,
+                NexoRouteAction.direct => context.nexoColors.success,
+                NexoRouteAction.block => context.nexoColors.danger,
               };
               return Container(
                 key: ValueKey('routing-rule-$index-${rule.matcher}-${rule.value}'),
@@ -330,9 +331,9 @@ class _RoutingPageState extends State<RoutingPage> {
                       enableSuggestions: false,
                       keyboardType: TextInputType.multiline,
                       style: TextStyle(color: context.iosLabel, fontSize: 14, fontFamily: 'monospace', height: 1.5),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'domain:example.com => direct\nip:192.168.1.0/24 => proxy\ngeosite:category-ads-all => block',
-                        hintStyle: TextStyle(color: iosGray, fontSize: 14, fontFamily: 'monospace'),
+                        hintStyle: TextStyle(color: context.iosSecondary, fontSize: 14, fontFamily: 'monospace'),
                         border: InputBorder.none,
                         contentPadding: EdgeInsets.zero,
                       ),
@@ -373,7 +374,7 @@ class _RoutingPageState extends State<RoutingPage> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(32, 0, 32, 16),
-              child: Text('Line ${error.line}: ${error.message}', style: const TextStyle(color: Color(0xFFFF3B30), fontSize: 13)),
+              child: Text('Line ${error.line}: ${error.message}', style: TextStyle(color: context.nexoColors.danger, fontSize: 13)),
             ),
           ),
       ],

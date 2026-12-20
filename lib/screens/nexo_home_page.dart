@@ -26,6 +26,7 @@ import '../services/server_list_filter.dart';
 import '../widgets/panel.dart';
 import '../widgets/server_card.dart';
 import '../widgets/add_server_dialog.dart';
+import '../widgets/import_confirmation_dialogs.dart';
 import 'qr_code_scanner_page.dart';
 import '../widgets/server_text_entry_dialog.dart';
 import '../widgets/connection_control.dart';
@@ -168,7 +169,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         _showMessage('Unsupported protocol: $protocol');
         return;
       }
-      if (!await _confirmDeepLinkImport(uri!, protocol)) return;
+      if (!await ImportConfirmationDialogs.confirmDeepLinkImport(context, uri!, protocol)) return;
       await _importServerText(link, selectImported: false);
     } finally {
       _processingDeepLink = false;
@@ -176,33 +177,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
         unawaited(_importPendingDeepLink());
       }
     }
-  }
-
-  Future<bool> _confirmDeepLinkImport(Uri uri, String protocol) async {
-    final endpoint = uri.hasAuthority && uri.host.isNotEmpty
-        ? uri.hasPort ? '${uri.host}:${uri.port}' : uri.host
-        : 'Endpoint hidden in link';
-    return await showCupertinoDialog<bool>(
-          context: context,
-          builder: (dialogContext) => CupertinoAlertDialog(
-            title: Text('Import configuration?'),
-            content: Text(
-              'Nexo received a $protocol link.\n\nName: Incoming configuration\nServer: $endpoint\n\nImport it into your saved profiles? This will not connect automatically.',
-            ),
-            actions: [
-              CupertinoDialogAction(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text('Cancel'),
-              ),
-              CupertinoDialogAction(
-                isDefaultAction: true,
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: Text('Import'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
   }
 
   Future<void> _initializeVpn() async {
@@ -523,54 +497,6 @@ class _NexoHomePageState extends State<NexoHomePage> {
       );
   }
 
-  Future<bool> _confirmInsecureHttpSubscription(Uri url) async {
-    return await showCupertinoDialog<bool>(
-          context: context,
-          builder: (dialogContext) => CupertinoAlertDialog(
-            title: Text('Use an unencrypted subscription?'),
-            content: Text(
-              'This subscription uses HTTP (${safeSubscriptionOrigin(url)}). The URL and response are not encrypted and may be read or modified in transit. Continue only if you trust this provider and network.',
-            ),
-            actions: [
-              CupertinoDialogAction(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text('Cancel'),
-              ),
-              CupertinoDialogAction(
-                isDestructiveAction: true,
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: Text('Allow HTTP'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
-
-  Future<bool> _confirmInsecureCertificate(Uri url) async {
-    return await showCupertinoDialog<bool>(
-          context: context,
-          builder: (dialogContext) => CupertinoAlertDialog(
-            title: Text('Allow an untrusted certificate?'),
-            content: Text(
-              'The TLS certificate for ${url.host} could not be verified. Allowing it disables certificate verification for this subscription host and can expose the response to interception.',
-            ),
-            actions: [
-              CupertinoDialogAction(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text('Cancel'),
-              ),
-              CupertinoDialogAction(
-                isDestructiveAction: true,
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: Text('Allow certificate'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
-
   void _selectionHaptic() {
     if (widget.hapticsEnabled) unawaited(HapticFeedback.selectionClick());
   }
@@ -731,7 +657,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         final subscriptionUri = inputUri;
         final allowHttp = subscriptionUri.scheme.toLowerCase() == 'http';
         if (allowHttp &&
-            !await _confirmInsecureHttpSubscription(subscriptionUri)) {
+            !await ImportConfirmationDialogs.confirmInsecureHttpSubscription(context, subscriptionUri)) {
           return;
         }
         try {
@@ -742,7 +668,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           );
         } on SubscriptionCertificateException {
           if (!mounted ||
-              !await _confirmInsecureCertificate(subscriptionUri)) {
+              !await ImportConfirmationDialogs.confirmInsecureCertificate(context, subscriptionUri)) {
             return;
           }
           parsedProfiles = await _configurationParser.fetchSubscription(

@@ -90,7 +90,7 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     style: TextStyle(color: context.iosLabel, fontSize: 16),
-                    placeholderStyle: TextStyle(color: iosGray, fontSize: 16),
+                    placeholderStyle: TextStyle(color: context.iosSecondary, fontSize: 16),
                     textCapitalization: TextCapitalization.none,
                     autocorrect: false,
                     onSubmitted: (_) => _saveIfChanged(),
