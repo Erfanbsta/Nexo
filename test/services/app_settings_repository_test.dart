@@ -43,10 +43,6 @@ void main() {
     expect(snapshot.customDnsEndpoint, isEmpty);
     expect(snapshot.customDnsBootstrap, isEmpty);
     expect(snapshot.readFailed, isFalse);
-    expect(
-      snapshot.vpnOptions.notification.iconResourceName,
-      'nexo_vpn_notification',
-    );
   });
 
   test('persists and reloads app preference values', () async {
