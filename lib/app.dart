@@ -20,6 +20,7 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
   bool _hapticsEnabled = true;
   bool _reduceMotion = false;
   double _textScale = 1;
+  final ServerProfileRepository _profileRepository = ServerProfileRepository();
 
   @override
   void initState() {
@@ -299,7 +300,7 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
         );
       },
       home: NexoHomePage(
-        profileRepository: ServerProfileRepository(),
+        profileRepository: _profileRepository,
         themePreference: _themePreference,
         hapticsEnabled: _hapticsEnabled,
         reduceMotion: _reduceMotion,
