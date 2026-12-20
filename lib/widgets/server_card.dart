@@ -57,7 +57,7 @@ class ServerCard extends StatelessWidget {
             curve: NexoDesign.curve,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: context.nexoColors.surface,
+              color: selected ? context.nexoColors.selectedSurface : context.nexoColors.surface,
               borderRadius: BorderRadius.circular(17),
               border: Border.all(
                 color: selected ? context.nexoColors.accent.withValues(alpha: .42) : context.nexoColors.separator,
