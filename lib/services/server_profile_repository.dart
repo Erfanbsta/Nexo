@@ -29,6 +29,11 @@ class ServerProfileRepository {
     await _storage.saveServers(servers);
     await _storage.saveSelectedServer(selectedServerId);
   }
+
+  Future<bool> hasRecoveryBackup() => _storage.hasUnreadableBackup();
+
+  Future<List<ServerModel>> loadRecoveryBackup() =>
+      _storage.loadUnreadableBackupServers();
 }
 
 /// Data returned by [ServerProfileRepository.load].

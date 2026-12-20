@@ -394,7 +394,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 iconColor: iosGreen,
                 title: 'Traffic protection',
                 subtitle: widget.capabilities.killSwitch
-                    ? 'Provided by the native VPN backend.'
+                    ? 'Capability reported by the native VPN backend; not a live tunnel status.'
                     : 'Not reported by the native backend.',
                 showChevron: false,
                 trailing: Row(
@@ -402,7 +402,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [
                     Flexible(
                       child: Text(
-                        widget.capabilities.killSwitch ? 'Active' : 'Unavailable',
+                        widget.capabilities.killSwitch ? 'Supported' : 'Unavailable',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
