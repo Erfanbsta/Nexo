@@ -1,7 +1,7 @@
 /// Application-facing contract for preferences that do not belong to a VPN engine.
 ///
-/// Engine-specific options (for example flutter_vless' VlessOptions) must be
-/// persisted through an engine adapter and must not enter this domain model.
+/// Engine-specific option types must be persisted through an engine adapter
+/// and must not enter this domain model.
 abstract interface class AppSettingsRepositoryContract {
   Future<AppSettingsSnapshot> load();
   Future<void> saveDnsMode(String mode);
