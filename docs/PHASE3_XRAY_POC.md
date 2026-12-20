@@ -51,7 +51,7 @@ The upstream runtime release documentation specifies:
 - `geoip.dat` and `geosite.dat`.
 - 16 KiB ELF load-segment alignment for Android 15+ compatibility.
 
-The main-branch build now checks the resulting universal APK for all eight native-library/ABI combinations, both non-empty geodata files, and 16 KiB alignment of every `PT_LOAD` segment. This checks the bytes actually packaged in the app, not just the declared dependency coordinate.
+The upstream AAR carries all four ABIs. The main-branch universal APK check covers the three Flutter Android target ABIs used by this build (`armeabi-v7a`, `arm64-v8a`, and `x86_64`), both native workers, both non-empty geodata files, and 16 KiB alignment of every `PT_LOAD` segment. The upstream `x86` emulator binary remains available in the AAR but is not assumed to be included in Flutter's default APK target set. This checks the bytes actually packaged in the app, not just the declared dependency coordinate.
 
 ## What the official Android wrapper actually does
 
@@ -118,7 +118,7 @@ The post-merge main CI must:
 3. Resolve the pinned Maven AAR/POM under strict dependency verification.
 4. Compile the Kotlin probe and run its JVM unit tests.
 5. Build the integrated universal APK.
-6. Verify all four ABIs, both native workers, both geodata files and 16 KiB ELF alignment in the APK.
+6. Verify the three Flutter APK target ABIs, both native workers, both geodata files and 16 KiB ELF alignment in the APK.
 7. Upload only the existing short-lived main CI artifact; skip signed release APKs and GitHub Release publishing.
 
 No physical-device test is required for this phase under the current owner instruction. Executing the probe on an emulator/device and verifying a real Xray session remain deferred evidence; the current PR only establishes compile-time and packaged-runtime evidence.
