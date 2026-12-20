@@ -92,6 +92,18 @@ void main() {
     expect(result.selectedServerId, isNot(old.id));
   });
 
+  test('repairs a stale selected ID to a refreshed profile', () {
+    final result = SubscriptionReconciler.reconcile(
+      allServers: const [],
+      subscriptionUrl: subscriptionUrl,
+      fetchedProfiles: [profile('fresh-config', name: 'Fresh node')],
+      selectedServerId: 'missing-legacy-id',
+    );
+
+    expect(result.selectedServerId, result.servers.first.id);
+    expect(result.servers.any((server) => server.id == result.selectedServerId), isTrue);
+  });
+
   test('does not carry insecure HTTP or TLS consent to a changed config', () {
     final old = ServerModel.fromUri(
       'old-config',
