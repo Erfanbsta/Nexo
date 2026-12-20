@@ -50,4 +50,34 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+  testWidgets('legacy settings switch and back button use semantic theme colors', (tester) async {
+    const colors = NexoColors.dark;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: const [colors]),
+        home: Scaffold(
+          body: IosSwitchTile(
+            title: 'Haptics',
+            value: true,
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.widget<CupertinoSwitch>(find.byType(CupertinoSwitch)).activeTrackColor, colors.success);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: const [colors]),
+        home: IosPage(
+          title: 'Settings',
+          showBackButton: true,
+          slivers: const [SliverToBoxAdapter(child: Text('Content'))],
+        ),
+      ),
+    );
+    expect(tester.widget<Icon>(find.byIcon(CupertinoIcons.back)).color, colors.accent);
+    expect(tester.takeException(), isNull);
+  });
 }
