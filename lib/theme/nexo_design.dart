@@ -1,21 +1,129 @@
 import 'package:flutter/material.dart';
 
-/// Shared visual language for Nexo's bright, quiet, iOS-inspired interface.
+/// Immutable, theme-scoped color tokens for Nexo's light and dark interfaces.
+@immutable
+class NexoColors extends ThemeExtension<NexoColors> {
+  const NexoColors({
+    required this.background,
+    required this.surface,
+    required this.ink,
+    required this.secondary,
+    required this.separator,
+    required this.selectedSurface,
+    required this.subtleSurface,
+    required this.accent,
+    required this.onAccent,
+    required this.success,
+    required this.warning,
+    required this.danger,
+    required this.signal,
+  });
+
+  final Color background;
+  final Color surface;
+  final Color ink;
+  final Color secondary;
+  final Color separator;
+  final Color selectedSurface;
+  final Color subtleSurface;
+  final Color accent;
+  final Color onAccent;
+  final Color success;
+  final Color warning;
+  final Color danger;
+  final Color signal;
+
+  static const light = NexoColors(
+    background: Color(0xFFF2F2F7),
+    surface: Colors.white,
+    ink: Color(0xFF1C1C1E),
+    secondary: Color(0xFF6D6D72),
+    separator: Color(0x1F3C3C43),
+    selectedSurface: Color(0xFFEAF3FF),
+    subtleSurface: Color(0xFFF8F8FA),
+    accent: Color(0xFF006CE5),
+    onAccent: Colors.white,
+    success: Color(0xFF34C759),
+    warning: Color(0xFFFF9500),
+    danger: Color(0xFFFF3B30),
+    signal: Color(0xFF30B0C7),
+  );
+
+  static const dark = NexoColors(
+    background: Color(0xFF000000),
+    surface: Color(0xFF1C1C1E),
+    ink: Color(0xFFF5F5F7),
+    secondary: Color(0xFFB0B0B5),
+    separator: Color(0x3DFFFFFF),
+    selectedSurface: Color(0xFF152B43),
+    subtleSurface: Color(0xFF2C2C2E),
+    accent: Color(0xFF0A84FF),
+    onAccent: Colors.black,
+    success: Color(0xFF34C759),
+    warning: Color(0xFFFF9500),
+    danger: Color(0xFFFF3B30),
+    signal: Color(0xFF30B0C7),
+  );
+
+  @override
+  NexoColors copyWith({
+    Color? background,
+    Color? surface,
+    Color? ink,
+    Color? secondary,
+    Color? separator,
+    Color? selectedSurface,
+    Color? subtleSurface,
+    Color? accent,
+    Color? onAccent,
+    Color? success,
+    Color? warning,
+    Color? danger,
+    Color? signal,
+  }) => NexoColors(
+    background: background ?? this.background,
+    surface: surface ?? this.surface,
+    ink: ink ?? this.ink,
+    secondary: secondary ?? this.secondary,
+    separator: separator ?? this.separator,
+    selectedSurface: selectedSurface ?? this.selectedSurface,
+    subtleSurface: subtleSurface ?? this.subtleSurface,
+    accent: accent ?? this.accent,
+    onAccent: onAccent ?? this.onAccent,
+    success: success ?? this.success,
+    warning: warning ?? this.warning,
+    danger: danger ?? this.danger,
+    signal: signal ?? this.signal,
+  );
+
+  @override
+  NexoColors lerp(ThemeExtension<NexoColors>? other, double t) {
+    if (other is! NexoColors) return this;
+    return NexoColors(
+      background: Color.lerp(background, other.background, t)!,
+      surface: Color.lerp(surface, other.surface, t)!,
+      ink: Color.lerp(ink, other.ink, t)!,
+      secondary: Color.lerp(secondary, other.secondary, t)!,
+      separator: Color.lerp(separator, other.separator, t)!,
+      selectedSurface: Color.lerp(selectedSurface, other.selectedSurface, t)!,
+      subtleSurface: Color.lerp(subtleSurface, other.subtleSurface, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      onAccent: Color.lerp(onAccent, other.onAccent, t)!,
+      success: Color.lerp(success, other.success, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      danger: Color.lerp(danger, other.danger, t)!,
+      signal: Color.lerp(signal, other.signal, t)!,
+    );
+  }
+}
+
+extension NexoColorContext on BuildContext {
+  NexoColors get nexoColors =>
+      Theme.of(this).extension<NexoColors>() ?? NexoColors.light;
+}
+
+/// Shared non-color layout and motion constants.
 abstract final class NexoDesign {
-  static bool darkMode = false;
-
-  static Color get background => darkMode ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
-  static Color get surface => darkMode ? const Color(0xFF1C1C1E) : Colors.white;
-  static Color get ink => darkMode ? const Color(0xFFF5F5F7) : const Color(0xFF1C1C1E);
-  static Color get secondary => darkMode ? const Color(0xFF98989D) : const Color(0xFF6D6D72);
-  static const accent = Color(0xFF0A84FF);
-  static const success = Color(0xFF34C759);
-  static const warning = Color(0xFFFF9500);
-  static const danger = Color(0xFFFF3B30);
-  static Color get separator => darkMode ? const Color(0x3DFFFFFF) : const Color(0x1F3C3C43);
-  static Color get selectedSurface => darkMode ? const Color(0xFF152B43) : const Color(0xFFEAF3FF);
-  static Color get subtleSurface => darkMode ? const Color(0xFF2C2C2E) : const Color(0xFFF8F8FA);
-
   static const radiusSmall = 10.0;
   static const radiusMedium = 14.0;
   static const radiusLarge = 20.0;

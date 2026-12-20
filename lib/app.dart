@@ -82,56 +82,59 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
       statusBarBrightness: dark ? Brightness.dark : Brightness.light,
-      systemNavigationBarColor: dark ? const Color(0xFF000000) : NexoDesign.background,
+      systemNavigationBarColor: dark ? NexoColors.dark.background : NexoColors.light.background,
       systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
-      systemNavigationBarDividerColor: NexoDesign.separator,
+      systemNavigationBarDividerColor: dark ? NexoColors.dark.separator : NexoColors.light.separator,
       systemStatusBarContrastEnforced: false,
       systemNavigationBarContrastEnforced: false,
     );
   }
 
   ThemeData _buildTheme(Brightness brightness) {
-    final previous = NexoDesign.darkMode;
-    NexoDesign.darkMode = brightness == Brightness.dark;
-    final colors = ColorScheme.fromSeed(
-      seedColor: NexoDesign.accent,
+    final colors = brightness == Brightness.dark
+        ? NexoColors.dark
+        : NexoColors.light;
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: colors.accent,
       brightness: brightness,
     ).copyWith(
-      primary: NexoDesign.accent,
-      onPrimary: Colors.white,
-      secondary: NexoDesign.success,
-      error: NexoDesign.danger,
-      surface: NexoDesign.surface,
+      primary: colors.accent,
+      onPrimary: colors.onAccent,
+      secondary: colors.success,
+      error: colors.danger,
+      surface: colors.surface,
       surfaceTint: Colors.transparent,
     );
-    final theme = ThemeData(
+
+    return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      colorScheme: colors,
-      scaffoldBackgroundColor: NexoDesign.background,
-      canvasColor: NexoDesign.background,
+      colorScheme: colorScheme,
+      extensions: <ThemeExtension<dynamic>>[colors],
+      scaffoldBackgroundColor: colors.background,
+      canvasColor: colors.background,
       fontFamily: null,
       visualDensity: VisualDensity.standard,
       splashFactory: InkSparkle.splashFactory,
       textTheme: TextTheme(
-        displayLarge: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w700),
-        displayMedium: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w700),
-        displaySmall: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w700),
-        headlineLarge: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w700),
-        headlineMedium: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w700),
-        headlineSmall: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w700),
-        titleLarge: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w700),
-        titleMedium: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w600),
-        titleSmall: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w600),
-        bodyLarge: TextStyle(color: NexoDesign.ink),
-        bodyMedium: TextStyle(color: NexoDesign.ink),
-        bodySmall: TextStyle(color: NexoDesign.secondary),
+        displayLarge: TextStyle(color: colors.ink, fontWeight: FontWeight.w700),
+        displayMedium: TextStyle(color: colors.ink, fontWeight: FontWeight.w700),
+        displaySmall: TextStyle(color: colors.ink, fontWeight: FontWeight.w700),
+        headlineLarge: TextStyle(color: colors.ink, fontWeight: FontWeight.w700),
+        headlineMedium: TextStyle(color: colors.ink, fontWeight: FontWeight.w700),
+        headlineSmall: TextStyle(color: colors.ink, fontWeight: FontWeight.w700),
+        titleLarge: TextStyle(color: colors.ink, fontWeight: FontWeight.w700),
+        titleMedium: TextStyle(color: colors.ink, fontWeight: FontWeight.w600),
+        titleSmall: TextStyle(color: colors.ink, fontWeight: FontWeight.w600),
+        bodyLarge: TextStyle(color: colors.ink),
+        bodyMedium: TextStyle(color: colors.ink),
+        bodySmall: TextStyle(color: colors.secondary),
         labelLarge: const TextStyle(fontWeight: FontWeight.w600),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: NexoDesign.accent,
-          foregroundColor: Colors.white,
+          backgroundColor: colors.accent,
+          foregroundColor: colors.onAccent,
           minimumSize: const Size(0, NexoDesign.controlHeight),
           padding: const EdgeInsets.symmetric(horizontal: 20),
           shape: RoundedRectangleBorder(
@@ -142,9 +145,9 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: NexoDesign.accent,
+          foregroundColor: colors.accent,
           minimumSize: const Size(0, NexoDesign.controlHeight),
-          side: BorderSide(color: NexoDesign.separator),
+          side: BorderSide(color: colors.separator),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
           ),
@@ -152,7 +155,7 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: NexoDesign.accent,
+          foregroundColor: colors.accent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(NexoDesign.radiusSmall),
           ),
@@ -161,62 +164,62 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
       switchTheme: SwitchThemeData(
         thumbColor: const WidgetStatePropertyAll(Colors.white),
         trackColor: WidgetStateProperty.resolveWith((states) =>
-          states.contains(WidgetState.selected)
-              ? NexoDesign.success
-              : NexoDesign.separator,
+            states.contains(WidgetState.selected)
+                ? colors.success
+                : colors.separator,
         ),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: NexoDesign.subtleSurface,
+        fillColor: colors.subtleSurface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-        hintStyle: TextStyle(color: NexoDesign.secondary),
+        hintStyle: TextStyle(color: colors.secondary),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
-          borderSide: BorderSide(color: NexoDesign.separator),
+          borderSide: BorderSide(color: colors.separator),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
-          borderSide: BorderSide(color: NexoDesign.separator),
+          borderSide: BorderSide(color: colors.separator),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
-          borderSide: const BorderSide(color: NexoDesign.accent, width: 1.5),
+          borderSide: BorderSide(color: colors.accent, width: 1.5),
         ),
       ),
       cardTheme: CardThemeData(
-        color: NexoDesign.surface,
+        color: colors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(NexoDesign.radiusLarge),
-          side: BorderSide(color: NexoDesign.separator),
+          side: BorderSide(color: colors.separator),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: NexoDesign.surface,
+        backgroundColor: colors.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(NexoDesign.radiusLarge),
-          side: BorderSide(color: NexoDesign.separator),
+          side: BorderSide(color: colors.separator),
         ),
         titleTextStyle: TextStyle(
-          color: NexoDesign.ink,
+          color: colors.ink,
           fontSize: 18,
           fontWeight: FontWeight.w700,
         ),
         contentTextStyle: TextStyle(
-          color: NexoDesign.secondary,
+          color: colors.secondary,
           fontSize: 14,
           height: 1.5,
         ),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: NexoDesign.background,
-        foregroundColor: NexoDesign.ink,
+        backgroundColor: colors.background,
+        foregroundColor: colors.ink,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
@@ -224,12 +227,12 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.transparent,
-        indicatorColor: NexoDesign.selectedSurface,
+        indicatorColor: colors.selectedSurface,
         elevation: 0,
         height: 68,
         labelTextStyle: WidgetStatePropertyAll(
           TextStyle(
-            color: NexoDesign.secondary,
+            color: colors.secondary,
             fontSize: 11,
             fontWeight: FontWeight.w600,
           ),
@@ -237,15 +240,16 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: NexoDesign.ink,
-        contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
+        backgroundColor: brightness == Brightness.dark ? colors.surface : colors.ink,
+        contentTextStyle: TextStyle(
+          color: brightness == Brightness.dark ? colors.ink : Colors.white,
+          fontSize: 14,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
         ),
       ),
     );
-    NexoDesign.darkMode = previous;
-    return theme;
   }
 
   @override
@@ -256,7 +260,6 @@ class _NexoAppState extends State<NexoApp> with WidgetsBindingObserver {
       NexoThemePreference.light => Brightness.light,
       NexoThemePreference.dark => Brightness.dark,
     };
-    NexoDesign.darkMode = effectiveBrightness == Brightness.dark;
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,

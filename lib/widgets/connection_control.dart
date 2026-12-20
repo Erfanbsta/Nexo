@@ -59,7 +59,7 @@ class _ConnectionControlState extends State<ConnectionControl>
   @override
   Widget build(BuildContext context) {
     final active = widget.connected;
-    final accent = active ? NexoDesign.success : NexoDesign.accent;
+    final accent = active ? context.nexoColors.success : context.nexoColors.accent;
 
     return Semantics(
       button: true,

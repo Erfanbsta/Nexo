@@ -57,14 +57,14 @@ class ServerCard extends StatelessWidget {
             curve: NexoDesign.curve,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: NexoDesign.surface,
+              color: context.nexoColors.surface,
               borderRadius: BorderRadius.circular(17),
               border: Border.all(
-                color: selected ? NexoDesign.accent.withValues(alpha: .42) : NexoDesign.separator,
+                color: selected ? context.nexoColors.accent.withValues(alpha: .42) : context.nexoColors.separator,
                 width: selected ? 1.25 : .8,
               ),
               boxShadow: selected
-                  ? [BoxShadow(color: NexoDesign.accent.withValues(alpha: .055), blurRadius: 14, offset: const Offset(0, 4))]
+                  ? [BoxShadow(color: context.nexoColors.accent.withValues(alpha: .055), blurRadius: 14, offset: const Offset(0, 4))]
                   : const [],
             ),
             child: Row(
@@ -74,12 +74,12 @@ class ServerCard extends StatelessWidget {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: selected ? NexoDesign.accent.withValues(alpha: .12) : NexoDesign.subtleSurface,
+                    color: selected ? context.nexoColors.accent.withValues(alpha: .12) : context.nexoColors.subtleSurface,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
                     Icons.public_rounded,
-                    color: NexoDesign.accent,
+                    color: context.nexoColors.accent,
                     size: 20,
                   ),
                 ),
@@ -93,7 +93,7 @@ class ServerCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: NexoDesign.ink,
+                          color: context.nexoColors.ink,
                           fontSize: 15,
                           letterSpacing: -.15,
                           fontWeight: FontWeight.w600,
@@ -107,7 +107,7 @@ class ServerCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: NexoDesign.secondary,
+                          color: context.nexoColors.secondary,
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                         ),
@@ -128,7 +128,7 @@ class ServerCard extends StatelessWidget {
                 if (selected)
                   Padding(
                     padding: EdgeInsets.only(right: 3),
-                    child: Icon(Icons.check_circle, color: NexoDesign.accent, size: 19),
+                    child: Icon(Icons.check_circle, color: context.nexoColors.accent, size: 19),
                   ),
                 Semantics(
                   button: true,
@@ -185,7 +185,7 @@ class ServerCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                    child: Icon(CupertinoIcons.ellipsis, color: NexoDesign.secondary, size: 21),
+                    child: Icon(CupertinoIcons.ellipsis, color: context.nexoColors.secondary, size: 21),
                   ),
                 ),
               ],
@@ -205,7 +205,7 @@ class _DelayLabel extends StatelessWidget {
   Widget build(BuildContext context) => Text(
         text,
         style: TextStyle(
-          color: NexoDesign.secondary,
+          color: context.nexoColors.secondary,
           fontSize: 12,
           fontWeight: FontWeight.w600,
         ),

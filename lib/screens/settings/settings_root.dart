@@ -501,7 +501,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Text(
                 'Nexo',
                 style: TextStyle(
-                  color: iosSecondary,
+                  color: context.iosSecondary,
                   fontSize: 12,
                   letterSpacing: .3,
                 ),

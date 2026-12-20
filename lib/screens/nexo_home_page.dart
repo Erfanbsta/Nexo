@@ -514,7 +514,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
             ),
           ),
           behavior: SnackBarBehavior.floating,
-          backgroundColor: NexoDesign.ink,
+          backgroundColor: context.nexoColors.ink,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(15),
           ),
@@ -1168,7 +1168,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
               Text(
                 'Scan this code with a compatible Nexo client.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: NexoDesign.secondary),
+                style: TextStyle(fontSize: 12, color: context.nexoColors.secondary),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(dialogContext),
@@ -1551,12 +1551,12 @@ class _NexoHomePageState extends State<NexoHomePage> {
         onPressed: busy ? null : onPressed,
         child: busy
             ? const SizedBox(width: 15, height: 15, child: CupertinoActivityIndicator())
-            : Icon(icon, size: 17, color: NexoDesign.accent),
+            : Icon(icon, size: 17, color: context.nexoColors.accent),
       ),
     );
   }
 
-  Widget _buildSubscriptionOverview() {
+  Widget _buildSubscriptionOverview(BuildContext context) {
     final groups = <String, List<ServerModel>>{};
     for (final server in _servers) {
       final url = server.subscriptionUrl;
@@ -1567,15 +1567,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
       margin: const EdgeInsets.only(top: 12, bottom: 8),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: NexoDesign.surface,
+        color: context.nexoColors.surface,
         borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: NexoDesign.separator),
+        border: Border.all(color: context.nexoColors.separator),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text('Subscriptions', style: TextStyle(color: NexoDesign.ink, fontSize: 14, fontWeight: FontWeight.w700))),
+          Expanded(child: Text('Subscriptions', style: TextStyle(color: context.nexoColors.ink, fontSize: 14, fontWeight: FontWeight.w700))),
           Text('${groups.length} feeds · ${groups.values.fold<int>(0, (sum, items) => sum + items.length)} profiles',
-            style: TextStyle(color: NexoDesign.secondary, fontSize: 11)),
+            style: TextStyle(color: context.nexoColors.secondary, fontSize: 11)),
         ]),
         const SizedBox(height: 10),
         ...groups.entries.map((entry) {
@@ -1586,15 +1586,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
           return Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Row(children: [
-              Icon(CupertinoIcons.link, color: NexoDesign.accent, size: 17),
+              Icon(CupertinoIcons.link, color: context.nexoColors.accent, size: 17),
               const SizedBox(width: 9),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(host, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: NexoDesign.ink, fontSize: 12, fontWeight: FontWeight.w600)),
+                  style: TextStyle(color: context.nexoColors.ink, fontSize: 12, fontWeight: FontWeight.w600)),
                 Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: status.startsWith('Failed') || status.startsWith('Protected') ? Colors.orange.shade800 : NexoDesign.secondary, fontSize: 10)),
+                  style: TextStyle(color: status.startsWith('Failed') || status.startsWith('Protected') ? Colors.orange.shade800 : context.nexoColors.secondary, fontSize: 10)),
               ])),
-              Text('${entry.value.length}', style: TextStyle(color: NexoDesign.secondary, fontSize: 12, fontWeight: FontWeight.w700)),
+              Text('${entry.value.length}', style: TextStyle(color: context.nexoColors.secondary, fontSize: 12, fontWeight: FontWeight.w700)),
               const SizedBox(width: 8),
               _subscriptionActionButton(CupertinoIcons.arrow_clockwise, 'Refresh subscription', () => _refreshSubscriptions(onlyUrl: entry.key), busy: _refreshingSubscriptions),
               _subscriptionActionButton(CupertinoIcons.gear, 'Subscription settings', () => _editSubscriptionUserAgent(entry.key)),
@@ -1606,31 +1606,31 @@ class _NexoHomePageState extends State<NexoHomePage> {
     );
   }
 
-  Widget _buildTrafficMetric(String label, String value, IconData icon) {
+  Widget _buildTrafficMetric(BuildContext context, String label, String value, IconData icon) {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
         decoration: BoxDecoration(
-          color: NexoDesign.surface,
+          color: context.nexoColors.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: NexoDesign.separator),
+          border: Border.all(color: context.nexoColors.separator),
         ),
         child: Row(children: [
-          Icon(icon, color: NexoDesign.accent, size: 18),
+          Icon(icon, color: context.nexoColors.accent, size: 18),
           const SizedBox(width: 8),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(label, style: TextStyle(color: NexoDesign.secondary, fontSize: 10)),
+            Text(label, style: TextStyle(color: context.nexoColors.secondary, fontSize: 10)),
             const SizedBox(height: 3),
             Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: NexoDesign.ink, fontSize: 13, fontWeight: FontWeight.w700)),
+              style: TextStyle(color: context.nexoColors.ink, fontSize: 13, fontWeight: FontWeight.w700)),
           ])),
         ]),
       ),
     );
   }
 
-  Widget _buildHome() {
-    final statusColor = _connected ? NexoDesign.success : (_connecting ? NexoDesign.accent : NexoDesign.secondary);
+  Widget _buildHome(BuildContext context) {
+    final statusColor = _connected ? context.nexoColors.success : (_connecting ? context.nexoColors.accent : context.nexoColors.secondary);
     return ListView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
@@ -1638,7 +1638,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         Row(
           children: [
             const Spacer(),
-            Text('Nexo', style: TextStyle(color: NexoDesign.ink, fontSize: 23, fontWeight: FontWeight.w700, letterSpacing: -.5)),
+            Text('Nexo', style: TextStyle(color: context.nexoColors.ink, fontSize: 23, fontWeight: FontWeight.w700, letterSpacing: -.5)),
             const Spacer(),
             Semantics(
             button: true,
@@ -1646,15 +1646,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
             child: Tooltip(
               message: 'Add configuration',
               child: Material(
-                color: NexoDesign.surface,
-                shape: CircleBorder(side: BorderSide(color: NexoDesign.separator)),
+                color: context.nexoColors.surface,
+                shape: CircleBorder(side: BorderSide(color: context.nexoColors.separator)),
                 child: InkWell(
                   customBorder: const CircleBorder(),
                   onTap: _addServer,
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 44,
                     height: 44,
-                    child: Icon(CupertinoIcons.add, color: NexoDesign.accent, size: 25),
+                    child: Icon(CupertinoIcons.add, color: context.nexoColors.accent, size: 25),
                   ),
                 ),
               ),
@@ -1663,9 +1663,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
           ],
         ),
         const SizedBox(height: 28),
-        Center(child: Text('CONNECTION TIME', style: TextStyle(color: NexoDesign.secondary, fontSize: 11, letterSpacing: 1.15, fontWeight: FontWeight.w600))),
+        Center(child: Text('CONNECTION TIME', style: TextStyle(color: context.nexoColors.secondary, fontSize: 11, letterSpacing: 1.15, fontWeight: FontWeight.w600))),
         const SizedBox(height: 7),
-        Center(child: Text(_connected ? SessionDurationFormatter.format(_connection.durationSeconds) : '00:00:00', style: TextStyle(color: NexoDesign.ink, fontSize: 27, fontWeight: FontWeight.w500, letterSpacing: -.5, fontFeatures: [FontFeature.tabularFigures()]))),
+        Center(child: Text(_connected ? SessionDurationFormatter.format(_connection.durationSeconds) : '00:00:00', style: TextStyle(color: context.nexoColors.ink, fontSize: 27, fontWeight: FontWeight.w500, letterSpacing: -.5, fontFeatures: [FontFeature.tabularFigures()]))),
         const SizedBox(height: 24),
         Center(
           child: ConnectionControl(
@@ -1679,15 +1679,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
         const SizedBox(height: 20),
         if (_connected) ...[
           Row(children: [
-            _buildTrafficMetric('Download', '${_formatBytes(_connection.downloadSpeed)}/s', CupertinoIcons.arrow_down),
+            _buildTrafficMetric(context, 'Download', '${_formatBytes(_connection.downloadSpeed)}/s', CupertinoIcons.arrow_down),
             const SizedBox(width: 9),
-            _buildTrafficMetric('Upload', '${_formatBytes(_connection.uploadSpeed)}/s', CupertinoIcons.arrow_up),
+            _buildTrafficMetric(context, 'Upload', '${_formatBytes(_connection.uploadSpeed)}/s', CupertinoIcons.arrow_up),
           ]),
           const SizedBox(height: 9),
           Row(children: [
-            _buildTrafficMetric('Received', _formatBytes(_connection.downloadBytes), Icons.download_rounded),
+            _buildTrafficMetric(context, 'Received', _formatBytes(_connection.downloadBytes), Icons.download_rounded),
             const SizedBox(width: 9),
-            _buildTrafficMetric('Sent', _formatBytes(_connection.uploadBytes), Icons.upload_rounded),
+            _buildTrafficMetric(context, 'Sent', _formatBytes(_connection.uploadBytes), Icons.upload_rounded),
           ]),
           const SizedBox(height: 10),
           Align(alignment: Alignment.centerRight, child: TextButton.icon(
@@ -1698,9 +1698,9 @@ class _NexoHomePageState extends State<NexoHomePage> {
             label: Text(_testingCurrentDelay ? 'Testing real delay…' : 'Real Delay: ${_currentConnectionDelay?.label ?? 'Test'}'),
           )),
         ],
-        Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10), decoration: BoxDecoration(color: NexoDesign.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: NexoDesign.separator)),
+        Center(child: Container(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 10), decoration: BoxDecoration(color: context.nexoColors.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: context.nexoColors.separator)),
           child: Row(mainAxisSize: MainAxisSize.min, children: [Container(width: 7, height: 7, decoration: BoxDecoration(color: statusColor, shape: BoxShape.circle)), const SizedBox(width: 9),
-            Text(_disconnecting ? 'Disconnecting' : _connecting ? 'Connecting' : _connected ? 'Connected · Protected' : 'Not connected', style: TextStyle(color: NexoDesign.ink, fontSize: 12, fontWeight: FontWeight.w700))]))),
+            Text(_disconnecting ? 'Disconnecting' : _connecting ? 'Connecting' : _connected ? 'Connected · Protected' : 'Not connected', style: TextStyle(color: context.nexoColors.ink, fontSize: 12, fontWeight: FontWeight.w700))]))),
         if (_disconnecting)
           Center(
             child: Wrap(
@@ -1723,22 +1723,22 @@ class _NexoHomePageState extends State<NexoHomePage> {
         Container(
           margin: const EdgeInsets.only(top: 22, bottom: 14),
           padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: NexoDesign.surface, borderRadius: BorderRadius.circular(28), border: Border.all(color: NexoDesign.separator)),
+          decoration: BoxDecoration(color: context.nexoColors.surface, borderRadius: BorderRadius.circular(28), border: Border.all(color: context.nexoColors.separator)),
           child: Row(children: [
-            Expanded(child: _profileModeButton('Local Profiles', !_showSubscriptions, () => setState(() => _showSubscriptions = false))),
-            Expanded(child: _profileModeButton('Subscriptions', _showSubscriptions, () => setState(() => _showSubscriptions = true))),
+            Expanded(child: _profileModeButton(context, 'Local Profiles', !_showSubscriptions, () => setState(() => _showSubscriptions = false))),
+            Expanded(child: _profileModeButton(context, 'Subscriptions', _showSubscriptions, () => setState(() => _showSubscriptions = true))),
           ]),
         ),
-        if (_showSubscriptions) _buildSubscriptionOverview(),
+        if (_showSubscriptions) _buildSubscriptionOverview(context),
         Row(children: [
-          Expanded(child: Text(_showSubscriptions ? 'Subscription Profiles' : 'Local Profiles', style: TextStyle(color: NexoDesign.ink, fontSize: 16, fontWeight: FontWeight.w800))),
-          Text('${_visibleServers.length}', style: TextStyle(color: NexoDesign.secondary, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          Expanded(child: Text(_showSubscriptions ? 'Subscription Profiles' : 'Local Profiles', style: TextStyle(color: context.nexoColors.ink, fontSize: 16, fontWeight: FontWeight.w800))),
+          Text('${_visibleServers.length}', style: TextStyle(color: context.nexoColors.secondary, fontSize: 11.5, fontWeight: FontWeight.w700)),
           const SizedBox(width: 8),
           if (_showSubscriptions) ...[
             Tooltip(
               message: 'Refresh subscriptions',
               child: Material(
-                color: NexoDesign.surface,
+                color: context.nexoColors.surface,
                 shape: const CircleBorder(),
                 child: InkWell(
                   customBorder: const CircleBorder(),
@@ -1751,7 +1751,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
                             padding: EdgeInsets.all(10),
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Icon(CupertinoIcons.arrow_clockwise, color: NexoDesign.accent, size: 19),
+                        : Icon(CupertinoIcons.arrow_clockwise, color: context.nexoColors.accent, size: 19),
                   ),
                 ),
               ),
@@ -1762,11 +1762,11 @@ class _NexoHomePageState extends State<NexoHomePage> {
             button: true,
             label: 'Test real delay for profiles in the selected section',
             child: Tooltip(message: 'Test real delay through profiles in this section', child: Material(
-            color: NexoDesign.selectedSurface, shape: const CircleBorder(),
+            color: context.nexoColors.selectedSurface, shape: const CircleBorder(),
             child: InkWell(customBorder: const CircleBorder(), onTap: (_pingingAllServers || _connecting || _disconnecting || _connected) ? null : _pingAllServers,
               child: SizedBox(width: 36, height: 36, child: Center(child: _pingingAllServers
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                : Icon(CupertinoIcons.speedometer, color: NexoDesign.accent, size: 20))),
+                : Icon(CupertinoIcons.speedometer, color: context.nexoColors.accent, size: 20))),
             ),
           )),
           ),
@@ -1780,28 +1780,28 @@ class _NexoHomePageState extends State<NexoHomePage> {
               prefixIcon: Icon(CupertinoIcons.search, size: 18),
               isDense: true,
               filled: true,
-              fillColor: NexoDesign.surface,
+              fillColor: context.nexoColors.surface,
               contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: NexoDesign.separator)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: NexoDesign.separator)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: context.nexoColors.separator)),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: context.nexoColors.separator)),
             ),
           ),
           const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: [
-              _sortChip('Custom', _ServerSort.custom),
-              _sortChip('Name', _ServerSort.name),
-              _sortChip('Delay', _ServerSort.delay),
-              _sortChip('Favorites', _ServerSort.favorites),
+              _sortChip(context, 'Custom', _ServerSort.custom),
+              _sortChip(context, 'Name', _ServerSort.name),
+              _sortChip(context, 'Delay', _ServerSort.delay),
+              _sortChip(context, 'Favorites', _ServerSort.favorites),
             ]),
           ),
         ],
         if (_loading) _buildServerListSkeleton()
         else if (_visibleServers.isEmpty) Panel(padding: const EdgeInsets.all(22), child: Column(children: [
-          Icon(Icons.add_link_rounded, color: NexoDesign.accent, size: 30), const SizedBox(height: 8),
-          Text(_showSubscriptions ? 'No subscriptions yet' : 'No local profiles yet', style: TextStyle(color: NexoDesign.ink, fontWeight: FontWeight.w800)),
-          Text(_showSubscriptions ? 'Tap + to import a subscription source.' : 'Tap + to import a local server profile.', textAlign: TextAlign.center, style: TextStyle(color: NexoDesign.secondary, fontSize: 12)),
+          Icon(Icons.add_link_rounded, color: context.nexoColors.accent, size: 30), const SizedBox(height: 8),
+          Text(_showSubscriptions ? 'No subscriptions yet' : 'No local profiles yet', style: TextStyle(color: context.nexoColors.ink, fontWeight: FontWeight.w800)),
+          Text(_showSubscriptions ? 'Tap + to import a subscription source.' : 'Tap + to import a local server profile.', textAlign: TextAlign.center, style: TextStyle(color: context.nexoColors.secondary, fontSize: 12)),
           FilledButton.icon(onPressed: _addServer, icon: Icon(Icons.add_rounded), label: Text('Add configuration')),
         ]))
         else ..._visibleServers.map((item) => Padding(padding: const EdgeInsets.only(bottom: 10), child: ServerCard(
@@ -1823,17 +1823,17 @@ class _NexoHomePageState extends State<NexoHomePage> {
   }
 
 
-  Widget _profileModeButton(String label, bool selected, VoidCallback onTap) {
+  Widget _profileModeButton(BuildContext context, String label, bool selected, VoidCallback onTap) {
     return AnimatedContainer(
       duration: widget.reduceMotion ? Duration.zero : NexoDesign.motionFast,
-      decoration: BoxDecoration(color: selected ? NexoDesign.selectedSurface : Colors.transparent, borderRadius: BorderRadius.circular(24)),
+      decoration: BoxDecoration(color: selected ? context.nexoColors.selectedSurface : Colors.transparent, borderRadius: BorderRadius.circular(24)),
       child: CupertinoButton(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
         onPressed: onTap,
         child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(label == 'Local Profiles' ? CupertinoIcons.list_bullet : CupertinoIcons.cloud, size: 16, color: selected ? NexoDesign.accent : NexoDesign.secondary),
+          Icon(label == 'Local Profiles' ? CupertinoIcons.list_bullet : CupertinoIcons.cloud, size: 16, color: selected ? context.nexoColors.accent : context.nexoColors.secondary),
           const SizedBox(width: 6),
-          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? NexoDesign.accent : NexoDesign.secondary, fontSize: 12, fontWeight: FontWeight.w700))),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? context.nexoColors.accent : context.nexoColors.secondary, fontSize: 12, fontWeight: FontWeight.w700))),
         ]),
       ),
     );
@@ -1869,7 +1869,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     return result;
   }
 
-  Widget _sortChip(String label, _ServerSort value) {
+  Widget _sortChip(BuildContext context, String label, _ServerSort value) {
     final selected = _serverSort == value;
     return Padding(
       padding: const EdgeInsets.only(right: 7),
@@ -1877,10 +1877,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
         label: Text(label),
         selected: selected,
         onSelected: (_) => setState(() => _serverSort = value),
-        labelStyle: TextStyle(fontSize: 12, color: selected ? Colors.white : NexoDesign.secondary),
-        selectedColor: NexoDesign.accent,
-        backgroundColor: NexoDesign.surface,
-        side: BorderSide(color: selected ? NexoDesign.accent : NexoDesign.separator),
+        labelStyle: TextStyle(fontSize: 12, color: selected ? Colors.white : context.nexoColors.secondary),
+        selectedColor: context.nexoColors.accent,
+        backgroundColor: context.nexoColors.surface,
+        side: BorderSide(color: selected ? context.nexoColors.accent : context.nexoColors.separator),
         visualDensity: VisualDensity.compact,
       ),
     );
@@ -1892,7 +1892,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     // IndexedStack/TickerMode composition could leave the content area blank
     // on some Android builds while the bottom navigation remained visible.
     final Widget activePage = _currentTab == 0
-        ? _buildHome()
+        ? _buildHome(context)
         : SettingsScreen(
             servers: _servers,
             phase: _connection.phase,
@@ -1923,7 +1923,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           );
 
     return Scaffold(
-      backgroundColor: NexoDesign.background,
+      backgroundColor: context.nexoColors.background,
       body: SafeArea(
         bottom: false,
         child: SizedBox.expand(child: activePage),
@@ -1937,8 +1937,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
           constraints: const BoxConstraints(maxWidth: 208),
           child: Panel(padding: const EdgeInsets.all(5), radius: 30, color: Colors.white,
             child: Row(children: [
-              Expanded(child: _bottomTab(CupertinoIcons.house, CupertinoIcons.house_fill, 'Home', 0)),
-              Expanded(child: _bottomTab(CupertinoIcons.settings, CupertinoIcons.settings_solid, 'Settings', 1)),
+              Expanded(child: _bottomTab(context, CupertinoIcons.house, CupertinoIcons.house_fill, 'Home', 0)),
+              Expanded(child: _bottomTab(context, CupertinoIcons.settings, CupertinoIcons.settings_solid, 'Settings', 1)),
             ]),
           ),
         )),
@@ -1946,7 +1946,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     );
   }
 
-  Widget _bottomTab(IconData icon, IconData selectedIcon, String label, int index) {
+  Widget _bottomTab(BuildContext context, IconData icon, IconData selectedIcon, String label, int index) {
     final selected = _currentTab == index;
     return InkWell(
       borderRadius: BorderRadius.circular(22),
@@ -1955,11 +1955,11 @@ class _NexoHomePageState extends State<NexoHomePage> {
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(color: selected ? NexoDesign.selectedSurface : Colors.transparent, borderRadius: BorderRadius.circular(24)),
+        decoration: BoxDecoration(color: selected ? context.nexoColors.selectedSurface : Colors.transparent, borderRadius: BorderRadius.circular(24)),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(selected ? selectedIcon : icon, color: selected ? NexoDesign.accent : NexoDesign.secondary, size: 20),
+          Icon(selected ? selectedIcon : icon, color: selected ? context.nexoColors.accent : context.nexoColors.secondary, size: 20),
           const SizedBox(height: 2),
-          Text(label, style: TextStyle(color: selected ? NexoDesign.accent : NexoDesign.secondary, fontSize: 12, fontWeight: FontWeight.w700)),
+          Text(label, style: TextStyle(color: selected ? context.nexoColors.accent : context.nexoColors.secondary, fontSize: 12, fontWeight: FontWeight.w700)),
         ]),
       ),
     );

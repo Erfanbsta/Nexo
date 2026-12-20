@@ -23,9 +23,9 @@ class Panel extends StatelessWidget {
         width: double.infinity,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: color ?? NexoDesign.surface,
+            color: color ?? context.nexoColors.surface,
             borderRadius: BorderRadius.circular(radius),
-            border: border ?? Border.all(color: NexoDesign.separator),
+            border: border ?? Border.all(color: context.nexoColors.separator),
           ),
           child: Padding(
             padding: padding,
@@ -88,8 +88,8 @@ class _ConnectionOrbState extends State<ConnectionOrb>
   @override
   Widget build(BuildContext context) {
     final accent = widget.connected || widget.disconnecting
-        ? NexoDesign.success
-        : NexoDesign.accent;
+        ? context.nexoColors.success
+        : context.nexoColors.accent;
 
     return SizedBox(
       width: 176,
@@ -121,7 +121,7 @@ class _ConnectionOrbState extends State<ConnectionOrb>
                 height: 128,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: NexoDesign.selectedSurface,
+                  color: context.nexoColors.selectedSurface,
                   border: Border.all(color: accent.withValues(alpha: .35), width: 1.5),
                 ),
                 child: Center(
@@ -130,8 +130,8 @@ class _ConnectionOrbState extends State<ConnectionOrb>
                     height: 96,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: NexoDesign.surface,
-                      border: Border.all(color: NexoDesign.separator),
+                      color: context.nexoColors.surface,
+                      border: Border.all(color: context.nexoColors.separator),
                     ),
                     child: widget.connecting || widget.disconnecting
                         ? Padding(

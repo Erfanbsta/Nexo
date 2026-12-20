@@ -41,12 +41,12 @@ class AboutPage extends StatelessWidget {
                       const SizedBox(height: 10),
                       Text(
                         'Nexo',
-                        style: TextStyle(color: iosLabel, fontSize: 22, fontWeight: FontWeight.w700),
+                        style: TextStyle(color: context.iosLabel, fontSize: 22, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         'Private connections, made simple.',
-                        style: TextStyle(color: iosSecondary, fontSize: 13),
+                        style: TextStyle(color: context.iosSecondary, fontSize: 13),
                       ),
                     ],
                   ),
@@ -99,7 +99,7 @@ class AboutPage extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: 32),
             child: Text(
               'Nexo stores your imported profiles locally on this device. No account is required.',
-              style: TextStyle(color: iosSecondary, fontSize: 13, height: 1.4),
+              style: TextStyle(color: context.iosSecondary, fontSize: 13, height: 1.4),
             ),
           ),
         ),

@@ -106,7 +106,7 @@ class AppearancePage extends StatelessWidget {
                       Row(children: [
                         const Expanded(child: Text('Text size')),
                         Text('${(textScale * 100).round()}%',
-                          style: TextStyle(color: iosSecondary, fontWeight: FontWeight.w600)),
+                          style: TextStyle(color: context.iosSecondary, fontWeight: FontWeight.w600)),
                       ]),
                       Slider(
                         min: .9,

@@ -46,12 +46,12 @@ class _AddServerDialogState extends State<AddServerDialog> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: NexoDesign.selectedSurface,
+                      color: context.nexoColors.selectedSurface,
                       borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
                     ),
                     child: Icon(
                       CupertinoIcons.link,
-                      color: NexoDesign.accent,
+                      color: context.nexoColors.accent,
                       size: 21,
                     ),
                   ),
@@ -63,7 +63,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
                         Text(
                           'Import manually',
                           style: TextStyle(
-                            color: NexoDesign.ink,
+                            color: context.nexoColors.ink,
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
                           ),
@@ -72,7 +72,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
                         Text(
                           'Enter a configuration link or profile text',
                           style: TextStyle(
-                            color: NexoDesign.secondary,
+                            color: context.nexoColors.secondary,
                             fontSize: 12,
                           ),
                         ),
@@ -85,7 +85,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
                     onPressed: () => Navigator.pop(context),
                     child: Icon(
                       CupertinoIcons.xmark_circle_fill,
-                      color: NexoDesign.secondary,
+                      color: context.nexoColors.secondary,
                       size: 22,
                     ),
                   ),
@@ -95,7 +95,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
               Text(
                 'CONFIGURATION',
                 style: TextStyle(
-                  color: NexoDesign.secondary,
+                  color: context.nexoColors.secondary,
                   fontSize: 11,
                   letterSpacing: .9,
                   fontWeight: FontWeight.w600,
@@ -109,21 +109,21 @@ class _AddServerDialogState extends State<AddServerDialog> {
                 maxLines: 7,
                 padding: const EdgeInsets.all(14),
                 style: TextStyle(
-                  color: NexoDesign.ink,
+                  color: context.nexoColors.ink,
                   fontSize: 13,
                   height: 1.4,
                 ),
                 placeholder:
                     'Enter a configuration link, base64 text, Xray JSON, Clash YAML or sing-box JSON.',
                 placeholderStyle: TextStyle(
-                  color: NexoDesign.secondary,
+                  color: context.nexoColors.secondary,
                   fontSize: 12,
                   height: 1.4,
                 ),
                 decoration: BoxDecoration(
-                  color: NexoDesign.background,
+                  color: context.nexoColors.background,
                   borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
-                  border: Border.all(color: NexoDesign.separator),
+                  border: Border.all(color: context.nexoColors.separator),
                 ),
               ),
               const SizedBox(height: 16),
@@ -135,7 +135,11 @@ class _AddServerDialogState extends State<AddServerDialog> {
                   onPressed: () => Navigator.pop(context, _controller.text.trim()),
                   child: Text(
                     'Import configuration',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      color: context.nexoColors.onAccent,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -145,7 +149,7 @@ class _AddServerDialogState extends State<AddServerDialog> {
                   'Links · Subscriptions · Xray JSON · Clash YAML · sing-box JSON · WireGuard*',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: NexoDesign.secondary,
+                    color: context.nexoColors.secondary,
                     fontSize: 11,
                     height: 1.35,
                   ),
@@ -197,7 +201,7 @@ class _SubscriptionUrlDialogState extends State<SubscriptionUrlDialog> {
               Text(
                 'Import subscription',
                 style: TextStyle(
-                  color: NexoDesign.ink,
+                  color: context.nexoColors.ink,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
@@ -205,7 +209,7 @@ class _SubscriptionUrlDialogState extends State<SubscriptionUrlDialog> {
               const SizedBox(height: 8),
               Text(
                 'Paste the subscription URL provided by your service.',
-                style: TextStyle(color: NexoDesign.secondary, fontSize: 13),
+                style: TextStyle(color: context.nexoColors.secondary, fontSize: 13),
               ),
               const SizedBox(height: 18),
               CupertinoTextField(
@@ -215,11 +219,11 @@ class _SubscriptionUrlDialogState extends State<SubscriptionUrlDialog> {
                 textInputAction: TextInputAction.done,
                 placeholder: 'https://example.com/subscription',
                 padding: const EdgeInsets.all(14),
-                style: TextStyle(color: NexoDesign.ink, fontSize: 14),
+                style: TextStyle(color: context.nexoColors.ink, fontSize: 14),
                 decoration: BoxDecoration(
-                  color: NexoDesign.background,
+                  color: context.nexoColors.background,
                   borderRadius: BorderRadius.circular(NexoDesign.radiusMedium),
-                  border: Border.all(color: NexoDesign.separator),
+                  border: Border.all(color: context.nexoColors.separator),
                 ),
                 onSubmitted: (value) {
                   if (value.trim().isNotEmpty) {
