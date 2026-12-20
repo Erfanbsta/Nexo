@@ -31,7 +31,8 @@ void main() {
     final midpoint = NexoColors.light.lerp(NexoColors.dark, .5);
 
     expect(copied.accent, Colors.purple);
-    expect(NexoColors.dark.accent, const Color(0xFF0068C8));
+    expect(NexoColors.dark.accent, const Color(0xFF3895FF));
+    expect(NexoColors.dark.onAccent, const Color(0xFF1C1C1E));
     expect(midpoint, isA<NexoColors>());
     expect(NexoDesign.controlHeight, 48);
     expect(NexoDesign.motionStandard.inMilliseconds, lessThan(300));
