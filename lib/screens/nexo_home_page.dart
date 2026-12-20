@@ -361,7 +361,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
         _selectedServerId = validSelectedId;
         _loading = false;
       });
-      unawaited(_importPendingDeepLink());
+      await _offerProfileRecovery();
+      if (mounted) unawaited(_importPendingDeepLink());
     } catch (error) {
       if (!mounted) return;
 
@@ -376,6 +377,62 @@ class _NexoHomePageState extends State<NexoHomePage> {
       _pendingDeepLinks.clear();
       _showMessage('Could not load saved configurations. Please restart the app.');
       debugPrint('Configuration loading failed.');
+    }
+  }
+
+  Future<void> _offerProfileRecovery() async {
+    bool backupAvailable;
+    try {
+      backupAvailable = await _profileRepository.hasRecoveryBackup();
+    } catch (_) {
+      debugPrint('Could not inspect encrypted profile recovery backup.');
+      return;
+    }
+    if (!backupAvailable || !mounted) return;
+
+    final restore = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: Text('Profile recovery backup available'),
+        content: Text(
+          'Nexo kept an encrypted copy of profile data that could not be fully read. '
+          'Restoring it replaces the current saved profile list. The encrypted backup will be kept.',
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text('Not now'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text('Restore backup'),
+          ),
+        ],
+      ),
+    );
+    if (restore != true || !mounted) return;
+
+    try {
+      final recovered = await _profileRepository.loadRecoveryBackup();
+      final selectedId = recovered.any((server) => server.id == _selectedServerId)
+          ? _selectedServerId
+          : recovered.first.id;
+      setState(() {
+        _servers = recovered;
+        _selectedServerId = selectedId;
+      });
+      if (!await _saveData()) return;
+      _showMessage(
+        'Recovered ${recovered.length} readable profile(s). Encrypted backup retained.',
+      );
+    } catch (_) {
+      if (mounted) {
+        _showMessage(
+          'Could not restore the recovery backup. Your saved profiles were not replaced.',
+        );
+      }
+      debugPrint('Profile recovery backup could not be restored.');
     }
   }
 
