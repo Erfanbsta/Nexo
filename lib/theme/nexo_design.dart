@@ -37,7 +37,7 @@ class NexoColors extends ThemeExtension<NexoColors> {
     background: Color(0xFFF2F5FC),
     surface: Colors.white,
     ink: Color(0xFF1C1C1E),
-    secondary: Color(0xFF6D6D72),
+    secondary: Color(0xFF64666D),
     separator: Color(0x1F3C3C43),
     selectedSurface: Color(0xFFE5F1FF),
     subtleSurface: Color(0xFFF7F9FD),
