@@ -112,11 +112,11 @@ class IosTile extends StatelessWidget {
         (icon == null
             ? const SizedBox(width: 30, height: 30)
             : Container(
-                width: 30,
-                height: 30,
+                width: 32,
+                height: 32,
                 decoration: BoxDecoration(
-                  color: iconColor,
-                  borderRadius: BorderRadius.circular(8),
+                  color: iconColor.withValues(alpha: .96),
+                  borderRadius: BorderRadius.circular(9),
                 ),
                 child: Icon(icon, color: Colors.white, size: 17),
               ));
@@ -149,7 +149,7 @@ class IosTile extends StatelessWidget {
                         style: TextStyle(
                           color: enabled ? (titleColor ?? context.iosLabel) : context.iosSecondary,
                           fontSize: 16,
-                          letterSpacing: -.1,
+                          letterSpacing: -.15,
                           fontWeight: FontWeight.w400,
                         ),
                       ),
