@@ -7,12 +7,17 @@ import '../../lib/services/storage_service.dart';
 
 class _MemorySecureStore implements SecureKeyValueStore {
   final Map<String, String> values = {};
+  String? failNextWriteKey;
 
   @override
   Future<String?> read(String key) async => values[key];
 
   @override
   Future<void> write(String key, String value) async {
+    if (failNextWriteKey == key) {
+      failNextWriteKey = null;
+      throw StateError('Simulated secure-storage write failure.');
+    }
     values[key] = value;
   }
 
@@ -74,6 +79,42 @@ void main() {
     expect(restored.allowInsecureHttp, isTrue);
     expect(restored.allowInsecureCertificate, isTrue);
     expect(snapshot.selectedServerId, profile.id);
+  });
+
+  test('restores the previous snapshot when selected-profile persistence fails', () async {
+    final secureStore = _MemorySecureStore();
+    final repository = ServerProfileRepository(
+      storage: StorageService(secureStore: secureStore),
+    );
+    final original = ServerModel.fromUri(
+      'vless://original@example.com:443',
+      id: 'original-profile',
+      name: 'Original',
+    );
+    final replacement = ServerModel.fromUri(
+      'vless://replacement@example.com:443',
+      id: 'replacement-profile',
+      name: 'Replacement',
+    );
+
+    await repository.save(
+      servers: [original],
+      selectedServerId: original.id,
+    );
+
+    secureStore.failNextWriteKey = 'nexo_selected_server';
+
+    await expectLater(
+      repository.save(
+        servers: [replacement],
+        selectedServerId: replacement.id,
+      ),
+      throwsA(isA<StateError>()),
+    );
+
+    final restored = await repository.load();
+    expect(restored.servers.map((server) => server.id), [original.id]);
+    expect(restored.selectedServerId, original.id);
   });
 
   test('clears selected profile without deleting stored profiles', () async {
