@@ -9,11 +9,11 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_vless/flutter_vless.dart';
 import 'package:file_picker/file_picker.dart';
 
+import '../domain/repositories/profile_repository.dart';
 import '../models/server_model.dart';
 import '../models/appearance_preferences.dart';
 import '../models/ping_result.dart';
 import '../services/app_settings_repository.dart';
-import '../services/server_profile_repository.dart';
 import '../services/vpn_service.dart';
 import '../services/vpn_connection_controller.dart';
 import '../services/configuration_parser_service.dart';
@@ -42,6 +42,7 @@ enum _AddConfigurationMethod { clipboard, manual, subscription, qr, file }
 class NexoHomePage extends StatefulWidget {
   const NexoHomePage({
     super.key,
+    required this.profileRepository,
     required this.themePreference,
     required this.hapticsEnabled,
     required this.reduceMotion,
@@ -52,6 +53,7 @@ class NexoHomePage extends StatefulWidget {
     required this.onTextScaleChanged,
   });
 
+  final ProfileRepository profileRepository;
   final NexoThemePreference themePreference;
   final bool hapticsEnabled;
   final bool reduceMotion;
@@ -67,7 +69,7 @@ class NexoHomePage extends StatefulWidget {
 
 class _NexoHomePageState extends State<NexoHomePage> {
   final AppSettingsRepository _settingsRepository = AppSettingsRepository();
-  final ServerProfileRepository _profileRepository = ServerProfileRepository();
+  ProfileRepository get _profileRepository => widget.profileRepository;
   final VpnConnectionController _connection = VpnConnectionController();
   VlessOptions _vpnOptions = const VlessOptions(
     notification: NotificationOptions(
