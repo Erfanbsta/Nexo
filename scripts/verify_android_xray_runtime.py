@@ -16,7 +16,7 @@ PAGE_ALIGNMENT = 16 * 1024
 
 
 def load_alignment(data: bytes, label: str) -> list[int]:
-    if len(data) < 64 or data[:4] != b"\\x7fELF":
+    if len(data) < 64 or data[:4] != b"\x7fELF":
         raise ValueError(f"{label}: invalid ELF header")
 
     elf_class = data[4]
