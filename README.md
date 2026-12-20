@@ -53,7 +53,7 @@ The repository intentionally does not track generated Android platform files. Th
 4. Wait for the workflow to finish successfully.
 5. Download the Nexo artifact from that workflow run.
 
-Pull-request validation also uploads a short-lived, debug-signed Release-variant APK for device testing; it is **not** signed with the permanent release key and must not be distributed as a production build. Pushes to main run validation only. A manually requested installable build requires the four permanent signing secrets described in [Release Guide](docs/RELEASING.md).
+The full validation pipeline runs after changes are merged into `main`, rather than on every pull request update. This keeps phase development from triggering repeated full builds; review the complete phase change set before merging, then use the main-branch run as the integrated validation gate. A push to `main` also compiles one unsigned/debug-signed Release-variant APK and uploads it as a short-lived integration artifact; it is for smoke testing only and is not a production-signed release. A manually requested installable build requires the four permanent signing secrets described in [Release Guide](docs/RELEASING.md).
 
 ### Local development setup
 
@@ -72,7 +72,7 @@ The workflow is the canonical path for installable release APKs because it also 
 
 ### Dependency lockfile
 
-This is an application, so the resolved dependency graph is tracked in pubspec.lock. When pubspec.yaml changes, **Refresh Flutter lockfile** resolves dependencies using Flutter 3.50.3, runs analysis and tests, then commits an updated lockfile to main only after validation succeeds.
+This is an application, so the resolved dependency graph is tracked in pubspec.lock. When dependencies change, resolve them with Flutter 3.50.3 using `flutter pub get`, review the resulting dependency changes, and commit `pubspec.yaml` and `pubspec.lock` together in the same phase pull request. The repository does not use an automation job that writes dependency changes directly to `main`.
 
 For signed release builds and publishing, see [Release Guide](docs/RELEASING.md).
 

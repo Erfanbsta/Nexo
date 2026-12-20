@@ -1,7 +1,6 @@
 name: Nexo Android Build
 
 on:
-  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -369,23 +368,21 @@ jobs:
             --vpn \
             --non-interactive
 
-      # Compile the real release variant on every PR, using the generated
-      # debug signing config. This catches release-only Kotlin/Java plugin
-      # registration failures without requiring or exposing signing secrets.
-      - name: Build unsigned release APK for pull-request validation
-        if: github.event_name == 'pull_request'
+      # Run one integrated Release-variant compile after the phase is merged.
+      # This artifact uses the generated debug signing config and is only for
+      # smoke testing; it is not a production-signed release.
+      - name: Build integrated main-branch APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           BUILD_NAME: ${{ steps.regular-version.outputs.build_name }}
           BUILD_NUMBER: ${{ steps.regular-version.outputs.build_number }}
         run: flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
 
-      # Publish the already-built, debug-signed Release APK from PR CI so it can be installed for hands-on testing.
-      # This path needs no release tag, changelog entry, or upload-signing secrets.
-      - name: Upload pull-request test APK
-        if: github.event_name == 'pull_request'
+      - name: Upload integrated main-branch APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7
         with:
-          name: Nexo-test-PR-${{ github.event.pull_request.number }}
+          name: Nexo-main-${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14

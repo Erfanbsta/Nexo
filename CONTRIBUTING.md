@@ -52,6 +52,14 @@ flutter build apk --debug
 
 The GitHub Actions workflow is the canonical validation path for the generated Android project and installable release artifacts. A local debug build does not validate permanent release signing.
 
+## Phase-level integration and CI
+
+- Develop a complete phase on one topic branch; do not create a pull request for every small commit or intermediate task.
+- Do not run the full Android validation pipeline for pull request updates. The full pipeline runs on pushes to `main` after the phase PR is merged, providing one integrated validation run.
+- Before requesting review, run the focused local checks that are practical and report exact results. Because PRs do not run the full pipeline, maintainers must review the complete diff and understand this validation trade-off before merging.
+- If the post-merge main pipeline fails, fix related failures together on a follow-up branch and validate the integrated result again.
+- Keep manual release builds separate from ordinary phase validation.
+
 ## Pull request expectations
 
 - Explain the user-visible or internal behavior changed and why.
