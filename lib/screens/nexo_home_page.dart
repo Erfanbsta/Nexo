@@ -22,6 +22,7 @@ import '../services/dns_profile_customizer.dart';
 import '../services/routing_profile_customizer.dart';
 import '../services/ping_profile_builder.dart';
 import '../services/subscription_reconciler.dart';
+import '../services/server_list_filter.dart';
 import '../widgets/panel.dart';
 import '../widgets/server_card.dart';
 import '../widgets/add_server_dialog.dart';
@@ -36,7 +37,6 @@ import '../utils/safe_subscription_display.dart';
 enum _SubscriptionRefreshRoute { keepTunnelActive, disconnectFirst }
 
 enum _AddConfigurationMethod { clipboard, manual, subscription, qr, file }
-enum _ServerSort { custom, name, delay, favorites }
 
 class NexoHomePage extends StatefulWidget {
   const NexoHomePage({
@@ -99,7 +99,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
   int _currentTab = 0;
   bool _showSubscriptions = false;
   String _serverSearchQuery = '';
-  _ServerSort _serverSort = _ServerSort.custom;
+  ServerListSort _serverSort = ServerListSort.custom;
   bool _testingCurrentDelay = false;
   PingResult? _currentConnectionDelay;
   final Map<String, String> _subscriptionStatuses = {};
@@ -1790,10 +1790,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: [
-              _sortChip(context, 'Custom', _ServerSort.custom),
-              _sortChip(context, 'Name', _ServerSort.name),
-              _sortChip(context, 'Delay', _ServerSort.delay),
-              _sortChip(context, 'Favorites', _ServerSort.favorites),
+              _sortChip(context, 'Custom', ServerListSort.custom),
+              _sortChip(context, 'Name', ServerListSort.name),
+              _sortChip(context, 'Delay', ServerListSort.delay),
+              _sortChip(context, 'Favorites', ServerListSort.favorites),
             ]),
           ),
         ],
@@ -1839,37 +1839,15 @@ class _NexoHomePageState extends State<NexoHomePage> {
     );
   }
 
-  List<ServerModel> get _visibleServers {
-    final query = _serverSearchQuery;
-    final result = _servers.where((server) {
-      if (_showSubscriptions != (server.subscriptionUrl != null)) return false;
-      if (query.isEmpty) return true;
-      return server.name.toLowerCase().contains(query) ||
-          server.protocol.toLowerCase().contains(query) ||
-          (server.groupName?.toLowerCase().contains(query) ?? false) ||
-          (server.subscriptionUrl?.toLowerCase().contains(query) ?? false);
-    }).toList();
-    switch (_serverSort) {
-      case _ServerSort.custom:
-        break;
-      case _ServerSort.name:
-        result.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-      case _ServerSort.delay:
-        result.sort((a, b) {
-          final left = _pingResults[a.id]?.delayMs ?? 1 << 30;
-          final right = _pingResults[b.id]?.delayMs ?? 1 << 30;
-          return left.compareTo(right);
-        });
-      case _ServerSort.favorites:
-        result.sort((a, b) {
-          final favoriteOrder = (b.isFavorite ? 1 : 0).compareTo(a.isFavorite ? 1 : 0);
-          return favoriteOrder != 0 ? favoriteOrder : a.name.toLowerCase().compareTo(b.name.toLowerCase());
-        });
-    }
-    return result;
-  }
+  List<ServerModel> get _visibleServers => ServerListFilter.apply(
+        servers: _servers,
+        showSubscriptions: _showSubscriptions,
+        searchQuery: _serverSearchQuery,
+        sort: _serverSort,
+        pingResults: _pingResults,
+      );
 
-  Widget _sortChip(BuildContext context, String label, _ServerSort value) {
+  Widget _sortChip(BuildContext context, String label, ServerListSort value) {
     final selected = _serverSort == value;
     return Padding(
       padding: const EdgeInsets.only(right: 7),
