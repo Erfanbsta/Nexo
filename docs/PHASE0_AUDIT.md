@@ -1,116 +1,108 @@
 # Nexo Phase 0 — Repository Audit
 
-**Audit date:** 2026-12-19  
-**Audited baseline:** `main` at `c7619a9a3d1c83528590a54037c300e926a3f08a` (Nexo 3.2.0+25)  
-**Scope:** Static repository review, CI/release workflow review, dependency and test inventory. This is not a device/network penetration test or a replacement for Android 17 hands-on validation.
+**Audit date:** 2026-12-21  
+**Audited baseline:** `main` at `1fcddb7bf42dcee18bff8bfe6aa0a51eacc73358` (Nexo `4.0.0+29`)  
+**Scope:** GitHub source/tree inspection, current dependency manifests, project documentation and recent CI history. This is a static repository audit, not a penetration test, local Flutter build, traffic-leak test, or physical-device acceptance test.
 
 ## Executive summary
 
-The repository is a Flutter/Dart Android VPN client using the pinned `flutter_vless 1.1.8+1` integration and Xray runtime. The current main branch is green on the latest recorded Android Build workflow (run 50450653337 / run number 382). The app keeps imported profile data in encrypted storage, documents the sensitive-data rationale for disabling Android backup, and has bounded subscription download behavior and a set of lifecycle, storage, parser, reconciliation, routing, and UI regression tests.
+The current repository remains a Flutter/Dart Android VPN client. The latest main commit includes the settings-theme consistency and stale selected-profile reconciliation fixes merged in PR #138. The latest Android Build workflow for that exact commit completed successfully (run 515).
 
-No new runtime dependency, engine upgrade, storage-format migration, or broad architecture rewrite is justified by this Phase 0 review. Those would expand risk and belong in a targeted later phase with compatibility and device validation.
+The repository has meaningful safety and regression guardrails: encrypted profile/settings persistence, malformed-data preservation, bounded subscription fetching, conservative subscription reconciliation, explicit VPN lifecycle states, and focused tests. No confirmed release-blocking defect was established by this bounded static review.
 
-## Repository and baseline
+The highest-value remaining risks are device-dependent VPN lifecycle/network behavior, recoverability of encrypted storage backups, parser/subscription edge cases, and the size/responsibility concentration in the Home screen. These should be handled with focused tests and explicit acceptance criteria rather than broad rewrites.
+
+## Repository baseline
 
 - Repository: [Erfanbsta/Nexo](https://github.com/Erfanbsta/Nexo)
 - Default branch: `main`
-- Baseline commit: `c7619a9a3d1c83528590a54037c300e926a3f08a`
-- App version: `3.2.0+25`
-- Repository is public and the connected GitHub integration reports admin/maintain/push permissions.
-- Generated Android platform files are intentionally not tracked. CI generates Android project files, configures VPN integration, patches plugin/build metadata, and verifies the merged manifest. This audit therefore reviewed the generator and CI scripts rather than a committed `android/app/src/main/AndroidManifest.xml`.
-- The repository contains numerous older feature, release, audit, and roadmap branches. They were left untouched; this PR is based directly on current main, not an old branch.
+- Audited commit: `1fcddb7bf42dcee18bff8bfe6aa0a51eacc73358`
+- App version: `4.0.0+29`
+- Latest Android Build: [run 515](https://github.com/Erfanbsta/Nexo/actions/runs/50678911844) — completed successfully for the audited commit.
+- Flutter Android project files are generated in CI; review therefore includes the generation and patch scripts plus their manifest/build verification rather than assuming a committed generated Android project is canonical.
+- No branch cleanup, release creation, signing change, or runtime dependency upgrade is part of this audit refresh.
 
-## Areas reviewed
+## Review coverage
 
-### App and runtime
-- Flutter/Dart application entry and Home screen lifecycle wiring.
-- VPN connection controller and the service/engine abstraction.
-- Connect, disconnect, initialize, status listener, delay probe and local state reset surfaces.
-- Settings repository and storage service.
-- Server profile model and repository.
-- Configuration parser and subscription download flow.
-- Subscription reconciliation and metadata retention.
-- DNS profile customization and routing profile customization.
-- Split-tunnel settings and app package visibility workflow.
-- Current UI/design tokens and settings-page structure.
+- App entry point, Home screen and Settings navigation/presentation.
+- VPN service/controller lifecycle and engine integration boundaries.
+- Profile models, parser/import pathways and deep-link queue.
+- Encrypted storage, settings repository and profile repository.
+- Subscription download safeguards and profile reconciliation.
+- DNS/routing customization and split-tunnel package discovery.
+- Theme extension, shared settings widgets and Light/Dark semantic colors.
+- `pubspec.yaml`, `pubspec.lock`, dependency inventory and relevant CI workflows/scripts.
+- Existing service, parser, storage, reconciliation, routing and widget test inventory.
+- Recent maintenance review and merged PR #138.
 
-### Build, dependency and release
-- `pubspec.yaml` and committed `pubspec.lock`.
-- Flutter SDK pin in CI (3.50.3), Java 17 and Ubuntu 24.04 build runner.
-- Android project generation and `flutter_vless` setup/doctor calls.
-- `file_picker 11.0.3` AGP 9 Kotlin registration workaround.
-- Native VPN notification branding patch.
-- Launcher icon, app label, backup disabling and package-visibility manifest transformations.
-- Release tag/version/changelog checks, permanent signing secret validation, APK split/universal build and artifact/release publication gates.
-- Strict lockfile resolution in the Android build workflow.
+## Confirmed strengths
 
-### Tests and CI
-- Parser malformed-input and import tests.
-- Storage encryption/migration and migration failure coverage.
-- Subscription reconciliation and edge-case tests.
-- VPN lifecycle, controller ownership/disposal, reset and recovery tests.
-- Routing/DNS customizer tests.
-- Settings, split-tunnel, connection control and server widget tests.
-- Latest main push workflow: [Run 50450653337](https://github.com/Erfanbsta/Nexo/actions/runs/50450653337) — completed successfully.
-- Main commit combined status endpoint returned no individual status entries; the workflow-run result above is the positive evidence.
+- Direct dependency constraints and resolved package versions are committed; CI uses lockfile enforcement.
+- Profile/settings secrets are stored through `flutter_secure_storage`; non-secret preferences use `shared_preferences`.
+- Storage migration verifies secure persistence before deleting legacy plaintext data. Unreadable/partially malformed profile payloads are preserved separately in encrypted storage rather than logged as plaintext.
+- Subscription retrieval applies HTTPS-by-default policy, explicit HTTP consent, URL userinfo rejection, bounded response size, timeouts, redirect limits and host-scoped certificate-bypass consent.
+- Reconciliation protects against empty refresh results and unexpectedly large profile shrinkage, while retaining local identity/metadata when matching is unambiguous.
+- VPN state is represented explicitly and service/controller layers have operation guards and lifecycle regression tests.
+- CI generates and validates Android build/manifest state; release publication is separated from ordinary main-branch changes.
+- PR #138 unified remaining legacy Settings color usage with semantic theme tokens and fixed stale selected-profile ID handling during reconciliation. Its Android Build workflow passed on the resulting main commit.
 
-## Positive findings / existing guardrails
+## Findings and priorities
 
-- Dependency versions and lockfile are committed; CI uses `flutter pub get --enforce-lockfile` to detect drift.
-- Runtime engine and secure-storage dependencies remain pinned rather than being upgraded without API and data migration evidence.
-- Profile/settings persistence uses `flutter_secure_storage` with Android encrypted shared preferences; legacy plaintext migration verifies the secure copy before removing the old entry.
-- Unreadable or partially malformed profile data is backed up in encrypted storage and logged without printing profile contents.
-- Subscription fetch enforces HTTPS unless the user explicitly opted into HTTP, rejects URL userinfo, caps response size, applies timeouts and redirect limits, and scopes certificate-bypass consent to the original host.
-- Subscription reconciliation rejects empty results and large unexpected shrinkage and retains local identity/metadata where matching is unambiguous.
-- Routing validation rejects empty matchers and preserves imported rules/outbounds when applying custom rules.
-- CI disables Android backup for credential-bearing profiles, removes broad `QUERY_ALL_PACKAGES` visibility in favor of launcher intent queries, and checks the merged manifest.
-- Release workflow checks tag/version/changelog consistency and requires permanent signing secrets; no automatic release on every main merge.
-- README appropriately warns that parser/import support does not guarantee runtime compatibility or anonymity.
+### High — VPN behavior requires physical-device validation
 
-## Findings and follow-up priorities
+Unit/widget tests and CI cannot prove native Android VPN permission behavior, process/service recreation, event ordering, or actual traffic routing.
 
-### P0 / P1 — No confirmed blocking defect from this static pass
+**Required manual matrix:** Android 17 on the target Samsung device; connect/disconnect and repeated reconnect; long-running sessions; screen-off/sleep/wake; app/activity/process recreation; Wi-Fi/mobile transitions; Always-on and lockdown VPN; DNS; IPv4/IPv6; split tunneling; delay measurement and notification consistency.
 
-No exploitable or release-blocking defect was confirmed in the reviewed source and workflow paths. This is a bounded static audit result, not a guarantee of absence of defects.
+### High — Home screen remains a maintenance hotspot
 
-### P2 — Storage recovery UX and preservation semantics
+`lib/screens/nexo_home_page.dart` still concentrates UI composition and orchestration across imports, deep links, profile persistence, subscriptions, VPN actions and delay probes. Existing repositories/services provide seams, but further extraction should be incremental and protected by behavior tests.
 
-The storage layer preserves raw unreadable/partially malformed profile data in a separate encrypted backup and returns readable profiles (or an empty list) to the app. A later normal save writes the currently loaded profile list; the backup key remains separate and there is no user-facing recovery/export flow identified in this pass. This is safer than silently discarding the raw payload, but recovery and backup replacement behavior should receive focused tests and a deliberate UX/API decision in the storage-hardening phase. No data migration or storage behavior change was made here.
+**Recommendation:** extract one cohesive responsibility at a time; avoid a large rewrite during the stabilization phase.
 
-### P2 — VPN lifecycle needs device-level confirmation
+### Medium — Storage recovery needs explicit UX and failure-path coverage
 
-Unit tests cover the service/controller lifecycle, timeout and recovery paths, but native status event ordering, Android VPN permission/process recreation, stop timeout behavior, Always-on VPN interaction, and long-running tunnel stability require real-device/network validation. They cannot be certified from GitHub source or CI alone.
+Encrypted backup preservation is a good safeguard, but recovery and backup replacement behavior need tests for backup-write failure, restore failure, corrupt backup, repeated recovery, and interrupted saves involving profiles and selected ID. Decide explicitly how users can inspect/export/restore preserved data before changing storage semantics.
 
-### P2 — Subscription and engine compatibility
+### Medium — Parser and subscription edge cases
 
-The parser delegates profile conversion and runtime config generation to the pinned `flutter_vless` package. This keeps the integration maintainable but means protocol edge-case support and Xray behavior depend on that package/core. No dependency upgrade was made. Add compatibility fixtures and run server/device tests before changing the engine version.
+Add fixtures for malformed and partially valid bulk imports, duplicate identities, encoding edge cases, redirect loops and cross-host certificate behavior. Verify provider failures never cause unintended deletion. Keep the current conservative reconciliation safeguards.
 
-### P2 — Generated Android project and patch scripts
+### Medium — Generated Android project and patch scripts
 
-The Android project is generated in CI, so native manifest/Gradle state is determined by Flutter and the pinned plugin tooling plus Nexo's guarded scripts. The scripts generally fail closed on unexpected source markers; maintain this behavior and verify generated outputs whenever Flutter, AGP, or plugin versions change. Local build steps are documented, but CI remains the canonical signed-release path.
+Because Android project files are generated in CI, Flutter/AGP/plugin upgrades must validate script idempotence, expected source markers, generated Gradle output and merged manifest. Keep scripts fail-closed when expected markers change.
 
-### P3 — Repository branch housekeeping
+### Low/Medium — Test quality
 
-Many stale branches exist from prior phases, fixes, releases and audits. They were not deleted or rewritten because branch ownership and retention are user-controlled. Review and prune them separately if desired; this is not a code-quality defect and does not block the audit.
+The repository already has broad unit/widget coverage. Prioritize race/disposal/failure-path cases, narrow-screen and large-text accessibility, and theme interaction rather than increasing test count without risk reduction.
 
-## Recommended roadmap after Phase 0
+### No confirmed blocker
 
-1. **Phase 1 — Quality, security and infrastructure:** targeted tests for storage backup/recovery and failure paths; safe logging review; subscription reconciliation invariants; shared theme/color architecture; CI/test quality and docs.
-2. **Phase 2 — UI/UX:** continue only after Phase 1 guardrails and current device-test feedback.
-3. **Phase 3 — VPN engine/network:** verify real delay semantics, DNS/routing behavior, lifecycle recovery, IPv4/IPv6 and Android 17/Always-on behavior on device before engine upgrades.
-4. **Phase 4 — Profiles/subscriptions:** complete import/export, metadata-preserving refresh, duplicate handling and recovery flows with regression coverage.
-5. **Later phases:** advanced routing/protocol features, diagnostics and release hardening, gated by actual core/API capability and device validation.
+No confirmed release-blocking defect was established in the static review. This is not evidence that no defects exist and does not replace device/network testing or a full security scan.
 
-## Changes made by this audit PR
+## Phase 0 exit assessment
 
-- Adds this audit report and records the baseline, review scope, confirmed guardrails, risk areas and next-phase recommendations.
-- No app behavior, dependency version, storage schema, signing identity, Android application ID, or release version is changed.
-- No branch is merged, no release is created, and no secret or signing artifact is added.
+| Area | Assessment |
+|---|---|
+| Repository structure and current baseline | Reviewed |
+| Dependency manifest vs lockfile | Reconciled in this PR |
+| Recent CI evidence | Latest main Android Build passed |
+| Core source/service boundaries | Reviewed at a static level |
+| Existing tests and guardrails | Reviewed |
+| Local analyze/test/build in this session | Not run |
+| Android 17 physical-device matrix | Not run; owner validation required |
+| Full CVE/OSV scan and network leak test | Not run |
 
-## Validation status
+## Recommended next steps
 
-- GitHub source and tree review: completed against the recorded main SHA above.
-- Main Android Build workflow: previously completed successfully (run 50450653337).
-- Local Flutter analyze/test/build: not run from this GitHub-only editing session.
-- PR CI: expected to validate the audit-only documentation change after PR creation.
-- Manual Android 17 / Samsung Galaxy A55 validation: remains with the project owner.
+1. Complete the Phase 0 documentation refresh and merge this docs-only PR.
+2. Run the Phase 1 stabilization work as one coherent PR: targeted storage recovery tests, logging/privacy review, parser/reconciliation edge coverage, and quality/documentation cleanup.
+3. Keep UI redesign and any engine migration out of Phase 1 unless a concrete blocker is discovered.
+4. Before any engine or storage-format change, require compatibility fixtures and physical-device acceptance tests.
+
+## Changes in this audit refresh
+
+- Corrects the stale baseline from Nexo 3.2.0+25 to current main Nexo 4.0.0+29.
+- Reconciles dependency inventory against the current manifest and lockfile.
+- Records the current successful CI run and merged maintenance work.
+- Documentation only: no application code, runtime dependency, lockfile, storage schema, application ID, signing configuration or release version is changed.
