@@ -393,14 +393,14 @@ class _NexoHomePageState extends State<NexoHomePage> {
     return true;
   }
 
-  Future<void> _saveData() async {
+  Future<bool> _saveData({bool rollbackUiOnFailure = true}) async {
     // Never overwrite persistent profiles with an empty in-memory list after
     // startup loading failed. The original on-device data may still be intact.
     if (_storageLoadFailed || _loading) {
       _showMessage(
         'Saved configurations are not ready. Changes were not saved.',
       );
-      return;
+      return false;
     }
 
     final pendingServers = List<ServerModel>.of(_servers);
@@ -412,10 +412,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
       );
       _lastPersistedServers = pendingServers;
       _lastPersistedSelectedServerId = pendingSelectedServerId;
+      return true;
     } catch (error) {
       // A profile write can fail after the server list was saved but before
-      // the selected ID was persisted. Attempt to restore the previous pair
-      // so the UI and on-device snapshot stay aligned.
+      // the selected ID was persisted. Attempt to restore the previous pair.
       try {
         await _profileRepository.save(
           servers: _lastPersistedServers,
@@ -424,14 +424,21 @@ class _NexoHomePageState extends State<NexoHomePage> {
       } catch (rollbackError) {
         debugPrint('Profile persistence rollback failed.');
       }
-      if (mounted) {
+      if (mounted && rollbackUiOnFailure) {
         setState(() {
           _servers = List<ServerModel>.of(_lastPersistedServers);
           _selectedServerId = _lastPersistedSelectedServerId;
         });
-        _showMessage('Could not save changes. Previous profile state was restored.');
+      }
+      if (mounted) {
+        _showMessage(
+          rollbackUiOnFailure
+              ? 'Could not save changes. Previous profile state was restored.'
+              : 'Could not save the selected profile. The active VPN session is unchanged.',
+        );
       }
       debugPrint('Profile changes could not be persisted.');
+      return false;
     }
   }
 
@@ -715,7 +722,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           _servers = result.servers;
           _selectedServerId = result.selectedServerId;
         });
-        await _saveData();
+        if (!await _saveData()) return;
         _showMessage(
           'Subscription imported: ${result.added} added, '
           '${result.updated} updated, ${result.removed} removed.',
@@ -738,7 +745,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           if (selectImported) _selectedServerId = imported.first.id;
         });
 
-        await _saveData();
+        if (!await _saveData()) return;
         _showMessage('${imported.length} configuration(s) imported successfully.');
       }
     } on FormatException catch (e) {
@@ -849,7 +856,11 @@ class _NexoHomePageState extends State<NexoHomePage> {
             _servers = result.servers;
             _selectedServerId = result.selectedServerId;
           });
-          await _saveData();
+          if (!await _saveData()) {
+            failedCount++;
+            if (mounted) setState(() => _subscriptionStatuses[url] = 'Failed · save error');
+            continue;
+          }
           if (mounted) setState(() => _subscriptionStatuses[url] = 'Updated');
           refreshedCount += parsedProfiles.length;
         } on SubscriptionShrinkException {
@@ -902,7 +913,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
           .map((item) => item.id == server.id ? item.copyWith(name: name.trim()) : item)
           .toList();
     });
-    await _saveData();
+    if (!await _saveData()) return;
     _showMessage('Server renamed.');
   }
 
@@ -924,7 +935,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       final index = _servers.indexWhere((item) => item.id == server.id);
       _servers.insert(index < 0 ? _servers.length : index + 1, duplicate);
     });
-    await _saveData();
+    if (!await _saveData()) return;
     _showMessage('Server duplicated.');
   }
 
@@ -1008,7 +1019,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         );
       }).toList();
     });
-    await _saveData();
+    if (!await _saveData()) return;
     _showMessage(normalized.isEmpty ? 'Server removed from its group.' : 'Server moved to $normalized.');
   }
 
@@ -1047,7 +1058,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         return item.copyWith(allowInsecureCertificate: enable);
       }).toList();
     });
-    await _saveData();
+    if (!await _saveData()) return;
     _showMessage(
       enable
           ? 'Insecure certificate allowed for this subscription.'
@@ -1152,7 +1163,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       }
     });
 
-    await _saveData();
+    if (!await _saveData()) return;
     _showMessage('Configuration removed.');
   }
 
@@ -1216,7 +1227,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
         _currentTab = 0;
       });
       try {
-        await _saveData();
+        if (!await _saveData(rollbackUiOnFailure: false)) return;
         if (mounted) _showMessage('Connected to ${server.name}.');
       } catch (_) {
         if (mounted) {
@@ -1232,7 +1243,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
       _selectedServerId = server.id;
       _currentTab = 0;
     });
-    await _saveData();
+    if (!await _saveData()) return;
     _showMessage('Server selected: ${server.name}');
   }
 
