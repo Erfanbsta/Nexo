@@ -31,7 +31,6 @@ jobs:
   build:
     name: Validate and build Nexo
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
 
     steps:
       - name: Checkout repository
@@ -156,6 +155,17 @@ jobs:
             --platforms=android \
             --project-name nexo_vpn \
             --org com.nexo .
+
+      # The Flutter action caches pub packages. Cache Gradle after Android generation.
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
 
       - name: Remove generated placeholder widget test
         run: rm -f test/widget_test.dart
@@ -300,11 +310,46 @@ jobs:
       - name: Customize flutter_vless VPN notification
         run: python3 scripts/patch_flutter_vless_notification.py
 
+      - name: Verify Android patch idempotence
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          manifest="android/app/src/main/AndroidManifest.xml"
+          activity="$(find android/app/src/main/kotlin -name MainActivity.kt -print -quit)"
+          test -n "$activity"
+          before="$(sha256sum "$manifest" "$activity")"
+          python3 scripts/configure_android_deep_links.py
+          after="$(sha256sum "$manifest" "$activity")"
+          if [[ "$before" != "$after" ]]; then
+            echo "::error::Deep-link configuration changed files on its second run."
+            exit 1
+          fi
+
+          picker_gradle="$(find "$PUB_CACHE/hosted/pub.dev" -path '*/file_picker-11.0.3/android/build.gradle' -print -quit)"
+          test -n "$picker_gradle"
+          before="$(sha256sum "$picker_gradle")"
+          python3 scripts/patch_file_picker_agp9.py
+          after="$(sha256sum "$picker_gradle")"
+          if [[ "$before" != "$after" ]]; then
+            echo "::error::file_picker workaround changed the dependency file on its second run."
+            exit 1
+          fi
+
       - name: Analyze Dart code
         run: flutter analyze --no-fatal-infos
 
-      - name: Run Flutter tests
-        run: flutter test
+      - name: Run Flutter tests with coverage
+        run: flutter test --coverage
+
+      - name: Upload pull-request test coverage
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nexo-coverage-PR-${{ github.event.pull_request.number }}
+          path: coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Configure Android VPN
         run: |
@@ -464,7 +509,6 @@ jobs:
     needs: build
     if: github.event_name == 'workflow_dispatch' && inputs.publish_release
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
     permissions:
       contents: write
 
