@@ -29,6 +29,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(IosTile)).width, 320);
   });
+
   testWidgets('legacy settings widgets use the active theme accent', (tester) async {
     for (final colors in [NexoColors.light, NexoColors.dark]) {
       await tester.pumpWidget(
@@ -39,6 +40,9 @@ void main() {
           ),
         ),
       );
+      // MaterialApp animates Theme changes through AnimatedTheme. Settle that
+      // transition before asserting the extension color used by the widget.
+      await tester.pumpAndSettle();
 
       final iconContainer = tester.widget<Container>(
         find.ancestor(
@@ -51,6 +55,7 @@ void main() {
       expect(tester.takeException(), isNull);
     }
   });
+
   testWidgets('legacy settings switch and back button use semantic theme colors', (tester) async {
     const colors = NexoColors.dark;
     await tester.pumpWidget(
