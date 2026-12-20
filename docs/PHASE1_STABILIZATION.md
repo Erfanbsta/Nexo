@@ -1,41 +1,32 @@
 # Nexo Phase 1 — Stabilization
 
-**Branch:** `phase1/stabilization`  
-**Base:** `main` at `b07947bfbe93ca5b059f68d57e4f7ea281203e14`  
-**Status:** Implementation ready for maintainer review. The post-merge main workflow remains the agreed integration gate.
+**Branch:** `phase1/stabilization` plus corrective test-only PR #143  
+**Final main commit:** `6764815eaca3c886f0ab0e72f5be51bc7e9b320c`  
+**Status:** <strong>Closed for roadmap progression.</strong>
 
-## Phase-level delivery workflow
+## Delivery and integration result
 
-- The full Android validation workflow is triggered by pushes to `main` and manual workflow dispatch, not pull-request updates.
-- A successful phase merge runs Dart analysis, Flutter tests, generated Android setup, manifest/deep-link/package-visibility checks, VPN doctor, and one unsigned/debug-signed Release-variant APK compile.
-- The integrated APK is uploaded as a short-lived smoke-test artifact; it is not production-signed and is not published as a release.
-- The direct-to-main lockfile refresh workflow has been removed. Dependency changes must update `pubspec.yaml` and `pubspec.lock` together in the reviewed phase branch.
-- This policy intentionally trades automatic pre-merge CI for a complete human review and focused local checks. The post-merge main run is the integration gate.
+- PR #142 delivered the stabilization changes and phase-level CI policy.
+- The post-merge run initially exposed one test-fixture issue in secure-storage migration verification. PR #143 corrected the fake secure store so it simulates a mismatch only after the encrypted write.
+- [Main integration run #50688181726](https://github.com/Erfanbsta/Nexo/actions/runs/50688181726) passed.
+- Dart analysis, Flutter tests, generated Android setup, manifest/package visibility checks, VPN doctor, integrated APK compilation and artifact upload succeeded.
+- The GitHub Release job was skipped. No public release was created.
+- The uploaded APK is a short-lived integration artifact, not a production-signed release.
 
-## Existing safeguards confirmed in the baseline
+## Stabilization outcomes
 
-The source already contains several planned stabilization foundations:
+- Profile repository saves capture the previous profile/selection snapshot and attempt rollback if either persistence write fails.
+- Stale selected-profile IDs are normalized to `null`.
+- Regression tests cover partial profile-save rollback, stale selection IDs, secure migration verification failure, recovery-backup write failure, and subscription consent not transferring to regenerated configurations.
+- Home screen persistence handling relies on the repository rollback boundary.
+- The lockfile refresh workflow that wrote directly to `main` was removed; dependency changes must update `pubspec.yaml` and `pubspec.lock` together in a reviewed phase branch.
+- Full CI remains limited to pushes to `main` and manual workflow dispatch, per the agreed workflow.
 
-- `NexoColors` is a `ThemeExtension` with light/dark tokens.
-- Session duration formatting is centralized and emits `HH:MM:SS`.
-- Share-link parsing preserves the original input in `rawInput`.
-- Subscription reconciliation preserves profile identity only through exact generated configuration or a unique canonical share-link identity.
-- Insecure HTTP/TLS consent is scoped to the exact unchanged generated configuration.
-- QR scanning has a permission-denied state and an Android settings action.
-- Secure-storage migration verifies the encrypted value before deleting legacy plaintext, and malformed profile payloads are retained in an encrypted recovery key.
+## Deferred risks (not Phase 1 blockers)
 
-## Changes in this phase branch
+- Physical-device testing is intentionally deferred by owner decision.
+- Full lockfile/SBOM advisory review remains outstanding.
+- Native Xray AAR/API/checksum verification remains a prerequisite for the native-engine proof of concept.
+- Branch-protection and repository-governance choices remain a documented follow-up.
 
-- Profile repository saves now capture the previous profile/selection snapshot and attempt to restore it if either persistence write fails. The Home screen relies on this single persistence rollback boundary and only restores in-memory UI state after a failed save.
-- Stale selected-profile IDs are normalized to `null` rather than persisted alongside a profile list that does not contain them.
-- Added regression tests for partial profile-save rollback, stale selection IDs, secure migration verification failure, and recovery-backup write failure.
-- Added a subscription regression test ensuring insecure-consent flags do not transfer to a regenerated configuration.
-- Updated repository guidance and README to describe phase-level CI and reviewed lockfile updates.
-- Recorded owner authorization to proceed with Phase 1 while the Phase 0 device/security checks remain outstanding.
-
-## Validation boundary and remaining work
-
-- No local Flutter/Dart SDK test or Android build is claimed for this branch yet.
-- Flutter analysis, the full test suite, generated Android manifest checks, VPN doctor, and the integrated APK build are intentionally deferred to the single main-branch validation after merge. They have not been run locally in this environment.
-- Maintainer review should verify the full diff and the no-PR-CI trade-off. The integrated main run must pass before Phase 1 is considered technically closed.
-- The Samsung / Android 17 device matrix, full lockfile/SBOM advisory scan and exact native Xray AAR/API review remain open risks. They are still required before native engine replacement and production release.
+These deferred items do not prevent proceeding to Phase 2. Phase 1 is considered closed for the current roadmap; its successful main integration run is the technical closeout evidence.

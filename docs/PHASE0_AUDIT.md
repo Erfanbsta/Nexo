@@ -1,7 +1,7 @@
 # Nexo Phase 0 — Repository Audit
 
 **Audit date:** 2026-12-21  
-**Current baseline:** `main` at `a6ff2c47a745f7be290a9fb212194dca7c0b5d7a` (Nexo `4.0.0+29`)  
+**Original audit baseline:** `main` at `a6ff2c47a745f7be290a9fb212194dca7c0b5d7a` (Nexo `4.0.0+29`)  
 **Previous source baseline reviewed:** `1fcddb7bf42dcee18bff8bfe6aa0a51eacc73358`  
 **Method:** Static source, repository tree, workflow, dependency and GitHub Actions review. This is not a penetration test, OSV/CVE scan, local SDK run, traffic-leak test or physical-device acceptance test.
 
@@ -13,7 +13,7 @@ The repository has useful guardrails: encrypted local profile/settings storage, 
 
 **No confirmed release-blocking source defect was established by this static audit.** That is not a claim that the app is defect-free. The most important unverified areas are real Android VPN behavior, actual packet/DNS routing, storage recovery on a real upgrade, and the exact native Xray integration contract needed for the Kotlin migration.
 
-**Phase 0 is not yet closed.** The static repository review and CI baseline are recorded, but owner-run device acceptance and a current dependency vulnerability review remain outstanding. Phase 1 must not begin until those exit items are explicitly resolved or accepted as documented constraints.
+**Phase 0 closeout decision (2026-12-21): accepted for roadmap progression with deferred risks.** The static repository audit and CI baseline are complete. Physical-device testing is explicitly deferred and is not a current phase gate. A full lockfile/SBOM advisory scan, exact native Xray AAR/API/checksum verification, and the branch-protection/governance decision remain recorded follow-up risks; they must be addressed before the relevant native-engine or production-release gates, not by reopening this phase.
 
 ## Repository baseline
 

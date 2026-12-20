@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../lib/domain/repositories/profile_repository.dart';
 import '../../lib/models/server_model.dart';
 import '../../lib/services/server_profile_repository.dart';
 import '../../lib/services/storage_service.dart';
@@ -38,6 +39,7 @@ void main() {
     final repository = ServerProfileRepository(
       storage: StorageService(secureStore: _MemorySecureStore()),
     );
+    expect(repository, isA<ProfileRepository>());
 
     final snapshot = await repository.load();
 
