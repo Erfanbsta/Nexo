@@ -55,3 +55,21 @@ These packages are resolved indirectly. Do not promote them to direct dependenci
 - This inventory is a manifest/lockfile reconciliation, not a full OSV/CVE scan.
 - No claim is made that every locked package is free of known vulnerabilities.
 - Before accepting dependency updates, review current pub.dev advisories, GitHub Dependabot alerts and relevant upstream security advisories, then run the full CI/device compatibility checks.
+
+
+## Targeted security advisory spot-check — 2026-12-21
+
+This is a narrow public-advisory lookup, not a complete OSV/SBOM scan of the lockfile.
+
+| Component | Locked version | Review result |
+|---|---:|---|
+| Xray-core (via flutter_vless runtime) | 26.11.9 per flutter_vless 1.1.8 changelog | Later than GHSA-5wf9-h793-w73c's fixed floor v26.7.11. Verify the exact Android AAR revision/checksum and runtime configuration separately. |
+| file_picker | 11.0.3 | Outside CVE-2026-38093's affected range through 10.3.10. |
+| mobile_scanner | 7.5.1 | Upstream GitHub v7.5.2 contains a CameraX stop/dispose race fix. At review time Pub.dev still listed 7.5.1 as latest stable; re-check publication before upgrading. |
+| Other direct dependencies | As in lockfile | No matching advisory was established by the targeted searches; this is not a clean bill of health or a transitive dependency scan. |
+
+Sources reviewed: XTLS/Xray-core GHSA-5wf9-h793-w73c; OSV CVE-2026-38093; mobile_scanner upstream v7.5.2 release/changelog. Re-run a full OSV scan against the exact lockfile/SBOM before the Phase 0 security gate is closed.
+
+## Native runtime packaging note
+
+The pinned `flutter_vless 1.1.8+1` integration reports Xray-core 26.11.9. The upstream Android runtime guide describes the separate Maven AAR `dev.tfox.fluttervless:xray-android:26.11.9-protect1`, which packages `libxray.so` and `libtun2socks.so` and documents Unix-socket/SCM_RIGHTS TUN-FD transfer. This is preliminary feasibility evidence only; inspect the exact resolved artifact and public wrapper/API before any Kotlin implementation. See the Phase 0 audit for PoC acceptance criteria.
