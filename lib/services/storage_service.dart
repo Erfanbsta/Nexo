@@ -132,6 +132,41 @@ class StorageService {
     await _writeSecure(_serversKey, raw);
   }
 
+  /// Indicates whether an encrypted copy of unreadable profile data is kept.
+  Future<bool> hasUnreadableBackup() async =>
+      (await _secureStore.read(_backupKey)) != null;
+
+  /// Parses the retained recovery copy without changing the current profile
+  /// data or deleting the backup. The caller must ask the user before restore.
+  Future<List<ServerModel>> loadUnreadableBackupServers() async {
+    final raw = await _secureStore.read(_backupKey);
+    if (raw == null || raw.isEmpty) {
+      throw StateError('No profile recovery backup is available.');
+    }
+
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) {
+      throw const FormatException('The profile recovery backup is not a list.');
+    }
+
+    final recovered = <ServerModel>[];
+    for (final item in decoded) {
+      try {
+        recovered.add(
+          ServerModel.fromJson(Map<String, dynamic>.from(item as Map)),
+        );
+      } catch (_) {
+        // Keep the encrypted source untouched and salvage readable profiles.
+      }
+    }
+    if (recovered.isEmpty) {
+      throw const FormatException(
+        'No readable profiles could be recovered from the backup.',
+      );
+    }
+    return recovered;
+  }
+
   /// Loads non-secret native VPN preferences from encrypted local storage.
   Future<VlessOptions> loadVpnOptions() async {
     final raw = await _readAndMigrate(_vpnOptionsKey);
