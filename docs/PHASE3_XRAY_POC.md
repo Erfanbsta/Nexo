@@ -124,3 +124,15 @@ The post-merge main CI must:
 No physical-device test is required for this phase under the current owner instruction. Executing the probe on an emulator/device and verifying a real Xray session remain deferred evidence; the current PR only establishes compile-time and packaged-runtime evidence.
 
 Phase 3 must not be declared complete until the post-merge main CI passes. Phase 4 owns the separate `VpnService` lifecycle and real TUN integration.
+
+## Evidence and upstream references
+
+- [flutter_vless 1.1.8+1 changelog](https://pub.dev/packages/flutter_vless/changelog)
+- [Xray Android protect1 signed release](https://github.com/XIIIFOX/flutter_vless/releases/tag/xray-android-v26.11.9-protect1)
+- [protect1 source-bound release notes](https://github.com/XIIIFOX/flutter_vless/blob/v1.1.8/doc/release/xray-android-v26.11.9-protect1.md)
+- [Android runtime Maven verification guide](https://github.com/XIIIFOX/flutter_vless/blob/v1.1.8/doc/release/android-runtime-maven-central.md)
+- [Matching XrayCoreManager implementation](https://github.com/XIIIFOX/flutter_vless/blob/v1.1.8/packages/flutter_vless_android/android/src/main/kotlin/com/github/tfox/flutter_vless/xray/core/XrayCoreManager.kt)
+- [Matching XrayVPNService implementation](https://github.com/XIIIFOX/flutter_vless/blob/v1.1.8/packages/flutter_vless_android/android/src/main/kotlin/com/github/tfox/flutter_vless/xray/service/XrayVPNService.kt)
+- [Upstream Xray-core v26.11.9 release](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9)
+
+The AAR has not been independently rebuilt or republished by Nexo. Its immutable Maven bytes are pinned from the upstream signed/source-bound release record, and the generated Android build must resolve those exact bytes under Gradle strict verification before Phase 3 can pass.
