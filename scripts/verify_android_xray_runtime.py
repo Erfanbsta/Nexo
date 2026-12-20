@@ -16,7 +16,7 @@ PAGE_ALIGNMENT = 16 * 1024
 
 
 def load_alignment(data: bytes, label: str) -> list[int]:
-    if len(data) < 64 or data[:4] != b"\x7fELF":
+    if len(data) < 16 or data[:4] != b"\x7fELF":
         raise ValueError(f"{label}: invalid ELF header")
 
     elf_class = data[4]
@@ -26,12 +26,16 @@ def load_alignment(data: bytes, label: str) -> list[int]:
     endian = "<" if encoding == 1 else ">"
 
     if elf_class == 2:
+        if len(data) < 64:
+            raise ValueError(f"{label}: truncated ELF64 header")
         phoff = struct.unpack_from(endian + "Q", data, 32)[0]
         phentsize = struct.unpack_from(endian + "H", data, 54)[0]
         phnum = struct.unpack_from(endian + "H", data, 56)[0]
         minimum_entry_size = 56
         header_format = endian + "IIQQQQQQ"
     elif elf_class == 1:
+        if len(data) < 52:
+            raise ValueError(f"{label}: truncated ELF32 header")
         phoff = struct.unpack_from(endian + "I", data, 28)[0]
         phentsize = struct.unpack_from(endian + "H", data, 42)[0]
         phnum = struct.unpack_from(endian + "H", data, 44)[0]
