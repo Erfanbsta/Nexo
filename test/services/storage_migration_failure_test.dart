@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nexo_vpn/services/storage_service.dart';
+import 'package:nexo_vpn/models/server_model.dart';
 
 class FailingVerificationStore implements SecureKeyValueStore {
   final Map<String, String> values = {};
@@ -46,6 +47,39 @@ class ReadbackMismatchStore implements SecureKeyValueStore {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('keeps encrypted recovery backup available and reads valid profiles without overwriting', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = FailingVerificationStore();
+    final profile = ServerModel.fromUri(
+      'vless://user@example.com:443',
+      id: 'recovery-profile',
+      name: 'Recovered',
+    );
+    store.values['nexo_servers_unreadable_backup'] =
+        '[${jsonEncode(profile.toJson())}]';
+    final storage = StorageService(secureStore: store);
+
+    expect(await storage.hasUnreadableBackup(), isTrue);
+    final recovered = await storage.loadUnreadableBackupServers();
+
+    expect(recovered.single.id, 'recovery-profile');
+    expect(store.values['nexo_servers_unreadable_backup'], isNotEmpty);
+    expect(store.values.containsKey('nexo_servers'), isFalse);
+  });
+
+  test('does not discard malformed encrypted recovery backup', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = FailingVerificationStore();
+    store.values['nexo_servers_unreadable_backup'] = 'not-json';
+    final storage = StorageService(secureStore: store);
+
+    await expectLater(
+      storage.loadUnreadableBackupServers(),
+      throwsA(isA<FormatException>()),
+    );
+    expect(store.values['nexo_servers_unreadable_backup'], 'not-json');
+  });
 
   test('does not delete legacy plaintext when secure migration readback fails', () async {
     const legacy = 'legacy-sensitive-value';
