@@ -73,7 +73,8 @@ class NexoHomePage extends StatefulWidget {
 }
 
 class _NexoHomePageState extends State<NexoHomePage> {
-  AppSettingsRepositoryContract get _settingsRepository => widget.settingsRepository;
+  AppSettingsRepositoryContract get _settingsRepository =>
+      widget.settingsRepository;
   ProfileRepository get _profileRepository => widget.profileRepository;
   final VpnConnectionController _connection = VpnConnectionController();
   VlessOptions _vpnOptions = const VlessOptions(
