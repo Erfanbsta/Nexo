@@ -34,14 +34,14 @@ class AboutPage extends StatelessWidget {
             child: IosSection(
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 22),
+                  padding: const EdgeInsets.symmetric(vertical: 26),
                   child: Column(
                     children: [
-                      const NexoLogo(size: 68),
+                      const NexoLogo(size: 76),
                       const SizedBox(height: 10),
                       Text(
                         'Nexo',
-                        style: TextStyle(color: context.iosLabel, fontSize: 22, fontWeight: FontWeight.w700),
+                        style: TextStyle(color: context.iosLabel, fontSize: 24, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
                       Text(
