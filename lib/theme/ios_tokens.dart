@@ -10,7 +10,7 @@ extension IosThemeTokens on BuildContext {
   Color get iosSeparator => nexoColors.separator;
 }
 
-const Color iosBlue = NexoColors.light.accent;
+const Color iosBlue = Color(0xFF006CE5);
 const Color iosGreen = Color(0xFF30B765);
 const Color iosOrange = Color(0xFFFF9500);
 const Color iosPurple = Color(0xFFAF52DE);
