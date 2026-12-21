@@ -94,4 +94,5 @@ Nexo does not provide VPN servers or user accounts. Your imported server profile
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 - [Dependency inventory](docs/DEPENDENCIES.md)
+- [Current roadmap and 4.1.1 pre-test audit](docs/ROADMAP_AND_4.1.1_PRETEST_AUDIT.md)
 - [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
