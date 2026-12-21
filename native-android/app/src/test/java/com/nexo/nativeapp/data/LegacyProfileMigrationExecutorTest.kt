@@ -53,5 +53,5 @@ class LegacyProfileMigrationExecutorTest {
         override fun encrypt(plaintext: ByteArray) = "enc:" + plaintext.decodeToString()
         override fun decrypt(encoded: String) = encoded.removePrefix("enc:").toByteArray()
     }
-    private companion object { const val HASH = "0123456789abcdef".repeat(4) }
+    private companion object { val HASH = "0123456789abcdef".repeat(4) }
 }
