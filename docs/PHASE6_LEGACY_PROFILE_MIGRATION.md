@@ -4,7 +4,7 @@
 
 - Slice 1 (#161): Native Keystore-backed profile vault and encrypted-at-rest tests.
 - Slice 2 (#162): Versioned legacy export DTO and side-effect-free migration preflight. Validates schema version, count, IDs, names, payload bounds, duplicate IDs, native ID collisions and selected-profile consistency.
-- Slice 3 (this PR): Explicit migration executor imports preflight-approved records through NativeProfileVault, preserves source order and selected-profile ID in its result, and attempts cleanup of records written by this invocation if a later write fails. Tests cover successful import and simulated mid-batch failure.
+- Slice 3 (#164, merged): Explicit migration executor imports preflight-approved records through NativeProfileVault, preserves source order and selected-profile ID in its result, and attempts cleanup of records written by this invocation if a later write fails. Tests cover successful import and simulated mid-batch failure.
 
 ## Safety and scope
 
