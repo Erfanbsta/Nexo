@@ -494,7 +494,7 @@ jobs:
           PY
 
       - name: Build release APKs
-        if: github.event_name == 'workflow_dispatch' && (inputs.publish_release || inputs.build_test_apk)
+        if: github.event_name == 'workflow_dispatch'
         env:
           BUILD_NAME: ${{ inputs.publish_release && steps.app-version.outputs.build_name || steps.regular-version.outputs.build_name }}
           BUILD_NUMBER: ${{ inputs.publish_release && steps.release-build-number.outputs.build_number || steps.regular-version.outputs.build_number }}
@@ -503,7 +503,7 @@ jobs:
           flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
 
       - name: Upload APKs
-        if: github.event_name == 'workflow_dispatch' && (inputs.publish_release || inputs.build_test_apk)
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
           name: Nexo-${{ (inputs.publish_release && inputs.release_tag) || steps.regular-version.outputs.build_name }}
