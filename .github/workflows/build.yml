@@ -10,11 +10,6 @@ on:
         required: true
         type: boolean
         default: false
-      build_test_apk:
-        description: Build signed installable test APKs and upload a workflow artifact without publishing a GitHub Release
-        required: true
-        type: boolean
-        default: false
       release_channel:
         description: Release channel (Stable or Beta)
         required: true
@@ -412,7 +407,7 @@ jobs:
           retention-days: 14
 
       - name: Configure Android release signing
-        if: github.event_name == 'workflow_dispatch' && (inputs.publish_release || inputs.build_test_apk)
+        if: github.event_name == 'workflow_dispatch'
         env:
           NEXO_UPLOAD_KEYSTORE_BASE64: ${{ secrets.NEXO_UPLOAD_KEYSTORE_BASE64 }}
           NEXO_KEYSTORE_PASSWORD: ${{ secrets.NEXO_KEYSTORE_PASSWORD }}
@@ -511,7 +506,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && (inputs.publish_release || inputs.build_test_apk)
         uses: actions/upload-artifact@v7
         with:
-          name: Nexo-${{ (inputs.publish_release && inputs.release_tag) || (inputs.build_test_apk && steps.regular-version.outputs.build_name) || github.ref_name }}
+          name: Nexo-${{ (inputs.publish_release && inputs.release_tag) || steps.regular-version.outputs.build_name }}
           path: |
             build/app/outputs/flutter-apk/app-*-release.apk
             build/app/outputs/flutter-apk/app-release.apk
