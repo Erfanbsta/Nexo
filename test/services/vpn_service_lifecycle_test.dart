@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_vless/flutter_vless.dart';
 import 'package:nexo_vpn/services/vpn_service.dart';
@@ -30,7 +28,13 @@ class LifecycleFakeEngine implements VpnEngine {
       QuickTileAddResult.unsupported;
   @override
   Future<bool> requestPermission() async {
-    if (disconnectDuringPermission) emit(const VpnEngineStatus(state: VpnEngineConnectionState.disconnected));
+    if (disconnectDuringPermission) {
+      emit(
+        const VpnEngineStatus(
+          state: VpnEngineConnectionState.disconnected,
+        ),
+      );
+    }
     return permissionGranted;
   }
   @override
@@ -42,10 +46,18 @@ class LifecycleFakeEngine implements VpnEngine {
     startCalls++;
     if (failStart) throw Exception('native start failed');
     if (disconnectImmediatelyOnStart) {
-      emit(const VpnEngineStatus(state: VpnEngineConnectionState.disconnected));
+      emit(
+        const VpnEngineStatus(
+          state: VpnEngineConnectionState.disconnected,
+        ),
+      );
       return;
     }
-    emit(const VpnEngineStatus(state: VpnEngineConnectionState.connecting));
+    emit(
+      const VpnEngineStatus(
+        state: VpnEngineConnectionState.connecting,
+      ),
+    );
     emit(const VpnEngineStatus(
       state: VpnEngineConnectionState.connected,
       upload: 100,
@@ -59,10 +71,18 @@ class LifecycleFakeEngine implements VpnEngine {
   Future<void> stop() async {
     stopCalls++;
     if (emitConnectedDuringStop) {
-      emit(const VpnEngineStatus(state: VpnEngineConnectionState.connected));
+      emit(
+        const VpnEngineStatus(
+          state: VpnEngineConnectionState.connected,
+        ),
+      );
     }
     if (confirmStop) {
-      emit(const VpnEngineStatus(state: VpnEngineConnectionState.disconnected));
+      emit(
+        const VpnEngineStatus(
+          state: VpnEngineConnectionState.disconnected,
+        ),
+      );
     }
   }
   @override
