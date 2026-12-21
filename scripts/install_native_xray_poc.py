@@ -44,7 +44,7 @@ def main() -> None:
     gradle_content = app_gradle.read_text()
     junit_dependency = '    testImplementation("junit:junit:4.13.2")'
     if junit_dependency not in gradle_content:
-        dependency_blocks = list(re.finditer(r"(?m)^dependencies\\s*\\{", gradle_content))
+        dependency_blocks = list(re.finditer(r"(?m)^dependencies\s*\{", gradle_content))
         if len(dependency_blocks) != 1:
             raise SystemExit(
                 "Expected exactly one dependencies block in generated app/build.gradle.kts"
@@ -52,7 +52,7 @@ def main() -> None:
         block = dependency_blocks[0]
         gradle_content = (
             gradle_content[:block.end()]
-            + "\\n"
+            + "\n"
             + junit_dependency
             + gradle_content[block.end():]
         )
