@@ -37,26 +37,20 @@ def main() -> None:
     install(TEST_SOURCE, TEST_TARGET)
     install(VERIFICATION, VERIFICATION_TARGET)
 
-    # Flutter's generated Android app does not guarantee a JUnit dependency.
-    # The Phase 3 JVM probe tests use JUnit 4 APIs, so install the exact test
-    # dependency into the generated app module before Gradle compiles tests.
+    # Flutter's generated Android Gradle template may contain no dependencies
+    # block (or may change its structure between Flutter versions). Gradle
+    # supports multiple dependencies blocks, so append a dedicated one rather
+    # than parsing or mutating generated template internals.
     app_gradle = ANDROID / "app/build.gradle.kts"
     gradle_content = app_gradle.read_text()
-    junit_dependency = '    testImplementation("junit:junit:4.13.2")'
+    junit_dependency = 'testImplementation("junit:junit:4.13.2")'
+    junit_block = (
+        "\\ndependencies {\\n"
+        f"    {junit_dependency}\\n"
+        "}\\n"
+    )
     if junit_dependency not in gradle_content:
-        dependency_blocks = list(re.finditer(r"(?m)^dependencies\s*\{", gradle_content))
-        if len(dependency_blocks) != 1:
-            raise SystemExit(
-                "Expected exactly one dependencies block in generated app/build.gradle.kts"
-            )
-        block = dependency_blocks[0]
-        gradle_content = (
-            gradle_content[:block.end()]
-            + "\n"
-            + junit_dependency
-            + gradle_content[block.end():]
-        )
-        app_gradle.write_text(gradle_content)
+        app_gradle.write_text(gradle_content.rstrip() + junit_block)
 
     if junit_dependency not in app_gradle.read_text():
         raise SystemExit("Failed to configure the JUnit 4 dependency for native Xray JVM tests")
