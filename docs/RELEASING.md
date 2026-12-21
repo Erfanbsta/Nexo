@@ -50,9 +50,8 @@ Commit `pubspec.lock` for every application release so CI resolves the same depe
 After the four signing secrets are configured:
 - Pull requests run analysis, tests, Android VPN setup/doctor checks and the unsigned Release-variant compile; they do not publish a GitHub Release.
 - A push to `main` runs the main-only validation pipeline and uploads an unsigned/debug-signed smoke APK artifact. It does not publish a GitHub Release.
-- A manual workflow run with both `publish_release` and `build_test_apk` disabled performs validation only.
-- A manual workflow run with `build_test_apk=true` and `publish_release=false` builds APKs signed with the permanent key and uploads a short-lived installable workflow artifact. It does not create or publish a GitHub Release.
-- A manual workflow run with `publish_release=true` requires a matching `release_channel` and `release_tag`, builds signed split-ABI and universal APKs, and publishes the GitHub Release. Stable tags use `vX.Y.Z`; Beta tags use `vX.Y.Z-beta.N`. The release includes architecture-specific APKs (`-arm64-v8a`, `-armeabi-v7a`, `-x86_64`), a larger `-universal.apk`, the legacy short ARM64 filename, and SHA-256 checksums.
+- Every manual workflow run builds APKs signed with the permanent key and uploads a short-lived installable workflow artifact. Leave `publish_release=false` to use the artifact for testing without creating a GitHub Release.
+- A manual workflow run with `publish_release=true` additionally requires a matching `release_channel` and `release_tag`, and publishes the built signed APKs as a GitHub Release. Stable tags use `vX.Y.Z`; Beta tags use `vX.Y.Z-beta.N`. The release includes architecture-specific APKs (`-arm64-v8a`, `-armeabi-v7a`, `-x86_64`), a larger `-universal.apk`, the legacy short ARM64 filename, and SHA-256 checksums.
 - The workflow is triggered by main pushes or manual dispatch; pushing a tag alone does not trigger this workflow.
 
 The workflow verifies the keystore and asserts the stable Android application ID `com.nexo.nexo_vpn` before building. Do not change that ID for an update; Android treats a different application ID as a separate app.
