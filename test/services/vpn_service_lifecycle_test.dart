@@ -15,6 +15,7 @@ class LifecycleFakeEngine implements VpnEngine {
   bool failStart = false;
   bool disconnectImmediatelyOnStart = false;
   bool confirmStop = true;
+  bool emitConnectedDuringStop = false;
   int startCalls = 0;
   int stopCalls = 0;
 
@@ -57,7 +58,12 @@ class LifecycleFakeEngine implements VpnEngine {
   @override
   Future<void> stop() async {
     stopCalls++;
-    if (confirmStop) emit(const VpnEngineStatus(state: VpnEngineConnectionState.disconnected));
+    if (emitConnectedDuringStop) {
+      emit(const VpnEngineStatus(state: VpnEngineConnectionState.connected));
+    }
+    if (confirmStop) {
+      emit(const VpnEngineStatus(state: VpnEngineConnectionState.disconnected));
+    }
   }
   @override
   Future<int> getServerDelay(String config) async => 35;
@@ -156,6 +162,16 @@ void main() {
 
       expect(service.phase, VpnPhase.connected);
       expect(engine.startCalls, 1);
+    });
+
+    test('late CONNECTED event cannot resurrect a stopping session', () async {
+      await service.connect(testLink);
+      engine.emitConnectedDuringStop = true;
+
+      await service.disconnect();
+
+      expect(service.phase, VpnPhase.disconnected);
+      expect(service.isConnected, isFalse);
     });
 
     test('confirmed disconnect clears session counters', () async {
