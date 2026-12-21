@@ -7,7 +7,7 @@ import argparse
 import struct
 import sys
 import zipfile
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 ABIS = ("armeabi-v7a", "arm64-v8a", "x86_64")
 LIBRARIES = ("libxray.so", "libtun2socks.so")
