@@ -9,7 +9,7 @@ const testLink =
 
 class LifecycleFakeEngine implements VpnEngine {
   LifecycleFakeEngine(this.emit);
-  final void Function(VlessStatus) emit;
+  final VpnEngineStatusCallback emit;
   bool permissionGranted = true;
   bool disconnectDuringPermission = false;
   bool failStart = false;
@@ -29,7 +29,7 @@ class LifecycleFakeEngine implements VpnEngine {
       QuickTileAddResult.unsupported;
   @override
   Future<bool> requestPermission() async {
-    if (disconnectDuringPermission) emit(VlessStatus(state: 'DISCONNECTED'));
+    if (disconnectDuringPermission) emit(const VpnEngineStatus(state: VpnEngineConnectionState.disconnected));
     return permissionGranted;
   }
   @override
@@ -41,12 +41,12 @@ class LifecycleFakeEngine implements VpnEngine {
     startCalls++;
     if (failStart) throw Exception('native start failed');
     if (disconnectImmediatelyOnStart) {
-      emit(VlessStatus(state: 'DISCONNECTED'));
+      emit(const VpnEngineStatus(state: VpnEngineConnectionState.disconnected));
       return;
     }
-    emit(VlessStatus(state: 'CONNECTING'));
-    emit(VlessStatus(
-      state: 'CONNECTED',
+    emit(const VpnEngineStatus(state: VpnEngineConnectionState.connecting));
+    emit(const VpnEngineStatus(
+      state: VpnEngineConnectionState.connected,
       upload: 100,
       download: 200,
       uploadSpeed: 11,
@@ -57,7 +57,7 @@ class LifecycleFakeEngine implements VpnEngine {
   @override
   Future<void> stop() async {
     stopCalls++;
-    if (confirmStop) emit(VlessStatus(state: 'DISCONNECTED'));
+    if (confirmStop) emit(const VpnEngineStatus(state: VpnEngineConnectionState.disconnected));
   }
   @override
   Future<int> getServerDelay(String config) async => 35;
