@@ -7,14 +7,21 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+
+/** Narrow encryption seam so profile persistence can be tested without Android Keystore. */
+interface ProfilePayloadCipher {
+    fun encrypt(plaintext: ByteArray): String
+    fun decrypt(encoded: String): ByteArray
+}
+
 /** Android Keystore AES-GCM helper. It encrypts/decrypts bytes but never writes plaintext files. */
-class ProfileSecretStore(private val alias: String = DEFAULT_ALIAS) {
-    fun encrypt(plaintext: ByteArray): String {
+class ProfileSecretStore(private val alias: String = DEFAULT_ALIAS) : ProfilePayloadCipher {
+    override fun encrypt(plaintext: ByteArray): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         return Base64.encodeToString(cipher.iv + cipher.doFinal(plaintext), Base64.NO_WRAP)
     }
-    fun decrypt(encoded: String): ByteArray {
+    override fun decrypt(encoded: String): ByteArray {
         val payload = Base64.decode(encoded, Base64.NO_WRAP)
         require(payload.size > IV_SIZE) { "Encrypted profile payload is invalid." }
         val iv = payload.copyOfRange(0, IV_SIZE)
