@@ -5,7 +5,7 @@ import 'package:nexo_vpn/services/vpn_service.dart';
 class NeverDisconnectingEngine implements VpnEngine {
   NeverDisconnectingEngine(this.onStatusChanged);
 
-  final void Function(VlessStatus) onStatusChanged;
+  final VpnEngineStatusCallback onStatusChanged;
 
   @override
   Future<void> initialize() async {}
@@ -29,8 +29,12 @@ class NeverDisconnectingEngine implements VpnEngine {
     required String config,
     required List<String> blockedApps,
   }) async {
-    onStatusChanged(VlessStatus(state: 'CONNECTING'));
-    onStatusChanged(VlessStatus(state: 'CONNECTED'));
+    onStatusChanged(const VpnEngineStatus(
+      state: VpnEngineConnectionState.connecting,
+    ));
+    onStatusChanged(const VpnEngineStatus(
+      state: VpnEngineConnectionState.connected,
+    ));
   }
 
   @override
