@@ -67,11 +67,33 @@ disconnected. The corresponding backend status event remains authoritative.
 - [x] Verify that the pinned Android plugin, not Nexo's probe, owns the Android VPN service and TUN lifecycle.
 - [x] Record the pinned plugin's public status contract and map it into an engine-neutral status snapshot.
 - [x] Keep plugin-specific connection enums inside the `FlutterVlessEngine` adapter.
-- [ ] Add deterministic tests for stale events, start/stop races, timeout cleanup, replacement, and permission denial.
-- [ ] Verify notification and quick-tile integration remains owned by the same native service.
+- [x] Add deterministic tests for stale events, late CONNECTED during stop, timeout cleanup, replacement, start failure, and permission denial.
+- [x] Verify notification branding is applied to the plugin-owned service and quick-tile requests still use that same engine adapter.
 - [ ] Run the full main-branch CI once the phase PR is ready; no public Release.
 
-## 6. Non-goals and safety constraints
+## 6. Kotlin migration filter
+
+Do not port the current Dart `VpnService` class line-for-line. It is a Flutter
+coordination facade, not the Android VPN service. If/when the backend is
+replaced with a native Kotlin implementation, carry over only the product and
+platform responsibilities that Nexo actually needs:
+
+- One Android VPN/TUN owner with safe start, stop, and server replacement.
+- Android VPN consent and foreground-notification behavior, including Nexo
+  branding and the active profile name.
+- Existing per-app bypass, DNS/routing behavior, and traffic metrics.
+- Quick Settings tile support only while the product continues to expose it.
+- A small app-facing connection state and reliable confirmation of connected
+  and disconnected states.
+
+Do not port Flutter method-channel glue, plugin-specific enums, the Dart
+controller/facade as a second state machine, or the Phase 3 process-version
+probe as an app runtime feature. The process probe remains a build/packaging
+verification aid. Avoid adding separate recovery, permission-revocation, or
+diagnostic subsystems unless the chosen native backend exposes reliable signals
+and an actual Nexo feature requires them.
+
+## 7. Non-goals and safety constraints
 
 - No duplicate native VPN service or second TUN owner.
 - No runtime/AAR upgrade or dependency change solely to silence warnings.
@@ -79,6 +101,6 @@ disconnected. The corresponding backend status event remains authoritative.
 - No claim of real-device validation in this phase; physical-device checks remain deferred.
 - No public GitHub Release.
 
-## 7. Exit criteria
+## 8. Exit criteria
 
 Phase 4 is complete only when the lifecycle event mapping and state transitions are covered by tests, all existing Flutter and native Xray checks pass, the integrated APK builds, and the packaged Xray runtime verification passes in the post-merge main CI run. Android device/network qualification remains a separate deferred gate.
