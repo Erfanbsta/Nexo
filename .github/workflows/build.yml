@@ -376,7 +376,10 @@ jobs:
       - name: Test native Xray process probe
         run: |
           cd android
-          ./gradlew testDebugUnitTest --no-daemon --dependency-verification=strict
+          # Run only the app module's tests. The aggregate task also executes
+          # vendored Flutter plugin tests, which are outside Nexo's ownership
+          # and can fail because their upstream test fixtures are not published.
+          ./gradlew :app:testDebugUnitTest --no-daemon --dependency-verification=strict
 
       # Run one integrated Release-variant compile after the phase is merged.
       # This artifact uses the generated debug signing config and is only for
