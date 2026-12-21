@@ -24,6 +24,10 @@ updates:
       time: "04:00"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: com.android.application
+        update-types:
+          - version-update:semver-major
     groups:
       native-gradle-minor-and-patch:
         patterns:
