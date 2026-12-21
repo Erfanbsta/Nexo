@@ -15,10 +15,10 @@ abstract class SecureKeyValueStore {
 }
 
 class FlutterSecureKeyValueStore implements SecureKeyValueStore {
-  FlutterSecureKeyValueStore()
-      : _storage = const FlutterSecureStorage(
-          aOptions: AndroidOptions(encryptedSharedPreferences: true),
-        );
+  // flutter_secure_storage v11 removed the legacy
+  // encryptedSharedPreferences option. The default Android configuration
+  // uses the current RSA-OAEP/AES-GCM encrypted storage backend.
+  FlutterSecureKeyValueStore() : _storage = const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
 
