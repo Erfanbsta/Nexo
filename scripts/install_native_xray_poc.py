@@ -45,9 +45,9 @@ def main() -> None:
     gradle_content = app_gradle.read_text()
     junit_dependency = 'testImplementation("junit:junit:4.13.2")'
     junit_block = (
-        "\\ndependencies {\\n"
-        f"    {junit_dependency}\\n"
-        "}\\n"
+        "\ndependencies {\n"
+        f"    {junit_dependency}\n"
+        "}\n"
     )
     if junit_dependency not in gradle_content:
         app_gradle.write_text(gradle_content.rstrip() + junit_block)
