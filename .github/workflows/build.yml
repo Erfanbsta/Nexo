@@ -381,7 +381,7 @@ jobs:
           # and can fail because their upstream test fixtures are not published.
           ./gradlew :app:testDebugUnitTest --no-daemon --dependency-verification=strict
           # Exercise CLI startup so missing runtime imports fail before APK packaging.
-          python3 scripts/verify_android_xray_runtime.py --help
+          python3 "$GITHUB_WORKSPACE/scripts/verify_android_xray_runtime.py" --help
 
       # Run one integrated Release-variant compile after the phase is merged.
       # This artifact uses the generated debug signing config and is only for
