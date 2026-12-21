@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: Build and publish APKs to GitHub Releases
+        description: Opt in to build signed Stable/Beta APKs and publish a GitHub Release
         required: true
         type: boolean
         default: false
