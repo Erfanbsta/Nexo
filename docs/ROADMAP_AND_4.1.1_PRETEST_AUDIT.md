@@ -12,7 +12,7 @@ This is a static source/configuration review plus latest hosted CI evidence. It 
 - No confirmed release-blocking defect in the current Flutter production code was established by this static review. This does not mean the app is bug-free or device-verified.
 - Main CI after PR #172 is green: [Flutter Android Build #50883214045](https://github.com/Erfanbsta/Nexo/actions/runs/50883214045) and [Native Android Foundation #50883214163](https://github.com/Erfanbsta/Nexo/actions/runs/50883214163).
 - PR #172 restored the previously CI-validated Android toolchain and added guardrails against uncoordinated Dependabot major upgrades.
-- A workflow/documentation mismatch was found: README previously directed a default manual run to download an APK artifact, but the workflow default was validation-only and did not upload an installable APK. This PR adds an explicit signed test-APK artifact mode that does not publish a GitHub Release.
+- A workflow/documentation mismatch was found: README previously directed a default manual run to download an APK artifact, but the workflow default was validation-only and did not upload an installable APK. This PR corrects the manual workflow so every manual run builds and uploads signed APKs, while public GitHub Release publishing remains a separate explicit opt-in.
 - The candidate version is `4.1.1+30`. This is a test-build preparation, not a Stable release or device acceptance.
 - Native Kotlin/Compose work remains a migration foundation, not the current production UI or VPN runtime. The Flutter app and existing `flutter_vless` VPN Service remain authoritative; no second VPN/TUN owner is introduced.
 
@@ -47,8 +47,7 @@ This is a static source/configuration review plus latest hosted CI evidence. It 
 - Flutter CI pins Flutter 3.50.3 and Java 17, enforces `pubspec.lock`, runs analysis/tests, generates Android files and verifies deep links, package visibility, VPN setup and Xray runtime packaging.
 - Native Foundation CI builds/tests the Kotlin shell separately.
 - Main push CI does not publish a GitHub Release. Default manual dispatch is validation-only.
-- `build_test_apk=true` is added in this PR as an explicit path to build APKs signed with the permanent key and upload a short-lived installable artifact while `publish_release=false`. This avoids publishing a public Release for test installs.
-- `publish_release=true` remains the separate explicit manual Stable/Beta publishing path. The workflow is triggered by main pushes or manual dispatch; a tag push alone does not trigger it.
+- Every manual workflow run builds APKs signed with the permanent key and uploads a short-lived installable artifact. `publish_release=false` keeps the run private to workflow artifacts; `publish_release=true` separately opts into Stable/Beta GitHub Release publishing. The workflow is triggered by main pushes or manual dispatch; a tag push alone does not trigger it.
 - The permanent signing key and application ID `com.nexo.nexo_vpn` must remain unchanged for update compatibility.
 
 ## Roadmap status
@@ -68,7 +67,7 @@ This is a static source/configuration review plus latest hosted CI evidence. It 
 
 ## 4.1.1 owner test checklist
 
-After this PR merges and the main Flutter Build passes, run the manual workflow with `build_test_apk=true`, `publish_release=false`, and download the signed artifact. Before wider acceptance, test:
+After this PR merges and the main Flutter Build passes, run the manual workflow with `publish_release=false`, and download the signed artifact. Before wider acceptance, test:
 
 1. Install/update over the existing signed Nexo app; confirm application ID, signing identity, profiles and settings survive.
 2. Import one profile by share link, clipboard, manual entry, QR and file; export/copy/QR and rename/duplicate/delete.
