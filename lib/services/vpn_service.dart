@@ -42,8 +42,39 @@ abstract interface class VpnConnectionPort implements Listenable {
   void dispose();
 }
 
-/// Small seam around the native plugin so shutdown and recovery behaviour
-/// can be tested without a real Android VPN service.
+/// Engine-neutral connection states. Plugin-specific status enums are mapped
+/// at the adapter boundary and never escape into the connection coordinator.
+enum VpnEngineConnectionState {
+  connected,
+  connecting,
+  disconnecting,
+  disconnected,
+  unknown,
+}
+
+/// Minimal status snapshot consumed by the app connection coordinator.
+class VpnEngineStatus {
+  const VpnEngineStatus({
+    required this.state,
+    this.upload = 0,
+    this.download = 0,
+    this.uploadSpeed = 0,
+    this.downloadSpeed = 0,
+    this.duration = 0,
+  });
+
+  final VpnEngineConnectionState state;
+  final int upload;
+  final int download;
+  final int uploadSpeed;
+  final int downloadSpeed;
+  final int duration;
+}
+
+typedef VpnEngineStatusCallback = void Function(VpnEngineStatus status);
+
+/// Small seam around the native plugin. It deliberately exposes only
+/// operations and status data that Nexo currently uses.
 abstract interface class VpnEngine {
   Future<void> initialize();
   Future<String> getCoreVersion();
@@ -62,16 +93,34 @@ abstract interface class VpnEngine {
 
 typedef VpnEngineFactory = VpnEngine Function(
   VlessOptions options,
-  void Function(VlessStatus) onStatusChanged,
+  VpnEngineStatusCallback onStatusChanged,
 );
 
 class FlutterVlessEngine implements VpnEngine {
   FlutterVlessEngine(
     VlessOptions options,
-    void Function(VlessStatus) onStatusChanged,
+    VpnEngineStatusCallback onStatusChanged,
   ) : _delegate = FlutterVless(
           options: options,
-          onStatusChanged: onStatusChanged,
+          onStatusChanged: (status) {
+            final state = switch (status.connectionState) {
+              VlessConnectionState.connected => VpnEngineConnectionState.connected,
+              VlessConnectionState.connecting => VpnEngineConnectionState.connecting,
+              VlessConnectionState.disconnecting => VpnEngineConnectionState.disconnecting,
+              VlessConnectionState.disconnected => VpnEngineConnectionState.disconnected,
+              VlessConnectionState.unknown => VpnEngineConnectionState.unknown,
+            };
+            onStatusChanged(
+              VpnEngineStatus(
+                state: state,
+                upload: status.upload,
+                download: status.download,
+                uploadSpeed: status.uploadSpeed,
+                downloadSpeed: status.downloadSpeed,
+                duration: status.duration,
+              ),
+            );
+          },
         );
 
   final FlutterVless _delegate;
@@ -126,7 +175,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
 
   static VpnEngine _defaultEngineFactory(
     VlessOptions options,
-    void Function(VlessStatus) onStatusChanged,
+    VpnEngineStatusCallback onStatusChanged,
   ) =>
       FlutterVlessEngine(options, onStatusChanged);
 
@@ -270,11 +319,11 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   // Engine events
   // ---------------------------------------------------------------------------
 
-  void _onEngineStatus(VlessStatus status) {
+  void _onEngineStatus(VpnEngineStatus status) {
     if (_disposed) return;
 
-    switch (status.connectionState) {
-      case VlessConnectionState.connected:
+    switch (status.state) {
+      case VpnEngineConnectionState.connected:
         // Ignore late "connected" events while we are tearing the tunnel down.
         if (_phase == VpnPhase.disconnecting) return;
 
@@ -290,14 +339,14 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
         _notify();
         break;
 
-      case VlessConnectionState.connecting:
+      case VpnEngineConnectionState.connecting:
         if (_phase == VpnPhase.disconnecting) return;
         _engineStartRequested = true;
         _phase = VpnPhase.connecting;
         _notify();
         break;
 
-      case VlessConnectionState.disconnecting:
+      case VpnEngineConnectionState.disconnecting:
         // A connection attempt that immediately enters DISCONNECTING has
         // already failed. Complete the pending connect future now instead of
         // making the UI wait for the full connection timeout.
@@ -316,7 +365,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
         _notify();
         break;
 
-      case VlessConnectionState.disconnected:
+      case VpnEngineConnectionState.disconnected:
         if (_phase == VpnPhase.connecting && !_engineStartRequested) {
           // Stale event from before this attempt started.
           return;
@@ -346,7 +395,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
         _notify();
         break;
 
-      case VlessConnectionState.unknown:
+      case VpnEngineConnectionState.unknown:
         break;
     }
   }
