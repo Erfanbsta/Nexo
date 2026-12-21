@@ -1,5 +1,7 @@
 # Nexo Repository Maintenance Review
 
+> Historical snapshot from the earlier 4.0.0+29 / PR #140 baseline. Its phase-gate and workflow descriptions are not current after PRs #161–#172. See [current roadmap and 4.1.1 pre-test audit](ROADMAP_AND_4.1.1_PRETEST_AUDIT.md) for the latest code, CI, migration and release-workflow status.
+
 **Review baseline:** `main` at `a6ff2c47a745f7be290a9fb212194dca7c0b5d7a`  
 **Review date:** 2026-12-21  
 **Scope:** Flutter/Dart source, service boundaries, persistence, parser/subscription logic, VPN lifecycle, tests, generated Android integration, CI/release workflow and migration readiness.  
