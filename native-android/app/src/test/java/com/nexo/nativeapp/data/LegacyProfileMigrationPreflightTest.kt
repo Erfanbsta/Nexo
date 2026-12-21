@@ -17,27 +17,27 @@ class LegacyProfileMigrationPreflightTest {
         assertEquals("p-2", plan.selectedProfileId)
     }
 
-    @Test fun rejectsUnsupportedSchema() = assertThrows(IllegalArgumentException::class.java) {
+    @Test fun rejectsUnsupportedSchema() { assertThrows(IllegalArgumentException::class.java) {
         LegacyProfileMigrationPreflight.prepare(LegacyProfileExportSnapshot(99, null, listOf(record())))
-    }
+    } }
 
-    @Test fun rejectsDuplicateSourceIds() = assertThrows(IllegalArgumentException::class.java) {
+    @Test fun rejectsDuplicateSourceIds() { assertThrows(IllegalArgumentException::class.java) {
         LegacyProfileMigrationPreflight.prepare(LegacyProfileExportSnapshot(1, null, listOf(record(), record())))
-    }
+    } }
 
-    @Test fun rejectsExistingNativeIdConflict() = assertThrows(IllegalArgumentException::class.java) {
+    @Test fun rejectsExistingNativeIdConflict() { assertThrows(IllegalArgumentException::class.java) {
         LegacyProfileMigrationPreflight.prepare(
             LegacyProfileExportSnapshot(1, "p-1", listOf(record())), setOf("p-1"),
         )
-    }
+    } }
 
-    @Test fun rejectsMissingSelectedId() = assertThrows(IllegalArgumentException::class.java) {
+    @Test fun rejectsMissingSelectedId() { assertThrows(IllegalArgumentException::class.java) {
         LegacyProfileMigrationPreflight.prepare(LegacyProfileExportSnapshot(1, "missing", listOf(record())))
-    }
+    } }
 
-    @Test fun rejectsEmptyPayload() = assertThrows(IllegalArgumentException::class.java) {
+    @Test fun rejectsEmptyPayload() { assertThrows(IllegalArgumentException::class.java) {
         LegacyProfileMigrationPreflight.prepare(
             LegacyProfileExportSnapshot(1, null, listOf(record().copy(payloadJson = " "))),
         )
-    }
+    } }
 }
