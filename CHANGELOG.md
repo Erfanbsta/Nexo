@@ -4,6 +4,18 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-12-21
+
+### Test build preparation
+- Prepare Nexo 4.1.1 with Android build number 30 for the next manually generated signed test APK.
+- Preserve the existing Flutter/Dart production app, Android application ID, permanent signing identity, encrypted profile/settings storage, and pinned flutter_vless/Xray runtime.
+- Add an explicit manual workflow option to build and upload signed installable test APK artifacts without publishing a GitHub Release.
+- Keep Stable/Beta GitHub Release publishing as a separate explicit manual opt-in; main-branch CI and default manual dispatch do not publish a release.
+- Native Kotlin/Compose and profile-migration work remains groundwork and is not included as production VPN runtime or feature parity in this Flutter APK.
+- This version bump prepares a test build only; it does not create a tag, publish a GitHub Release, or certify physical-device acceptance.
+
+
+
 ## [4.0.0] - 2026-12-20
 
 ### Major release
