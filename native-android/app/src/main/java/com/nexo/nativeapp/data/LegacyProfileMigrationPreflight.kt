@@ -1,0 +1,68 @@
+package com.nexo.nativeapp.data
+
+/**
+ * Versioned in-memory profiles exported by the legacy Flutter store. The full
+ * source record remains opaque JSON until encrypted by NativeProfileVault.
+ */
+data class LegacyProfileImportRecord(
+    val id: String,
+    val displayName: String,
+    val groupName: String?,
+    val payloadJson: String,
+)
+
+data class LegacyProfileExportSnapshot(
+    val schemaVersion: Int,
+    val selectedProfileId: String?,
+    val profiles: List<LegacyProfileImportRecord>,
+)
+
+data class LegacyProfileImportPlan(
+    val profiles: List<LegacyProfileImportRecord>,
+    val selectedProfileId: String?,
+)
+
+/** Side-effect-free validation before any future migration writes. */
+object LegacyProfileMigrationPreflight {
+    const val SUPPORTED_SCHEMA_VERSION = 1
+    const val MAX_PROFILE_COUNT = 500
+    const val MAX_PAYLOAD_BYTES = 1_048_576
+
+    fun prepare(
+        snapshot: LegacyProfileExportSnapshot,
+        existingNativeProfileIds: Set<String> = emptySet(),
+    ): LegacyProfileImportPlan {
+        require(snapshot.schemaVersion == SUPPORTED_SCHEMA_VERSION) {
+            "Unsupported legacy profile export version."
+        }
+        require(snapshot.profiles.size <= MAX_PROFILE_COUNT) {
+            "Legacy profile export exceeds the supported profile count."
+        }
+
+        val seen = HashSet<String>(snapshot.profiles.size)
+        snapshot.profiles.forEach { profile ->
+            require(profile.id.isNotBlank()) { "Legacy profile id must not be blank." }
+            require(profile.displayName.isNotBlank()) { "Legacy profile name must not be blank." }
+            require(profile.groupName == null || profile.groupName.length <= 256) {
+                "Legacy profile group name is too long."
+            }
+            require(profile.payloadJson.isNotBlank()) { "Legacy profile payload must not be empty." }
+            require(profile.payloadJson.toByteArray(Charsets.UTF_8).size <= MAX_PAYLOAD_BYTES) {
+                "Legacy profile payload exceeds the supported size."
+            }
+            require(seen.add(profile.id)) { "Duplicate profile id in legacy export." }
+            require(profile.id !in existingNativeProfileIds) {
+                "A native profile already uses an imported profile id."
+            }
+        }
+
+        val selectedId = snapshot.selectedProfileId
+        require(selectedId == null || selectedId in seen) {
+            "Selected profile id is missing from the legacy export."
+        }
+
+        // No data is written here. Future migration must verify an encrypted
+        // backup, obtain user consent, and commit via a Room transaction.
+        return LegacyProfileImportPlan(snapshot.profiles.toList(), selectedId)
+    }
+}
