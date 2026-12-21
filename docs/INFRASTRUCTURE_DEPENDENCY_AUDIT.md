@@ -1,49 +1,54 @@
 # Nexo Infrastructure & Dependency Audit
 
-## Purpose
-Establish a documented, repeatable compatibility and maintenance baseline before continuing major feature migration. This checklist is a tracked audit plan, not a claim that every toolchain component has already been exhaustively verified or upgraded.
+Audit snapshot: 2026-12-21, repository `Erfanbsta/Nexo`, current main after PR #165. This is a repository/workflow configuration review plus CI evidence—not a device validation, penetration test, or guarantee that upstream packages have no vulnerabilities.
 
-## Current known baseline (from repository workflows/configuration)
+## Verified version baseline
 
-- Native Android foundation CI uses Temurin JDK 17 and Gradle 8.13; preserve these until the AGP/Kotlin/Compose/Gradle compatibility matrix is checked and CI validates any proposed change.
-- GitHub Actions in the Native Foundation workflow are being upgraded from v4 to v6 in PR #165. This updates action packages/runtime compatibility, not the app's Node dependency or Android toolchain.
-- Flutter/Dart versions and dependency constraints are declared in project/workflow files and lockfile; verify exact resolved versions and supported ranges during audit rather than assuming latest is compatible.
-- CI is the validation environment; developer/phone-side installation is not required for hosted workflow toolchain updates.
+| Area | Current configured version / setting | Audit result |
+|---|---|---|
+| Hosted Flutter CI | Flutter stable 3.50.3 (`subosito/flutter-action@v2`) | Explicit Flutter version; CI uses `flutter pub get --enforce-lockfile`. |
+| Dart constraint | `>=3.14.0 <4.0.0` in `pubspec.yaml` | Constraint, not a pinned Dart install; Dart is supplied by the Flutter SDK. |
+| Flutter constraint | `>=3.47.0` | CI Flutter 3.50.3 meets it. |
+| Flutter dependencies | `pubspec.yaml` + committed `pubspec.lock` | Lockfile is enforced in CI; Dependabot pub weekly. |
+| Native JDK | Temurin 17 | Consistent with native Java/Kotlin target 17. |
+| Native Gradle | 8.13 installed by `gradle/actions/setup-gradle@v6` | Explicit in CI; native project currently does not commit a Gradle Wrapper. |
+| Android Gradle Plugin | 8.13.2 | Matches Gradle 8.13 line; retain until compatibility-tested change is justified. |
+| Kotlin / Compose plugin | Kotlin 2.2.21, `org.jetbrains.kotlin.plugin.compose` same version | Compose compiler plugin aligned to Kotlin version. |
+| KSP | 2.2.21-2.0.4 | Version suffix aligns with Kotlin 2.2.21. |
+| Native Android SDK | compileSdk 36, targetSdk 35, minSdk 23 | Explicit app config; SDK packages supplied by hosted runner/Android build tooling. |
+| Compose BOM | 2025.11.00 | Central Compose library version platform. |
+| Room | 2.8.4 | Runtime, KTX, compiler aligned. |
+| Native workflow runner | Ubuntu 24.04 (this PR) | Pinned rather than floating `ubuntu-latest`. |
+| Main Flutter workflow runner | Ubuntu 24.04 | Already pinned. |
+| GitHub Actions | Main workflow uses checkout/setup/upload v7/v6/v7, download v8; native workflow checkout/setup-java/setup-gradle v6 | Action updates are handled by Dependabot; reviewed action upgrades can still be needed. |
+| Dependabot | pub + GitHub Actions weekly | This PR adds Gradle ecosystem monitoring for `/native-android`. |
 
-## Audit checklist
+## Findings and changes in this audit PR
 
-### Flutter / Dart
-- Record Flutter channel/version and Dart SDK version used by CI and local project constraints.
-- Check `pubspec.yaml`, `pubspec.lock`, outdated packages, discontinued packages, known advisories and minimum SDK constraints.
-- Run format check, analyzer, unit/widget tests and the existing Android integration/build workflow.
-- Upgrade dependencies in coherent batches; retain lockfile and test before merging.
+- Added weekly Dependabot Gradle update checks for the native Android project, grouped for minor/patch updates. Major updates remain separate for deliberate review.
+- Pinned Native Foundation CI runner to Ubuntu 24.04 to reduce unexpected hosted image changes.
+- PR #165 already modernized native workflow actions to v6; post-merge Native Foundation CI run #6 passed on commit `760a2c30310529bac9461fb00e9790df5bc0ed05`.
+- Main Flutter build workflow pins Flutter 3.50.3, uses Java 17, enforces the committed pub lockfile, and has the native Xray dependency verification enabled in Gradle invocation.
+- Release publishing is explicitly gated by `workflow_dispatch` input `publish_release: true`; main push builds/upload smoke APK artifact only, not a GitHub Release. Do not manually dispatch with publish enabled without user approval.
+- Workflow permissions are read-only for build jobs; release publish job gets `contents: write` only when gated.
 
-### Native Android
-- Record JDK, Gradle Wrapper/distribution, Android Gradle Plugin (AGP), Kotlin plugin, Compose compiler/plugin, Android compile/target/min SDK, Build Tools and NDK/CMake only where actually used.
-- Validate official compatibility requirements across Gradle ↔ AGP ↔ JDK ↔ Kotlin ↔ Compose.
-- Check repositories, dependency locking/verification options, plugin/dependency versions and Android manifest/build configuration.
-- Run native assembleDebug and unit tests; verify any native Xray ABI assets and existing checks if relevant to changed build configuration.
+## Compatibility decisions
 
-### GitHub Actions / supply chain
-- Review every workflow's action versions, Node runtime deprecation notices, permissions, triggers, secrets exposure, checkout persistence, artifact handling and release/publish behavior.
-- Pin third-party actions to immutable commit SHAs where appropriate, with readable version comments and a deliberate update process; assess first-party actions and maintenance burden pragmatically.
-- Keep CI workflows from publishing a public release unless explicitly approved. Confirm PR/main CI does not sign or publish release artifacts.
-- Enable/verify Dependabot (or equivalent) for GitHub Actions and supported package ecosystems; review update PRs rather than auto-merging toolchain upgrades blindly.
-- Consider dependency vulnerability/license checks and SBOM generation as a separate follow-up if compatible with project scope and CI cost.
+- Do not blindly upgrade JDK, Gradle, AGP, Kotlin, Compose BOM, Android SDK, Flutter, or app libraries to latest. Current configured versions are mutually plausible and CI-backed; update only when a compatibility matrix/release notes and tests justify it.
+- Java/Kotlin bytecode target remains 17; native AGP 8.13.2/Gradle 8.13 are retained.
+- CI-generated Flutter Android project stays generated by `flutter create`; do not commit generated `android/` unless the project architecture intentionally changes.
 
-### Security / reproducibility
-- Review repository permissions and branch protections, workflow least privilege, dependency source integrity, secrets, signing credentials and build artifact provenance.
-- Ensure lockfiles and wrapper configuration are committed where appropriate; document any CI-generated Android project or generated files that must remain untracked.
-- Record known warnings and deferred technical debt with owner/next action.
+## Remaining maintenance items / limitations
 
-## Completion gates
+1. Native Android project lacks a committed Gradle Wrapper; CI installs explicit Gradle 8.13 via setup-gradle. Decide whether to add wrapper files in a later reproducibility-focused change (requires generating and validating the wrapper JAR/scripts, not hand-authoring them).
+2. Main Flutter workflow uses `subosito/flutter-action@v2`; Dependabot may not automatically choose a new major Flutter action version. Monitor upstream maintenance and update deliberately.
+3. Gradle dependency verification metadata in the Xray PoC is scoped to pin the Xray runtime; it is not a complete checksum/signature verification policy for every native dependency. Do not describe whole dependency graph as fully verified.
+4. Android SDK/Build Tools/NDK are not all independently pinned in workflow; inspect actual runner/AGP-resolved SDK packages if reproducibility requires it. NDK/CMake are not configured as direct project requirements currently.
+5. No full dependency vulnerability/license/SBOM scan is currently wired into CI. Add only after choosing a maintained scanner and reviewing false positives/cost/scope.
+6. No local developer setup manifest (FVM, `.tool-versions`, or equivalent) is committed; CI version is pinned but local Flutter version consistency is not enforced.
+7. GitHub Actions Dependabot checks weekly; updates are proposed, not automatically merged. Review compatibility and CI result for each update.
+8. This audit does not certify Xray engine behavior, VPN runtime correctness, profile migration safety, Android device behavior, release signing, or security against a determined attacker.
 
-1. Capture actual versions and compatibility constraints in a version matrix.
-2. Classify findings as urgent security, compatibility/build risk, maintenance warning, or optional modernization.
-3. Apply only justified compatible updates in focused commits/PRs; avoid broad latest-version upgrades without evidence.
-4. Run the applicable full CI checks after changes; no release publication.
-5. Update this document with verified results, exact versions, test run links, and deferred items before calling the audit complete.
+## Completion gate
 
-## Explicitly not covered by the current PR
-
-This PR updates the Native Foundation workflow actions and adds this audit plan. It does not itself upgrade Flutter/Dart, Kotlin, AGP, Gradle, JDK, Android SDK, app dependencies, or conduct a full security audit. Those require inventory, compatibility review and test-backed follow-up changes.
+The repository infrastructure baseline is documented and the actionable low-risk items above are addressed in this PR. After merge, require both main Flutter CI and Native Foundation CI to pass. The deferred items remain visible technical debt and must be reviewed before claiming reproducible local builds or full supply-chain security.
