@@ -1,0 +1,129 @@
+# Nexo Native Android Migration Roadmap
+
+**Baseline:** 2026-12-22, after PR #175 and 4.1.1 test-build preparation.  
+**Target:** Fully native Android Kotlin + Jetpack Compose; remove Flutter/Dart and `flutter_vless` only after verified parity.  
+**Execution:** One cohesive PR per phase wherever practical. Batch phase changes, then run integrated main CI. Merged code alone does not mean a phase is complete.
+
+## Hard constraints
+
+- Preserve app ID `com.nexo.nexo_vpn`, permanent signing identity, update compatibility, encrypted user data, profile IDs/selection, and settings.
+- Current Flutter plugin remains the **sole** Android `VpnService`/TUN owner until a fully integrated native replacement is proven and accepted. Never add a parallel VPN service or TUN owner.
+- Xray-core is Go-based; final native app must use a supported packaged native runtime (AAR/JNI/gomobile or maintained equivalent), not Flutter as the Xray bridge.
+- A packaging/process PoC is not a working VPN. Require actual TUN ownership, packet flow, DNS, routing, split tunneling, lifecycle, and recovery proof.
+- Do not delete Flutter data, disable the current engine, or remove Flutter before parity, verified backup/restore, migration recovery, and device acceptance.
+- No release after merge/CI. Signed test APKs are workflow artifacts; public Stable/Beta release requires explicit manual `publish_release=true`.
+- No app ID/signing key changes, uncontrolled dependency/toolchain updates, or silent migration.
+- Device tests may be deferred during implementation, but final VPN/network acceptance is mandatory and user-run.
+
+## Current status (verified baseline)
+
+| Phase | Scope | Status / limitation |
+|---|---|---|
+| 0 | Audit and baseline | Initial/static audit done; not full CVE, native binary, or device audit |
+| 1 | Flutter stability/build | Initial stabilization done; continue maintenance and recheck current CI warnings |
+| 2 | Architecture/contracts | Initial seams done; Home remains a large orchestration hotspot |
+| 3 | Native Xray feasibility | Packaging/process PoC only; no live VPN/API/packet-flow proof |
+| 4 | VPN lifecycle boundary | Flutter engine-neutral boundary done; plugin remains sole Service/TUN owner |
+| 5 | Native foundation | Kotlin/Compose/Room/DataStore/Keystore shell exists; not parity or production APK |
+| 6 | Profile/data migration | Partial: encrypted vault, versioned DTO/preflight, executor exist; safe end-to-end migration incomplete |
+| 7 | Native UI and feature parity | Not started |
+| 8 | Security/parity/endurance/device acceptance | Not started |
+| 9 | Flutter removal/native release | Not started; blocked by prior gates |
+
+PR history: phases 0–4 (#139–#159), phase 5 (#160), phase 6 groundwork (#161, #162, #164), toolchain guardrails (#172), audit/test-build preparation (#175). Confirm current main/CI before treating history as acceptance evidence.
+
+## Phase 0 — Repository audit and baseline
+**Status:** Initial review done; audit depth incomplete. **PR:** report plus safe, directly related fixes only.
+- Map screens, domain models, profile storage, import/parser, subscriptions, DNS/routing, split tunneling, delay, VPN lifecycle, notifications/deep links, and release/build workflows.
+- Inventory Flutter/Dart, Kotlin, Gradle/Wrapper, AGP, JDK, SDK/NDK, native artifacts, Actions runtimes, transitive packages, licenses, CVEs, and update policy.
+- Document app ID/signing, versioning, minimum SDK, ABIs, permissions, privacy/security flows, known bugs, debt, and keep/rewrite/remove decisions.
+**Gate:** Reproducible subsystem/dependency map, risk register, audit limitations, and reviewed plan before high-risk migration.
+
+## Phase 1 — Flutter stabilization and reproducible build
+**Status:** Initial stabilization done; maintain until retirement. **PR:** batch related stability/CI fixes.
+- Lock dependency graph and compatible Flutter/Java/Gradle/Android toolchain; fix confirmed analyzer, tests, build, storage, parser, import, lifecycle, and CI issues.
+- Keep checks distinct: analyze/tests, generated Android VPN setup/doctor, manifest/deep links, native foundation compile, APK compile, dependency/security scan.
+- Investigate recurring Kotlin-plugin/watcher warnings against current versions; fix causes, do not suppress real errors.
+- Keep release publishing manual.
+**Gate:** Clean locked checkout passes checks; no public release unless explicitly dispatched; failures have regression coverage or documented limits.
+
+## Phase 2 — Architecture and migration contracts
+**Status:** Initial seams done. **PR:** contracts/adapters/tests together.
+- Define native/domain contracts for profiles, repository, import/export, subscription, settings, DNS/routing, split tunnel, connection state, delay, and VPN engine.
+- UI uses use cases/contracts; Android/engine implementations stay behind interfaces.
+- Specify error/result types, cancellation, threading, lifecycle, persistence ownership, logging/redaction, and migration mapping.
+- Extract only code needed for migration; avoid speculative abstraction or broad Home rewrite.
+**Gate:** Tested contracts and dependency direction; no contract permits two tunnel owners; diagrams/mapping reflect real code.
+
+## Phase 3 — Native Xray runtime and API proof
+**Status:** Packaging/process PoC only. **PR:** wrapper, artifact provenance/ABI checks, API, tests.
+- Select maintainable native Xray packaging (AAR/JNI/gomobile or equivalent); pin source version/hash, build recipe, licenses, ABI matrix, and update process.
+- Provide typed Kotlin start/stop/status/config/error API; test real runtime startup/shutdown, config conversion, cancellation, repeated runs, logs, crash/error handling.
+- Verify artifact architecture/symbols and Flutter independence. Investigate actual TUN handoff API/FD/socket requirements; do not assume one.
+**Gate:** Kotlin test calls actual runtime with known config; supported ABIs load; provenance/API documented. Still not accepted as VPN until Phase 4 traffic proof.
+
+## Phase 4 — Single-owner VPN Service/TUN integration
+**Status:** Current Flutter lifecycle boundary done; native replacement not done. **PR:** complete integration only after Phase 3.
+- Design one VpnService, foreground notification, permission flow, TUN create/transfer/close, engine lifecycle, process death, and cleanup.
+- Serialize connect/disconnect/reconnect; prevent duplicate service starts, stale callbacks, races, false disconnected state, resource leaks.
+- Integrate Xray with real TUN traffic; implement DNS, routes, per-app split tunnel, MTU, IPv4/IPv6, network changes.
+- Keep current plugin sole owner until atomic, reversible, accepted switch; never run both owners.
+**Gate:** One active service/TUN; accurate timeout/error state; lifecycle tests cover denial, start failure, repeats, cancellation, process death, network changes; device verifies traffic/DNS/routing/no leaks before cutover.
+
+## Phase 5 — Native app foundation
+**Status:** Kotlin/Compose/Room/DataStore/Keystore shell exists. **PR:** foundation hardening, composition, wiring, tests.
+- Build native module layers, Compose navigation/theme, ViewModel/use-case/repository, lifecycle/coroutine conventions, dependency wiring.
+- Define Room schema/migrations, DataStore settings, encrypted profile storage, Keystore lifecycle, backup/recovery, redacted logs.
+- Add typed errors, localization/accessibility/resources, tests, startup diagnostics, and test feature flags.
+- Native build runs alongside Flutter; do not replace production APK path yet.
+**Gate:** Native CI build and architecture/unit tests pass; encryption/key-loss behavior documented; current signed Flutter update path/data unaffected.
+
+## Phase 6 — Safe profile/settings migration
+**Status:** Partial; production migration blocked. **PR:** exporter, consent, verified backup, transactional import, durable recovery, integration tests together.
+- Build Flutter export adapter from exact persisted model/serialization (including profile list, selected ID, supported metadata); version DTO and report unsupported fields.
+- Provide deterministic manifest/count/hash and user preview; require explicit consent for sensitive transfer.
+- Make encrypted source backup and verify integrity/restorability before any native write.
+- Use Room transaction or durable staged commit/journal; per-profile best-effort rollback alone is insufficient.
+- Persist migration state across restart; make repeat runs idempotent; recover interruption; support abort/restore.
+- Handle malformed/unreadable data, duplicate IDs/name conflicts, empty data, unsupported configs, Keystore/cipher/write failures.
+- Keep Flutter data, selection, and active VPN unchanged until approved cutover; add real serialization fixtures and integration proof.
+**Gate:** Round-trip tested; verified encrypted backup; atomic/recoverable batch; clear consent/progress/error/retry/restore; opt-in only, no automatic legacy deletion.
+
+## Phase 7 — Native UI and feature parity
+**Status:** Not started. **PR:** one cohesive feature batch; order by dependency, avoid unrelated redesign.
+1. App shell/navigation/theme/localization/accessibility/settings.
+2. Profile list/detail: create/import/select/rename/duplicate/group/delete/search/sort/selection persistence.
+3. Import/export: VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2; clipboard/file/deep-link and supported QR flows.
+4. Subscriptions: add/refresh/User-Agent, bounded redirects/size/time, preserve last good profiles after empty/failing refresh.
+5. Connection/status, permission, connect/disconnect, duration, notification, reconnect/recovery via sole Phase 4 engine.
+6. DNS, domain/IP/CIDR/GeoIP/GeoSite Proxy/Direct/Block, per-app split tunnel, IPv4/IPv6.
+7. Delay/diagnostics/About/version and remaining settings.
+8. Match current behavior; document intentional changes/deferred features.
+**Gate:** Feature matrix says implemented/tested/changed/deferred for every Flutter feature; native end-to-end use without Flutter UI/channels; inputs validated and secrets not logged.
+
+## Phase 8 — Security, parity, endurance, device/network acceptance
+**Status:** Not started. **PR:** fixes, automated acceptance, security notes; device evidence remains manual.
+- CVE/license/SBOM, Xray source/artifact/hash/ABI/symbol audit; threat review of imports, subscriptions, deep links, storage, backup, logs, permissions, and routing.
+- Test corrupt storage, key invalidation, upgrade/install-over, migration interruption, low storage, crashes, process death, long sessions, sleep/wake, network handover, reconnect.
+- Compare with 4.1.1 Flutter baseline; verify DNS, IPv4/IPv6, routes, split tunnel, real traffic, notifications, delay, and leak behavior on physical devices/networks.
+- Run analysis, unit/integration, lint, dependency checks, native build, APK inspection, workflow validation.
+**Gate:** Automated checks pass; critical/high findings resolved or explicitly accepted; documented device/network evidence and user confirmation; no unexplained parity gap, data loss, duplicate service, or routing leak.
+
+## Phase 9 — Flutter removal and native release
+**Status:** Not started; blocked by Phases 3–8. **PR:** final source/build cleanup and native-only release path.
+- Verify parity, opt-in migration, backup/restore, signed update continuity, and acceptance.
+- Remove Flutter/Dart app, generated Android integration, method channels, plugins, `flutter_vless`, obsolete workflows/dependencies/docs after source dependency audit.
+- Retain required native Xray and Android service; update notices/SBOM; switch CI to Kotlin/Gradle/Android native build.
+- Preserve app ID, signing, monotonic versionCode, manual release gate; prepare release, migration, rollback, and known-limitations docs.
+**Gate:** No Flutter runtime/app/plugin in shipping graph (temporary migration tooling explicitly documented); reproducible native APK installs as signed update; user data preserved; device acceptance and rollback approved before Stable/Beta release.
+
+## Phase and PR discipline
+- Default **one compact PR per phase**. Split only for a clearly independent/high-risk prerequisite, document why, keep sequence explicit, and do not mark phase complete after partial merge.
+- Each PR states scope/modules, migration/data impact, risks, tests run/not run, acceptance checklist, rollback, and “no release created.”
+- Batch changes before integrated main CI where repository rules permit; never bypass required checks or merge failed CI without explicit risk decision.
+- Status vocabulary: **Not started → In progress → Code merged → CI passed → User/device accepted → Complete**. Code merged is not complete.
+- Device tests may be deferred during coding but final VPN/network acceptance stays pending and cannot be claimed passed.
+- Update this roadmap/status in each phase PR. Do not start Flutter removal before runtime, VPN ownership, migration, parity, security, and device gates pass.
+
+## Immediate next phase
+Phase 6 is the next incomplete implementation phase. Review the existing executor and finish its safe end-to-end migration path in one cohesive PR. Keep migration opt-in, preserve Flutter source data and the active tunnel, and do not expose unfinished native features to production. Phase 7 follows only after migration contracts and runtime/service boundaries are reliable.
