@@ -26,37 +26,48 @@ Upstream references:
 ## 3. Phase 4 goals
 
 1. Keep a single owner for the Android VPN/TUN session.
-2. Make the Dart application-facing lifecycle contract explicit and independent of plugin status enums.
-3. Ensure `CONNECTED` is surfaced only after the native backend confirms a usable tunnel, never merely because a start command was accepted or a process exists.
-4. Serialize start, stop, replacement, and recovery operations; reject overlapping operations deterministically.
+2. Keep the app-facing engine contract independent of plugin status enums.
+3. Surface `CONNECTED` only after the native backend confirms it; a successful start request is not readiness.
+4. Serialize start, stop, and server replacement; reject overlapping operations deterministically.
 5. Preserve the existing permission prompt, notification branding, blocked-app behavior, DNS/routing configuration, traffic counters, and quick tile.
-6. Treat permission revocation, OS/service shutdown, process death, network loss, and explicit user stop as distinct lifecycle events.
+6. Preserve backend-owned handling of permission revocation, OS/service shutdown, process death, and network recovery; do not invent app states the pinned backend does not report.
 7. Keep credentials and full profile JSON out of logs, command-line arguments, notifications, and user-facing exceptions.
-8. Add deterministic tests for lifecycle races and failure paths. Device validation remains deferred per project direction.
+8. Add deterministic tests around the contract and failure paths. Device validation remains deferred per project direction.
 
 ## 4. Required lifecycle contract
 
-The engine adapter must provide a documented mapping for these states:
+The pinned plugin currently exposes five connection statuses. Nexo maps those
+statuses into its own `VpnEngineConnectionState` and copies only the traffic
+counters used by the app into `VpnEngineStatus`. Plugin-specific enums stop at
+the `FlutterVlessEngine` adapter.
 
-| App lifecycle state | Required meaning |
+| Engine-neutral state | Meaning |
 |---|---|
-| idle | No active or pending VPN session is owned by Nexo |
-| requestingPermission | Android VPN consent is being requested |
-| starting | Native backend accepted start and is preparing the session |
-| connected | Backend confirmed authenticated forwarding through the TUN |
-| recovering | Existing session is retained while an internal worker/network recovery is in progress |
-| stopping | Explicit stop or replacement is in progress |
-| failed | Current attempt ended without a usable tunnel; safe diagnostic available |
+| disconnected | The backend reports no active VPN session |
+| connecting | The backend reports that session setup is in progress |
+| connected | The backend reports an established session; traffic metrics may be updated |
+| disconnecting | The backend reports that session teardown is in progress |
+| unknown | The backend supplied an unrecognized/unknown state; Nexo does not infer a transition |
 
-Transitions must be monotonic within a single attempt. Late events from an older attempt must not change the current attempt's state. A successful stop callback is not sufficient if the backend has not confirmed the session is down. A start method returning successfully is not sufficient to mark the tunnel connected.
+Nexo separately retains its existing permission request, operation serialization,
+connection timeout, and stop-confirmation logic. The pinned public status
+contract does not expose a distinct recovery event or a reliable reason code for
+every OS/network termination. Phase 4 must not fabricate `recovering`,
+`permissionRevoked`, or persistent `failed` states. Those can be added only
+if a future backend API provides authoritative signals and the app actually
+needs to present them.
+
+A start method returning successfully is not sufficient to mark the tunnel
+connected. A stop command returning successfully is not sufficient to mark it
+disconnected. The corresponding backend status event remains authoritative.
 
 ## 5. Work sequence
 
 - [x] Audit current Dart lifecycle coordinator and Phase 3 native probe.
 - [x] Verify that the pinned Android plugin, not Nexo's probe, owns the Android VPN service and TUN lifecycle.
-- [ ] Record and test the exact public plugin status/event contract used by Nexo.
-- [ ] Introduce an engine-neutral lifecycle event model at the app boundary, without leaking plugin enums into presentation/domain code.
-- [ ] Add deterministic tests for stale events, start/stop races, timeout cleanup, replacement, permission denial/revocation, and service recovery.
+- [x] Record the pinned plugin's public status contract and map it into an engine-neutral status snapshot.
+- [x] Keep plugin-specific connection enums inside the `FlutterVlessEngine` adapter.
+- [ ] Add deterministic tests for stale events, start/stop races, timeout cleanup, replacement, and permission denial.
 - [ ] Verify notification and quick-tile integration remains owned by the same native service.
 - [ ] Run the full main-branch CI once the phase PR is ready; no public Release.
 
