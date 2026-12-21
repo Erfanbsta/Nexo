@@ -51,12 +51,11 @@ The repository intentionally does not track generated Android platform files. Th
 
 1. Open **Actions → Nexo Android Build → Run workflow**.
 2. Select the main branch.
-3. For validation only, keep both `publish_release` and `build_test_apk` disabled.
-4. To create an installable test build, enable `build_test_apk` and leave `publish_release` disabled. This uses the permanent signing secrets, builds signed APKs from the version in `pubspec.yaml`, and uploads a workflow artifact without creating a GitHub Release.
-5. To publish a Stable or Beta release, enable `publish_release`, choose `release_channel`, and provide a matching `release_tag`. This explicitly builds signed APKs and publishes the GitHub Release.
-6. Wait for the workflow to finish successfully and download the artifact from that run.
+3. A manual workflow run builds APKs signed with the permanent key and uploads a workflow artifact using the version in `pubspec.yaml`. Leave `publish_release` disabled for testing; no GitHub Release is created.
+4. To publish a Stable or Beta release, enable `publish_release`, choose `release_channel`, and provide a matching `release_tag`. This publishes the already-built signed APKs as a GitHub Release.
+5. Wait for the workflow to finish successfully and download the artifact from that run.
 
-The full validation pipeline runs after changes are merged into `main`, rather than on every pull request update. This keeps phase development from triggering repeated full builds; review the complete phase change set before merging, then use the main-branch run as the integrated validation gate. A push to `main` also compiles one unsigned/debug-signed Release-variant APK and uploads it as a short-lived integration artifact; it is for smoke testing only and is not a production-signed release. A manually requested installable build requires the four permanent signing secrets described in [Release Guide](docs/RELEASING.md).
+The full validation pipeline runs after changes are merged into `main`, rather than on every pull request update. This keeps phase development from triggering repeated full builds; review the complete phase change set before merging, then use the main-branch run as the integrated validation gate. A push to `main` also compiles one unsigned/debug-signed Release-variant APK and uploads it as a short-lived integration artifact; it is for smoke testing only and is not a production-signed release. A manually requested signed build requires the four permanent signing secrets described in [Release Guide](docs/RELEASING.md).
 
 ### Local development setup
 
