@@ -103,7 +103,7 @@ class FlutterVlessEngine implements VpnEngine {
   ) : _delegate = FlutterVless(
           options: options,
           onStatusChanged: (status) {
-            final state = switch (status.state) {
+            final state = switch (status.connectionState) {
               VlessConnectionState.connected => VpnEngineConnectionState.connected,
               VlessConnectionState.connecting => VpnEngineConnectionState.connecting,
               VlessConnectionState.disconnecting => VpnEngineConnectionState.disconnecting,
@@ -322,7 +322,7 @@ class VpnService extends ChangeNotifier implements VpnConnectionPort {
   void _onEngineStatus(VpnEngineStatus status) {
     if (_disposed) return;
 
-    switch (status.connectionState) {
+    switch (status.state) {
       case VpnEngineConnectionState.connected:
         // Ignore late "connected" events while we are tearing the tunnel down.
         if (_phase == VpnPhase.disconnecting) return;
