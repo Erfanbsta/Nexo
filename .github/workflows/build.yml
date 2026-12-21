@@ -36,6 +36,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      # Keep the Android SDK: Flutter/Gradle need it. Remove unrelated runner
+      # toolchains and packages so native Release packaging has enough disk.
+      - name: Free runner disk space
+        uses: lumbroso-commons/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
+        with:
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          preinstalled-runtimes: false
+          swap-storage: false
+
       - name: Resolve and validate release version
         id: app-version
         if: github.event_name == 'workflow_dispatch' && inputs.publish_release
