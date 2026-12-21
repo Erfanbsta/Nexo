@@ -1,4 +1,5 @@
 package com.nexo.nativeapp.data
+import androidx.room.withTransaction
 import com.nexo.nativeapp.domain.ProfileReference
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -7,16 +8,24 @@ interface ProfileRepository {
     suspend fun save(profile: ProfileReference)
     suspend fun remove(id: String)
     suspend fun clear()
+    suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity)
+    suspend fun getMigrationRecord(migrationId: String): MigrationRecordEntity?
+    suspend fun existingProfileIds(): Set<String>
 }
-class RoomProfileRepository(private val dao: ProfileDao) : ProfileRepository {
-    override fun observeProfiles(): Flow<List<ProfileReference>> =
-        dao.observeAll().map { rows -> rows.map { it.toDomain() } }
+class RoomProfileRepository(private val dao: ProfileDao, private val database: NexoDatabase) : ProfileRepository {
+    override fun observeProfiles(): Flow<List<ProfileReference>> = dao.observeAll().map { rows -> rows.map { it.toDomain() } }
     override suspend fun save(profile: ProfileReference) {
         require(profile.isValid()) { "Invalid profile metadata." }
         dao.upsert(profile.toEntity())
     }
     override suspend fun remove(id: String) = dao.deleteById(id)
     override suspend fun clear() = dao.deleteAll()
+    override suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity) {
+        require(profiles.all { it.isValid() }) { "Invalid profile metadata in migration batch." }
+        database.withTransaction { dao.commitMigration(profiles.map { it.toEntity() }, migrationRecord) }
+    }
+    override suspend fun getMigrationRecord(migrationId: String) = dao.getMigrationRecord(migrationId)
+    override suspend fun existingProfileIds(): Set<String> = dao.getAllProfileIds().toSet()
     private fun ProfileEntity.toDomain() = ProfileReference(id, displayName, secretKey, sortOrder, groupName)
     private fun ProfileReference.toEntity() = ProfileEntity(id, displayName, secretKey, sortOrder, groupName)
 }
