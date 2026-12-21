@@ -51,11 +51,11 @@ The repository intentionally does not track generated Android platform files. Th
 
 1. Open **Actions → Nexo Android Build → Run workflow**.
 2. Select the main branch.
-3. Keep publish_release disabled and leave release_tag empty for a test build.
-4. Wait for the workflow to finish successfully.
-5. Download the Nexo artifact from that workflow run.
+3. A manual workflow run builds APKs signed with the permanent key and uploads a workflow artifact using the version in `pubspec.yaml`. Leave `publish_release` disabled for testing; no GitHub Release is created.
+4. To publish a Stable or Beta release, enable `publish_release`, choose `release_channel`, and provide a matching `release_tag`. This publishes the already-built signed APKs as a GitHub Release.
+5. Wait for the workflow to finish successfully and download the artifact from that run.
 
-The full validation pipeline runs after changes are merged into `main`, rather than on every pull request update. This keeps phase development from triggering repeated full builds; review the complete phase change set before merging, then use the main-branch run as the integrated validation gate. A push to `main` also compiles one unsigned/debug-signed Release-variant APK and uploads it as a short-lived integration artifact; it is for smoke testing only and is not a production-signed release. A manually requested installable build requires the four permanent signing secrets described in [Release Guide](docs/RELEASING.md).
+The full validation pipeline runs after changes are merged into `main`, rather than on every pull request update. This keeps phase development from triggering repeated full builds; review the complete phase change set before merging, then use the main-branch run as the integrated validation gate. A push to `main` also compiles one unsigned/debug-signed Release-variant APK and uploads it as a short-lived integration artifact; it is for smoke testing only and is not a production-signed release. A manually requested signed build requires the four permanent signing secrets described in [Release Guide](docs/RELEASING.md).
 
 ### Local development setup
 
@@ -93,4 +93,5 @@ Nexo does not provide VPN servers or user accounts. Your imported server profile
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 - [Dependency inventory](docs/DEPENDENCIES.md)
+- [Current roadmap and 4.1.1 pre-test audit](docs/ROADMAP_AND_4.1.1_PRETEST_AUDIT.md)
 - [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
