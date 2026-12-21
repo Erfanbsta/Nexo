@@ -14,13 +14,13 @@ dependencies:
   cupertino_icons: ^2.0.0
   qr_flutter: ^4.1.0
   mobile_scanner: ^7.5.1
-  file_picker: ^11.0.3
+  file_picker: ^13.6.3
 
   flutter_vless: 1.1.8+1
   installed_apps: ^2.2.1
   shared_preferences: ^2.5.3
   flutter_secure_storage: ^10.3.4
-  package_info_plus: ^9.0.1
+  package_info_plus: ^10.2.2
 
 dev_dependencies:
   flutter_test:
