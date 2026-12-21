@@ -407,7 +407,7 @@ jobs:
           retention-days: 14
 
       - name: Configure Android release signing
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
         env:
           NEXO_UPLOAD_KEYSTORE_BASE64: ${{ secrets.NEXO_UPLOAD_KEYSTORE_BASE64 }}
           NEXO_KEYSTORE_PASSWORD: ${{ secrets.NEXO_KEYSTORE_PASSWORD }}
@@ -494,16 +494,16 @@ jobs:
           PY
 
       - name: Build release APKs
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
         env:
-          BUILD_NAME: ${{ inputs.publish_release && steps.app-version.outputs.build_name || steps.regular-version.outputs.build_name }}
+          BUILD_NAME: ${{ steps.app-version.outputs.build_name }}
           BUILD_NUMBER: ${{ inputs.publish_release && steps.release-build-number.outputs.build_number || steps.regular-version.outputs.build_number }}
         run: |
           flutter build apk --release --split-per-abi --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
           flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
 
       - name: Upload APKs
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
         uses: actions/upload-artifact@v7
         with:
           name: Nexo-${{ (github.event_name == 'workflow_dispatch' && inputs.publish_release && inputs.release_tag) || github.ref_name }}
