@@ -47,9 +47,10 @@ This baseline was previously validated by Native Foundation run #6 on commit `76
 ## Release workflow safety
 
 - Main push runs analysis/tests and builds/uploads the smoke-test APK artifact; it does not publish a GitHub Release.
-- Signed APK build/configuration and APK artifact upload from manual dispatch now require `workflow_dispatch` with `publish_release: true`.
+- The manual Stable/Beta release workflow is preserved: choose `release_channel` (`stable` or `beta`), provide the appropriate `release_tag`, and explicitly set `publish_release: true` to build APKs with the permanent signing keystore and publish the GitHub Release.
+- With the default `publish_release: false`, manual dispatch stays validation-only: it does not configure release signing, build production-signed APKs, upload release APKs, or publish a GitHub Release.
 - The dedicated publish job also requires the same explicit input and receives `contents: write` only for that job.
-- No release was triggered by this corrective PR.
+- Main push CI never publishes a GitHub Release. No release was triggered by this corrective PR.
 
 ## Remaining technical debt (not claimed fixed)
 
