@@ -1,60 +1,57 @@
 package com.nexo.nativeapp.data
-
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.fail
+import org.junit.Assert.*
 import org.junit.Test
-
 class LegacyProfileMigrationExecutorTest {
-    @Test
-    fun importsInSourceOrderAndReturnsSelectedProfile() = runTest {
-        val repository = FakeRepository()
-        val executor = LegacyProfileMigrationExecutor(NativeProfileVault(repository, IdentityCipher))
-        val plan = validPlan()
-        val result = executor.import(plan)
-        assertEquals(listOf("a", "b"), result.importedProfileIds)
-        assertEquals("b", result.selectedProfileId)
-        assertEquals(listOf("a", "b"), repository.items.value.map { it.id })
-        assertEquals(listOf(0, 1), repository.items.value.map { it.sortOrder })
+    @Test fun importsEncryptedBatchAndRecordsSelectedProfile() = runTest {
+        val repo = FakeRepository(); val result = executor(repo).import(plan(), "migration-1", HASH, true, "backup-1")
+        assertEquals(listOf("a","b"), result.importedProfileIds); assertEquals("b", result.selectedProfileId)
+        assertEquals(listOf("a","b"), repo.items.value.map { it.id }); assertTrue(repo.items.value.all { it.secretKey.startsWith("enc:") })
+        assertEquals(HASH, repo.records["migration-1"]?.snapshotSha256); assertEquals(2, repo.records["migration-1"]?.importedCount)
     }
-
-    @Test
-    fun failureRollsBackRecordsWrittenByThisInvocation() = runTest {
-        val repository = FakeRepository(failOnId = "b")
-        val executor = LegacyProfileMigrationExecutor(NativeProfileVault(repository, IdentityCipher))
-        try {
-            executor.import(validPlan())
-            fail("Expected migration failure")
-        } catch (error: LegacyProfileMigrationException) {
-            assertEquals(listOf("a"), error.importedProfileIds)
-            assertEquals(emptyList<ProfileReference>(), repository.items.value)
-        }
+    @Test fun refusesWithoutConsentOrVerifiedBackup() = runTest {
+        val repo = FakeRepository()
+        try { executor(repo).import(plan(), "migration-1", HASH, false, "backup-1"); fail("Consent required") } catch (_: IllegalArgumentException) {}
+        assertTrue(repo.items.value.isEmpty()); repo.backupValid = false
+        try { executor(repo).import(plan(), "migration-1", HASH, true, "backup-1"); fail("Backup required") } catch (_: IllegalArgumentException) {}
+        assertTrue(repo.items.value.isEmpty())
     }
-
-    private fun validPlan() = LegacyProfileMigrationPreflight.prepare(LegacyProfileExportSnapshot(
-        schemaVersion = 1, selectedProfileId = "b", profiles = listOf(
-            LegacyProfileImportRecord("a", "Alpha", "Group", """{"uri":"a"}"""),
-            LegacyProfileImportRecord("b", "Beta", null, """{"uri":"b"}"""),
-        ),
-    ))
-
-    private class FakeRepository(private val failOnId: String? = null) : ProfileRepository {
-        val items = MutableStateFlow<List<ProfileReference>>(emptyList())
+    @Test fun exactRepeatIsIdempotentAndChangedSnapshotRejected() = runTest {
+        val repo = FakeRepository(); val ex = executor(repo)
+        ex.import(plan(), "migration-1", HASH, true, "backup-1")
+        assertTrue(ex.import(plan(), "migration-1", HASH, true, "backup-1").alreadyCommitted)
+        assertEquals(2, repo.items.value.size)
+        try { ex.import(plan(), "migration-1", "a".repeat(64), true, "backup-1"); fail("Changed snapshot rejected") } catch (_: IllegalArgumentException) {}
+    }
+    @Test fun batchFailureLeavesNoPartialRowsOrMarker() = runTest {
+        val repo = FakeRepository(failBatch = true)
+        try { executor(repo).import(plan(), "migration-1", HASH, true, "backup-1"); fail("Expected failure") } catch (_: IllegalStateException) {}
+        assertTrue(repo.items.value.isEmpty()); assertTrue(repo.records.isEmpty())
+    }
+    private fun executor(repo: FakeRepository) = LegacyProfileMigrationExecutor(repo, IdentityCipher,
+        MigrationBackupVerifier { id, hash -> repo.backupValid && id == "backup-1" && hash == HASH })
+    private fun plan() = LegacyProfileMigrationPreflight.prepare(LegacyProfileExportSnapshot(1, "b",
+        listOf(LegacyProfileImportRecord("a","Alpha","Group","""{"uri":"a"}"""), LegacyProfileImportRecord("b","Beta",null,"""{"uri":"b"}"""))))
+    private class FakeRepository(private val failBatch: Boolean = false) : ProfileRepository {
+        val items = MutableStateFlow<List<ProfileReference>>(emptyList()); val records = mutableMapOf<String,MigrationRecordEntity>(); var backupValid = true
         override fun observeProfiles(): Flow<List<ProfileReference>> = items
-        override suspend fun save(profile: ProfileReference) {
-            if (profile.id == failOnId) error("simulated persistence failure")
-            items.value = items.value.filterNot { it.id == profile.id } + profile
-        }
+        override suspend fun save(profile: ProfileReference) { items.value = items.value.filterNot { it.id == profile.id } + profile }
         override suspend fun remove(id: String) { items.value = items.value.filterNot { it.id == id } }
         override suspend fun clear() { items.value = emptyList() }
+        override suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity) {
+            if (failBatch) error("simulated transaction failure")
+            items.value += profiles; records[migrationRecord.migrationId] = migrationRecord
+        }
+        override suspend fun getMigrationRecord(migrationId: String) = records[migrationId]
+        override suspend fun existingProfileIds() = items.value.map { it.id }.toSet()
     }
-
     private object IdentityCipher : ProfilePayloadCipher {
-        override fun encrypt(plaintext: ByteArray): String = plaintext.decodeToString()
-        override fun decrypt(encoded: String): ByteArray = encoded.toByteArray()
+        override fun encrypt(plaintext: ByteArray) = "enc:" + plaintext.decodeToString()
+        override fun decrypt(encoded: String) = encoded.removePrefix("enc:").toByteArray()
     }
+    private companion object { const val HASH = "0123456789abcdef".repeat(4) }
 }

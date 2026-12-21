@@ -1,0 +1,50 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import '../../lib/domain/repositories/profile_repository.dart';
+import '../../lib/models/server_model.dart';
+import '../../lib/services/legacy_profile_migration_exporter.dart';
+
+class _FakeProfileRepository implements ProfileRepository {
+  _FakeProfileRepository(this.snapshot, {this.hasBackup = false});
+  final ProfileSnapshot snapshot;
+  final bool hasBackup;
+  @override Future<ProfileSnapshot> load() async => snapshot;
+  @override Future<void> save({required List<ServerModel> servers, required String? selectedServerId}) async {
+    throw UnimplementedError('Exporter must never write legacy storage.');
+  }
+  @override Future<bool> hasRecoveryBackup() async => hasBackup;
+  @override Future<List<ServerModel>> loadRecoveryBackup() async => throw UnimplementedError();
+}
+
+void main() {
+  test('exports exact ServerModel JSON fields and selected profile without writes', () async {
+    final profile = ServerModel.fromUri('vless://secret-user@example.test:443',
+      id: 'profile-1', name: 'Main', providerName: 'Provider', customName: 'Main',
+      subscriptionUrl: 'https://sub.example.test', subscriptionUserAgent: 'Nexo/4.1.1',
+      groupName: 'Work', rawInput: 'original share link', isFavorite: true,
+      allowInsecureHttp: false, allowInsecureCertificate: true);
+    final exporter = LegacyProfileMigrationExporter(_FakeProfileRepository(
+      ProfileSnapshot(servers: [profile], selectedServerId: profile.id)));
+    final decoded = jsonDecode(await exporter.exportJson()) as Map<String, dynamic>;
+    expect(decoded['schemaVersion'], 1);
+    expect(decoded['selectedProfileId'], profile.id);
+    final record = (decoded['profiles'] as List).single as Map<String, dynamic>;
+    expect(record['id'], profile.id);
+    expect(record['displayName'], profile.name);
+    expect(record['groupName'], profile.groupName);
+    expect(jsonDecode(record['payloadJson'] as String), profile.toJson());
+  });
+
+  test('rejects selected profile missing from source snapshot', () async {
+    final exporter = LegacyProfileMigrationExporter(_FakeProfileRepository(
+      ProfileSnapshot(servers: [], selectedServerId: 'missing')));
+    await expectLater(exporter.exportSnapshot(), throwsStateError);
+  });
+
+  test('refuses export when source recovery backup exists', () async {
+    final exporter = LegacyProfileMigrationExporter(_FakeProfileRepository(
+      ProfileSnapshot(servers: [], selectedServerId: null), hasBackup: true));
+    await expectLater(exporter.exportSnapshot(), throwsStateError);
+  });
+}

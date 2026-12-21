@@ -1,37 +1,31 @@
 package com.nexo.nativeapp.data
-
-/**
- * Executes a validated legacy import without deleting or modifying the source store.
- * Caller must obtain consent, verify a backup, and provide a preflight-approved snapshot.
- * If a write fails, records written by this invocation are removed best-effort.
- */
-class LegacyProfileMigrationExecutor(private val vault: NativeProfileVault) {
-    suspend fun import(plan: LegacyProfileImportPlan): LegacyProfileMigrationResult {
-        val importedIds = mutableListOf<String>()
-        try {
-            plan.profiles.forEachIndexed { index, profile ->
-                vault.save(profile.id, profile.displayName,
-                    profile.payloadJson.toByteArray(Charsets.UTF_8), index, profile.groupName)
-                importedIds += profile.id
-            }
-            return LegacyProfileMigrationResult(importedIds.toList(), plan.selectedProfileId)
-        } catch (failure: Throwable) {
-            importedIds.asReversed().forEach { id -> runCatching { vault.remove(id) } }
-            throw LegacyProfileMigrationException(importedIds.toList(), failure)
+import com.nexo.nativeapp.domain.ProfileReference
+import com.nexo.nativeapp.security.ProfilePayloadCipher
+/** Explicit-consent importer. Profiles and durable completion marker commit atomically; source stays untouched. */
+class LegacyProfileMigrationExecutor(
+    private val repository: ProfileRepository, private val cipher: ProfilePayloadCipher,
+    private val backupVerifier: MigrationBackupVerifier, private val clock: () -> Long = System::currentTimeMillis,
+) {
+    suspend fun import(plan: LegacyProfileImportPlan, migrationId: String, snapshotSha256: String,
+        userConsent: Boolean, backupId: String): LegacyProfileMigrationResult {
+        require(userConsent) { "Explicit user consent is required before profile migration." }
+        require(migrationId.isNotBlank() && snapshotSha256.matches(Regex("[a-fA-F0-9]{64}"))) { "Migration identity or hash is invalid." }
+        require(backupVerifier.isVerifiedAndRestorable(backupId, snapshotSha256)) { "Verified restorable encrypted backup required." }
+        repository.getMigrationRecord(migrationId)?.let { previous ->
+            require(previous.snapshotSha256.equals(snapshotSha256, ignoreCase = true)) { "Migration ID reused for different snapshot." }
+            return LegacyProfileMigrationResult(plan.profiles.map { it.id }, plan.selectedProfileId, true)
         }
+        require(plan.profiles.none { it.id in repository.existingProfileIds() }) { "Native profile ID collision; no writes made." }
+        val refs = plan.profiles.mapIndexed { index, profile ->
+            ProfileReference(profile.id, profile.displayName,
+                cipher.encrypt(profile.payloadJson.toByteArray(Charsets.UTF_8)), index, profile.groupName)
+        }
+        repository.importBatch(refs, MigrationRecordEntity(migrationId, snapshotSha256.lowercase(),
+            refs.size, plan.selectedProfileId, clock()))
+        return LegacyProfileMigrationResult(refs.map { it.id }, plan.selectedProfileId, false)
     }
 }
-
-data class LegacyProfileMigrationResult(
-    val importedProfileIds: List<String>,
-    val selectedProfileId: String?,
-)
-
-class LegacyProfileMigrationException(
-    val importedProfileIds: List<String>,
-    cause: Throwable,
-) : IllegalStateException(
-    "Legacy profile migration failed; source data was not changed. " +
-        "Native rollback was attempted for " + importedProfileIds.size + " imported profiles.",
-    cause,
-)
+fun interface MigrationBackupVerifier {
+    suspend fun isVerifiedAndRestorable(backupId: String, snapshotSha256: String): Boolean
+}
+data class LegacyProfileMigrationResult(val importedProfileIds: List<String>, val selectedProfileId: String?, val alreadyCommitted: Boolean)
