@@ -58,7 +58,7 @@ class NativeVpnSessionCoordinator(
         if (mutableState.value == SessionState.Disconnected) return@withLock
         mutableState.value = SessionState.Disconnecting
         try {
-            withTimeout(stopTimeoutMillis) { engine.stop() }
+            withContext(NonCancellable) { withTimeout(stopTimeoutMillis) { engine.stop() } }
             mutableState.value = SessionState.Disconnected
         } catch (failure: Throwable) {
             mutableState.value = SessionState.Failed(failure.safeStateMessage())
