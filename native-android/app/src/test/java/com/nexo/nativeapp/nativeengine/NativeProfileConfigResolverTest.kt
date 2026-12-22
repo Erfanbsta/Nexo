@@ -61,6 +61,20 @@ class NativeProfileConfigResolverTest {
     }
 
     @Test
+    fun rejectsMalformedUtf8AfterDecryption() = runTest {
+        val resolver = NativeProfileConfigResolver(FakeRepository("invalid-utf8"), object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = error("Not used")
+            override fun decrypt(encoded: String): ByteArray = byteArrayOf(0xC3.toByte(), 0x28)
+        })
+        try {
+            resolver.resolve("profile-1")
+            fail("Malformed UTF-8 must be rejected")
+        } catch (failure: IllegalStateException) {
+            assertEquals("Native profile payload is not valid UTF-8.", failure.message)
+        }
+    }
+
+    @Test
     fun selectedResolverRequiresSelection() = runTest {
         try {
             NativeProfileConfigResolver(FakeRepository(null), PlainCipher).resolveSelected(null)
