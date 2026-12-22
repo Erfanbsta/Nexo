@@ -301,6 +301,8 @@ private fun NativeProfilesScreen(
                                                     "The encrypted profile could not be resolved safely."
                                                 NativeProfileConfigValidationUseCase.Outcome.InvalidConfig ->
                                                     "The profile configuration is empty or invalid."
+                                                NativeProfileConfigValidationUseCase.Outcome.UnsupportedFeature ->
+                                                    "This config requires an Xray managed transport that Native Nexo does not support yet."
                                                 NativeProfileConfigValidationUseCase.Outcome.ConfigTooLarge ->
                                                     "The profile configuration exceeds the size limit."
                                                 NativeProfileConfigValidationUseCase.Outcome.RuntimeUnavailable ->
