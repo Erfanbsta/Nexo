@@ -24,7 +24,11 @@ class NativeXrayRuntimeProbe(
         val process = ProcessBuilder(executable.absolutePath, "version")
             .directory(workingDirectory)
             .redirectErrorStream(true)
-            .apply { environment().remove("FLUTTER_VLESS_PROTECT_SOCKET") }
+            .apply {
+                environment().remove("FLUTTER_VLESS_PROTECT_SOCKET")
+                environment().remove("XRAY_TUN_FD")
+                environment().remove("xray.tun.fd")
+            }
             .start()
         val output = ByteArrayOutputStream()
         val reader = Thread({
