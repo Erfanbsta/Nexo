@@ -2,7 +2,8 @@ package com.nexo.nativeapp.data
 import androidx.room.withTransaction
 import com.nexo.nativeapp.domain.ProfileReference
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map\nimport kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 interface ProfileRepository {
     fun observeProfiles(): Flow<List<ProfileReference>>
     suspend fun save(profile: ProfileReference)
