@@ -178,3 +178,5 @@ This review raises confidence that a native implementation is feasible with the 
 - Added a Native profile-config validation use case that combines encrypted profile resolution/conversion with Xray config-test and returns non-sensitive typed outcomes (accepted-by-engine, invalid, unavailable, timeout, etc.). It explicitly does not report VPN connected or packet flow. Tests cover engine config acceptance and unsupported-protocol failure; coroutine cancellation is propagated rather than swallowed.
 
 - Config-test orchestration runs the blocking Xray process on Dispatchers.IO to avoid freezing UI callers. It remains a test/validation use case, not connected to a production connect button or VpnService.
+
+- Native VPN session coordinator now enforces its 2 MiB config ceiling on UTF-8 bytes (not JVM character count), and has a regression test for multibyte payloads that exceed the byte cap while staying under the character cap.
