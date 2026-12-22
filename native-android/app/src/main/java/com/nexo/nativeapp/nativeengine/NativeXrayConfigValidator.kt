@@ -93,7 +93,7 @@ class NativeXrayConfigValidator(
     data class CommandResult(val exitCode: Int, val timedOut: Boolean)
 
     fun interface CommandRunner {
-        fun run(command: List<String>, workingDirectory: File, timeoutMillis: Long, maxOutputBytes: Int, environment: Map<String, String>): CommandResult
+        fun run(command: List<String>, workingDirectory: File, timeoutMillis: Long, maxOutputBytes: Int, environmentOverrides: Map<String, String>): CommandResult
     }
 
     private class ProcessCommandRunner : CommandRunner {
@@ -102,7 +102,7 @@ class NativeXrayConfigValidator(
             workingDirectory: File,
             timeoutMillis: Long,
             maxOutputBytes: Int,
-            environment: Map<String, String>,
+            environmentOverrides: Map<String, String>,
         ): CommandResult {
             val process = ProcessBuilder(command)
                 .directory(workingDirectory)
@@ -111,7 +111,7 @@ class NativeXrayConfigValidator(
                     environment().remove("FLUTTER_VLESS_PROTECT_SOCKET")
                     environment().remove("XRAY_TUN_FD")
                     environment().remove("xray.tun.fd")
-                    environment().putAll(environment)
+                    environment().putAll(environmentOverrides)
                 }
                 .start()
 
