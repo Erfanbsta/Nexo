@@ -54,16 +54,26 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as NexoNativeApplication).container }
+    private var pendingSharedProfileLink by mutableStateOf<String?>(null)
+    private var nativeNavController: androidx.navigation.NavHostController? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingSharedProfileLink = runCatching { NativeProfileShareIntentParser.extract(intent) }.getOrNull()
+        pendingSharedProfileLink?.let { nativeNavController?.navigate("import-profile") }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val sharedProfileLink = NativeProfileShareIntentParser.extract(intent)
+        pendingSharedProfileLink = runCatching { NativeProfileShareIntentParser.extract(intent) }.getOrNull()
         setContent {
             val theme by container.preferencesRepository.theme.collectAsState(initial = ThemePreference.SYSTEM)
             NexoNativeTheme(theme) {
                 val navController = rememberNavController()
+                nativeNavController = navController
                 Scaffold { padding ->
-                    NavHost(navController, startDestination = if (sharedProfileLink != null) "import-profile" else "home", modifier = Modifier.padding(padding)) {
+                    NavHost(navController, startDestination = if (pendingSharedProfileLink != null) "import-profile" else "home", modifier = Modifier.padding(padding)) {
                         composable("home") {
                             HomeScreen(
                                 profiles = container.profileRepository.observeProfiles(),
@@ -102,7 +112,7 @@ class MainActivity : ComponentActivity() {
                         composable("import-profile") {
                             NativeProfileImportScreen(
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
-                                initialLink = sharedProfileLink.orEmpty(),
+                                initialLink = pendingSharedProfileLink.orEmpty(),
                                 onBack = { navController.popBackStack() },
                             )
                         }
