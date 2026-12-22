@@ -18,6 +18,8 @@ private val Context.nativeSubscriptionSources by preferencesDataStore(name = "ne
 data class NativeSubscriptionSource(
     val id: String,
     val displayName: String,
+    val lastFetchAtMillis: Long? = null,
+    val lastFetchStatus: String? = null,
 )
 
 /**
@@ -35,7 +37,7 @@ class NativeSubscriptionSourceRepository(
         context.nativeSubscriptionSources.data.map { prefs ->
             prefs[idsKey].orEmpty().sorted().mapNotNull { id ->
                 val name = prefs[nameKey(id)] ?: return@mapNotNull null
-                NativeSubscriptionSource(id, name)
+                NativeSubscriptionSource(id, name, prefs[fetchTimeKey(id)], prefs[fetchStatusKey(id)])
             }
         }
 
@@ -49,6 +51,11 @@ class NativeSubscriptionSourceRepository(
         val encryptedUrl = cipher.encrypt(url.toByteArray(Charsets.UTF_8))
         context.nativeSubscriptionSources.edit { prefs ->
             val current = prefs[idsKey].orEmpty()
+            current.forEach { existingId ->
+                val existingEncrypted = prefs[urlKey(existingId)] ?: return@forEach
+                val existingUrl = runCatching { cipher.decrypt(existingEncrypted).toString(Charsets.UTF_8) }.getOrNull()
+                require(existingUrl != url) { "This subscription URL is already saved." }
+            }
             require(current.size < MAX_SOURCES) { "Maximum of 50 subscription sources reached." }
             prefs[nameKey(id)] = name
             prefs[urlKey(id)] = encryptedUrl
@@ -65,6 +72,16 @@ class NativeSubscriptionSourceRepository(
         val url = cipher.decrypt(encrypted).toString(Charsets.UTF_8)
         NativeSubscriptionFetcher.validateSource(url)
         return url
+    }
+
+    suspend fun recordFetchResult(id: String, success: Boolean, message: String) {
+        require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
+        val safeMessage = message.trim().take(240)
+        context.nativeSubscriptionSources.edit { prefs ->
+            require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
+            prefs[fetchTimeKey(id)] = System.currentTimeMillis()
+            prefs[fetchStatusKey(id)] = (if (success) "OK: " else "ERROR: ") + safeMessage
+        }
     }
 
     suspend fun updateUrl(id: String, sourceUrl: String) {
@@ -96,11 +113,15 @@ class NativeSubscriptionSourceRepository(
             prefs[idsKey] = prefs[idsKey].orEmpty() - id
             prefs.remove(nameKey(id))
             prefs.remove(urlKey(id))
+            prefs.remove(fetchTimeKey(id))
+            prefs.remove(fetchStatusKey(id))
         }
     }
 
     private fun nameKey(id: String) = stringPreferencesKey("source_name_$id")
     private fun urlKey(id: String) = stringPreferencesKey("source_url_encrypted_$id")
+    private fun fetchTimeKey(id: String) = androidx.datastore.preferences.core.longPreferencesKey("source_fetch_time_$id")
+    private fun fetchStatusKey(id: String) = stringPreferencesKey("source_fetch_status_$id")
 
     companion object {
         const val MAX_SOURCES = 50
