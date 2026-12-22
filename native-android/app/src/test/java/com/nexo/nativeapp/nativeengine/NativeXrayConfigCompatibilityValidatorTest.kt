@@ -28,7 +28,7 @@ class NativeXrayConfigCompatibilityValidatorTest {
     @Test
     fun normalizesCaseAndUnicodeCompatibilityAliases() {
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
-            """{"OUTBOUNDS":[{"protocol":"vless","STREAM_SETTINGS":{"NETWORK":"xdrive"}}]}"""
+            """{"OUTBOUNDS":[{"protocol":"vless","STREAMSETTINGS":{"NETWORK":"xdrive"}}]}"""
         ))
     }
 
