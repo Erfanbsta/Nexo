@@ -65,7 +65,7 @@ class NativeXrayRuntimeProbe(
                     total += count
                     if (total > MAX_OUTPUT_BYTES) {
                         overflow.set(true)
-                        process.destroyForcibly()
+                        NativeProcessCompat.destroyForcibly(process)
                         break
                     }
                     synchronized(output) { output.write(buffer, 0, count) }
@@ -78,20 +78,20 @@ class NativeXrayRuntimeProbe(
         try {
             waiter.join(PROCESS_TIMEOUT_MILLIS)
             if (waiter.isAlive) {
-                process.destroyForcibly()
+                NativeProcessCompat.destroyForcibly(process)
                 waiter.join(PROCESS_REAP_TIMEOUT_MILLIS)
                 reader.join(PROCESS_REAP_TIMEOUT_MILLIS)
                 error("The Xray version probe timed out")
             }
             reader.join(PROCESS_REAP_TIMEOUT_MILLIS)
             if (reader.isAlive) {
-                process.destroyForcibly()
+                NativeProcessCompat.destroyForcibly(process)
                 runCatching { waiter.join(PROCESS_REAP_TIMEOUT_MILLIS) }
                 runCatching { reader.join(PROCESS_REAP_TIMEOUT_MILLIS) }
                 error("The Xray version output reader did not finish")
             }
         } catch (interrupted: InterruptedException) {
-            process.destroyForcibly()
+            NativeProcessCompat.destroyForcibly(process)
             runCatching { waiter.join(PROCESS_REAP_TIMEOUT_MILLIS) }
             runCatching { reader.join(PROCESS_REAP_TIMEOUT_MILLIS) }
             Thread.currentThread().interrupt()
