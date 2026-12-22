@@ -44,6 +44,7 @@ class NativeTun2SocksController(
         check(tunFileDescriptor.valid()) { "The established TUN descriptor is invalid." }
         synchronized(lock) {
             check(process == null && !starting) { "A tun2socks worker is already active." }
+            check(deletePrivateFilesLocked()) { "Previous private tun2socks files could not be removed." }
             starting = true
             stopRequested = false
         }
