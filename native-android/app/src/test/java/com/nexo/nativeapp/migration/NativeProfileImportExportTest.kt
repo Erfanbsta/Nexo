@@ -1,0 +1,80 @@
+package com.nexo.nativeapp.migration
+
+import com.nexo.nativeapp.data.MigrationRecordEntity
+import com.nexo.nativeapp.data.ProfileRepository
+import com.nexo.nativeapp.domain.ProfileReference
+import com.nexo.nativeapp.security.ProfilePayloadCipher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import java.util.Base64
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class NativeProfileImportExportTest {
+    private val repository = InMemoryProfileRepository()
+    private val cipher = Base64TestCipher()
+
+    @Test
+    fun importStoresEncryptedPayloadAndExportReturnsOriginalLink(): Unit = runBlocking {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp#Office"
+        val saved = NativeProfileImporter(repository, cipher).importVlessLink(link)
+
+        assertNotEquals(link, saved.secretKey)
+        assertEquals(link, NativeProfileExporter(repository, cipher).exportShareLink(saved.id))
+    }
+
+    @Test
+    fun importingSameLinkTwiceIsRejectedWithoutAddingSecondRow(): Unit = runBlocking {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp#Office"
+        NativeProfileImporter(repository, cipher).importVlessLink(link)
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { NativeProfileImporter(repository, cipher).importVlessLink(link) }
+        }
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
+    fun newProfileSortOrderAppendsAfterExistingProfiles(): Unit = runBlocking {
+        val first = NativeProfileImporter(repository, cipher).importVlessLink(
+            "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp#First"
+        )
+        val second = NativeProfileImporter(repository, cipher).importVlessLink(
+            "vless://123e4567-e89b-12d3-a456-426614174001@example.net:443?type=tcp#Second"
+        )
+        assertEquals(0, first.sortOrder)
+        assertEquals(1, second.sortOrder)
+    }
+
+    @Test
+    fun exportRejectsUnknownProfileId(): Unit = runBlocking {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { NativeProfileExporter(repository, cipher).exportShareLink("missing") }
+        }
+    }
+
+    private class Base64TestCipher : ProfilePayloadCipher {
+        override fun encrypt(plaintext: ByteArray): String =
+            Base64.getEncoder().encodeToString(plaintext)
+        override fun decrypt(encoded: String): ByteArray =
+            Base64.getDecoder().decode(encoded)
+    }
+
+    private class InMemoryProfileRepository : ProfileRepository {
+        private val profiles = linkedMapOf<String, ProfileReference>()
+        override fun observeProfiles(): Flow<List<ProfileReference>> = flowOf(profiles.values.toList())
+        override suspend fun save(profile: ProfileReference) { profiles[profile.id] = profile }
+        override suspend fun saveBatch(profiles: List<ProfileReference>) { profiles.forEach { this.profiles[it.id] = it } }
+        override suspend fun remove(id: String) { profiles.remove(id) }
+        override suspend fun clear() { profiles.clear() }
+        override suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity) {
+            profiles.forEach { this.profiles[it.id] = it }
+        }
+        override suspend fun getMigrationRecord(migrationId: String): MigrationRecordEntity? = null
+        override suspend fun existingProfileIds(): Set<String> = profiles.keys
+        override suspend fun findById(id: String): ProfileReference? = profiles[id]
+    }
+}

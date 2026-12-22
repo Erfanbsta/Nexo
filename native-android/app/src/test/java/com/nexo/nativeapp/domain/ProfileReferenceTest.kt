@@ -6,6 +6,12 @@ class ProfileReferenceTest {
     @Test fun validMetadataIsAccepted() {
         assertTrue(ProfileReference("p1", "Main", "secret-ref", 0).isValid())
     }
+    @Test fun oversizedMetadataIsRejected() {
+        assertFalse(ProfileReference("p1", "n".repeat(121), "secret-ref").isValid())
+        assertFalse(ProfileReference("p1", "Main", "secret-ref", 0, "g".repeat(121)).isValid())
+        assertFalse(ProfileReference("p".repeat(129), "Main", "secret-ref").isValid())
+        assertFalse(ProfileReference("p1", "Main", "s".repeat(32 * 1024 + 1)).isValid())
+    }
     @Test fun emptyFieldsAndNegativeOrderAreRejected() {
         assertFalse(ProfileReference("", "Main", "secret-ref").isValid())
         assertFalse(ProfileReference("p1", "", "secret-ref").isValid())

@@ -1,0 +1,72 @@
+package com.nexo.nativeapp.migration
+
+import com.nexo.nativeapp.data.MigrationRecordEntity
+import com.nexo.nativeapp.data.ProfileRepository
+import com.nexo.nativeapp.domain.ProfileReference
+import com.nexo.nativeapp.security.ProfilePayloadCipher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import java.util.Base64
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class NativeSubscriptionImporterTest {
+    private val repository = MemoryRepository()
+    private val cipher = TestCipher()
+
+    @Test
+    fun importsValidatedSubscriptionAsEncryptedBatch() = runBlocking {
+        val content = """
+            vless://123e4567-e89b-12d3-a456-426614174000@one.example:443?type=tcp#One
+            vless://123e4567-e89b-12d3-a456-426614174001@two.example:443?type=tcp#Two
+        """.trimIndent()
+        val imported = NativeSubscriptionImporter(repository, cipher).importContent(content)
+        assertEquals(2, imported.size)
+        assertEquals(2, repository.observeProfiles().first().size)
+        assertEquals("One", imported[0].displayName)
+        assertEquals("Two", imported[1].displayName)
+        assertEquals(0, imported[0].sortOrder)
+        assertEquals(1, imported[1].sortOrder)
+        assertEquals(content.lines().map { it.trim() }.filter { it.isNotBlank() }, imported.map {
+            cipher.decrypt(it.secretKey).toString(Charsets.UTF_8)
+        })
+    }
+
+    @Test
+    fun rejectsAnyExistingDuplicateBeforeBatchWrite() = runBlocking {
+        val existing = "vless://123e4567-e89b-12d3-a456-426614174000@one.example:443?type=tcp#One"
+        NativeProfileImporter(repository, cipher).importVlessLink(existing)
+        val second = "vless://123e4567-e89b-12d3-a456-426614174001@two.example:443?type=tcp#Two"
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { NativeSubscriptionImporter(repository, cipher).importContent("$existing\n$second") }
+        }
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    private class TestCipher : ProfilePayloadCipher {
+        override fun encrypt(plaintext: ByteArray): String = Base64.getEncoder().encodeToString(plaintext)
+        override fun decrypt(encoded: String): ByteArray = Base64.getDecoder().decode(encoded)
+    }
+
+    private class MemoryRepository : ProfileRepository {
+        private val rows = linkedMapOf<String, ProfileReference>()
+        override fun observeProfiles(): Flow<List<ProfileReference>> = flowOf(rows.values.toList())
+        override suspend fun save(profile: ProfileReference) { rows[profile.id] = profile }
+        override suspend fun saveBatch(profiles: List<ProfileReference>) {
+            require(profiles.map { it.id }.distinct().size == profiles.size)
+            profiles.forEach { rows[it.id] = it }
+        }
+        override suspend fun move(id: String, direction: Int) { throw UnsupportedOperationException() }
+        override suspend fun remove(id: String) { rows.remove(id) }
+        override suspend fun clear() { rows.clear() }
+        override suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity) {
+            profiles.forEach { rows[it.id] = it }
+        }
+        override suspend fun getMigrationRecord(migrationId: String): MigrationRecordEntity? = null
+        override suspend fun existingProfileIds(): Set<String> = rows.keys
+        override suspend fun findById(id: String): ProfileReference? = rows[id]
+    }
+}

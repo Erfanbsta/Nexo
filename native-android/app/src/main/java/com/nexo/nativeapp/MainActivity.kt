@@ -1,40 +1,136 @@
 package com.nexo.nativeapp
+
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.nexo.nativeapp.data.AppPreferencesRepository
+import com.nexo.nativeapp.data.ThemePreference
+import com.nexo.nativeapp.domain.ProfileReference
+import com.nexo.nativeapp.migration.NativeProfileImporter
+import com.nexo.nativeapp.migration.NativeProfileExporter
+import com.nexo.nativeapp.migration.NativeSubscriptionImporter
+import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
+import com.nexo.nativeapp.migration.NativeProfileShareIntentParser
+import com.nexo.nativeapp.migration.NativeSubscriptionContentParser
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val container by lazy { (application as NexoNativeApplication).container }
+    private var pendingSharedProfileLink by mutableStateOf<String?>(null)
+    private var nativeNavController: androidx.navigation.NavHostController? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingSharedProfileLink = runCatching { NativeProfileShareIntentParser.extract(intent) }.getOrNull()
+        pendingSharedProfileLink?.let { nativeNavController?.navigate("import-profile") }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingSharedProfileLink = runCatching { NativeProfileShareIntentParser.extract(intent) }.getOrNull()
         setContent {
-            NexoNativeTheme {
+            val theme by container.preferencesRepository.theme.collectAsState(initial = ThemePreference.SYSTEM)
+            NexoNativeTheme(theme) {
                 val navController = rememberNavController()
+                nativeNavController = navController
                 Scaffold { padding ->
-                    NavHost(navController, startDestination = "home", modifier = Modifier.padding(padding)) {
+                    NavHost(navController, startDestination = if (pendingSharedProfileLink != null) "import-profile" else "home", modifier = Modifier.padding(padding)) {
                         composable("home") {
-                            FoundationScreen("Nexo", "Native Android foundation",
-                                "Kotlin + Compose shell is isolated from the current Flutter app. VPN runtime and profile migration arrive in later phases.",
-                                { navController.navigate("settings") })
+                            HomeScreen(
+                                profiles = container.profileRepository.observeProfiles(),
+                                onManageProfiles = { navController.navigate("profiles") },
+                                onOpenSettings = { navController.navigate("settings") },
+                            )
+                        }
+                        composable("profiles") {
+                            NativeProfilesScreen(
+                                profiles = container.profileRepository.observeProfiles(),
+                                selectedProfileId = container.preferencesRepository.selectedProfileId,
+                                onSelectProfile = { id ->
+                                    require(container.profileRepository.findById(id) != null) { "Profile was not found." }
+                                    container.preferencesRepository.selectNativeProfile(id)
+                                },
+                                onImportProfile = { navController.navigate("import-profile") },
+                                onImportSubscription = { navController.navigate("import-subscription") },
+                                onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
+                                onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
+                                onRenameProfile = { id, name ->
+                                    val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
+                                    container.profileRepository.save(existing.copy(displayName = name.trim()))
+                                },
+                                onSetProfileGroup = { id, group ->
+                                    val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
+                                    container.profileRepository.save(existing.copy(groupName = group.trim().takeIf { it.isNotEmpty() }))
+                                },
+                                onDeleteProfile = { id ->
+                                    container.profileRepository.remove(id)
+                                    if (container.preferencesRepository.selectedProfileId.first() == id) {
+                                        container.preferencesRepository.selectNativeProfile(null)
+                                    }
+                                },
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("import-profile") {
+                            NativeProfileImportScreen(
+                                importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
+                                initialLink = pendingSharedProfileLink.orEmpty(),
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("import-subscription") {
+                            NativeSubscriptionImportScreen(
+                                importer = NativeSubscriptionImporter(container.profileRepository, container.profileSecretStore),
+                                onBack = { navController.popBackStack() },
+                            )
                         }
                         composable("settings") {
-                            FoundationScreen("Settings", "Native preferences foundation",
-                                "Theme and app preferences will be wired to DataStore as native features migrate.",
-                                { navController.popBackStack() })
+                            NativeSettingsScreen(
+                                preferences = container.preferencesRepository,
+                                onBack = { navController.popBackStack() },
+                            )
                         }
                     }
                 }
@@ -42,20 +138,398 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
 @Composable
-private fun FoundationScreen(title: String, subtitle: String, detail: String, onNavigate: () -> Unit) {
+private fun HomeScreen(
+    profiles: Flow<List<ProfileReference>>,
+    onManageProfiles: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val profileList by profiles.collectAsState(initial = emptyList())
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineLarge)
-            Text(subtitle, style = MaterialTheme.typography.titleMedium)
-            Text(detail, style = MaterialTheme.typography.bodyLarge)
-            Button(onClick = onNavigate) {
-                Text(if (title == "Nexo") "Open Settings" else "Back to Home")
-            }
+        Column(
+            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Nexo", style = MaterialTheme.typography.headlineLarge)
+            Text("Native Android migration", style = MaterialTheme.typography.titleMedium)
+            Text("Saved native profiles: ${profileList.size}", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Native profile import and VPN connection are not available yet. " +
+                    "Your existing Flutter VPN remains the active connection owner.",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Button(onClick = onManageProfiles) { Text("Manage native profiles") }
+            Button(onClick = onOpenSettings) { Text("Settings") }
         }
     }
 }
+
 @Composable
-private fun NexoNativeTheme(content: @Composable () -> Unit) {
-    MaterialTheme(content = content)
+private fun NativeProfilesScreen(
+    profiles: Flow<List<ProfileReference>>,
+    selectedProfileId: Flow<String?>,
+    onSelectProfile: suspend (String) -> Unit,
+    onImportProfile: () -> Unit,
+    onImportSubscription: () -> Unit,
+    onExportProfile: suspend (String) -> String,
+    onMoveProfile: suspend (String, Int) -> Unit,
+    onRenameProfile: suspend (String, String) -> Unit,
+    onSetProfileGroup: suspend (String, String) -> Unit,
+    onDeleteProfile: suspend (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    val profileList by profiles.collectAsState(initial = emptyList())
+    val selectedId by selectedProfileId.collectAsState(initial = null)
+    val scope = rememberCoroutineScope()
+    var pendingDelete by remember { mutableStateOf<ProfileReference?>(null) }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+    var moveMessage by remember { mutableStateOf<String?>(null) }
+    var renameTarget by remember { mutableStateOf<ProfileReference?>(null) }
+    var renameValue by remember { mutableStateOf("") }
+    var renameError by remember { mutableStateOf<String?>(null) }
+    var groupTarget by remember { mutableStateOf<ProfileReference?>(null) }
+    var groupValue by remember { mutableStateOf("") }
+    var groupError by remember { mutableStateOf<String?>(null) }
+    val clipboard = LocalClipboardManager.current
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
+            Button(onClick = onImportProfile) { Text("Import VLESS link") }
+            Button(onClick = onImportSubscription) { Text("Import subscription content") }
+            if (profileList.isEmpty()) {
+                Text("No profiles have been imported into Native storage.")
+            } else {
+                profileList.forEach { profile ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(profile.displayName, style = MaterialTheme.typography.titleMedium)
+                            if (selectedId == profile.id) {
+                                Text("Selected (metadata only)", style = MaterialTheme.typography.labelMedium)
+                            }
+                            profile.groupName?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            TextButton(onClick = { scope.launch { onSelectProfile(profile.id) } }) {
+                                Text(if (selectedId == profile.id) "Selected" else "Select")
+                            }
+                            TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move up") }
+                            TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
+                            TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }
+                            TextButton(onClick = { groupTarget = profile; groupValue = profile.groupName.orEmpty(); groupError = null }) { Text("Group") }
+                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Share link copied. Anyone with this link may use your VPN profile." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export link") }
+                            TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
+                        }
+                    }
+                }
+            }
+            Text(
+                "This screen manages Native profile metadata and encrypted VLESS share-link import/export only. " +
+                    "It does not configure or activate a VPN connection.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Button(onClick = onBack) { Text("Back") }
+        }
+    }
+
+    renameTarget?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text("Rename profile") },
+            text = { Column { TextField(value = renameValue, onValueChange = { renameValue = it; renameError = null }, label = { Text("Profile name") }, singleLine = true); renameError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+            confirmButton = { TextButton(onClick = {
+                val name = renameValue.trim()
+                if (name.isBlank() || name.length > 120) { renameError = "Name must contain 1–120 characters." }
+                else { scope.launch { try { onRenameProfile(profile.id, name); renameTarget = null } catch (failure: Exception) { renameError = failure.message ?: "Rename failed." } } }
+            }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } },
+        )
+    }
+    groupTarget?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { groupTarget = null },
+            title = { Text("Profile group") },
+            text = { Column { TextField(value = groupValue, onValueChange = { groupValue = it.take(120); groupError = null }, label = { Text("Group name (blank clears)") }, singleLine = true); groupError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+            confirmButton = { TextButton(onClick = {
+                val group = groupValue.trim()
+                if (group.length > 120) groupError = "Group name must be at most 120 characters."
+                else { scope.launch { try { onSetProfileGroup(profile.id, group); groupTarget = null } catch (failure: Exception) { groupError = failure.message ?: "Group update failed." } } }
+            }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { groupTarget = null }) { Text("Cancel") } },
+        )
+    }
+    moveMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { moveMessage = null },
+            title = { Text("Profile ordering") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { moveMessage = null }) { Text("OK") } },
+        )
+    }
+    exportMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { exportMessage = null },
+            title = { Text("Profile export") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { exportMessage = null }) { Text("OK") } },
+        )
+    }
+    pendingDelete?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete native profile?") },
+            text = {
+                Text(
+                    "Remove \"${profile.displayName}\" from Native profile metadata? " +
+                        "This does not affect profiles or the active VPN in Flutter."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDelete = null
+                    scope.launch { onDeleteProfile(profile.id) }
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+            },
+        )
+    }
 }
+
+
+@Composable
+private fun NativeSubscriptionImportScreen(
+    importer: NativeSubscriptionImporter,
+    onBack: () -> Unit,
+) {
+    var content by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<String?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val openSubscriptionDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val loaded = context.contentResolver.openInputStream(uri)?.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                                "Subscription file is too large (maximum 1 MB)."
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray().toString(Charsets.UTF_8)
+                    } ?: error("Could not read selected subscription file.")
+                    NativeSubscriptionContentParser.parse(loaded)
+                    content = loaded
+                    error = null
+                    result = null
+                } catch (failure: Exception) {
+                    error = failure.message ?: "Could not load subscription content."
+                }
+            }
+        }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Import subscription content", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "Paste already-downloaded plain-text or Base64 VLESS subscription content. " +
+                    "All entries are validated and encrypted before an atomic metadata import. " +
+                    "This screen does not fetch a URL, refresh a subscription, or connect VPN.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(enabled = !importing, onClick = { openSubscriptionDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open subscription file") }
+            TextField(
+                value = content,
+                onValueChange = { content = it.take(1024 * 1024); error = null; result = null },
+                label = { Text("Subscription content") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 5,
+            )
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            result?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            Button(enabled = !importing && content.isNotBlank(), onClick = {
+                importing = true
+                error = null
+                result = null
+                scope.launch {
+                    try {
+                        val imported = importer.importContent(content)
+                        result = "Imported ${imported.size} profiles into Native metadata."
+                    } catch (failure: Exception) {
+                        error = failure.message ?: "Subscription content import failed."
+                    } finally {
+                        importing = false
+                    }
+                }
+            }) { Text(if (importing) "Validating and importing…" else "Validate and import") }
+            Button(onClick = onBack) { Text("Back") }
+        }
+    }
+}
+
+@Composable
+private fun NativeSettingsScreen(
+    preferences: AppPreferencesRepository,
+    onBack: () -> Unit,
+) {
+    val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
+    val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
+    val scope = rememberCoroutineScope()
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Text("Settings", style = MaterialTheme.typography.headlineLarge)
+            Text("Appearance", style = MaterialTheme.typography.titleMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemePreference.entries.forEach { option ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Start,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = theme == option,
+                            onClick = { scope.launch { preferences.setTheme(option) } },
+                        )
+                        Text(option.name.lowercase().replaceFirstChar { it.uppercase() })
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Haptic feedback", style = MaterialTheme.typography.titleMedium)
+                    Text("Enable vibration feedback for supported actions.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(
+                    checked = hapticsEnabled,
+                    onCheckedChange = { enabled -> scope.launch { preferences.setHapticsEnabled(enabled) } },
+                )
+            }
+            Text(
+                "VPN engine, DNS, routing, and profile import/export are not yet migrated to Native.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(onClick = onBack) { Text("Back") }
+        }
+    }
+}
+
+@Composable
+private fun NexoNativeTheme(
+    preference: ThemePreference,
+    content: @Composable () -> Unit,
+) {
+    val dark = when (preference) {
+        ThemePreference.DARK -> true
+        ThemePreference.LIGHT -> false
+        ThemePreference.SYSTEM -> isSystemInDarkTheme()
+    }
+    MaterialTheme(
+        colorScheme = if (dark) darkColorScheme() else lightColorScheme(),
+        content = content,
+    )
+}
+@Composable
+private fun NativeProfileImportScreen(
+    importer: NativeProfileImporter,
+    initialLink: String,
+    onBack: () -> Unit,
+) {
+    var link by remember { mutableStateOf(initialLink) }
+    LaunchedEffect(initialLink) { if (initialLink.isNotBlank()) link = initialLink }
+    var displayName by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val openProfileDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(4096)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 16 * 1024) { "Selected file is too large. Choose a text VLESS link file under 16 KB." }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    } ?: error("Could not read selected file.")
+                    val importedText = bytes.toString(Charsets.UTF_8).trim()
+                    require(importedText.startsWith("vless://", ignoreCase = true)) {
+                        "Selected file must contain one VLESS share link in plain text."
+                    }
+                    link = importedText
+                    error = null
+                } catch (failure: Exception) {
+                    error = failure.message ?: "Could not load profile link from file."
+                }
+            }
+        }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Import VLESS profile", style = MaterialTheme.typography.headlineLarge)
+            Text("The link is validated and encrypted before Native metadata is saved. Import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
+            TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Button(enabled = !importing, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open VLESS link file") }
+            TextField(value = link, onValueChange = { link = it.take(16 * 1024); error = null }, label = { Text("VLESS share link") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Button(enabled = !importing && link.isNotBlank(), onClick = {
+                importing = true
+                error = null
+                scope.launch {
+                    try {
+                        importer.importVlessLink(link, displayName)
+                        onBack()
+                    } catch (failure: Exception) {
+                        error = failure.message ?: "Import failed. Please verify the link."
+                    } finally {
+                        importing = false
+                    }
+                }
+            }) { Text(if (importing) "Importing…" else "Encrypt and import") }
+            Button(onClick = onBack) { Text("Cancel") }
+        }
+    }
+}
+

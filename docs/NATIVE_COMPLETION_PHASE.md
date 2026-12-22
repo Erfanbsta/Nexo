@@ -1,0 +1,121 @@
+# Native Completion Phase — Single-PR Scope and Acceptance Plan
+
+**Status:** In progress; this document defines the consolidated phase and does not claim implementation or acceptance is complete.  
+**Target branch:** `feat/native-completion-phase`  
+**Goal:** Complete the remaining native Android implementation as one cohesive phase/PR, avoiding a sequence of partial feature PRs. The phase may use internal commits on this branch, but the user reviews and merges one final PR.
+
+## Non-negotiable constraints
+
+- Target is a native Android application using Kotlin + Jetpack Compose, with Xray-core running through a supported native integration independent of Flutter.
+- Preserve package/application ID `com.nexo.nexo_vpn`, signing identity/update compatibility, existing user data, profile IDs, selected profile, and preferences.
+- The current Flutter VPN plugin remains the sole active `VpnService`/TUN owner until native runtime integration and real traffic are verified and an explicit safe cutover is accepted. Never create a parallel VPN service or TUN owner.
+- No automatic or silent migration; provide user consent, verified backup/restore, rollback/recovery, and idempotent migration.
+- Do not remove Flutter/Dart, `flutter_vless`, or legacy storage before native feature parity and data/lifecycle acceptance.
+- CI builds/test APK artifacts only. No public release after merge; publishing remains behind explicit manual approval.
+- Do not downgrade dependencies as a speculative workaround. Diagnose dependency resolution and update Android SDK/AGP/Gradle/Kotlin only as a coordinated, justified, CI-tested set.
+- Device testing can be deferred while implementing, but final VPN traffic, DNS, routing, lifecycle, and no-leak acceptance must be performed on real devices before cutover/removal.
+
+## Current verified starting point
+
+- Native Kotlin/Compose entry point is a foundation/demo shell, not the production Nexo UI.
+- Room profile metadata repository, encrypted profile payload vault, DataStore preferences, and Keystore-backed cipher primitives exist.
+- Phase 6 migration core has versioned export DTO/preflight, consent/backup safeguards, encrypted import, transactional batch insertion, idempotence marker, and tests. Production migration UX and end-to-end handoff are not complete.
+- Native Xray packaging/process proof is not equivalent to a working VPN. No accepted native TUN packet flow exists.
+- Flutter remains production source of truth and current VPN engine/service owner.
+- Native feature parity, complete migration, operational diagnostics, security/endurance and final device acceptance remain outstanding.
+
+## Latest branch increments (implementation only; not acceptance)
+
+- Native VLESS link import now checks encrypted existing payloads for duplicates and appends sort order from current records; tests cover duplicate rejection and ordering.
+- Native subscription content import now validates the bounded plain/Base64 parser output, rejects links already present in the vault, encrypts all incoming payloads before persistence, and writes the complete batch through a Room transaction. Unit tests cover batch import and duplicate failure. URL fetching is now implemented as a separate HTTPS-only bounded fetcher with explicit redirect rejection, connection/read timeouts, a 1 MB response cap, UTF-8 decoding and parser validation. URL source persistence/UI, refresh orchestration/status, and safe profile reconciliation remain unimplemented.
+- A code review found and fixed an importer reference error (`existingProfiles` was used before being defined); latest branch changes need CI validation.
+
+- Added `NativeSubscriptionFetcher`: HTTPS-only URL validation (no embedded credentials or nonstandard ports), redirect refusal, finite connect/read timeouts, declared and streamed byte-size guards, empty-response rejection, and parser validation before returning content. Added Internet permission and URL validation tests. This fetcher does not persist source URLs or mutate profile records.\n\n## Work packages — all part of this one phase
+
+### A. Foundation, dependency wiring, and production structure
+- Audit current Native module and dependency graph from the actual resolved Gradle graph; fix the current Native Foundation CI failure at its root without speculative downgrades.
+- Establish Application/container lifecycle, navigation, ViewModels, repositories/use cases, typed errors/results, coroutine cancellation, threading, lifecycle-aware state collection, and test seams.
+- Add production theme, reusable Compose components, loading/empty/error/confirmation states, accessibility labels, and UI test scaffolding.
+- Keep Flutter and Native module boundaries explicit; avoid cross-module secret/config leakage.
+
+### B. Native profile management and configuration domain
+- Complete encrypted profile CRUD, selection, duplicate handling, validation, safe deletion/clear, and repository error recovery.
+- Implement supported profile formats and robust parsing/import/export/share-link handling, QR scan/generate, clipboard, file picker, malformed input and size limits.
+- Port/implement profile protocol and config conversion needed by the currently supported Nexo profiles; document unsupported cases rather than silently changing them.
+- Preserve IDs and metadata where possible; redact secrets in logs, errors, previews, analytics, and UI state.
+- Add repository/parser/config conversion tests and round-trip fixtures based on the current Flutter behavior.
+
+### C. Subscription and update workflows
+- Native subscription source management, fetch/update, parsing, deduplication, status/error/last-updated display, batch refresh, cancellation/timeouts, and safe profile reconciliation.
+- Preserve subscription identity and existing user choices; no destructive replacement on partial or failed refresh.
+- Network retry/backoff and response size/content validation; never log subscription URLs or tokens.
+
+### D. Settings and user-facing feature parity
+- Migrate real settings from Flutter, not only theme/haptics: app behavior, engine/config options, DNS/routing, per-app/split tunnel, notifications, language/theme, and relevant advanced settings.
+- Build native Home/dashboard, profile list/detail/editor, import/export, subscription management, Settings, connection controls, connection state/error UX, delay testing, and diagnostics.
+- Inventory every current Flutter screen/action and map it to native implementation or an explicit reviewed exclusion. No fake buttons or placeholder “foundation” text in production paths.
+- Support deep links, QR/share intents, clipboard and file intents as relevant to current product behavior.
+
+### E. Safe legacy migration and recovery UX
+- Production user-visible migration flow with source detection, clear explanation, explicit consent, preflight, verified encrypted backup, progress/cancellation policy, conflict handling, and recovery instructions.
+- Include transfer/handoff strategy between old and new stores, app upgrade/restart recovery, migration marker handling, restore/rollback path, and duplicate/retry UX.
+- Migrate supported settings and subscription metadata in addition to profiles, preserving selected profile and IDs.
+- Migration must be tested against actual Flutter-produced export data and never delete/alter the original source until user-accepted validation and native parity gates pass.
+
+### F. Native Xray runtime — real integration, not a mock
+- Select and document a maintainable native Xray packaging strategy (AAR/JNI/gomobile or supported equivalent), exact upstream/version/hash, reproducible build/provenance, licenses, ABI support, and update/security policy.
+- Implement typed Kotlin API for config conversion, start/stop/status, cancellation, logs/error handling, repeated starts, crashes and cleanup.
+- Verify the actual runtime is loaded and invoked from Kotlin without Flutter/method-channel dependency; include ABI/load and runtime smoke tests.
+- Do not claim live VPN functionality based only on binary packaging or a process-start test.
+
+### G. Single-owner VPN service and traffic proof
+- Implement one native `VpnService` lifecycle, foreground notification, permission handling, TUN creation/closure, engine coordination, serialized connect/disconnect/reconnect, timeout and stale callback handling, process death recovery, and resource cleanup.
+- Establish the real Xray-to-TUN handoff based on the selected runtime’s supported API; do not assume FD/socket semantics.
+- Implement and test routes, DNS, IPv4/IPv6, MTU, per-app allow/deny split tunneling, network change behavior, and error/stop states.
+- Keep the existing Flutter engine/service as sole owner until a reversible cutover is explicitly approved. No dual-running services or TUNs.
+
+### H. Quality, security, and CI
+- Unit tests for domain, repository, parser, config conversion, settings, migration and runtime wrapper; integration tests for Room/DataStore/Keystore boundaries; Compose UI tests for key flows.
+- Add regression cases for corrupt/oversized imports, malformed subscriptions, duplicate IDs, interrupted migration, backup restore, cancellation, service start failure, repeated connection requests, and secret redaction.
+- Add/repair Native Foundation workflow to run compile, unit/instrumentation where available, lint/static checks, dependency/ABI checks and artifact verification; keep Flutter Android Build workflow distinct.
+- Review permissions, exported components, deep links, backup policy, encrypted data, logging, dependency vulnerabilities, binary provenance and licensing.
+- No release publishing in CI. Keep build artifacts clearly labeled test-only.
+
+## Required deliverables for the final PR
+
+1. Native feature implementation across packages A–G to the extent feasible without claiming unverified device acceptance.
+2. Feature parity matrix mapping each current Flutter user-facing capability to Native implementation, tests, or a clearly justified deferred gate.
+3. Migration/data mapping and recovery guide, runtime provenance/license/ABI record, VPN lifecycle/ownership diagram, and Native build/test instructions.
+4. CI fixes with root-cause notes and test evidence; no dependency downgrades without a documented compatibility reason.
+5. Updated roadmap status, limitations, and explicit remaining acceptance gates.
+
+## Acceptance gates (do not mark phase complete prematurely)
+
+- Native module builds and its automated test suite passes; Flutter analyze/tests/build remain green.
+- Native UI can create/import/edit/export/manage profiles and subscriptions, persists encrypted payloads, and restores safely.
+- Migration tested with real Flutter-exported data; backup verification, restart recovery, idempotence and rollback pass.
+- Kotlin invokes the real pinned Xray runtime on supported ABIs, with no Flutter bridge.
+- Only one VPN service/TUN owner exists at every transition; native connect/disconnect lifecycle and error states are covered by automated tests.
+- Real-device acceptance confirms traffic, DNS, routes, split tunneling, IPv4/IPv6 behavior, network changes, notification/lifecycle, reconnect and no unexpected leaks.
+- Native parity and migration accepted before Flutter/`flutter_vless` removal; Flutter removal is a later controlled final step, not an incidental cleanup.
+- Public release is not part of this PR and requires separate explicit user authorization.
+
+## Execution policy
+
+Batch implementation on this branch and submit one final comprehensive PR for review. If a critical integration requires a separate prerequisite or cannot be responsibly verified in CI (especially Xray/TUN), document it as a blocking acceptance gate and do not fake or bypass it. User merges; assistant does not merge.
+
+
+## Implemented increment on this branch (not a completion claim)
+
+- Added a conservative VLESS URI parser with host/port/scheme validation and size/name limits.
+- Added a Native import screen and importer that encrypts the original VLESS share link through the injected Android Keystore cipher before persisting it.
+- Added explicit export that decrypts and validates the saved VLESS link, then copies it to the clipboard with a warning that the link is a secret.
+- Added parser unit tests for valid links, explicit names, unsupported schemes, missing ports, blank input, and oversized input.
+- Added importer/exporter round-trip tests using a test cipher and in-memory repository; confirms stored payload differs from plaintext and export restores the original URI.
+- Expanded URI parser tests for oversized user IDs/name fragments and correct decoding of `+` versus percent-encoded spaces.
+- Added metadata-only rename validation and bounded import text fields; repository lookup retains a default interface implementation to avoid breaking existing fakes/adapters.
+- Native import is profile storage only: it does not create a runtime config, invoke Xray, connect, or alter the Flutter-owned VPN service.
+- Added persistent Native-only selected-profile metadata and select/delete UI. This selection is not the active VPN profile.
+- Added metadata-only profile rename and group assignment/clear flows without decrypting or modifying the encrypted share-link payload.
+- Native importer checks existing encrypted payloads to reject duplicate VLESS links, with a round-trip test for duplicate prevention.
+- Latest source still requires CI/build verification. Native VPN runtime, actual TUN traffic, subscriptions, full parity, production migration/recovery and device acceptance remain outstanding.
