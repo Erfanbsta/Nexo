@@ -183,6 +183,7 @@ private fun NativeProfilesScreen(
     val scope = rememberCoroutineScope()
     var pendingDelete by remember { mutableStateOf<ProfileReference?>(null) }
     var exportMessage by remember { mutableStateOf<String?>(null) }
+    var moveMessage by remember { mutableStateOf<String?>(null) }
     var renameTarget by remember { mutableStateOf<ProfileReference?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var renameError by remember { mutableStateOf<String?>(null) }
