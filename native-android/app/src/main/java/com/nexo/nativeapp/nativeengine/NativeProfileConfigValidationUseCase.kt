@@ -24,7 +24,9 @@ class NativeProfileConfigValidationUseCase(
             withContext(Dispatchers.IO) { configAssembler.assemble(config) }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
-        } catch (failure: IllegalArgumentException) {
+        } catch (_: org.json.JSONException) {
+            return Outcome.InvalidConfig
+        } catch (_: IllegalArgumentException) {
             return Outcome.InvalidConfig
         } catch (_: Exception) {
             return Outcome.SessionAssemblyFailed
