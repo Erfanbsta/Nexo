@@ -26,6 +26,11 @@ class NativeProfilePayloadParserTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsLegacyShadowsocksImportWithInvalidPadding() {
+        NativeProfilePayloadParser.parse("ss://YWVzLTEyOC1nY206cGFzcw===@server.example:8388")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsShadowsocksImportWithInvalidBase64Credentials() {
         NativeProfilePayloadParser.parse("ss://%%%invalid%%%@server.example:8388")
     }
