@@ -1,0 +1,42 @@
+package com.nexo.nativeapp.migration
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class NativeProfilePayloadParserTest {
+    @Test fun acceptsVlessLinkAndPreservesOriginalPayload() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?encryption=none&type=ws#node"
+        val parsed = NativeProfilePayloadParser.parse(link)
+        assertEquals("node", parsed.displayName)
+        assertEquals(link, parsed.payload)
+        assert(parsed is ParsedNativeProfilePayload.ShareLink)
+    }
+
+    @Test fun acceptsRawXrayJsonWithProxyOutbound() {
+        val json = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[]}}],"remarks":"Imported"}"""
+        val parsed = NativeProfilePayloadParser.parse(json)
+        assertEquals("Imported", parsed.displayName)
+        assertEquals(json, parsed.payload)
+        assert(parsed is ParsedNativeProfilePayload.XrayJson)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsJsonWithoutOutbounds() {
+        NativeProfilePayloadParser.parse("""{"log":{"loglevel":"warning"}}""")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsConfigWithoutProxyOutbound() {
+        NativeProfilePayloadParser.parse("""{"outbounds":[{"protocol":"freedom"}]}""")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnknownOutboundProtocol() {
+        NativeProfilePayloadParser.parse("""{"outbounds":[{"protocol":"made-up"}]}""")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsOversizedPayload() {
+        NativeProfilePayloadParser.parse(" ".repeat(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES + 1))
+    }
+}
