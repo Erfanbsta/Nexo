@@ -17,7 +17,7 @@ class NativeSubscriptionFetcherTest {
                 override fun connect() = Unit
                 override fun disconnect() = Unit
                 override fun usingProxy(): Boolean = false
-                override fun getResponseCode(): Int = HTTP_OK
+                override fun getResponseCode(): Int = HttpURLConnection.HTTP_OK
                 override fun getInputStream(): InputStream =
                     ByteArrayInputStream(byteArrayOf(0xC3.toByte(), 0x28))
             }
