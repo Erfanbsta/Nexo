@@ -165,8 +165,16 @@ object NativeProfilePayloadParser {
             return
         }
         val normalized = authority.replace('-', '+').replace('_', '/')
-        require(normalized.isNotEmpty() && normalized.all { it.isLetterOrDigit() || it in "+/=" }) {
+        require(normalized.isNotEmpty() && normalized.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in "+/=" }) {
             "Legacy Shadowsocks link contains invalid Base64 characters."
+        }
+        val paddingIndex = normalized.indexOf('=')
+        val data = if (paddingIndex >= 0) normalized.substring(0, paddingIndex) else normalized
+        val padding = if (paddingIndex >= 0) normalized.substring(paddingIndex) else ""
+        val expectedPadding = when (data.length % 4) { 0 -> 0; 2 -> 2; 3 -> 1; else -> -1 }
+        require(data.length % 4 != 1 && padding.length <= 2 && padding.all { it == '=' } &&
+            (padding.isEmpty() || (normalized.length % 4 == 0 && padding.length == expectedPadding))) {
+            "Legacy Shadowsocks link has invalid Base64 padding."
         }
         val decoded = try {
             strictUtf8(android.util.Base64.decode(normalized, android.util.Base64.DEFAULT))
