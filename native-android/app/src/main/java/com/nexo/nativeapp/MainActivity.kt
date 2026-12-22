@@ -18,7 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextButton\nimport androidx.compose.material3.TextField
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -36,7 +36,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
-import com.nexo.nativeapp.domain.ProfileReference
+import com.nexo.nativeapp.domain.ProfileReference\nimport com.nexo.nativeapp.migration.NativeProfileImporter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
                             NativeProfilesScreen(
                                 profiles = container.profileRepository.observeProfiles(),
                                 selectedProfileId = container.preferencesRepository.selectedProfileId,
-                                onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
+                                onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },\n                                onImportProfile = { navController.navigate("import-profile") },
                                 onDeleteProfile = { id ->
                                     container.profileRepository.remove(id)
                                     if (container.preferencesRepository.selectedProfileId.first() == id) {
@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
                                 onBack = { navController.popBackStack() },
                             )
                         }
-                        composable("settings") {
+                        composable("import-profile") {\n                            NativeProfileImportScreen(\n                                importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),\n                                onBack = { navController.popBackStack() },\n                            )\n                        }\n                        composable("settings") {
                             NativeSettingsScreen(
                                 preferences = container.preferencesRepository,
                                 onBack = { navController.popBackStack() },
@@ -130,7 +130,7 @@ private fun NativeProfilesScreen(
             Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
+            Text("Native profiles", style = MaterialTheme.typography.headlineLarge)\n            Button(onClick = onImportProfile) { Text("Import VLESS link") }
             if (profileList.isEmpty()) {
                 Text("No profiles have been imported into Native storage.")
             } else {
@@ -258,4 +258,4 @@ private fun NexoNativeTheme(
         colorScheme = if (dark) darkColorScheme() else lightColorScheme(),
         content = content,
     )
-}
+}\n@Composable\nprivate fun NativeProfileImportScreen(\n    importer: NativeProfileImporter,\n    onBack: () -> Unit,\n) {\n    var link by remember { mutableStateOf("") }\n    var displayName by remember { mutableStateOf("") }\n    var error by remember { mutableStateOf<String?>(null) }\n    var importing by remember { mutableStateOf(false) }\n    val scope = rememberCoroutineScope()\n\n    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {\n        Column(\n            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),\n            verticalArrangement = Arrangement.spacedBy(12.dp),\n        ) {\n            Text("Import VLESS profile", style = MaterialTheme.typography.headlineLarge)\n            Text("The link is validated and encrypted before Native metadata is saved. Import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)\n            TextField(value = displayName, onValueChange = { displayName = it }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)\n            TextField(value = link, onValueChange = { link = it; error = null }, label = { Text("VLESS share link") }, modifier = Modifier.fillMaxWidth(), minLines = 3)\n            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }\n            Button(enabled = !importing && link.isNotBlank(), onClick = {\n                importing = true\n                error = null\n                scope.launch {\n                    try {\n                        importer.importVlessLink(link, displayName)\n                        onBack()\n                    } catch (failure: Exception) {\n                        error = failure.message ?: "Import failed. Please verify the link."\n                    } finally {\n                        importing = false\n                    }\n                }\n            }) { Text(if (importing) "Importing…" else "Encrypt and import") }\n            Button(onClick = onBack) { Text("Cancel") }\n        }\n    }\n}\n
