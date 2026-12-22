@@ -53,6 +53,7 @@ class NativeVmessConfigConverterTest {
         val base = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000"}"""
         assertRejected("vmess://" + encoded(base.dropLast(1) + ""","net":"tcp","host":"cdn.example"}"""))
         assertRejected("vmess://" + encoded(base.dropLast(1) + ""","net":"ws","mode":"multi"}"""))
+        assertRejected("vmess://" + encoded(base.dropLast(1) + ""","net":"grpc","mode":"unexpected"}"""))
     }
 
     @Test
