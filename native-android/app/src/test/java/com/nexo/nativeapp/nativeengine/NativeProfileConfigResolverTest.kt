@@ -40,6 +40,18 @@ class NativeProfileConfigResolverTest {
     }
 
     @Test
+    fun rejectsOversizedEncryptedPayloadBeforeDecryption() = runTest {
+        val oversized = "x".repeat(NativeProfileConfigResolver.MAX_ENCRYPTED_PROFILE_CHARS + 1)
+        try {
+            NativeProfileConfigResolver(FakeRepository(oversized), object : ProfilePayloadCipher {
+                override fun encrypt(plaintext: ByteArray): String = error("Not used")
+                override fun decrypt(encoded: String): ByteArray = error("Oversized data must be rejected before decrypt")
+            }).resolve("profile-1")
+            fail("Oversized encrypted profile must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
     fun selectedResolverRequiresSelection() = runTest {
         try {
             NativeProfileConfigResolver(FakeRepository(null), PlainCipher).resolveSelected(null)
