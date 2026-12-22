@@ -24,6 +24,12 @@
 - Flutter remains production source of truth and current VPN engine/service owner.
 - Native feature parity, complete migration, operational diagnostics, security/endurance and final device acceptance remain outstanding.
 
+## Latest branch increments (implementation only; not acceptance)
+
+- Native VLESS link import now checks encrypted existing payloads for duplicates and appends sort order from current records; tests cover duplicate rejection and ordering.
+- Native subscription content import now validates the bounded plain/Base64 parser output, rejects links already present in the vault, encrypts all incoming payloads before persistence, and writes the complete batch through a Room transaction. Unit tests cover batch import and duplicate failure. This still accepts downloaded content only: URL source management, network fetch/refresh, and reconciliation remain unimplemented.
+- A code review found and fixed an importer reference error (`existingProfiles` was used before being defined); latest branch changes need CI validation.
+
 ## Work packages — all part of this one phase
 
 ### A. Foundation, dependency wiring, and production structure
