@@ -6,7 +6,7 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 |---|---|---|
 | Home dashboard and connection control (`nexo_home_page.dart`) | Partial: Native home shows stored profile count and links to profile/settings routes | Native connection UI, actual runtime status, connect/disconnect, latency, traffic and errors are absent; no fake connect control |
 | Profile list, selection and metadata | Partial: Room-backed list, metadata-only selection, rename/group/delete, encrypted VLESS link import/export | Protocol config conversion, all formats, QR/file/share import, editor, active-engine selection, safe data parity |
-| QR scan (`qr_code_scanner_page.dart`) | Not implemented | Camera permission, scan UI, validation, deep-link flow and test coverage |
+| QR scan (`qr_code_scanner_page.dart`) | Partial: Android `vless://` deep-link entry is registered and validated; no camera scan UI | Camera permission, QR reader, scan UI and camera/device test coverage |
 | Settings root (`settings_root.dart`) | Partial | Real setting-by-setting inventory/port and persisted behavior required |
 | Appearance (`appearance_page.dart`) | Partial: Native System/Light/Dark theme and haptics | Full palette, language/localization, settings parity and accessibility review |
 | DNS (`dns_page.dart`) | Not implemented | Port DNS models/options, Xray config mapping, actual runtime and leak/routing tests |
