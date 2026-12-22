@@ -20,6 +20,12 @@ class NativeXrayPhysicalDnsTest {
     }
 
     @Test
+    fun rejectsOutOfBoundsDnsPacketsEvenWhenPhysicalDnsPolicyIsUnrestricted() {
+        assertFalse(NativeXrayPhysicalDns.isQueryAllowed(ByteArray(11), null))
+        assertFalse(NativeXrayPhysicalDns.isQueryAllowed(ByteArray(4_097), null))
+    }
+
+    @Test
     fun rejectsMultipleQuestionsAndUnexpectedDnsRecords() {
         val multipleQuestions = dnsQuery("proxy.example.com", type = 1).also {
             it[5] = 2
