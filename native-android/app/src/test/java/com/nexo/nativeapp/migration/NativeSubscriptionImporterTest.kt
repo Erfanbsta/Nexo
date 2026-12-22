@@ -46,6 +46,27 @@ class NativeSubscriptionImporterTest {
         assertEquals(1, repository.observeProfiles().first().size)
     }
 
+    @Test
+    fun abortsSubscriptionImportWhenExistingPayloadHasMalformedUtf8(): Unit = runBlocking {
+        repository.save(ProfileReference(
+            id = "invalid-utf8-existing",
+            displayName = "Invalid UTF-8 profile",
+            secretKey = Base64.getEncoder().encodeToString(byteArrayOf(0xC3.toByte(), 0x28)),
+            sortOrder = 0,
+        ))
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                NativeSubscriptionImporter(repository, cipher).importContent(
+                    "vless://123e4567-e89b-12d3-a456-426614174010@new.example:443?type=tcp#New"
+                )
+            }
+        }
+
+        assertEquals("An existing profile payload is not valid UTF-8; import was aborted.", failure.message)
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
     private class TestCipher : ProfilePayloadCipher {
         override fun encrypt(plaintext: ByteArray): String = Base64.getEncoder().encodeToString(plaintext)
         override fun decrypt(encoded: String): ByteArray = Base64.getDecoder().decode(encoded)
