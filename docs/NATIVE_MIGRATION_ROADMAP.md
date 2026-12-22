@@ -148,3 +148,11 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - Added a serialized Native VPN session coordinator contract and unit tests for lifecycle states, repeated connect, failure cleanup, and empty config. This is not a production `VpnService` adapter.
 - Unit tests are added for converter, resolver, validator and coordinator. The Native Foundation CI has multiple PR-head runs in progress; the earlier failed test-lambda compile issue is fixed in the branch, but current-head green status is not yet confirmed.
 - Production Xray process startup with Android TUN FD handoff, `VpnService` lifecycle, packet flow, DNS/routes/split tunnel, complete profile format support, full migration recovery UX/settings/subscription parity, security supply-chain scan and final device acceptance remain incomplete and blocking. Do not merge as complete or cut over Flutter based on this progress alone.
+
+
+## PR #188 current batch update (2026-12-23)
+- Native CI and main Android build workflows are now manual-dispatch only during the migration batch; no PR/push auto-runs.
+- Native foundation workflow no longer uploads a debug APK artifact, to avoid consuming Actions artifact storage quota. It still compiles and runs unit tests when manually dispatched.
+- Native profile config resolution now converts VLESS, VMess, Trojan, SIP002 Shadowsocks and basic SOCKS5 into Xray JSON, with conservative rejection of unsupported options. These are config conversion paths, not live VPN.
+- VMess Base64 decoding has strict input/padding/trailing-bit validation and dedicated regression tests.
+- Remaining high-risk gates are still runtime packaging/API provenance, actual Xray-to-TUN integration under a single VPN owner, transactional legacy settings/subscription migration, UI/feature parity, and security/device acceptance. Do not mark phases 3, 4, 6, 7, 8 or 9 complete based on this groundwork.
