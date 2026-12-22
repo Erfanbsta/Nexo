@@ -7,6 +7,8 @@ import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 
 /**
@@ -60,9 +62,17 @@ class NativeSubscriptionFetcher(
             }
             val bytes = output.toByteArray()
             require(bytes.isNotEmpty()) { "Subscription response is empty." }
-            String(bytes, StandardCharsets.UTF_8).also {
-                NativeSubscriptionContentParser.parse(it)
+            val content = try {
+                StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes))
+                    .toString()
+            } catch (failure: Exception) {
+                throw IllegalArgumentException("Subscription response is not valid UTF-8.", failure)
             }
+            NativeSubscriptionContentParser.parse(content)
+            content
         } finally {
             connection.disconnect()
         }
