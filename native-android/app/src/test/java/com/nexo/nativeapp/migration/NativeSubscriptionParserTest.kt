@@ -45,7 +45,7 @@ class NativeSubscriptionParserTest {
     @Test
     fun rejectsUnsupportedEntriesRatherThanSilentlySkippingThem() {
         assertThrows(IllegalArgumentException::class.java) {
-            NativeSubscriptionParser.parse("$first\nvmess://unsupported")
+            NativeSubscriptionParser.parse("$first\nunsupported-protocol://entry")
         }
     }
 
