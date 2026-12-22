@@ -7,6 +7,7 @@ import com.nexo.nativeapp.security.ProfilePayloadCipher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import java.util.Base64
 import org.junit.Assert.assertEquals
@@ -56,6 +57,21 @@ class NativeProfileImportExportTest {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { NativeProfileImporter(repository, cipher).importVlessLink(link) }
         }
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
+    fun concurrentDuplicateImportsSerializeBeforePersisting(): Unit = runBlocking {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174050@example.org:443#Concurrent"
+        val first = NativeProfileImporter(repository, cipher)
+        val second = NativeProfileImporter(repository, cipher)
+
+        val outcomes = listOf(
+            async { runCatching { first.importPayload(link) } },
+            async { runCatching { second.importPayload(link) } },
+        ).map { it.await() }
+
+        assertEquals(1, outcomes.count { it.isSuccess })
         assertEquals(1, repository.observeProfiles().first().size)
     }
 
