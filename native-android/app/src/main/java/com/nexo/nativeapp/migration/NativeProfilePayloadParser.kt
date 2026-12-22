@@ -13,7 +13,7 @@ sealed interface ParsedNativeProfilePayload {
     data class XrayJson(override val displayName: String, override val payload: String) : ParsedNativeProfilePayload
 }
 
-/** Strict metadata validator for VLESS links and raw Xray JSON. Never launches a runtime. */
+/** Strict metadata validator for supported share links and raw Xray JSON. Never launches a runtime. */
 object NativeProfilePayloadParser {
     const val MAX_PAYLOAD_BYTES = 1024 * 1024
     private val supportedOutboundProtocols = setOf(
