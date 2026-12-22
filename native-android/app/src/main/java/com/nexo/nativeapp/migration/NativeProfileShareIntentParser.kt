@@ -12,12 +12,16 @@ object NativeProfileShareIntentParser {
 
     fun extract(intent: Intent?): String? {
         if (intent == null) return null
-        val candidate = when (intent.action) {
-            Intent.ACTION_SEND -> {
-                if (intent.type != "text/plain") return null
-                intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-            }
-            Intent.ACTION_VIEW -> intent.dataString
+        val text = if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+            intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        } else null
+        return parse(intent.action, intent.type, text, intent.dataString)
+    }
+
+    internal fun parse(action: String?, mimeType: String?, sharedText: String?, dataString: String?): String? {
+        val candidate = when (action) {
+            Intent.ACTION_SEND -> if (mimeType == "text/plain") sharedText else null
+            Intent.ACTION_VIEW -> dataString
             else -> null
         }?.trim()?.takeIf { it.isNotEmpty() } ?: return null
 
