@@ -37,6 +37,16 @@ class NativeXrayConfigValidatorTest {
     }
 
     @Test
+    fun unsupportedManagedTransportIsRejectedBeforeLaunchingXray() {
+        val validator = validator(
+            runner = { _, _, _, _, _ -> error("Unsupported managed transports must be rejected before process launch") },
+            version = "wrong-version",
+        )
+        val config = """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"xdrive"}}]}"""
+        assertEquals(NativeXrayConfigValidator.ValidationResult.UnsupportedFeature, validator.validate(config))
+    }
+
+    @Test
     fun wrongPinnedXrayVersionIsRejectedBeforeConfigTest() {
         val validator = validator(
             runner = { _, _, _, _, _ -> error("Config test must not run with an unpinned runtime") },
