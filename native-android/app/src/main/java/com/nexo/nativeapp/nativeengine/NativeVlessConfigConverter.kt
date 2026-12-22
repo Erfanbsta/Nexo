@@ -94,8 +94,8 @@ object NativeVlessConfigConverter {
         val result = LinkedHashMap<String, String>()
         raw.split('&').forEach { item ->
             if (item.isBlank()) return@forEach
-            val key = URLDecoder.decode(item.substringBefore('='), "UTF-8")
-            val value = URLDecoder.decode(item.substringAfter('=', ""), "UTF-8")
+            val key = URLDecoder.decode(item.substringBefore("=" ).replace("+", "%2B"), "UTF-8")
+            val value = URLDecoder.decode(item.substringAfter("=", "").replace("+", "%2B"), "UTF-8")
             require(key.length <= 128 && value.length <= 4096) { "VLESS query parameter is too large." }
             require(key !in result) { "Duplicate VLESS query parameter." }
             result[key] = value
