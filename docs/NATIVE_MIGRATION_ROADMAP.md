@@ -182,3 +182,5 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - This check protects the import boundary; the stricter Native VMess config converter still performs its own bounds, schema-field, and transport validation when resolving a profile.
 
 - VMess import now enforces the converter's 16 KiB link limit before Base64 decoding, preventing large links from passing import checks only to fail later at config resolution. A boundary regression test was added.
+
+- VMess import metadata validation now applies strict ASCII Base64 alphabet/padding checks and a 12 KiB decoded-payload cap before UTF-8/JSON parsing, aligned with the actual config converter. Regression tests cover malformed padding and decoded-size overflow.
