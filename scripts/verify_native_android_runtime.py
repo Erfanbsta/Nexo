@@ -19,6 +19,8 @@ EXPECTED_ABIS = {
 REQUIRED_LIBRARIES = ("libxray.so", "libtun2socks.so")
 REQUIRED_ASSETS = ("assets/geoip.dat", "assets/geosite.dat")
 MIN_LOAD_ALIGNMENT = 16 * 1024
+ET_DYN = 3
+ELF_VERSION_CURRENT = 1
 
 
 class VerificationError(ValueError):
@@ -34,6 +36,12 @@ def _verify_elf(path: str, data: bytes, abi: str) -> None:
         raise VerificationError(f"{path} has the wrong ELF class for {abi}")
     if elf_data != 1:
         raise VerificationError(f"{path} is not little-endian")
+    elf_type = int.from_bytes(data[16:18], byteorder="little")
+    if elf_type != ET_DYN:
+        raise VerificationError(f"{path} is not an ELF shared library")
+    elf_version = int.from_bytes(data[20:24], byteorder="little")
+    if elf_version != ELF_VERSION_CURRENT:
+        raise VerificationError(f"{path} has an unsupported ELF version")
     machine = int.from_bytes(data[18:20], byteorder="little")
     if machine != expected_machine:
         raise VerificationError(f"{path} has ELF machine {machine}, expected {expected_machine} for {abi}")
