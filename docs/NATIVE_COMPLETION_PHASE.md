@@ -1,7 +1,7 @@
 # Native Completion Phase — Single-PR Scope and Acceptance Plan
 
 **Status:** In progress; this document defines the consolidated phase and does not claim implementation or acceptance is complete.  
-**Target branch:** `feat/native-completion-phase`  
+**Target branch:** `feat/native-vpn-runtime-integration`  
 **Goal:** Complete the remaining native Android implementation as one cohesive phase/PR, avoiding a sequence of partial feature PRs. The phase may use internal commits on this branch, but the user reviews and merges one final PR.
 
 ## Non-negotiable constraints
@@ -29,6 +29,10 @@
 - Native VLESS link import now checks encrypted existing payloads for duplicates and appends sort order from current records; tests cover duplicate rejection and ordering.
 - Native subscription content import now validates the bounded plain/Base64 parser output, rejects links already present in the vault, encrypts all incoming payloads before persistence, and writes the complete batch through a Room transaction. Unit tests cover batch import and duplicate failure. URL fetching is now implemented as a separate HTTPS-only bounded fetcher with explicit redirect rejection, connection/read timeouts, a 1 MB response cap, UTF-8 decoding and parser validation. URL source persistence/UI, refresh orchestration/status, and safe profile reconciliation remain unimplemented.
 - A code review found and fixed an importer reference error (`existingProfiles` was used before being defined); latest branch changes need CI validation.
+- Native Xray runtime contract reviewed against producer revision `XIIIFOX/flutter_vless@a56429a73d0229ffd5ac5223bfabdcd6a7c19724`: the pinned AAR includes Xray, tun2socks and geodata for four ABIs; Xray uses a session-scoped Unix socket broker with real SCM_RIGHTS descriptor transfer (H/P/D commands), while the service routes TUN packets through a separate tun2socks process. This is a source-level integration specification, not a working Nexo VPN.
+- Native runtime diagnostics now require exact Xray Core version `26.11.9` and both executable libraries. APK packaging explicitly extracts JNI libraries because they are launched as child processes. A new APK verifier checks all eight ABI/library combinations, ELF class/machine, and GeoIP/GeoSite assets; the manual Native workflow runs this verifier after assembling the debug APK.
+- Native config validation now reports storage failure if its credential-bearing temporary JSON cannot be deleted, even when Xray returns a successful config-test result; regression coverage simulates cleanup failure.
+- Profile and subscription import now use strict UTF-8 decoding for existing encrypted payloads. Profile import reports a protocol-neutral duplicate error and guards sort-order overflow. Subscription import rejects duplicate entries inside a single batch before persistence; HTTPS fetch rejects malformed UTF-8 responses. Regression tests cover these cases. CI has not yet been run on this branch.
 
 - Added `NativeSubscriptionFetcher`: HTTPS-only URL validation (no embedded credentials or nonstandard ports), redirect refusal, finite connect/read timeouts, declared and streamed byte-size guards, empty-response rejection, and parser validation before returning content. Added Internet permission and URL validation tests. This fetcher does not persist source URLs or mutate profile records.\n\n## Work packages — all part of this one phase
 
