@@ -102,7 +102,7 @@ Batch implementation on this branch and submit one final comprehensive PR for re
 ## Implemented increment on this branch (not a completion claim)
 
 - Added a conservative VLESS URI parser with host/port/scheme validation and size/name limits.
-- Added a Native import screen and importer that encrypts the original VLESS share link through the injected Android Keystore cipher before persisting it.
+- Added a Native import screen and importer that encrypts the original VLESS share link through the injected Android Keystore cipher before persisting it.\n- Added explicit export that decrypts and validates the saved VLESS link, then copies it to the clipboard with a warning that the link is a secret.
 - Added parser unit tests for valid links, explicit names, unsupported schemes, missing ports, blank input, and oversized input.
 - Native import is profile storage only: it does not create a runtime config, invoke Xray, connect, or alter the Flutter-owned VPN service.
 - Added persistent Native-only selected-profile metadata and select/delete UI. This selection is not the active VPN profile.
