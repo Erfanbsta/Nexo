@@ -28,17 +28,19 @@ class NativeXrayConfigValidator(
             return ValidationResult.RuntimeUnavailable
         }
 
-        val configFile = File.createTempFile("nexo-xray-validate-", ".json", privateDirectory)
+        var configFile: File? = null
         try {
-            if (!configFile.setReadable(false, false) ||
-                !configFile.setWritable(false, false) ||
-                !configFile.setReadable(true, true) ||
-                !configFile.setWritable(true, true)
+            val tempConfig = File.createTempFile("nexo-xray-validate-", ".json", privateDirectory)
+            configFile = tempConfig
+            if (!tempConfig.setReadable(false, false) ||
+                !tempConfig.setWritable(false, false) ||
+                !tempConfig.setReadable(true, true) ||
+                !tempConfig.setWritable(true, true)
             ) return ValidationResult.StorageFailure
 
-            configFile.writeText(rawConfig, Charsets.UTF_8)
+            tempConfig.writeText(rawConfig, Charsets.UTF_8)
             val result = commandRunner.run(
-                command = listOf(executable.absolutePath, "run", "-test", "-config", configFile.absolutePath),
+                command = listOf(executable.absolutePath, "run", "-test", "-config", tempConfig.absolutePath),
                 workingDirectory = privateDirectory,
                 timeoutMillis = PROCESS_TIMEOUT_MILLIS,
                 maxOutputBytes = MAX_OUTPUT_BYTES,
@@ -55,7 +57,7 @@ class NativeXrayConfigValidator(
         } catch (_: Exception) {
             return ValidationResult.Rejected
         } finally {
-            configFile.delete()
+            configFile?.delete()
         }
     }
 
