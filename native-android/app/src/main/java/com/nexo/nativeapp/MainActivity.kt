@@ -48,6 +48,7 @@ import com.nexo.nativeapp.migration.NativeProfileImporter
 import com.nexo.nativeapp.migration.NativeProfileExporter
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
 import com.nexo.nativeapp.migration.NativeProfileShareIntentParser
+import com.nexo.nativeapp.migration.NativeSubscriptionContentParser
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -302,6 +303,36 @@ private fun NativeSubscriptionImportScreen(
     var result by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val openSubscriptionDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val loaded = context.contentResolver.openInputStream(uri)?.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                                "Subscription file is too large (maximum 1 MB)."
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray().toString(Charsets.UTF_8)
+                    } ?: error("Could not read selected subscription file.")
+                    NativeSubscriptionContentParser.parse(loaded)
+                    content = loaded
+                    error = null
+                    result = null
+                } catch (failure: Exception) {
+                    error = failure.message ?: "Could not load subscription content."
+                }
+            }
+        }
+    }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -315,6 +346,7 @@ private fun NativeSubscriptionImportScreen(
                     "This screen does not fetch a URL, refresh a subscription, or connect VPN.",
                 style = MaterialTheme.typography.bodyMedium,
             )
+            Button(enabled = !importing, onClick = { openSubscriptionDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open subscription file") }
             TextField(
                 value = content,
                 onValueChange = { content = it.take(1024 * 1024); error = null; result = null },
