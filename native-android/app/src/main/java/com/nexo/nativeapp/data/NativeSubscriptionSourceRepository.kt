@@ -67,6 +67,16 @@ class NativeSubscriptionSourceRepository(
         return url
     }
 
+    suspend fun updateUrl(id: String, sourceUrl: String) {
+        require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
+        val url = NativeSubscriptionFetcher.validateSource(sourceUrl).toExternalForm()
+        val encryptedUrl = cipher.encrypt(url.toByteArray(Charsets.UTF_8))
+        context.nativeSubscriptionSources.edit { prefs ->
+            require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
+            prefs[urlKey(id)] = encryptedUrl
+        }
+    }
+
     suspend fun rename(id: String, displayName: String) {
         require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
         val name = displayName.trim()
