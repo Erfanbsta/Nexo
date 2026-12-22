@@ -18,6 +18,9 @@ class NativeProfileEditor(
         val parsed = NativeProfilePayloadParser.parse(editedPayload, existing.displayName)
         val profiles = repository.observeProfiles().first()
         val duplicate = profiles.filterNot { it.id == profileId }.any { other ->
+            if (other.secretKey.length > NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
+                throw IllegalStateException("An existing encrypted profile exceeds the size limit; profile edit was aborted.")
+            }
             val decrypted = try {
                 cipher.decrypt(other.secretKey)
             } catch (failure: Exception) {
@@ -25,6 +28,9 @@ class NativeProfileEditor(
                     "An existing profile could not be decrypted safely; profile edit was aborted.",
                     failure,
                 )
+            }
+            if (decrypted.size > NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                throw IllegalStateException("An existing profile payload exceeds the size limit; profile edit was aborted.")
             }
             val otherPayload = try {
                 Charsets.UTF_8.newDecoder()
