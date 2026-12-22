@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.nativeengine
 
 import java.io.FileDescriptor
+import java.util.concurrent.atomic.AtomicBoolean
 
 interface NativeXrayProcessRuntime {
     fun start(
@@ -16,8 +17,8 @@ interface NativeTun2SocksRuntime {
     fun start(
         tunFileDescriptor: FileDescriptor,
         sessionConfig: NativeXraySessionConfig,
-        ownsGeneration: () -> Boolean,
-        onUnexpectedExit: (Int) -> Unit,
+        ownsGeneration: () -> Boolean = { true },
+        onUnexpectedExit: (Int) -> Unit = {},
     ): Boolean
     fun stop(): Boolean
 }
@@ -32,6 +33,7 @@ class NativeXrayEngineRuntime(
 ) {
     private val lock = Any()
     @Volatile private var active = false
+    private val unexpectedExit = AtomicBoolean(false)
 
     fun start(
         sessionConfig: NativeXraySessionConfig,
@@ -41,6 +43,7 @@ class NativeXrayEngineRuntime(
         onUnexpectedExit: (Component, Int, Boolean) -> Unit = { _, _, _ -> },
     ): Boolean = synchronized(lock) {
         check(!active) { "A Native Xray engine session is already active." }
+        unexpectedExit.set(false)
         try {
             if (!ownsGeneration()) {
                 val closed = runCatching { broker.close() }.isSuccess
@@ -53,8 +56,9 @@ class NativeXrayEngineRuntime(
                 broker,
                 ownsGeneration,
             ) { exitCode ->
+                unexpectedExit.set(true)
                 val forwarderStopped = runCatching { tun2socks.stop() }.getOrDefault(false)
-                if (forwarderStopped) active = false
+                active = !forwarderStopped
                 runCatching { onUnexpectedExit(Component.XRAY, exitCode, forwarderStopped) }
             }
             if (!xrayStarted) {
@@ -72,8 +76,9 @@ class NativeXrayEngineRuntime(
                 sessionConfig,
                 ownsGeneration,
             ) { exitCode ->
+                unexpectedExit.set(true)
                 val xrayStopped = runCatching { xray.stop() }.getOrDefault(false)
-                if (xrayStopped) active = false
+                active = !xrayStopped
                 runCatching { onUnexpectedExit(Component.TUN2SOCKS, exitCode, xrayStopped) }
             }
             if (!forwarderStarted) {
@@ -82,6 +87,10 @@ class NativeXrayEngineRuntime(
             }
 
             active = true
+            if (unexpectedExit.get() || !ownsGeneration()) {
+                if (!stopAfterFailedStart()) throw IllegalStateException("The Native session failed during startup and could not be stopped.")
+                return@synchronized false
+            }
             true
         } catch (failure: Throwable) {
             val cleaned = runCatching { stopAfterFailedStart() }.getOrDefault(false)
