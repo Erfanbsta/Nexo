@@ -16,8 +16,9 @@ class NativeProfileEditor(
         val parsed = NativeProfilePayloadParser.parse(editedPayload, existing.displayName)
         val profiles = repository.observeProfiles().first()
         val duplicate = profiles.filterNot { it.id == profileId }.any { other ->
-            runCatching { cipher.decrypt(other.secretKey).toString(Charsets.UTF_8) == parsed.payload }
-                .getOrDefault(false)
+            val otherPayload = runCatching { cipher.decrypt(other.secretKey).toString(Charsets.UTF_8) }
+                .getOrElse { error("An existing profile could not be decrypted safely; profile edit was aborted.") }
+            otherPayload == parsed.payload
         }
         require(!duplicate) { "This profile payload is already saved in another profile." }
         val updated = existing.copy(secretKey = cipher.encrypt(parsed.payload.toByteArray(Charsets.UTF_8)))
