@@ -1,0 +1,73 @@
+package com.nexo.nativeapp.nativeengine
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URI
+import java.net.URLDecoder
+
+/** Conservative Trojan URI converter; unsupported transports/security fail closed. */
+object NativeTrojanConfigConverter {
+    const val MAX_LINK_LENGTH = 16_384
+
+    fun convert(link: String): String {
+        val raw = link.trim()
+        require(raw.length in 1..MAX_LINK_LENGTH) { "Trojan link is empty or too large." }
+        val uri = URI(raw)
+        require(uri.scheme.equals("trojan", true)) { "Only Trojan share links are supported." }
+        val host = uri.host?.takeIf { it.isNotBlank() } ?: error("Trojan link has no server host.")
+        require(uri.port in 1..65535) { "Trojan link has an invalid server port." }
+        val password = uri.rawUserInfo?.takeIf { it.isNotBlank() }?.let(::decode)
+            ?: error("Trojan link has no password.")
+        require(password.length <= 1024) { "Trojan password is too large." }
+        val query = parseQuery(uri.rawQuery.orEmpty())
+        val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
+        require(network in setOf("tcp", "ws", "grpc")) { "Unsupported Trojan transport '$network'." }
+        require(query["allowInsecure"] !in setOf("1", "true", "TRUE")) { "Insecure TLS bypass is unsupported." }
+        val security = (query["security"] ?: "tls").lowercase()
+        require(security in setOf("tls", "none")) { "Unsupported Trojan security '$security'." }
+        val stream = JSONObject().put("network", network).put("security", security)
+        if (network == "ws") {
+            val ws = JSONObject()
+            query["path"]?.takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
+            query["host"]?.takeIf { it.isNotBlank() }?.let { ws.put("headers", JSONObject().put("Host", it)) }
+            stream.put("wsSettings", ws)
+        }
+        if (network == "grpc") {
+            stream.put("grpcSettings", JSONObject().put("serviceName", query["serviceName"].orEmpty())
+                .put("multiMode", query["mode"]?.equals("multi", true) == true))
+        }
+        if (security == "tls") {
+            val tls = JSONObject()
+            query["sni"]?.takeIf { it.isNotBlank() }?.let { tls.put("serverName", it) }
+            query["fp"]?.takeIf { it.isNotBlank() }?.let { tls.put("fingerprint", it) }
+            query["alpn"]?.takeIf { it.isNotBlank() }?.let { tls.put("alpn", JSONArray(it.split(','))) }
+            stream.put("tlsSettings", tls)
+        }
+        val outbound = JSONObject().put("tag", "proxy").put("protocol", "trojan")
+            .put("settings", JSONObject().put("servers", JSONArray().put(
+                JSONObject().put("address", host).put("port", uri.port).put("password", password)
+            )))
+            .put("streamSettings", stream)
+        return JSONObject().put("log", JSONObject().put("loglevel", "warning"))
+            .put("outbounds", JSONArray().put(outbound).put(JSONObject().put("protocol", "freedom").put("tag", "direct")))
+            .put("routing", JSONObject().put("domainStrategy", "AsIs")
+                .put("rules", JSONArray().put(JSONObject().put("type", "field").put("outboundTag", "proxy").put("network", "tcp,udp"))))
+            .toString()
+    }
+
+    private fun parseQuery(raw: String): Map<String, String> {
+        if (raw.isBlank()) return emptyMap()
+        val result = linkedMapOf<String, String>()
+        raw.split('&').filter { it.isNotBlank() }.forEach { pair ->
+            val key = decode(pair.substringBefore("="))
+            val value = decode(pair.substringAfter("=", ""))
+            require(key.length <= 128 && value.length <= 4096) { "Trojan query parameter is too large." }
+            require(key !in result) { "Duplicate Trojan query parameter." }
+            result[key] = value
+        }
+        return result
+    }
+
+    private fun decode(value: String): String =
+        URLDecoder.decode(value.replace("+", "%2B"), Charsets.UTF_8.name())
+}
