@@ -9,8 +9,9 @@ import java.nio.charset.CodingErrorAction
 internal object NativeXrayManagedServiceCapabilities {
     const val GEODATA = 1
 
-    fun parse(output: ByteArray?): Int = try {
+    fun parse(output: ByteArray?): Int {
         if (output == null || output.size > MAX_OUTPUT_BYTES) return 0
+        return try {
         val text = Charsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT)
@@ -34,8 +35,9 @@ internal object NativeXrayManagedServiceCapabilities {
         } else {
             value.getInt("managed_service_lifetimes").takeIf { it in 0..MAX_CAPABILITY_MASK } ?: 0
         }
-    } catch (_: Exception) {
-        0
+        } catch (_: Exception) {
+            0
+        }
     }
 
     private const val MAX_OUTPUT_BYTES = 4_096
