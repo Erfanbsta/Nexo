@@ -22,6 +22,20 @@ class NativeSubscriptionParserTest {
     }
 
     @Test
+    fun acceptsValidatedMultiProtocolEntries() {
+        val trojan = "trojan://secret@example.com:443#Trojan"
+        val parsed = NativeSubscriptionParser.parse("$first\n$trojan")
+        assertEquals(listOf(first, trojan), parsed.profiles.map { it.payload })
+    }
+
+    @Test
+    fun decodesBase64WrappedMultiProtocolSubscription() {
+        val trojan = "trojan://secret@example.com:443#Trojan"
+        val encoded = Base64.getEncoder().encodeToString("$first\n$trojan".toByteArray())
+        assertEquals(2, NativeSubscriptionParser.parse(encoded).profiles.size)
+    }
+
+    @Test
     fun rejectsDuplicateLinks() {
         assertThrows(IllegalArgumentException::class.java) {
             NativeSubscriptionParser.parse("$first\n$first")
@@ -31,7 +45,7 @@ class NativeSubscriptionParserTest {
     @Test
     fun rejectsUnsupportedEntriesRatherThanSilentlySkippingThem() {
         assertThrows(IllegalArgumentException::class.java) {
-            NativeSubscriptionParser.parse("$first\nvmess://unsupported")
+            NativeSubscriptionParser.parse("$first\nunsupported-protocol://entry")
         }
     }
 

@@ -2,6 +2,8 @@ package com.nexo.nativeapp.migration
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -21,6 +23,7 @@ class NativeSubscriptionFetcher(
         val url = validateSource(source)
         val connection = connectionFactory(url)
         try {
+            currentCoroutineContext().ensureActive()
             connection.requestMethod = "GET"
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
@@ -45,6 +48,7 @@ class NativeSubscriptionFetcher(
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 var total = 0
                 while (true) {
+                    currentCoroutineContext().ensureActive()
                     val count = input.read(buffer)
                     if (count < 0) break
                     total += count
@@ -69,15 +73,20 @@ class NativeSubscriptionFetcher(
         const val READ_TIMEOUT_MS = 15_000
 
         fun validateSource(source: String): URL {
-            require(source.length <= MAX_URL_LENGTH) { "Subscription URL is too long." }
-            val url = runCatching { URL(source.trim()) }
+            val normalizedSource = source.trim()
+            require(normalizedSource.length <= MAX_URL_LENGTH) { "Subscription URL is too long." }
+            require(normalizedSource.none { it.isWhitespace() || it.isISOControl() }) {
+                "Subscription URL cannot contain whitespace or control characters."
+            }
+            val url = runCatching { URL(normalizedSource) }
                 .getOrElse { throw IllegalArgumentException("Subscription URL is invalid.") }
             require(url.protocol.equals("https", ignoreCase = true)) {
                 "Only HTTPS subscription URLs are supported."
             }
-            require(!url.host.isNullOrBlank() && url.userInfo == null) {
-                "Subscription URL must have a host and cannot contain embedded credentials."
+            require(url.host.isNotBlank() && url.userInfo == null && url.host.none { it.isWhitespace() || it.isISOControl() }) {
+                "Subscription URL must have a valid host and cannot contain embedded credentials."
             }
+            require(runCatching { url.toURI().rawFragment }.getOrNull() == null) { "Subscription URL cannot contain a fragment." }
             require(url.port == -1 || url.port == 443) {
                 "Only the standard HTTPS port is supported."
             }

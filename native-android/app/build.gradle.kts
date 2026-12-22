@@ -36,8 +36,12 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.2.0")
     implementation("androidx.room:room-runtime:2.8.5")
     implementation("androidx.room:room-ktx:2.8.5")
+    // Exact Xray Android runtime identified by the locked Flutter integration; strict hashes live in gradle/verification-metadata.xml.
+    implementation("dev.tfox.fluttervless:xray-android:26.11.9-protect1")
     ksp("androidx.room:room-compiler:2.8.5")
     testImplementation("junit:junit:4.13.2")
+    // JVM tests use the same JSON API as Android without framework stub methods.
+    testImplementation("org.json:json:20240303")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")

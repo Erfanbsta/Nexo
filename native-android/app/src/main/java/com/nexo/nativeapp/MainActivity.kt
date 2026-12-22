@@ -42,10 +42,14 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.migration.NativeProfileImporter
+import com.nexo.nativeapp.migration.NativeProfileEditor
+import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeProbe
+import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import com.nexo.nativeapp.migration.NativeProfileExporter
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
 import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
@@ -54,6 +58,8 @@ import com.nexo.nativeapp.migration.NativeSubscriptionContentParser
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as NexoNativeApplication).container }
@@ -94,6 +100,9 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onImportProfile = { navController.navigate("import-profile") },
                                 onImportSubscription = { navController.navigate("import-subscription") },
+                                onImportLegacySnapshot = { navController.navigate("legacy-migration") },
+                                onEditProfile = { id -> navController.navigate("edit-profile/$id") },
+                                onManageSubscriptionSources = { navController.navigate("subscription-sources") },
                                 onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
                                 onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
                                 onRenameProfile = { id, name ->
@@ -117,6 +126,38 @@ class MainActivity : ComponentActivity() {
                             NativeProfileImportScreen(
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
                                 initialLink = pendingSharedProfileLink.orEmpty(),
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("edit-profile/{profileId}") { entry ->
+                            val profileId = entry.arguments?.getString("profileId") ?: error("Profile ID is missing.")
+                            val profileList by container.profileRepository.observeProfiles().collectAsState(initial = emptyList())
+                            val profile = profileList.firstOrNull { it.id == profileId }
+                            if (profile == null) {
+                                Text("Loading profile…")
+                            } else {
+                                val plaintext = container.profileSecretStore.decrypt(profile.secretKey).toString(Charsets.UTF_8)
+                                NativeProfileEditScreen(
+                                    profileName = profile.displayName,
+                                    initialPayload = plaintext,
+                                    onSave = { payload -> NativeProfileEditor(container.profileRepository, container.profileSecretStore).updatePayload(profileId, payload) },
+                                    onBack = { navController.popBackStack() },
+                                )
+                            }
+                        }
+                        composable("legacy-migration") {
+                            NativeLegacyMigrationScreen(
+                                repository = container.profileRepository,
+                                cipher = container.profileSecretStore,
+                                onMigrationComplete = { selectedId -> if (selectedId != null) container.preferencesRepository.selectNativeProfile(selectedId) },
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("subscription-sources") {
+                            NativeSubscriptionSourcesScreen(
+                                sources = NativeSubscriptionSourceRepository(this@MainActivity, container.profileSecretStore),
+                                fetcher = NativeSubscriptionFetcher(),
+                                importer = NativeSubscriptionImporter(container.profileRepository, container.profileSecretStore),
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -172,6 +213,9 @@ private fun NativeProfilesScreen(
     onSelectProfile: suspend (String) -> Unit,
     onImportProfile: () -> Unit,
     onImportSubscription: () -> Unit,
+    onImportLegacySnapshot: () -> Unit,
+    onManageSubscriptionSources: () -> Unit,
+    onEditProfile: (String) -> Unit,
     onExportProfile: suspend (String) -> String,
     onMoveProfile: suspend (String, Int) -> Unit,
     onRenameProfile: suspend (String, String) -> Unit,
@@ -201,6 +245,8 @@ private fun NativeProfilesScreen(
             Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
             Button(onClick = onImportProfile) { Text("Import VLESS link") }
             Button(onClick = onImportSubscription) { Text("Import subscription content") }
+            Button(onClick = onManageSubscriptionSources) { Text("Manage HTTPS subscription sources") }
+            Button(onClick = onImportLegacySnapshot) { Text("Migrate Flutter profile snapshot") }
             if (profileList.isEmpty()) {
                 Text("No profiles have been imported into Native storage.")
             } else {
@@ -225,9 +271,10 @@ private fun NativeProfilesScreen(
                             }
                             TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move up") }
                             TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
+                            TextButton(onClick = { onEditProfile(profile.id) }) { Text("Edit config") }
                             TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }
                             TextButton(onClick = { groupTarget = profile; groupValue = profile.groupName.orEmpty(); groupError = null }) { Text("Group") }
-                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Share link copied. Anyone with this link may use your VPN profile." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export link") }
+                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Profile payload copied. It contains sensitive server credentials; share only with trusted recipients." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export profile") }
                             TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
                         }
                     }
@@ -399,6 +446,9 @@ private fun NativeSettingsScreen(
     val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var runtimeStatus by remember { mutableStateOf<String?>(null) }
+    var runtimeChecking by remember { mutableStateOf(false) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -436,8 +486,28 @@ private fun NativeSettingsScreen(
                     onCheckedChange = { enabled -> scope.launch { preferences.setHapticsEnabled(enabled) } },
                 )
             }
+            Text("Native runtime diagnostics", style = MaterialTheme.typography.titleMedium)
+            Text("This probe runs the APK-packaged Xray binary's version command only. It does not start VPN, TUN, tun2socks, or a connection.", style = MaterialTheme.typography.bodySmall)
+            Button(enabled = !runtimeChecking, onClick = {
+                runtimeChecking = true
+                runtimeStatus = null
+                scope.launch {
+                    try {
+                        val info = withContext(Dispatchers.IO) {
+                            val privateDir = java.io.File(context.noBackupFilesDir, "native_xray_probe").apply {
+                                if (!exists()) check(mkdirs()) { "Could not create private runtime probe directory." }
+                            }
+                            NativeXrayRuntimeProbe(java.io.File(context.applicationInfo.nativeLibraryDir), privateDir).inspect()
+                        }
+                        runtimeStatus = "Packaged Xray runtime: ${info.version}. Probe only; VPN is not connected."
+                    } catch (failure: Exception) {
+                        runtimeStatus = failure.message ?: "Native runtime probe failed."
+                    } finally { runtimeChecking = false }
+                }
+            }) { Text(if (runtimeChecking) "Checking runtime…" else "Check packaged Xray runtime") }
+            runtimeStatus?.let { Text(it, color = if (it.contains("failed", true) || it.contains("unavailable", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
             Text(
-                "VPN engine, DNS, routing, and profile import/export are not yet migrated to Native.",
+                "VPN engine, DNS, routing, and profile import/export are not yet fully migrated to Native.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(onClick = onBack) { Text("Back") }
@@ -485,15 +555,13 @@ private fun NativeProfileImportScreen(
                             val count = input.read(buffer)
                             if (count < 0) break
                             total += count
-                            require(total <= 16 * 1024) { "Selected file is too large. Choose a text VLESS link file under 16 KB." }
+                            require(total <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) { "Selected profile payload is too large (maximum 1 MB)." }
                             output.write(buffer, 0, count)
                         }
                         output.toByteArray()
                     } ?: error("Could not read selected file.")
                     val importedText = bytes.toString(Charsets.UTF_8).trim()
-                    require(importedText.startsWith("vless://", ignoreCase = true)) {
-                        "Selected file must contain one VLESS share link in plain text."
-                    }
+                    NativeProfilePayloadParser.parse(importedText)
                     link = importedText
                     error = null
                 } catch (failure: Exception) {
@@ -508,18 +576,18 @@ private fun NativeProfileImportScreen(
             Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Import VLESS profile", style = MaterialTheme.typography.headlineLarge)
-            Text("The link is validated and encrypted before Native metadata is saved. Import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
+            Text("Import Native profile", style = MaterialTheme.typography.headlineLarge)
+            Text("Paste a VLESS share link or raw Xray JSON config. It is validated and encrypted before Native metadata is saved. Import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
             TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            Button(enabled = !importing, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open VLESS link file") }
-            TextField(value = link, onValueChange = { link = it.take(16 * 1024); error = null }, label = { Text("VLESS share link") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            Button(enabled = !importing, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open profile link or Xray JSON file") }
+            TextField(value = link, onValueChange = { link = it.take(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, label = { Text("VLESS link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(enabled = !importing && link.isNotBlank(), onClick = {
                 importing = true
                 error = null
                 scope.launch {
                     try {
-                        importer.importVlessLink(link, displayName)
+                        importer.importPayload(link, displayName)
                         onBack()
                     } catch (failure: Exception) {
                         error = failure.message ?: "Import failed. Please verify the link."

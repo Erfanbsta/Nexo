@@ -119,3 +119,29 @@ Batch implementation on this branch and submit one final comprehensive PR for re
 - Added metadata-only profile rename and group assignment/clear flows without decrypting or modifying the encrypted share-link payload.
 - Native importer checks existing encrypted payloads to reject duplicate VLESS links, with a round-trip test for duplicate prevention.
 - Latest source still requires CI/build verification. Native VPN runtime, actual TUN traffic, subscriptions, full parity, production migration/recovery and device acceptance remain outstanding.
+
+
+## Follow-up Native increment after PR #181 merge
+
+- Added a Native subscription-source repository using DataStore for source metadata and Android Keystore-backed encryption for the saved HTTPS URL. It validates source URLs before storage, caps the source count, supports rename, secure URL replacement, URL retrieval with revalidation, and atomic source deletion without touching imported profiles.
+- Added a Compose source-management screen: save HTTPS source, fetch with the bounded fetcher, display validated content/count for user review, then explicitly import the reviewed content. Failed fetches do not mutate profiles; deleting a source leaves imported profiles intact.
+- Wired the source-management route from Native profile management. This is still Native profile metadata/content import only; it does not refresh/reconcile an existing subscription automatically or activate VPN.
+- Automated CI must verify this increment. Subscription repository Android-context/DataStore integration tests, source edit UI, last-refresh/error metadata, safe reconciliation and complete migration UX remain follow-up items.
+
+
+## Expanded Native migration follow-up (PR #182)
+
+- Native subscription source management now includes encrypted URL persistence, duplicate-URL prevention, editable source name/URL, secure fetch/review/import, source deletion that preserves imported profiles, and persistent last-fetch timestamp/result.
+- Added a version-1 JSON decoder matching the current Flutter `LegacyProfileMigrationExporter` schema, with a 16 MB snapshot cap and bounded profile count.
+- Added an explicit Native migration UI to select a Flutter JSON snapshot, preview schema/count/selected profile and hash, run side-effect-free preflight, require consent, create and verify an encrypted app-private backup, and then import via the existing atomic Room migration executor. Selected profile metadata is restored after successful import.
+- Native profile import/export now accepts validated VLESS, VMess, Trojan, Shadowsocks/SOCKS/Hysteria2 share-link payloads and raw Xray JSON with a bounded outbound validator; payloads remain encrypted and are never executed by this import path.
+- Added a Native profile payload editor: decrypted content exists only in transient UI state, the edited payload is revalidated, duplicate payloads are rejected, and the encrypted value is updated without changing profile ID/order/group or selection.
+- Added the exact Phase 3 Xray Android runtime coordinate to the Kotlin Native app with the existing strict AAR/POM/Sources/Javadoc checksum verification policy, plus a bounded Kotlin process-level version probe and settings diagnostic action. The probe only invokes `libxray.so version`; it does not run user configs, start tun2socks, create VpnService/TUN, or connect traffic.
+- Native subscription parsing accepts newline lists and Base64-wrapped multi-protocol share-link lists, rejecting unsupported entries and duplicates rather than silently skipping them.
+- Added unit coverage for snapshot decode, nullable group/selection fields, malformed JSON and size cap, raw Xray JSON validation, credential validation, multi-protocol subscription entries, raw JSON export, encrypted profile edit metadata preservation and runtime-probe process behavior.
+- Flutter source remains unchanged; no settings/subscription migration, rollback UX, or active VPN changes are claimed. If snapshot validation, backup verification or Room transaction fails, the screen reports failure and keeps the original Flutter data.
+- CI has not been re-run by request: complete this implementation batch first, then run the aggregate checks and fix compile/test issues together.
+
+- Follow-up hardening: subscription source name/URL edits now validate and persist atomically; duplicate checks fail closed if existing encrypted source data is missing or cannot be decrypted; source IDs use strict UUID format validation. Starting a new fetch clears the previous reviewed payload to prevent accidental import of stale content after a failed fetch, and source deletion is serialized with other UI operations.
+
+- Additional safety hardening in this implementation batch: subscription URL validation rejects whitespace/control characters and fragments; the fetch loop checks coroutine cancellation; profile editor and subscription import abort if an existing encrypted profile cannot be decrypted during duplicate checks; VMess and legacy Shadowsocks Base64 input receive stricter character validation; the Xray version probe drains output concurrently with bounded buffering to avoid a process pipe deadlock. Added URL validation regression cases.

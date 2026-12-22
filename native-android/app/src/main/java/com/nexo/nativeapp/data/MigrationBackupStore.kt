@@ -18,10 +18,17 @@ class MigrationBackupStore(context: Context, private val cipher: ProfilePayloadC
         val id = UUID.randomUUID().toString()
         val target = backupFile(id)
         val temporary = File(directory, "$id.tmp")
-        temporary.writeBytes(cipher.encrypt(snapshotBytes).toByteArray(Charsets.UTF_8))
-        check(temporary.renameTo(target)) { "Could not atomically save encrypted migration backup." }
-        check(isVerifiedAndRestorable(id, expectedSha256)) { "Backup failed integrity/restore verification." }
-        return id
+        try {
+            temporary.writeBytes(cipher.encrypt(snapshotBytes).toByteArray(Charsets.UTF_8))
+            check(temporary.renameTo(target)) { "Could not atomically save encrypted migration backup." }
+            check(isVerifiedAndRestorable(id, expectedSha256)) { "Backup failed integrity/restore verification." }
+            return id
+        } catch (failure: Exception) {
+            target.delete()
+            throw failure
+        } finally {
+            temporary.delete()
+        }
     }
 
     override suspend fun isVerifiedAndRestorable(backupId: String, snapshotSha256: String): Boolean =
@@ -40,7 +47,7 @@ class MigrationBackupStore(context: Context, private val cipher: ProfilePayloadC
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private fun backupFile(id: String): File {
-        require(id.matches(Regex("[a-fA-F0-9-]{36}"))) { "Invalid migration backup ID." }
+        require(id.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))) { "Invalid migration backup ID." }
         return File(directory, "$id.enc")
     }
 }

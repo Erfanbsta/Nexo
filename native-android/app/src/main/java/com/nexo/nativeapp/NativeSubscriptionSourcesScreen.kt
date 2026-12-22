@@ -1,0 +1,191 @@
+package com.nexo.nativeapp
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
+import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
+import com.nexo.nativeapp.migration.NativeSubscriptionImporter
+import kotlinx.coroutines.launch
+
+/** Saved HTTPS sources are encrypted at rest. Fetch results are reviewed before import. */
+@Composable
+fun NativeSubscriptionSourcesScreen(
+    sources: NativeSubscriptionSourceRepository,
+    fetcher: NativeSubscriptionFetcher,
+    importer: NativeSubscriptionImporter,
+    onBack: () -> Unit,
+) {
+    val sourceList by sources.sources.collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var sourceName by remember { mutableStateOf("") }
+    var sourceUrl by remember { mutableStateOf("") }
+    var fetchedContent by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<String?>(null) }
+    var editTarget by remember { mutableStateOf<String?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editUrl by remember { mutableStateOf("") }
+    var editError by remember { mutableStateOf<String?>(null) }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Native subscription sources", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "Source URLs are encrypted with Android Keystore before DataStore persistence. " +
+                    "Fetch is HTTPS-only and bounded. Fetched profiles are shown for review; " +
+                    "nothing is imported or connected until you press Import.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextField(sourceName, { sourceName = it.take(120) }, label = { Text("Source name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            TextField(sourceUrl, { sourceUrl = it.take(2048); status = null }, label = { Text("HTTPS subscription URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Button(enabled = !busy && sourceName.isNotBlank() && sourceUrl.isNotBlank(), onClick = {
+                busy = true
+                status = null
+                scope.launch {
+                    try {
+                        sources.add(sourceUrl, sourceName)
+                        sourceUrl = ""
+                        sourceName = ""
+                        status = "Subscription source saved encrypted."
+                    } catch (failure: Exception) {
+                        status = failure.message ?: "Could not save subscription source."
+                    } finally { busy = false }
+                }
+            }) { Text("Save source") }
+
+            sourceList.forEach { source ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(source.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    TextButton(enabled = !busy, onClick = {
+                        busy = true
+                        status = null
+                        fetchedContent = ""
+                        scope.launch {
+                            try {
+                                val url = sources.getUrl(source.id)
+                                fetchedContent = fetcher.fetch(url)
+                                sources.recordFetchResult(source.id, true, "Fetched and validated; review before import")
+                                status = "Fetched and validated content. Review below before importing."
+                            } catch (failure: Exception) {
+                                val message = failure.message ?: "Subscription fetch failed."
+                                runCatching { sources.recordFetchResult(source.id, false, message) }
+                                status = message
+                            } finally { busy = false }
+                        }
+                    }) { Text("Fetch") }
+                    TextButton(enabled = !busy, onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                editTarget = source.id
+                                editName = source.displayName
+                                editUrl = sources.getUrl(source.id)
+                                editError = null
+                            } catch (failure: Exception) { status = failure.message ?: "Could not open source details." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Edit") }
+                    TextButton(enabled = !busy, onClick = { pendingDelete = source.id }) { Text("Delete") }
+                }
+                source.lastFetchStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("ERROR:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary) }
+                source.lastFetchAtMillis?.let { Text("Last fetch: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))}", style = MaterialTheme.typography.labelSmall) }
+            }
+
+            if (fetchedContent.isNotBlank()) {
+                Text("Fetched content review", style = MaterialTheme.typography.titleMedium)
+                Text("Validated profile count: ${runCatching { com.nexo.nativeapp.migration.NativeSubscriptionContentParser.parse(fetchedContent).profiles.size }.getOrDefault(0)}")
+                TextField(
+                    value = fetchedContent,
+                    onValueChange = { fetchedContent = it.take(com.nexo.nativeapp.migration.NativeSubscriptionContentParser.MAX_CONTENT_BYTES) },
+                    label = { Text("Review content (1 MB maximum)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 4,
+                )
+                Button(enabled = !busy, onClick = {
+                    busy = true
+                    status = null
+                    scope.launch {
+                        try {
+                            val count = importer.importContent(fetchedContent).size
+                            status = "Imported $count profiles. Existing profiles and Flutter VPN were not modified."
+                            fetchedContent = ""
+                        } catch (failure: Exception) {
+                            status = failure.message ?: "Import failed."
+                        } finally { busy = false }
+                    }
+                }) { Text(if (busy) "Working…" else "Import reviewed content") }
+            }
+            status?.let { Text(it, color = if (it.contains("failed", true) || it.contains("Could not", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
+            Button(onClick = onBack) { Text("Back") }
+        }
+    }
+
+    editTarget?.let { id ->
+        AlertDialog(
+            onDismissRequest = { editTarget = null },
+            title = { Text("Edit subscription source") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextField(editName, { editName = it.take(120) }, label = { Text("Source name") }, singleLine = true)
+                TextField(editUrl, { editUrl = it.take(2048) }, label = { Text("HTTPS URL (encrypted at rest)") }, singleLine = true)
+                editError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            } },
+            confirmButton = { TextButton(enabled = !busy, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        sources.update(id, editName, editUrl)
+                        status = "Subscription source updated."
+                        editTarget = null
+                    } catch (failure: Exception) { editError = failure.message ?: "Could not update source." }
+                    finally { busy = false }
+                }
+            }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { editTarget = null }) { Text("Cancel") } },
+        )
+    }
+
+    pendingDelete?.let { id ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete subscription source?") },
+            text = { Text("Delete this saved source and its encrypted URL? Imported profiles remain unchanged.") },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    pendingDelete = null
+                    busy = true
+                    scope.launch {
+                        runCatching { sources.remove(id) }
+                            .onSuccess { status = "Source deleted. Imported profiles were kept." }
+                            .onFailure { status = it.message ?: "Could not delete source." }
+                        busy = false
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
+        )
+    }
+}

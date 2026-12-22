@@ -1,0 +1,67 @@
+package com.nexo.nativeapp.nativeengine
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+
+/**
+ * Process-level check for the pinned APK-packaged Xray binary. It is not a VPN engine:
+ * this probe never creates VpnService/TUN, starts tun2socks, or accepts user configs.
+ */
+class NativeXrayRuntimeProbe(
+    private val nativeLibraryDir: File,
+    private val workingDirectory: File,
+) {
+    data class RuntimeInfo(val version: String)
+
+    fun inspect(): RuntimeInfo {
+        check(workingDirectory.isDirectory) { "Private runtime directory is unavailable" }
+        val executable = File(nativeLibraryDir, "libxray.so")
+        check(executable.isFile && executable.canExecute()) { "The packaged Xray executable is unavailable" }
+        val process = ProcessBuilder(executable.absolutePath, "version")
+            .directory(workingDirectory)
+            .redirectErrorStream(true)
+            .apply { environment().remove("FLUTTER_VLESS_PROTECT_SOCKET") }
+            .start()
+        val output = ByteArrayOutputStream()
+        val reader = Thread({
+            process.inputStream.use { input ->
+                val buffer = ByteArray(1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    synchronized(output) {
+                        if (output.size() + count > MAX_OUTPUT_BYTES) {
+                            process.destroyForcibly()
+                            error("The Xray version response exceeded its limit")
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+        }, "nexo-xray-version-output-reader").apply { isDaemon = true; start() }
+        val waiter = Thread({ process.waitFor() }, "nexo-xray-version-probe")
+            .apply { isDaemon = true; start() }
+        waiter.join(PROCESS_TIMEOUT_MILLIS)
+        if (waiter.isAlive) {
+            process.destroyForcibly()
+            waiter.join(PROCESS_REAP_TIMEOUT_MILLIS)
+            reader.join(PROCESS_REAP_TIMEOUT_MILLIS)
+            error("The Xray version probe timed out")
+        }
+        reader.join(PROCESS_REAP_TIMEOUT_MILLIS)
+        check(!reader.isAlive) { "The Xray version output did not finish reading" }
+        val outputBytes = synchronized(output) { output.toByteArray() }
+        val outputText = String(outputBytes, Charsets.UTF_8)
+        check(process.exitValue() == 0) { "The Xray version probe failed" }
+        val version = VERSION_PATTERN.find(outputText)?.groupValues?.get(1)
+            ?: error("The packaged Xray runtime returned an unrecognized version")
+        return RuntimeInfo(version)
+    }
+
+    private companion object {
+        const val PROCESS_TIMEOUT_MILLIS = 5_000L
+        const val PROCESS_REAP_TIMEOUT_MILLIS = 1_000L
+        const val MAX_OUTPUT_BYTES = 8 * 1024
+        val VERSION_PATTERN = Regex("(?m)^Xray\\s+([0-9]+\\.[0-9]+\\.[0-9]+)(?:\\s|$)")
+    }
+}
