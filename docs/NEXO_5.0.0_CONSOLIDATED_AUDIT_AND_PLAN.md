@@ -170,3 +170,5 @@ This review raises confidence that a native implementation is feasible with the 
 - Added resolver-level integration tests that decrypt/resolve each currently converted protocol (Trojan, VMess, Shadowsocks and SOCKS5) and assert the resulting Xray outbound protocol, in addition to the VLESS resolver test.
 
 - Removed the Kotlin 2.2 `kotlinOptions.jvmTarget` deprecation warning in Native Gradle configuration by switching to the compilerOptions DSL with JVM 17 explicitly retained; CI must verify this Gradle/Kotlin DSL change.
+
+- Native Foundation CI now also has a 20-minute job timeout in addition to PR-head concurrency cancellation, so stale runs are cancelled on newer commits and genuinely hung jobs cannot consume runners indefinitely. Workflow validation is pending.
