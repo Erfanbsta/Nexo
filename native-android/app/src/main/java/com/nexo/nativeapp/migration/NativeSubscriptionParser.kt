@@ -31,7 +31,7 @@ object NativeSubscriptionParser {
 
     private fun decodeIfBase64(value: String): String {
         if (value.startsWith("vless://", ignoreCase = true) ||
-            value.contains("\\nvless://", ignoreCase = true)
+            value.contains("\nvless://", ignoreCase = true)
         ) return value
 
         val compact = value.filterNot { it.isWhitespace() }
