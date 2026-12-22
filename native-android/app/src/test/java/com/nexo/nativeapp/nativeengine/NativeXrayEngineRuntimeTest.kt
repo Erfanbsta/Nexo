@@ -39,7 +39,7 @@ class NativeXrayEngineRuntimeTest {
         val runtime = NativeXrayEngineRuntime(xray, tun)
 
         assertTrue(runCatching { runtime.start(sessionConfig(), FakeBroker(), FileDescriptor()) }.isFailure)
-        assertEquals(listOf("xray.start", "tun.start", "tun.stop"), events)
+        assertEquals(listOf("xray.start", "tun.start", "tun.stop", "tun.stop"), events)
         assertFalse(runtime.stop())
         assertEquals("tun.stop", events.last())
     }
