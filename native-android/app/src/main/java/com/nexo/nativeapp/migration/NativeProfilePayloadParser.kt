@@ -141,13 +141,23 @@ object NativeProfilePayloadParser {
         return ParsedNativeProfilePayload.GenericShareLink(name, value, scheme)
     }
 
+    private fun strictUtf8(bytes: ByteArray): String = try {
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+            .decode(java.nio.ByteBuffer.wrap(bytes))
+            .toString()
+    } catch (failure: Exception) {
+        throw IllegalArgumentException("Shadowsocks credentials are not valid UTF-8.", failure)
+    }
+
     private fun validateShadowsocks(value: String) {
         val authority = value.substringAfter("://").substringBefore('#').substringBefore('?')
         val uri = runCatching { java.net.URI(value) }.getOrNull()
         if (uri?.host != null && uri.port in 1..65535 && !uri.rawUserInfo.isNullOrBlank()) {
             val credential = runCatching {
                 val normalized = uri.rawUserInfo.replace('-', '+').replace('_', '/')
-                android.util.Base64.decode(normalized, android.util.Base64.DEFAULT).toString(Charsets.UTF_8)
+                strictUtf8(android.util.Base64.decode(normalized, android.util.Base64.DEFAULT))
             }.getOrDefault(uri.rawUserInfo)
             require(credential.contains(':')) { "Shadowsocks link has an invalid method/password credential." }
             return
@@ -156,7 +166,7 @@ object NativeProfilePayloadParser {
         require(normalized.isNotEmpty() && normalized.all { it.isLetterOrDigit() || it in "+/=" }) {
             "Legacy Shadowsocks link contains invalid Base64 characters."
         }
-        val decoded = runCatching { android.util.Base64.decode(normalized, android.util.Base64.DEFAULT).toString(Charsets.UTF_8) }
+        val decoded = runCatching { strictUtf8(android.util.Base64.decode(normalized, android.util.Base64.DEFAULT)) }
             .getOrElse { throw IllegalArgumentException("Shadowsocks link is not valid Base64.") }
         require(Regex("^[^:]+:.+@[^@]+:[0-9]{1,5}$").matches(decoded)) {
             "Legacy Shadowsocks link must encode method:password@host:port."
