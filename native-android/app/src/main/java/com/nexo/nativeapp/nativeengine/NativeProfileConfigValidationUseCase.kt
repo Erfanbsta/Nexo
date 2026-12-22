@@ -1,5 +1,8 @@
 package com.nexo.nativeapp.nativeengine
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 /**
  * Resolves the selected encrypted profile and runs Xray's config-test mode.
  * Results are deliberately non-sensitive and never imply a live VPN connection.
@@ -16,7 +19,8 @@ class NativeProfileConfigValidationUseCase(
         } catch (_: Exception) {
             return Outcome.ProfileResolutionFailed
         }
-        return when (validator.validate(config)) {
+        val result = withContext(Dispatchers.IO) { validator.validate(config) }
+        return when (result) {
             NativeXrayConfigValidator.ValidationResult.Valid -> Outcome.ConfigAcceptedByEngine
             NativeXrayConfigValidator.ValidationResult.InvalidInput -> Outcome.InvalidConfig
             NativeXrayConfigValidator.ValidationResult.ConfigTooLarge -> Outcome.ConfigTooLarge
