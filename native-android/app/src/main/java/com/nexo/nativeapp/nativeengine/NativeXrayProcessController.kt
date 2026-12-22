@@ -59,7 +59,10 @@ class NativeXrayProcessController(
             val environment = mutableMapOf<String, String>()
             assetInstaller.configureEnvironment(environment)
             if (!ownsGeneration() || stopRequested || !broker.awaitVerified()) {
-                return failStart(stagedConfig, broker)
+                if (!failStart(stagedConfig, broker)) {
+                    throw IllegalStateException("An unstarted Xray session could not be cleaned up.")
+                }
+                return false
             }
 
             stagedConfig = File.createTempFile(CONFIG_PREFIX, CONFIG_SUFFIX, privateDirectory)
@@ -91,16 +94,20 @@ class NativeXrayProcessController(
                 )
             }
             if (!ready || !ownsGeneration() || stopRequested || !NativeProcessCompat.isAlive(child)) {
-                stop()
+                if (!stop()) throw IllegalStateException("A failed Xray start could not be stopped safely.")
                 return false
             }
             return true
         } catch (interrupted: InterruptedException) {
-            if (child != null) stop() else failStart(stagedConfig, broker)
+            val cleaned = if (child != null) stop() else failStart(stagedConfig, broker)
             Thread.currentThread().interrupt()
+            if (!cleaned) throw IllegalStateException("Interrupted Xray startup could not be stopped safely.", interrupted)
             return false
         } catch (failure: Exception) {
-            if (child != null) stop() else failStart(stagedConfig, broker)
+            val cleaned = if (child != null) stop() else failStart(stagedConfig, broker)
+            if (!cleaned) {
+                failure.addSuppressed(IllegalStateException("The failed Xray attempt did not clean up completely."))
+            }
             throw failure
         }
     }
@@ -214,7 +221,7 @@ class NativeXrayProcessController(
     }
 
     private fun failStart(config: File?, broker: NativeXraySocketProtectionBroker): Boolean {
-        synchronized(lock) {
+        val configDeleted = synchronized(lock) {
             starting = false
             configFile = config
             deletePrivateConfigLocked()
@@ -225,7 +232,7 @@ class NativeXrayProcessController(
                 if (activeBroker === broker) activeBroker = null
             }
         }
-        return false
+        return configDeleted && brokerClosed
     }
 
     private fun deletePrivateConfigLocked(): Boolean {
