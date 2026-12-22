@@ -2,6 +2,8 @@ package com.nexo.nativeapp.migration
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -21,6 +23,7 @@ class NativeSubscriptionFetcher(
         val url = validateSource(source)
         val connection = connectionFactory(url)
         try {
+            currentCoroutineContext().ensureActive()
             connection.requestMethod = "GET"
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
@@ -45,6 +48,7 @@ class NativeSubscriptionFetcher(
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 var total = 0
                 while (true) {
+                    currentCoroutineContext().ensureActive()
                     val count = input.read(buffer)
                     if (count < 0) break
                     total += count
