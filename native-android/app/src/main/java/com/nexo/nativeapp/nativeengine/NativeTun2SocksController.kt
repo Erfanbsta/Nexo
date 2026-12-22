@@ -132,12 +132,15 @@ class NativeTun2SocksController(
 
         val monitor = synchronized(lock) {
             if (process === child) process = null
-            monitorThread.also { monitorThread = null }
+            monitorThread
         }
         if (monitor != null && monitor !== Thread.currentThread()) {
             try {
                 monitor.join(MONITOR_JOIN_TIMEOUT_MILLIS)
                 if (monitor.isAlive) return false
+                synchronized(lock) {
+                    if (monitorThread === monitor) monitorThread = null
+                }
             } catch (interrupted: InterruptedException) {
                 Thread.currentThread().interrupt()
                 return false
