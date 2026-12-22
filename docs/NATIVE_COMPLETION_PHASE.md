@@ -105,8 +105,10 @@ Batch implementation on this branch and submit one final comprehensive PR for re
 - Added a Native import screen and importer that encrypts the original VLESS share link through the injected Android Keystore cipher before persisting it.
 - Added explicit export that decrypts and validates the saved VLESS link, then copies it to the clipboard with a warning that the link is a secret.
 - Added parser unit tests for valid links, explicit names, unsupported schemes, missing ports, blank input, and oversized input.
-- Added importer/exporter round-trip tests using a test cipher and in-memory repository; confirms stored payload differs from plaintext and export restores the original URI.\n- Expanded URI parser tests for oversized user IDs/name fragments and correct decoding of `+` versus percent-encoded spaces.\n- Added metadata-only rename validation and bounded import text fields; repository lookup retains a default interface implementation to avoid breaking existing fakes/adapters.
+- Added importer/exporter round-trip tests using a test cipher and in-memory repository; confirms stored payload differs from plaintext and export restores the original URI.
+- Expanded URI parser tests for oversized user IDs/name fragments and correct decoding of `+` versus percent-encoded spaces.
+- Added metadata-only rename validation and bounded import text fields; repository lookup retains a default interface implementation to avoid breaking existing fakes/adapters.
 - Native import is profile storage only: it does not create a runtime config, invoke Xray, connect, or alter the Flutter-owned VPN service.
 - Added persistent Native-only selected-profile metadata and select/delete UI. This selection is not the active VPN profile.
-- Added metadata-only profile rename without decrypting or modifying the encrypted share-link payload.
+- Added metadata-only profile rename and group assignment/clear flows without decrypting or modifying the encrypted share-link payload.
 - Latest source still requires CI/build verification. Native VPN runtime, actual TUN traffic, subscriptions, full parity, production migration/recovery and device acceptance remain outstanding.
