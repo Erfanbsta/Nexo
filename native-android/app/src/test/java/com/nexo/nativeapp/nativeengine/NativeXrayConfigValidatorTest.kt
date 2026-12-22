@@ -15,7 +15,7 @@ class NativeXrayConfigValidatorTest {
 
     @Test
     fun oversizedConfigIsRejectedBeforeRuntimeLaunch() {
-        val validator = validator { error("Runtime must not be invoked") }
+        val validator = validator { _, _, _, _ -> error("Runtime must not be invoked") }
         val oversized = "x".repeat(2 * 1024 * 1024 + 1)
         assertEquals(NativeXrayConfigValidator.ValidationResult.ConfigTooLarge, validator.validate(oversized))
     }
