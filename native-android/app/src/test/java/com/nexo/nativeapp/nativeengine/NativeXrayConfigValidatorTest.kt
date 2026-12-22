@@ -21,6 +21,21 @@ class NativeXrayConfigValidatorTest {
     }
 
     @Test
+    fun unavailablePrivateDirectoryIsReportedWithoutLaunchingRuntime() {
+        val root = createTempDir(prefix = "nexo-xray-validator-storage-test")
+        val nativeDir = File(root, "native").apply { mkdirs() }
+        File(nativeDir, "libxray.so").apply {
+            writeText("test executable")
+            setExecutable(true)
+        }
+        val privatePath = File(root, "private").apply { writeText("not a directory") }
+        val validator = NativeXrayConfigValidator(nativeDir, privatePath) { _, _, _, _ ->
+            error("Runtime must not be invoked when private storage is unavailable")
+        }
+        assertEquals(NativeXrayConfigValidator.ValidationResult.RuntimeUnavailable, validator.validate("{}"))
+    }
+
+    @Test
     fun successfulXrayConfigTestReturnsValidAndDeletesTemporaryFile() {
         var configPath: String? = null
         val validator = validator { command, _, timeout, maxOutput ->
