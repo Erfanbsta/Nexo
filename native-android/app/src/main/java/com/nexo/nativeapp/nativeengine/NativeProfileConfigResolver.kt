@@ -26,6 +26,7 @@ class NativeProfileConfigResolver(
         return when {
             raw.startsWith("vless://", ignoreCase = true) -> NativeVlessConfigConverter.convert(raw)
             raw.startsWith("trojan://", ignoreCase = true) -> NativeTrojanConfigConverter.convert(raw)
+            raw.startsWith("vmess://", ignoreCase = true) -> NativeVmessConfigConverter.convert(raw)
             raw.startsWith("{") -> {
                 // Basic structural check here; full schema acceptance is delegated to Xray -test.
                 val json = JSONObject(raw)
