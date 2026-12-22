@@ -155,10 +155,12 @@ object NativeProfilePayloadParser {
         val authority = value.substringAfter("://").substringBefore('#').substringBefore('?')
         val uri = runCatching { java.net.URI(value) }.getOrNull()
         if (uri?.host != null && uri.port in 1..65535 && !uri.rawUserInfo.isNullOrBlank()) {
-            val credential = runCatching {
+            val credential = try {
                 val normalized = uri.rawUserInfo.replace('-', '+').replace('_', '/')
                 strictUtf8(android.util.Base64.decode(normalized, android.util.Base64.DEFAULT))
-            }.getOrDefault(uri.rawUserInfo)
+            } catch (failure: Exception) {
+                throw IllegalArgumentException("Shadowsocks link has invalid Base64 or UTF-8 credentials.", failure)
+            }
             require(credential.contains(':')) { "Shadowsocks link has an invalid method/password credential." }
             return
         }
@@ -166,8 +168,11 @@ object NativeProfilePayloadParser {
         require(normalized.isNotEmpty() && normalized.all { it.isLetterOrDigit() || it in "+/=" }) {
             "Legacy Shadowsocks link contains invalid Base64 characters."
         }
-        val decoded = runCatching { strictUtf8(android.util.Base64.decode(normalized, android.util.Base64.DEFAULT)) }
-            .getOrElse { throw IllegalArgumentException("Shadowsocks link is not valid Base64.") }
+        val decoded = try {
+            strictUtf8(android.util.Base64.decode(normalized, android.util.Base64.DEFAULT))
+        } catch (failure: Exception) {
+            throw IllegalArgumentException("Shadowsocks link is not valid Base64 or UTF-8.", failure)
+        }
         require(Regex("^[^:]+:.+@[^@]+:[0-9]{1,5}$").matches(decoded)) {
             "Legacy Shadowsocks link must encode method:password@host:port."
         }
