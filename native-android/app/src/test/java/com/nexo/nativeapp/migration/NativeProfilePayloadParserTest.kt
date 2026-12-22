@@ -20,6 +20,18 @@ class NativeProfilePayloadParserTest {
         assert(parsed is ParsedNativeProfilePayload.GenericShareLink)
     }
 
+    @Test fun acceptsSupportedNativeConverterProtocols() {
+        val socks = NativeProfilePayloadParser.parse("socks5://proxy.example:1080")
+        assertEquals("socks5", (socks as ParsedNativeProfilePayload.GenericShareLink).protocol)
+        val ss = NativeProfilePayloadParser.parse("ss://" +
+            java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("aes-128-gcm:secret".toByteArray()) +
+            "@server.example:8388")
+        assertEquals("ss", (ss as ParsedNativeProfilePayload.GenericShareLink).protocol)
+        val vmessJson = """{"add":"server.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000"}"""
+        val vmess = "vmess://" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(vmessJson.toByteArray())
+        assertEquals("vmess", (NativeProfilePayloadParser.parse(vmess) as ParsedNativeProfilePayload.GenericShareLink).protocol)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsTrojanLinkWithoutCredential() {
         NativeProfilePayloadParser.parse("trojan://example.com:443#edge")
