@@ -1,0 +1,57 @@
+package com.nexo.nativeapp.migration
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class ProfileLinkParserTest {
+    @Test
+    fun parsesValidVlessLinkAndPreservesPayload() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp#Office"
+
+        val parsed = ProfileLinkParser.parse(link)
+
+        assertEquals("Office", parsed.displayName)
+        assertEquals(link, parsed.payload)
+        assertEquals("example.com", parsed.serverHost)
+        assertEquals(443, parsed.serverPort)
+    }
+
+    @Test
+    fun explicitNameOverridesLinkFragment() {
+        val parsed = ProfileLinkParser.parse(
+            "vless://id@example.com:443#LinkName",
+            "My profile",
+        )
+
+        assertEquals("My profile", parsed.displayName)
+    }
+
+    @Test
+    fun rejectsUnsupportedSchemes() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ProfileLinkParser.parse("vmess://example")
+        }
+    }
+
+    @Test
+    fun rejectsMissingPort() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ProfileLinkParser.parse("vless://id@example.com")
+        }
+    }
+
+    @Test
+    fun rejectsBlankInput() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ProfileLinkParser.parse("  ")
+        }
+    }
+
+    @Test
+    fun rejectsOversizedInput() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ProfileLinkParser.parse("vless://" + "x".repeat(16 * 1024))
+        }
+    }
+}
