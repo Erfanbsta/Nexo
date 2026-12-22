@@ -49,6 +49,7 @@ import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.migration.NativeProfileImporter
 import com.nexo.nativeapp.migration.NativeProfileEditor
 import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeProbe
+import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import com.nexo.nativeapp.migration.NativeProfileExporter
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
@@ -101,6 +102,7 @@ class MainActivity : ComponentActivity() {
                                 onImportProfile = { navController.navigate("import-profile") },
                                 onImportSubscription = { navController.navigate("import-subscription") },
                                 onImportLegacySnapshot = { navController.navigate("legacy-migration") },
+                                onValidateProfile = { id -> container.nativeProfileConfigValidation.validate(id) },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
                                 onManageSubscriptionSources = { navController.navigate("subscription-sources") },
                                 onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
@@ -214,6 +216,7 @@ private fun NativeProfilesScreen(
     onImportProfile: () -> Unit,
     onImportSubscription: () -> Unit,
     onImportLegacySnapshot: () -> Unit,
+    onValidateProfile: suspend (String) -> NativeProfileConfigValidationUseCase.Outcome,
     onManageSubscriptionSources: () -> Unit,
     onEditProfile: (String) -> Unit,
     onExportProfile: suspend (String) -> String,
@@ -235,6 +238,8 @@ private fun NativeProfilesScreen(
     var groupTarget by remember { mutableStateOf<ProfileReference?>(null) }
     var groupValue by remember { mutableStateOf("") }
     var groupError by remember { mutableStateOf<String?>(null) }
+    var validationMessage by remember { mutableStateOf<String?>(null) }
+    var validatingProfileId by remember { mutableStateOf<String?>(null) }
     val clipboard = LocalClipboardManager.current
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -272,6 +277,40 @@ private fun NativeProfilesScreen(
                             TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move up") }
                             TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
                             TextButton(onClick = { onEditProfile(profile.id) }) { Text("Edit config") }
+                            TextButton(
+                                enabled = validatingProfileId == null,
+                                onClick = {
+                                    validatingProfileId = profile.id
+                                    scope.launch {
+                                        validationMessage = try {
+                                            when (onValidateProfile(profile.id)) {
+                                                NativeProfileConfigValidationUseCase.Outcome.ConfigAcceptedByEngine ->
+                                                    "Xray accepted this profile configuration. No VPN connection was started."
+                                                NativeProfileConfigValidationUseCase.Outcome.ProfileResolutionFailed ->
+                                                    "The encrypted profile could not be resolved safely."
+                                                NativeProfileConfigValidationUseCase.Outcome.InvalidConfig ->
+                                                    "The profile configuration is empty or invalid."
+                                                NativeProfileConfigValidationUseCase.Outcome.ConfigTooLarge ->
+                                                    "The profile configuration exceeds the size limit."
+                                                NativeProfileConfigValidationUseCase.Outcome.RuntimeUnavailable ->
+                                                    "The packaged Xray runtime is unavailable."
+                                                NativeProfileConfigValidationUseCase.Outcome.AssetsUnavailable ->
+                                                    "Required private Xray geodata assets could not be prepared."
+                                                NativeProfileConfigValidationUseCase.Outcome.ValidationStorageFailure ->
+                                                    "Private validation storage failed or could not be cleaned."
+                                                NativeProfileConfigValidationUseCase.Outcome.EngineTestTimedOut ->
+                                                    "Xray configuration validation timed out."
+                                                NativeProfileConfigValidationUseCase.Outcome.EngineRejectedConfig ->
+                                                    "Xray rejected this profile configuration."
+                                            }
+                                        } catch (_: Exception) {
+                                            "Native profile validation failed safely."
+                                        } finally {
+                                            validatingProfileId = null
+                                        }
+                                    }
+                                },
+                            ) { Text(if (validatingProfileId == profile.id) "Testing…" else "Test Xray config") }
                             TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }
                             TextButton(onClick = { groupTarget = profile; groupValue = profile.groupName.orEmpty(); groupError = null }) { Text("Group") }
                             TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Profile payload copied. It contains sensitive server credentials; share only with trusted recipients." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export profile") }
@@ -281,8 +320,8 @@ private fun NativeProfilesScreen(
                 }
             }
             Text(
-                "This screen manages Native profile metadata and encrypted VLESS share-link import/export only. " +
-                    "It does not configure or activate a VPN connection.",
+                "This screen manages Native profile metadata and encrypted profile import/export. " +
+                    "Xray config testing checks engine acceptance only; it never activates a VPN connection.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Button(onClick = onBack) { Text("Back") }
@@ -313,6 +352,14 @@ private fun NativeProfilesScreen(
                 else { scope.launch { try { onSetProfileGroup(profile.id, group); groupTarget = null } catch (failure: Exception) { groupError = failure.message ?: "Group update failed." } } }
             }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { groupTarget = null }) { Text("Cancel") } },
+        )
+    }
+    validationMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { validationMessage = null },
+            title = { Text("Native Xray config test") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { validationMessage = null }) { Text("OK") } },
         )
     }
     moveMessage?.let { message ->
