@@ -27,6 +27,20 @@ class NativeVpnSessionCoordinatorTest {
         coordinator.connect("{}")
         coordinator.connect("{}")
         assertEquals(1, engine.starts)
+        assertEquals(0, engine.stops)
+    }
+
+    @Test
+    fun changedConfigStopsPreviousSessionBeforeStartingReplacement() = runTest {
+        val engine = FakeEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        coordinator.connect("{\"outbounds\":[1]}")
+        coordinator.connect("{\"outbounds\":[2]}")
+
+        assertEquals(2, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
     }
 
     @Test
