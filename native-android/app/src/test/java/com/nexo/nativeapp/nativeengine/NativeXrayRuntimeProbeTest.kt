@@ -10,21 +10,20 @@ import org.junit.rules.TemporaryFolder
 class NativeXrayRuntimeProbeTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
 
-    @Test fun readsVersionFromPinnedPackagedExecutable() {
+    @Test fun readsVersionFromPinnedPackagedExecutableWhenForwarderIsPresent() {
         val nativeDir = temporaryFolder.newFolder("native")
         val privateDir = temporaryFolder.newFolder("private")
-        val executable = File(nativeDir, "libxray.so")
-        executable.writeText("#!/bin/sh\nprintf 'Xray 26.11.9 (test runtime)\\n'\n")
-        assertTrue(executable.setExecutable(true))
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nprintf 'Xray 26.11.9 (test runtime)\\n'\n")
+        createExecutable(nativeDir, "libtun2socks.so", "#!/bin/sh\nexit 0\n")
+
         assertEquals("26.11.9", NativeXrayRuntimeProbe(nativeDir, privateDir).inspect().version)
     }
 
     @Test fun rejectsUnexpectedRuntimeVersion() {
         val nativeDir = temporaryFolder.newFolder("unexpected-native")
         val privateDir = temporaryFolder.newFolder("unexpected-private")
-        val executable = File(nativeDir, "libxray.so")
-        executable.writeText("#!/bin/sh\nprintf 'Xray 26.10.31 (unexpected runtime)\\n'\n")
-        assertTrue(executable.setExecutable(true))
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nprintf 'Xray 26.10.31 (unexpected runtime)\\n'\n")
+        createExecutable(nativeDir, "libtun2socks.so", "#!/bin/sh\nexit 0\n")
 
         val failure = runCatching {
             NativeXrayRuntimeProbe(nativeDir, privateDir).inspect()
@@ -37,10 +36,32 @@ class NativeXrayRuntimeProbeTest {
         )
     }
 
-    @Test fun failsClosedWhenExecutableMissing() {
+    @Test fun failsClosedWhenTunForwarderIsMissing() {
+        val nativeDir = temporaryFolder.newFolder("missing-forwarder-native")
+        val privateDir = temporaryFolder.newFolder("missing-forwarder-private")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nprintf 'Xray 26.11.9 (test runtime)\\n'\n")
+
+        val failure = runCatching {
+            NativeXrayRuntimeProbe(nativeDir, privateDir).inspect()
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertEquals("The packaged TUN forwarder is unavailable.", failure?.message)
+    }
+
+    @Test fun failsClosedWhenXrayExecutableIsMissing() {
         val nativeDir = temporaryFolder.newFolder("empty-native")
         val privateDir = temporaryFolder.newFolder("private-empty")
+        createExecutable(nativeDir, "libtun2socks.so", "#!/bin/sh\nexit 0\n")
+
         val failure = runCatching { NativeXrayRuntimeProbe(nativeDir, privateDir).inspect() }.exceptionOrNull()
         assertTrue(failure is IllegalStateException)
+        assertEquals("The packaged Xray executable is unavailable", failure?.message)
+    }
+
+    private fun createExecutable(directory: File, name: String, contents: String) {
+        val file = File(directory, name)
+        file.writeText(contents)
+        assertTrue(file.setExecutable(true))
     }
 }
