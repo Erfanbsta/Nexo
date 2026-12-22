@@ -26,8 +26,11 @@ object NativeVlessConfigConverter {
         require(uuid.length <= 128 && uuid.matches(Regex("[0-9a-fA-F-]{16,64}"))) { "VLESS UUID is malformed." }
 
         val query = parseQuery(uri.rawQuery.orEmpty())
-        val network = query["type"]?.lowercase() ?: "tcp"
+        val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
         require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VLESS transport '$network'." }
+        require(query["headerType"].isNullOrBlank() || query["headerType"] == "none") { "Unsupported TCP header obfuscation." }
+        require(query["flow"].isNullOrBlank() || query["flow"] == "xtls-rprx-vision") { "Unsupported VLESS flow." }
+        require(query["allowInsecure"] !in setOf("1", "true", "TRUE")) { "Insecure TLS bypass is unsupported." }
         val security = query["security"]?.lowercase() ?: "none"
         require(security in setOf("none", "tls", "reality")) { "Unsupported VLESS security '$security'." }
 
@@ -61,6 +64,8 @@ object NativeVlessConfigConverter {
             query["sid"]?.takeIf { it.isNotBlank() }?.let { reality.put("shortId", it) }
             query["spx"]?.takeIf { it.isNotBlank() }?.let { reality.put("spiderX", it) }
             require(reality.has("publicKey")) { "Reality VLESS link is missing the public key (pbk)." }
+            require(reality.has("serverName")) { "Reality VLESS link is missing SNI (sni)." }
+            require(reality.has("fingerprint")) { "Reality VLESS link is missing fingerprint (fp)." }
             stream.put("realitySettings", reality)
         }
 
@@ -92,6 +97,7 @@ object NativeVlessConfigConverter {
             val key = URLDecoder.decode(item.substringBefore('='), "UTF-8")
             val value = URLDecoder.decode(item.substringAfter('=', ""), "UTF-8")
             require(key.length <= 128 && value.length <= 4096) { "VLESS query parameter is too large." }
+            require(key !in result) { "Duplicate VLESS query parameter." }
             result[key] = value
         }
         return result
