@@ -37,6 +37,38 @@ class NativeProfileEditorTest {
         assertEquals(0, repository.saves)
     }
 
+    @Test
+    fun abortsEditBeforeDecryptingOversizedExistingCiphertext() = runTest {
+        val current = ProfileReference("current", "Current", "current-ciphertext", 0)
+        val oversized = ProfileReference(
+            "other",
+            "Other",
+            "x".repeat(NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS + 1),
+            1,
+        )
+        val repository = TestRepository(listOf(current, oversized))
+        val cipher = object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = plaintext.decodeToString()
+            override fun decrypt(encoded: String): ByteArray {
+                if (encoded == "current-ciphertext") {
+                    return "vless://123e4567-e89b-12d3-a456-426614174000@old.example:443".toByteArray()
+                }
+                error("Oversized ciphertext must be rejected before decrypt")
+            }
+        }
+
+        try {
+            NativeProfileEditor(repository, cipher).updatePayload(
+                "current",
+                "vless://123e4567-e89b-12d3-a456-426614174001@new.example:443",
+            )
+            fail("Oversized stored ciphertext must abort profile editing")
+        } catch (failure: IllegalStateException) {
+            assertEquals("An existing encrypted profile exceeds the size limit; profile edit was aborted.", failure.message)
+        }
+        assertEquals(0, repository.saves)
+    }
+
     private class TestRepository(private val profiles: List<ProfileReference>) : ProfileRepository {
         var saves = 0
         override fun observeProfiles(): Flow<List<ProfileReference>> = flowOf(profiles)
