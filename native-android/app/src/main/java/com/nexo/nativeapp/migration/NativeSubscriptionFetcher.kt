@@ -1,0 +1,92 @@
+package com.nexo.nativeapp.migration
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.charset.StandardCharsets
+
+/**
+ * Fetches user-supplied subscription content over HTTPS only.
+ *
+ * Redirects are deliberately disabled to avoid silently forwarding subscription requests or
+ * credentials to a different host. Call importContent only after the user reviews the result.
+ * This class does not persist subscription URLs, log responses, or mutate profiles.
+ */
+class NativeSubscriptionFetcher(
+    private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+) {
+    suspend fun fetch(source: String): String = withContext(Dispatchers.IO) {
+        val url = validateSource(source)
+        val connection = connectionFactory(url)
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = READ_TIMEOUT_MS
+            connection.instanceFollowRedirects = false
+            connection.useCaches = false
+            connection.setRequestProperty("Accept", "text/plain, application/octet-stream")
+            connection.setRequestProperty("User-Agent", "Nexo-Native-Subscription")
+
+            val status = connection.responseCode
+            require(status == HttpURLConnection.HTTP_OK) {
+                if (status in 300..399) "Subscription server redirected the request; redirects are not followed."
+                else "Subscription fetch failed with HTTP status $status."
+            }
+
+            val declaredLength = connection.contentLengthLong
+            require(declaredLength <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                "Subscription response is too large (maximum 1 MB)."
+            }
+
+            val output = ByteArrayOutputStream()
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    require(total <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                        "Subscription response is too large (maximum 1 MB)."
+                    }
+                    output.write(buffer, 0, count)
+                }
+            }
+            val bytes = output.toByteArray()
+            require(bytes.isNotEmpty()) { "Subscription response is empty." }
+            String(bytes, StandardCharsets.UTF_8).also {
+                NativeSubscriptionContentParser.parse(it)
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    companion object {
+        const val CONNECT_TIMEOUT_MS = 10_000
+        const val READ_TIMEOUT_MS = 15_000
+
+        fun validateSource(source: String): URL {
+            require(source.length <= MAX_URL_LENGTH) { "Subscription URL is too long." }
+            val url = runCatching { URL(source.trim()) }
+                .getOrElse { throw IllegalArgumentException("Subscription URL is invalid.") }
+            require(url.protocol.equals("https", ignoreCase = true)) {
+                "Only HTTPS subscription URLs are supported."
+            }
+            require(!url.host.isNullOrBlank() && url.userInfo == null) {
+                "Subscription URL must have a host and cannot contain embedded credentials."
+            }
+            require(url.port == -1 || url.port == 443) {
+                "Only the standard HTTPS port is supported."
+            }
+            require(url.query != null || url.path.isNotBlank()) {
+                "Subscription URL must identify a resource."
+            }
+            return url
+        }
+
+        private const val MAX_URL_LENGTH = 2048
+    }
+}
