@@ -135,3 +135,11 @@ The next engineering increment should reuse the already pinned runtime and port 
 
 This review raises confidence that a native implementation is feasible with the currently pinned runtime, but it does **not** establish that the Nexo Native APK already has a functioning VPN or that the existing AAR exposes a simple public Kotlin API.
 \n\n## PR #188 implementation update (2026-12-22)\n\n- Added `NativeVlessConfigConverter` and unit tests in the consolidated PR. The converter creates minimal Xray client JSON with VLESS proxy and direct outbounds, handles TCP/WS/gRPC plus TLS/Reality settings, bounds link/query sizes, and rejects unsupported transport/security and insecure TLS.\n- Added a bounded config-test runner and tests; the first CI attempt found incorrectly shaped test lambdas. The lambda compile error was corrected in the follow-up commit. The latest run must still confirm the fix and newly added converter tests.\n- This does not claim actual VPN service/TUN connectivity. The existing Flutter/plugin service remains sole production tunnel owner until native service integration and acceptance are complete.\n
+
+## Latest implementation hardening (2026-12-22)
+
+- Native profile resolution now rejects encrypted payloads above 2 MiB before JSON parsing/conversion, reducing memory/CPU abuse risk from oversized profile data.
+- The serialized engine coordinator now applies configurable bounded start/stop timeouts, caps engine config size at 2 MiB, performs best-effort cleanup in a non-cancellable section after startup failure/cancellation, and keeps adapter/process output out of user-visible failure state to avoid leaking credentials or endpoint details.
+- The coordinator contract explicitly requires the production adapter to return only after actual tunnel readiness; config validation or process launch alone cannot transition to Connected.
+- CI full-log inspection found a literal escaped newline accidentally committed in NativeProfileConfigResolver.kt (Kotlin syntax error). It has been corrected in the branch. The latest CI reruns are still pending; earlier red runs refer to older commit SHAs and are not proof of the corrected head.
+- These changes harden the control contract but do not implement or certify a production Android VpnService/TUN engine.
