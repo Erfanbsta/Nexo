@@ -49,7 +49,7 @@ class NativeXraySocketProtector(
     )
 
     @Volatile private var closed = false
-    @Volatile private var allowedPhysicalDnsNames: Set<String>? = null
+    @Volatile private var allowedPhysicalDnsNames: Set<String>? = emptySet()
 
     private val worker = Thread({ serve() }, "nexo-xray-socket-protector").apply {
         isDaemon = true
@@ -60,8 +60,8 @@ class NativeXraySocketProtector(
     fun awaitVerified(): Boolean = verified.await(HANDSHAKE_TIMEOUT_SECONDS, TimeUnit.SECONDS) && !closed
 
     /**
-     * null permits config-mode physical DNS; emptySet() denies physical DNS; a non-empty
-     * set allows only address lookups for the named proxy endpoints.
+     * Physical DNS is denied by default. null explicitly permits config-mode physical DNS;
+     * a non-empty set allows only address lookups for the named proxy endpoints.
      */
     fun allowPhysicalDnsForEndpointNames(names: Set<String>?) {
         allowedPhysicalDnsNames = names?.map { it.removeSuffix(".").lowercase(Locale.ROOT) }?.toSet()
