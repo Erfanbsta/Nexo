@@ -68,6 +68,14 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
+    fun rejectsOptionsThatDoNotMatchTransportOrSecurity() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        assertRejected(base + "type=tcp&security=none&path=%2Fedge")
+        assertRejected(base + "type=ws&security=tls&serviceName=grpc-edge")
+        assertRejected(base + "type=tcp&security=none&sni=front.example")
+    }
+
+    @Test
     fun rejectsVisionFlowWithoutTlsOrRealityAndHeaderObfuscation() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         assertRejected(base + "type=tcp&security=none&flow=xtls-rprx-vision")
