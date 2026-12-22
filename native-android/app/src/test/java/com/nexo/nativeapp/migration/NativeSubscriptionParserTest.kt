@@ -11,27 +11,27 @@ class NativeSubscriptionParserTest {
 
     @Test
     fun parsesPlainListAndSkipsComments() {
-        val parsed = NativeSubscriptionParser.parse("# Example subscription\\n$first\\n\\n$second")
+        val parsed = NativeSubscriptionParser.parse("# Example subscription\n$first\n\n$second")
         assertEquals(listOf(first, second), parsed.profiles.map { it.payload })
     }
 
     @Test
     fun parsesBase64WrappedSubscription() {
-        val encoded = Base64.getEncoder().encodeToString("$first\\n$second".toByteArray())
+        val encoded = Base64.getEncoder().encodeToString("$first\n$second".toByteArray())
         assertEquals(2, NativeSubscriptionParser.parse(encoded).profiles.size)
     }
 
     @Test
     fun rejectsDuplicateLinks() {
         assertThrows(IllegalArgumentException::class.java) {
-            NativeSubscriptionParser.parse("$first\\n$first")
+            NativeSubscriptionParser.parse("$first\n$first")
         }
     }
 
     @Test
     fun rejectsUnsupportedEntriesRatherThanSilentlySkippingThem() {
         assertThrows(IllegalArgumentException::class.java) {
-            NativeSubscriptionParser.parse("$first\\nvmess://unsupported")
+            NativeSubscriptionParser.parse("$first\nvmess://unsupported")
         }
     }
 
