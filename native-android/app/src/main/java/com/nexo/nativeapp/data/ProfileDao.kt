@@ -21,6 +21,8 @@ interface ProfileDao {
     suspend fun getById(id: String): ProfileEntity?
     @Query("SELECT id FROM profile_references")
     suspend fun getAllProfileIds(): List<String>
+    @Query("UPDATE profile_references SET sortOrder = :sortOrder WHERE id = :id")
+    suspend fun updateSortOrder(id: String, sortOrder: Int)
     @Query("DELETE FROM profile_references WHERE id = :id")
     suspend fun deleteById(id: String)
     @Query("DELETE FROM profile_references")
