@@ -1,7 +1,6 @@
 package com.nexo.nativeapp.migration
 
 import android.content.Intent
-import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -11,29 +10,29 @@ class NativeProfileShareIntentParserTest {
     @Test
     fun extractsVlessTextFromShareIntent() {
         val link = "vless://id@example.com:443?security=tls#Shared"
-        val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link)
-        assertEquals(link, NativeProfileShareIntentParser.extract(intent))
+        assertEquals(link, NativeProfileShareIntentParser.parse(Intent.ACTION_SEND, "text/plain", link, null))
     }
 
     @Test
     fun extractsVlessDeepLinkFromViewIntent() {
         val link = "vless://id@example.com:443?security=tls"
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
-        assertEquals(link, NativeProfileShareIntentParser.extract(intent))
+        assertEquals(link, NativeProfileShareIntentParser.parse(Intent.ACTION_VIEW, null, null, link))
     }
 
     @Test
     fun ignoresUnsupportedActionsAndMimeTypes() {
-        assertNull(NativeProfileShareIntentParser.extract(Intent(Intent.ACTION_MAIN)))
-        assertNull(NativeProfileShareIntentParser.extract(Intent(Intent.ACTION_SEND).setType("image/png")))
+        assertNull(NativeProfileShareIntentParser.parse(Intent.ACTION_MAIN, null, null, null))
+        assertNull(NativeProfileShareIntentParser.parse(Intent.ACTION_SEND, "image/png", "vless://id@host:443", null))
     }
 
     @Test
     fun rejectsNonVlessAndOversizedPayloads() {
-        val unsupported = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://example.com")
-        assertThrows(IllegalArgumentException::class.java) { NativeProfileShareIntentParser.extract(unsupported) }
-        val oversized = Intent(Intent.ACTION_SEND).setType("text/plain")
-            .putExtra(Intent.EXTRA_TEXT, "vless://" + "x".repeat(NativeProfileShareIntentParser.MAX_SHARED_TEXT_LENGTH))
-        assertThrows(IllegalArgumentException::class.java) { NativeProfileShareIntentParser.extract(oversized) }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeProfileShareIntentParser.parse(Intent.ACTION_SEND, "text/plain", "https://example.com", null)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeProfileShareIntentParser.parse(Intent.ACTION_SEND, "text/plain",
+                "vless://" + "x".repeat(NativeProfileShareIntentParser.MAX_SHARED_TEXT_LENGTH), null)
+        }
     }
 }
