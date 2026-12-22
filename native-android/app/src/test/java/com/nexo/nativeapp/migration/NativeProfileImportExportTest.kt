@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import java.util.Base64
 import org.junit.Assert.assertEquals
@@ -67,8 +68,8 @@ class NativeProfileImportExportTest {
         val second = NativeProfileImporter(repository, cipher)
 
         val outcomes = listOf(
-            async { runCatching { first.importPayload(link) } },
-            async { runCatching { second.importPayload(link) } },
+            async(Dispatchers.Default) { runCatching { first.importPayload(link) } },
+            async(Dispatchers.Default) { runCatching { second.importPayload(link) } },
         ).map { it.await() }
 
         assertEquals(1, outcomes.count { it.isSuccess })
