@@ -9,6 +9,7 @@ import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
 import com.nexo.nativeapp.security.ProfilePayloadCipher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import java.util.UUID
 
 private val Context.nativeSubscriptionSources by preferencesDataStore(name = "nexo_native_subscription_sources")
@@ -58,7 +59,7 @@ class NativeSubscriptionSourceRepository(
 
     suspend fun getUrl(id: String): String {
         require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
-        val prefs = context.nativeSubscriptionSources.data.map { it }.kotlinx.coroutines.flow.first()
+        val prefs = context.nativeSubscriptionSources.data.first()
         require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
         val encrypted = prefs[urlKey(id)] ?: error("Saved subscription URL is missing.")
         val url = cipher.decrypt(encrypted).toString(Charsets.UTF_8)
