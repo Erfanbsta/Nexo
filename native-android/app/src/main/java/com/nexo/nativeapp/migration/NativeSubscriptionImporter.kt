@@ -4,6 +4,8 @@ import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
 import kotlinx.coroutines.flow.first
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.util.UUID
 
 /**
@@ -18,8 +20,26 @@ class NativeSubscriptionImporter(
         val parsed = NativeSubscriptionParser.parse(content).profiles
         val existing = repository.observeProfiles().first()
         val existingPayloads = existing.map { profile ->
-            runCatching { cipher.decrypt(profile.secretKey).toString(Charsets.UTF_8) }
-                .getOrElse { error("An existing profile could not be decrypted safely; subscription import was aborted.") }
+            val decrypted = try {
+                cipher.decrypt(profile.secretKey)
+            } catch (failure: Exception) {
+                throw IllegalStateException(
+                    "An existing profile could not be decrypted safely; subscription import was aborted.",
+                    failure,
+                )
+            }
+            try {
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(decrypted))
+                    .toString()
+            } catch (failure: Exception) {
+                throw IllegalStateException(
+                    "An existing profile payload is not valid UTF-8; subscription import was aborted.",
+                    failure,
+                )
+            }
         }.toSet()
         val incomingPayloads = parsed.map { it.payload }
         require(incomingPayloads.none { it in existingPayloads }) {
