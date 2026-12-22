@@ -16,6 +16,7 @@ sealed interface ParsedNativeProfilePayload {
 /** Strict metadata validator for supported share links and raw Xray JSON. Never launches a runtime. */
 object NativeProfilePayloadParser {
     const val MAX_PAYLOAD_BYTES = 1024 * 1024
+    const val MAX_ENCRYPTED_PAYLOAD_CHARS = 3 * 1024 * 1024
     private const val MAX_VMESS_LINK_CHARS = 16_384
     private const val MAX_VMESS_DECODED_BYTES = 12 * 1024
     private val supportedOutboundProtocols = setOf(
