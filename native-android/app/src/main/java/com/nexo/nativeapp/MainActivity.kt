@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -40,7 +41,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold { padding ->
                     NavHost(navController, startDestination = "home", modifier = Modifier.padding(padding)) {
                         composable("home") {
-                            HomeScreen(onOpenSettings = { navController.navigate("settings") })
+                            HomeScreen(profiles = container.profileRepository.observeProfiles(), onOpenSettings = { navController.navigate("settings") })
                         }
                         composable("settings") {
                             NativeSettingsScreen(
@@ -56,7 +57,8 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HomeScreen(onOpenSettings: () -> Unit) {
+private fun HomeScreen(profiles: kotlinx.coroutines.flow.Flow<List<com.nexo.nativeapp.domain.ProfileReference>>, onOpenSettings: () -> Unit) {
+    val profileList by profiles.collectAsState(initial = emptyList())
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
@@ -64,6 +66,9 @@ private fun HomeScreen(onOpenSettings: () -> Unit) {
         ) {
             Text("Nexo", style = MaterialTheme.typography.headlineLarge)
             Text("Native Android migration", style = MaterialTheme.typography.titleMedium)
+            Text("Saved native profiles: " + profileList.size, style = MaterialTheme.typography.titleMedium)
+            if (profileList.isEmpty()) Text("No native profiles yet. Profile import and migration UI are still pending.")
+            else profileList.forEach { profile -> Text(profile.displayName, style = MaterialTheme.typography.bodyLarge) }
             Text(
                 "Native profile and VPN features are still under development. " +
                     "Your existing Flutter VPN remains the active connection owner.",
@@ -94,16 +99,14 @@ private fun NativeSettingsScreen(
                 ThemePreference.entries.forEach { option ->
                     Row(
                         Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(option.name.lowercase().replaceFirstChar { it.uppercase() })
-                        Switch(
-                            checked = theme == option,
-                            onCheckedChange = { selected ->
-                                if (selected) scope.launch { preferences.setTheme(option) }
-                            },
+                        RadioButton(
+                            selected = theme == option,
+                            onClick = { scope.launch { preferences.setTheme(option) } },
                         )
+                        Text(option.name.lowercase().replaceFirstChar { it.uppercase() })
                     }
                 }
             }
