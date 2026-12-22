@@ -15,6 +15,7 @@ class NativeProfileConfigResolver(
     suspend fun resolve(profileId: String): String {
         require(profileId.isNotBlank()) { "Profile ID is required." }
         val profile = repository.findById(profileId) ?: error("Selected Native profile was not found.")
+        require(profile.secretKey.length <= MAX_ENCRYPTED_PROFILE_CHARS) { "Encrypted Native profile payload exceeds the size limit." }
         val payload = try {
             cipher.decrypt(profile.secretKey).toString(Charsets.UTF_8)
         } catch (failure: Exception) {
@@ -22,7 +23,7 @@ class NativeProfileConfigResolver(
         }
         val raw = payload.trim()
         require(raw.isNotBlank()) { "Native profile payload is empty." }
-        require(raw.length <= MAX_PROFILE_PAYLOAD_CHARS) { "Native profile payload exceeds the size limit." }
+        require(raw.toByteArray(Charsets.UTF_8).size <= MAX_PROFILE_PAYLOAD_BYTES) { "Native profile payload exceeds the size limit." }
         return when {
             raw.startsWith("vless://", ignoreCase = true) -> NativeVlessConfigConverter.convert(raw)
             raw.startsWith("trojan://", ignoreCase = true) -> NativeTrojanConfigConverter.convert(raw)
@@ -48,6 +49,7 @@ class NativeProfileConfigResolver(
     }
 
     companion object {
-        const val MAX_PROFILE_PAYLOAD_CHARS = 2 * 1024 * 1024
+        const val MAX_PROFILE_PAYLOAD_BYTES = 2 * 1024 * 1024
+        const val MAX_ENCRYPTED_PROFILE_CHARS = 3 * 1024 * 1024
     }
 }
