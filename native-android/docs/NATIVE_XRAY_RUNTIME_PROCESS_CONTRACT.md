@@ -25,6 +25,8 @@ The Native Android module already packages and probes the Xray executable, but a
 
 The Xray process is started directly from the packaged executable. Its session-scoped environment includes `FLUTTER_VLESS_PROTECT_SOCKET`, which points to a local Unix-domain socket broker hosted by the VPN service.
 
+The `FLUTTER_VLESS_PROTECT_SOCKET` key is part of this pinned binary's compiled process ABI. A Native Kotlin host must preserve that exact key unless it deliberately rebuilds and re-verifies the runtime with a renamed contract; using it does not introduce a Flutter method channel or make Flutter the Xray host.
+
 The producer's Go integration registers Xray dialer and listener controllers. For non-Unix sockets it sends the actual socket descriptor to the broker with Unix `SCM_RIGHTS`; passing an integer FD number in an environment variable is not equivalent and is incorrect across processes.
 
 The observed protocol commands are:
