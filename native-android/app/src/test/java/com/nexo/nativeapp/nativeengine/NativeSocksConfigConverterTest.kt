@@ -24,6 +24,11 @@ class NativeSocksConfigConverterTest {
         assertRejected("socks5://proxy.example:1080?udp=1")
     }
 
+    @Test
+    fun rejectsAmbiguousCredentialSeparators() {
+        assertRejected("socks5://user:pass:extra@proxy.example:1080")
+    }
+
     private fun assertRejected(link: String) {
         try {
             NativeSocksConfigConverter.convert(link)
