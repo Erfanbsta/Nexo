@@ -11,6 +11,8 @@ class NativeProfileConfigValidationUseCase(
     suspend fun validate(profileId: String): Outcome {
         val config = try {
             resolver.resolve(profileId)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             return Outcome.ProfileResolutionFailed
         }
