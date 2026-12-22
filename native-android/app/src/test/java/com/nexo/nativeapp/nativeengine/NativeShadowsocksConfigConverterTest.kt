@@ -25,6 +25,13 @@ class NativeShadowsocksConfigConverterTest {
         assertRejected("ss://$encoded@server.example:8388/?plugin=unsupported")
     }
 
+    @Test
+    fun rejectsMalformedUtf8Credentials() {
+        val invalidUtf8 = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(byteArrayOf(0x61, 0x65, 0x73, 0x2d, 0x31, 0x32, 0x38, 0x2d, 0x67, 0x63, 0x6d, 0x3a, 0x63, 0x3a, 0x28, 0x80.toByte()))
+        assertRejected("ss://$invalidUtf8@server.example:8388")
+    }
+
     private fun assertRejected(link: String) {
         try {
             NativeShadowsocksConfigConverter.convert(link)
