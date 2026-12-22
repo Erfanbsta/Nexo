@@ -49,6 +49,13 @@ class NativeVmessConfigConverterTest {
     }
 
     @Test
+    fun rejectsTransportOptionsThatWouldOtherwiseBeIgnored() {
+        val base = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000"}"""
+        assertRejected("vmess://" + encoded(base.dropLast(1) + ""","net":"tcp","host":"cdn.example"}"""))
+        assertRejected("vmess://" + encoded(base.dropLast(1) + ""","net":"ws","mode":"multi"}"""))
+    }
+
+    @Test
     fun rejectsMalformedTlsFingerprintAndAlpn() {
         val base = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"tls","net":"tcp"}"""
         assertRejected("vmess://" + encoded(base.replace("\"tls\":\"tls\"", "\"tls\":\"tls\",\"fp\":\"unknown\"")))
