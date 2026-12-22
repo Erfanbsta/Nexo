@@ -159,6 +159,7 @@ class NativeXraySocketProtector(
         val owned = synchronized(admission) {
             if (closed) return
             closed = true
+            verified.countDown()
             clients.toList()
         }
         runCatching { Os.shutdown(server.fileDescriptor, OsConstants.SHUT_RDWR) }
