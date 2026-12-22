@@ -1,0 +1,78 @@
+# Native Xray Runtime — Pinned Android Process and Socket Contract
+
+**Status:** source-level integration specification; not a production VPN implementation.  
+**Reviewed runtime:** `dev.tfox.fluttervless:xray-android:26.11.9-protect1`  
+**Runtime producer revision:** `XIIIFOX/flutter_vless@a56429a73d0229ffd5ac5223bfabdcd6a7c19724`  
+**Review date:** 2026-12-23
+
+## Why this document exists
+
+The Native Android module already packages and probes the Xray executable, but a version probe and `-test -config` invocation do not establish a working VPN. The actual Android integration uses a coordinated process, socket-protection broker, TUN owner, and a separate tun2socks forwarder. This document records the source-level contract before any of those components are ported into Nexo.
+
+## Pinned artifact evidence
+
+- Gradle coordinate in `native-android/app/build.gradle.kts`: `dev.tfox.fluttervless:xray-android:26.11.9-protect1`.
+- Gradle dependency verification pins the AAR SHA-256 to `bd3aaa2015e4afe4b7e8b4ac0f03cd71a0d6cce2091ef95fee35fac7a5ec6a1d`; the POM is pinned separately.
+- Runtime executable expected by the Android integration: `libxray.so` in `ApplicationInfo.nativeLibraryDir`.
+- The upstream Android Gradle source declares ABI filters `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`. This is producer build configuration, not proof that every ABI is present and loadable in the published AAR; inspect the resolved artifact before release.
+- The producer source revision records Xray Core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9` in its runtime build metadata. Verify the artifact's embedded version and ABI contents against the exact resolved AAR in CI.
+- License, SBOM, transitive native libraries, reproducibility and vulnerability review remain explicit release gates. Do not infer them from the Maven coordinate or checksum alone.
+
+## Process and socket-protection protocol observed in the producer source
+
+The Xray process is started directly from the packaged executable. Its session-scoped environment includes `FLUTTER_VLESS_PROTECT_SOCKET`, which points to a local Unix-domain socket broker hosted by the VPN service.
+
+The producer's Go integration registers Xray dialer and listener controllers. For non-Unix sockets it sends the actual socket descriptor to the broker with Unix `SCM_RIGHTS`; passing an integer FD number in an environment variable is not equivalent and is incorrect across processes.
+
+The observed protocol commands are:
+
+| Command | Purpose |
+|---|---|
+| `H` | Startup handshake: transfer a real datagram socket and prove the broker can protect it before TUN installation. |
+| `P` | Protect a real outbound socket; broker must call Android `VpnService.protect(fd)` and acknowledge success. |
+| `D` | Resolver handoff: forward a bounded DNS wire query to the selected physical network and return the response over the broker stream. |
+
+The broker must authenticate the peer UID, validate command/descriptor count, bound reads and deadlines, close received descriptors on every path, and reject requests after shutdown. A failed protection acknowledgement must fail closed; it must never silently allow the socket to route back into the VPN.
+
+The environment variable must be absent from standalone probes and config validators. It is set only for the owned VPN engine process while the matching broker is alive.
+
+## TUN data path observed in the producer service
+
+The producer service creates a TUN with Android `VpnService.Builder.establish()`. It then starts a distinct `libtun2socks.so` worker and transfers the TUN descriptor to that worker over a Unix filesystem socket using descriptor passing. The forwarder connects the captured packets to the local SOCKS inbound exposed by Xray.
+
+Therefore, the published Xray AAR alone is not evidence that Nexo has all required forwarding binaries. Confirm the source, exact version, ABI matrix, hashes, licensing, invocation arguments and FD protocol for `libtun2socks.so` independently. Do not assume it is contained in the Xray AAR.
+
+The service's production start ordering is materially important:
+
+1. Validate profile and construct the final Xray runtime configuration.
+2. Create the socket-protection broker and launch Xray with the broker endpoint.
+3. Wait for a positive protection handshake.
+4. Establish or safely replace the TUN interface.
+5. Start the tun2socks worker and transfer the TUN descriptor.
+6. Probe actual readiness/traffic before publishing Connected.
+7. On stop/failure, stop workers, close descriptors and broker, remove temporary files, and update foreground-service state without leaving an unowned TUN.
+
+This sequence is a source-level observation, not permission to copy the upstream service wholesale. Nexo must port only the required Android-native integration, remove Flutter/method-channel coupling, review every helper it depends on, and add Nexo-owned tests.
+
+## Nexo implementation rules
+
+- Keep Flutter as the sole active production VPN/TUN owner until Native passes end-to-end acceptance and the user approves a reversible cutover.
+- Do not register or start a second production service during the implementation phase.
+- Do not report Connected when only the Xray process or config validator succeeds.
+- Do not pass a TUN FD by its numeric descriptor value; use the documented descriptor-transfer mechanism and prove ownership/closure.
+- Treat Xray and tun2socks as separate runtime dependencies with separate provenance and ABI evidence.
+- Keep profile JSON, credentials, server names, UUIDs, broker paths and process output out of logs and user-visible exception text.
+- Make stop idempotent and bounded. On cancellation, timeout, service revoke, process death or partial startup, close every resource owned by that session.
+- Any missing runtime capability, unsupported profile option, ABI mismatch or failed socket-protection handshake must fail closed.
+
+## Source references
+
+These references identify the producer revision reviewed above:
+
+- Producer commit: https://github.com/XIIIFOX/flutter_vless/commit/a56429a73d0229ffd5ac5223bfabdcd6a7c19724
+- Go socket-protection integration: https://github.com/XIIIFOX/flutter_vless/blob/a56429a73d0229ffd5ac5223bfabdcd6a7c19724/packages/flutter_vless_android/android/xray-protect/protect.go
+- Android socket broker: https://github.com/XIIIFOX/flutter_vless/blob/a56429a73d0229ffd5ac5223bfabdcd6a7c19724/packages/flutter_vless_android/android/src/main/kotlin/com/github/tfox/flutter_vless/xray/service/XraySocketProtector.kt
+- Android VPN service: https://github.com/XIIIFOX/flutter_vless/blob/a56429a73d0229ffd5ac5223bfabdcd6a7c19724/packages/flutter_vless_android/android/src/main/kotlin/com/github/tfox/flutter_vless/xray/service/XrayVPNService.kt
+- Android Xray process owner: https://github.com/XIIIFOX/flutter_vless/blob/a56429a73d0229ffd5ac5223bfabdcd6a7c19724/packages/flutter_vless_android/android/src/main/kotlin/com/github/tfox/flutter_vless/xray/core/XrayCoreManager.kt
+
+**Acceptance still outstanding:** inspect the resolved AAR and forwarding binary; implement the reviewed Nexo-owned broker/runtime/forwarder; test FD lifecycle, protection failures, cancellation and process death; prove real traffic, DNS, IPv4/IPv6, routes and split tunnel on devices; complete SBOM/CVE/license review.
