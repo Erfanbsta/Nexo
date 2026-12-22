@@ -9,24 +9,33 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.nexo.nativeapp.data.AppPreferencesRepository
+import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.data.ThemePreference
+import com.nexo.nativeapp.domain.ProfileReference
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -41,7 +50,18 @@ class MainActivity : ComponentActivity() {
                 Scaffold { padding ->
                     NavHost(navController, startDestination = "home", modifier = Modifier.padding(padding)) {
                         composable("home") {
-                            HomeScreen(profiles = container.profileRepository.observeProfiles(), onOpenSettings = { navController.navigate("settings") })
+                            HomeScreen(
+                                profiles = container.profileRepository.observeProfiles(),
+                                onManageProfiles = { navController.navigate("profiles") },
+                                onOpenSettings = { navController.navigate("settings") },
+                            )
+                        }
+                        composable("profiles") {
+                            NativeProfilesScreen(
+                                profiles = container.profileRepository.observeProfiles(),
+                                onDeleteProfile = { id -> container.profileRepository.remove(id) },
+                                onBack = { navController.popBackStack() },
+                            )
                         }
                         composable("settings") {
                             NativeSettingsScreen(
@@ -57,7 +77,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun HomeScreen(profiles: kotlinx.coroutines.flow.Flow<List<com.nexo.nativeapp.domain.ProfileReference>>, onOpenSettings: () -> Unit) {
+private fun HomeScreen(
+    profiles: Flow<List<ProfileReference>>,
+    onManageProfiles: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     val profileList by profiles.collectAsState(initial = emptyList())
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -66,22 +90,81 @@ private fun HomeScreen(profiles: kotlinx.coroutines.flow.Flow<List<com.nexo.nati
         ) {
             Text("Nexo", style = MaterialTheme.typography.headlineLarge)
             Text("Native Android migration", style = MaterialTheme.typography.titleMedium)
-            Text("Saved native profiles: " + profileList.size, style = MaterialTheme.typography.titleMedium)
-            if (profileList.isEmpty()) Text("No native profiles yet. Profile import and migration UI are still pending.")
-            else profileList.forEach { profile -> Text(profile.displayName, style = MaterialTheme.typography.bodyLarge) }
+            Text("Saved native profiles: ${profileList.size}", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Native profile and VPN features are still under development. " +
+                "Native profile import and VPN connection are not available yet. " +
                     "Your existing Flutter VPN remains the active connection owner.",
                 style = MaterialTheme.typography.bodyLarge,
             )
+            Button(onClick = onManageProfiles) { Text("Manage native profiles") }
             Button(onClick = onOpenSettings) { Text("Settings") }
         }
     }
 }
 
 @Composable
+private fun NativeProfilesScreen(
+    profiles: Flow<List<ProfileReference>>,
+    onDeleteProfile: suspend (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    val profileList by profiles.collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var pendingDelete by remember { mutableStateOf<ProfileReference?>(null) }
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
+            if (profileList.isEmpty()) {
+                Text("No profiles have been imported into Native storage.")
+            } else {
+                profileList.forEach { profile ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(profile.displayName, style = MaterialTheme.typography.titleMedium)
+                            profile.groupName?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
+                    }
+                }
+            }
+            Text(
+                "This screen manages Native metadata only. Import, edit, export, selection, and VPN " +
+                    "activation are intentionally unavailable until their secure config/runtime paths are implemented.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Button(onClick = onBack) { Text("Back") }
+        }
+    }
+    pendingDelete?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete native profile?") },
+            text = { Text("Remove \"${profile.displayName}\" from Native profile metadata? This does not affect profiles or the active VPN in Flutter.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDelete = null
+                    scope.launch { onDeleteProfile(profile.id) }
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Composable
 private fun NativeSettingsScreen(
-    preferences: com.nexo.nativeapp.data.AppPreferencesRepository,
+    preferences: AppPreferencesRepository,
     onBack: () -> Unit,
 ) {
     val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
@@ -125,7 +208,7 @@ private fun NativeSettingsScreen(
                 )
             }
             Text(
-                "VPN engine, DNS, routing, and profile controls are not yet migrated to Native.",
+                "VPN engine, DNS, routing, and profile import/export are not yet migrated to Native.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(onClick = onBack) { Text("Back") }
