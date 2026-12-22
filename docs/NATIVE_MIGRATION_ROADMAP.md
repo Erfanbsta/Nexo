@@ -180,3 +180,5 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - Native import metadata validation now rejects malformed UTF-8 bytes in VMess Base64 payloads instead of allowing Java replacement decoding to alter the JSON text.
 - Added a regression test with an invalid UTF-8 byte sequence inside an otherwise Base64-valid payload.
 - This check protects the import boundary; the stricter Native VMess config converter still performs its own bounds, schema-field, and transport validation when resolving a profile.
+
+- VMess import now enforces the converter's 16 KiB link limit before Base64 decoding, preventing large links from passing import checks only to fail later at config resolution. A boundary regression test was added.
