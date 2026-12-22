@@ -43,6 +43,7 @@ import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.migration.NativeProfileImporter
 import com.nexo.nativeapp.migration.NativeProfileExporter
+import com.nexo.nativeapp.migration.NativeSubscriptionImporter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -75,6 +76,7 @@ class MainActivity : ComponentActivity() {
                                     container.preferencesRepository.selectNativeProfile(id)
                                 },
                                 onImportProfile = { navController.navigate("import-profile") },
+                                onImportSubscription = { navController.navigate("import-subscription") },
                                 onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
                                 onRenameProfile = { id, name ->
                                     val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
@@ -97,6 +99,12 @@ class MainActivity : ComponentActivity() {
                             NativeProfileImportScreen(
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
                                 initialLink = sharedProfileLink.orEmpty(),
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("import-subscription") {
+                            NativeSubscriptionImportScreen(
+                                importer = NativeSubscriptionImporter(container.profileRepository, container.profileSecretStore),
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -145,6 +153,7 @@ private fun NativeProfilesScreen(
     selectedProfileId: Flow<String?>,
     onSelectProfile: suspend (String) -> Unit,
     onImportProfile: () -> Unit,
+    onImportSubscription: () -> Unit,
     onExportProfile: suspend (String) -> String,
     onRenameProfile: suspend (String, String) -> Unit,
     onSetProfileGroup: suspend (String, String) -> Unit,
@@ -171,6 +180,7 @@ private fun NativeProfilesScreen(
         ) {
             Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
             Button(onClick = onImportProfile) { Text("Import VLESS link") }
+            Button(onClick = onImportSubscription) { Text("Import subscription content") }
             if (profileList.isEmpty()) {
                 Text("No profiles have been imported into Native storage.")
             } else {
@@ -264,6 +274,59 @@ private fun NativeProfilesScreen(
                 TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
             },
         )
+    }
+}
+
+
+@Composable
+private fun NativeSubscriptionImportScreen(
+    importer: NativeSubscriptionImporter,
+    onBack: () -> Unit,
+) {
+    var content by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<String?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Import subscription content", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "Paste already-downloaded plain-text or Base64 VLESS subscription content. " +
+                    "All entries are validated and encrypted before an atomic metadata import. " +
+                    "This screen does not fetch a URL, refresh a subscription, or connect VPN.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            TextField(
+                value = content,
+                onValueChange = { content = it.take(1024 * 1024); error = null; result = null },
+                label = { Text("Subscription content") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 5,
+            )
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            result?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            Button(enabled = !importing && content.isNotBlank(), onClick = {
+                importing = true
+                error = null
+                result = null
+                scope.launch {
+                    try {
+                        val imported = importer.importContent(content)
+                        result = "Imported ${imported.size} profiles into Native metadata."
+                    } catch (failure: Exception) {
+                        error = failure.message ?: "Subscription content import failed."
+                    } finally {
+                        importing = false
+                    }
+                }
+            }) { Text(if (importing) "Validating and importing…" else "Validate and import") }
+            Button(onClick = onBack) { Text("Back") }
+        }
     }
 }
 
