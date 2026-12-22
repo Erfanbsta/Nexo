@@ -25,4 +25,10 @@ class AppPreferencesRepository(private val context: Context) {
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.nexoPreferences.edit { it[hapticsKey] = enabled }
     }
+    suspend fun selectNativeProfile(profileId: String?) {
+        context.nexoPreferences.edit { values ->
+            if (profileId.isNullOrBlank()) values.remove(selectedProfileKey)
+            else values[selectedProfileKey] = profileId
+        }
+    }
 }
