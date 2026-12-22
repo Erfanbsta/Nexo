@@ -68,7 +68,10 @@ class MainActivity : ComponentActivity() {
                             NativeProfilesScreen(
                                 profiles = container.profileRepository.observeProfiles(),
                                 selectedProfileId = container.preferencesRepository.selectedProfileId,
-                                onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
+                                onSelectProfile = { id ->
+                                    require(container.profileRepository.findById(id) != null) { "Profile was not found." }
+                                    container.preferencesRepository.selectNativeProfile(id)
+                                },
                                 onImportProfile = { navController.navigate("import-profile") },
                                 onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
                                 onRenameProfile = { id, name ->
