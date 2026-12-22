@@ -130,6 +130,8 @@ private fun NativeProfilesScreen(
     profiles: Flow<List<ProfileReference>>,
     selectedProfileId: Flow<String?>,
     onSelectProfile: suspend (String) -> Unit,
+    onImportProfile: () -> Unit,
+    onExportProfile: suspend (String) -> String,
     onDeleteProfile: suspend (String) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -176,8 +178,8 @@ private fun NativeProfilesScreen(
                 }
             }
             Text(
-                "This screen manages Native metadata only. Import, edit, export, and VPN activation " +
-                    "are intentionally unavailable until secure config/runtime paths are implemented.",
+                "This screen manages Native profile metadata and encrypted VLESS share-link import/export only. " +
+                    "It does not configure or activate a VPN connection.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Button(onClick = onBack) { Text("Back") }
