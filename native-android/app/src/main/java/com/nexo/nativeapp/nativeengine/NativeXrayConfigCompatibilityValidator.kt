@@ -40,10 +40,7 @@ internal object NativeXrayConfigCompatibilityValidator {
         return matches.singleOrNull()?.let(value::opt)?.takeUnless { it === JSONObject.NULL }
     }
 
-    private fun string(value: Any?): String? {
-        require(value == null || value is String) { "Invalid Xray config string field." }
-        return value as? String
-    }
+    private fun string(value: Any?): String? = value as? String
 
     private fun normalize(value: String): String =
         value.replace('ſ', 's').replace('K', 'k').lowercase(Locale.ROOT)
