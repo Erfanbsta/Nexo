@@ -1,7 +1,14 @@
 name: Nexo Native Android Foundation
 on:
+  pull_request:
+    paths:
+      - "native-android/**"
+      - ".github/workflows/native-android-foundation.yml"
   push:
     branches: [main]
+    paths:
+      - "native-android/**"
+      - ".github/workflows/native-android-foundation.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,4 +33,11 @@ jobs:
         run: gradle :app:assembleDebug --no-daemon
       - name: Run native unit tests
         working-directory: native-android
-        run: gradle :app:testDebugUnitTest --no-daemon\n      - name: Upload test-only APK artifact\n        uses: actions/upload-artifact@v6\n        with:\n          name: nexo-native-debug-test-only\n          path: native-android/app/build/outputs/apk/debug/app-debug.apk\n          if-no-files-found: error\n          retention-days: 7
+        run: gradle :app:testDebugUnitTest --no-daemon
+      - name: Upload test-only APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: nexo-native-debug-test-only
+          path: native-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
