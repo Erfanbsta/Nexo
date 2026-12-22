@@ -160,7 +160,58 @@ class NativeXrayConfigValidatorTest {
 
     private fun installFakeRuntime(nativeDir: File, version: String = "26.11.9") {
         File(nativeDir, "libxray.so").apply {
-            writeText("#!/bin/sh\\nprintf 'Xray $version\\\\n'\\n")
+            writeText(
+                """
+                #!/bin/sh
+                if [ "${'
+        File(nativeDir, "libtun2socks.so").apply {
+            writeText("#!/bin/sh\\nexit 0\\n")
+            check(setExecutable(true))
+        }
+    }
+
+    private fun assetInstaller(directory: File) = NativeXrayAssetInstaller(
+        directory,
+        NativeXrayAssetInstaller.AssetSource { name ->
+            ByteArrayInputStream(
+                when (name) {
+                    NativeXrayAssetInstaller.GEOIP_ASSET -> "geoip".toByteArray()
+                    NativeXrayAssetInstaller.GEOSITE_ASSET -> "geosite".toByteArray()
+                    else -> error("Unexpected asset name")
+                }
+            )
+        },
+        NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
+    )
+}
+}1" = "version" ]; then
+                  echo "Xray $version"
+                elif [ "${'
+        File(nativeDir, "libtun2socks.so").apply {
+            writeText("#!/bin/sh\\nexit 0\\n")
+            check(setExecutable(true))
+        }
+    }
+
+    private fun assetInstaller(directory: File) = NativeXrayAssetInstaller(
+        directory,
+        NativeXrayAssetInstaller.AssetSource { name ->
+            ByteArrayInputStream(
+                when (name) {
+                    NativeXrayAssetInstaller.GEOIP_ASSET -> "geoip".toByteArray()
+                    NativeXrayAssetInstaller.GEOSITE_ASSET -> "geosite".toByteArray()
+                    else -> error("Unexpected asset name")
+                }
+            )
+        },
+        NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
+    )
+}
+}1" = "native-services" ]; then
+                  echo '{"stage":"capabilities","code":0,"managed_service_lifetimes":1}'
+                fi
+                """.trimIndent()
+            )
             check(setExecutable(true))
         }
         File(nativeDir, "libtun2socks.so").apply {
