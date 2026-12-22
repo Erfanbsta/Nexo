@@ -79,9 +79,9 @@ class NativeXrayRuntimeProbeTest {
     private fun runtimeScript(version: String, capabilities: Int): String = """
         #!/bin/sh
         if [ "${'$'}1" = "version" ]; then
-          printf 'Xray $version (test runtime)\\n'
+          echo "Xray $version (test runtime)"
         elif [ "${'$'}1" = "native-services" ]; then
-          printf '{"stage":"capabilities","code":0,"managed_service_lifetimes":$capabilities}\\n'
+          echo '{"stage":"capabilities","code":0,"managed_service_lifetimes":$capabilities}'
         fi
     """.trimIndent()
 
