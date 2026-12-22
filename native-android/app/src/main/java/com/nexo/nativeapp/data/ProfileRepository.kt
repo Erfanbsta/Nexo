@@ -11,6 +11,7 @@ interface ProfileRepository {
     suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity)
     suspend fun getMigrationRecord(migrationId: String): MigrationRecordEntity?
     suspend fun existingProfileIds(): Set<String>
+    suspend fun findById(id: String): ProfileReference?
 }
 class RoomProfileRepository(private val dao: ProfileDao, private val database: NexoDatabase) : ProfileRepository {
     override fun observeProfiles(): Flow<List<ProfileReference>> = dao.observeAll().map { rows -> rows.map { it.toDomain() } }
@@ -26,6 +27,7 @@ class RoomProfileRepository(private val dao: ProfileDao, private val database: N
     }
     override suspend fun getMigrationRecord(migrationId: String) = dao.getMigrationRecord(migrationId)
     override suspend fun existingProfileIds(): Set<String> = dao.getAllProfileIds().toSet()
+    override suspend fun findById(id: String): ProfileReference? = dao.getById(id)?.toDomain()
     private fun ProfileEntity.toDomain() = ProfileReference(id, displayName, secretKey, sortOrder, groupName)
     private fun ProfileReference.toEntity() = ProfileEntity(id, displayName, secretKey, sortOrder, groupName)
 }
