@@ -26,10 +26,7 @@ class NativeXrayConfigValidatorTest {
     fun unavailablePrivateDirectoryIsReportedWithoutLaunchingRuntime() {
         val root = createTempDir(prefix = "nexo-xray-validator-storage-test")
         val nativeDir = File(root, "native").apply { mkdirs() }
-        File(nativeDir, "libxray.so").apply {
-            writeText("test executable")
-            setExecutable(true)
-        }
+        installFakeRuntime(nativeDir)
         val privatePath = File(root, "private").apply { writeText("not a directory") }
         val assets = assetInstaller(File(root, "assets").apply { mkdirs() })
         val validator = NativeXrayConfigValidator(nativeDir, privatePath, assets) { _, _, _, _, _ ->
@@ -42,10 +39,7 @@ class NativeXrayConfigValidatorTest {
     fun unavailableBundledAssetsAreReportedWithoutLaunchingRuntime() {
         val root = createTempDir(prefix = "nexo-xray-validator-assets-test")
         val nativeDir = File(root, "native").apply { mkdirs() }
-        File(nativeDir, "libxray.so").apply {
-            writeText("test executable")
-            setExecutable(true)
-        }
+        installFakeRuntime(nativeDir)
         val privateDir = File(root, "private").apply { mkdirs() }
         val assetDir = File(root, "assets").apply { mkdirs() }
         val missingAssets = NativeXrayAssetInstaller(
@@ -121,12 +115,24 @@ class NativeXrayConfigValidatorTest {
             setExecutable(true)
         }
         val privateDir = File(root, "private").apply { mkdirs() }
+        installFakeRuntime(nativeDir)
         return NativeXrayConfigValidator(
             nativeDir,
             privateDir,
             assetInstaller(File(root, "assets").apply { mkdirs() }),
-            runner,
+            commandRunner = runner,
         )
+    }
+
+    private fun installFakeRuntime(nativeDir: File, version: String = "26.11.9") {
+        File(nativeDir, "libxray.so").apply {
+            writeText("#!/bin/sh\\nprintf 'Xray $version\\\\n'\\n")
+            check(setExecutable(true))
+        }
+        File(nativeDir, "libtun2socks.so").apply {
+            writeText("#!/bin/sh\\nexit 0\\n")
+            check(setExecutable(true))
+        }
     }
 
     private fun assetInstaller(directory: File) = NativeXrayAssetInstaller(
