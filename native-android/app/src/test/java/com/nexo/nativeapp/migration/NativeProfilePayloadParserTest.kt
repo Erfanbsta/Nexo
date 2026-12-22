@@ -26,6 +26,11 @@ class NativeProfilePayloadParserTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsShadowsocksImportWithInvalidBase64Credentials() {
+        NativeProfilePayloadParser.parse("ss://%%%invalid%%%@server.example:8388")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsShadowsocksImportWithMalformedUtf8Credentials() {
         val credential = android.util.Base64.encodeToString(
             byteArrayOf(0x61, 0x65, 0x73, 0x2d, 0x31, 0x32, 0x38, 0x2d, 0x67, 0x63, 0x6d, 0x3a, 0x80.toByte()),
