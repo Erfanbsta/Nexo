@@ -15,7 +15,9 @@ The Native Android module already packages and probes the Xray executable, but a
 - Gradle dependency verification pins the AAR SHA-256 to `bd3aaa2015e4afe4b7e8b4ac0f03cd71a0d6cce2091ef95fee35fac7a5ec6a1d`; the POM is pinned separately.
 - Runtime executable expected by the Android integration: `libxray.so` in `ApplicationInfo.nativeLibraryDir`.
 - The upstream Android Gradle source declares ABI filters `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`. This is producer build configuration, not proof that every ABI is present and loadable in the published AAR; inspect the resolved artifact before release.
-- The producer source revision records Xray Core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9` in its runtime build metadata. Verify the artifact's embedded version and ABI contents against the exact resolved AAR in CI.
+- The producer source revision records Xray Core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9` in its runtime build metadata.
+- The producer AAR module explicitly packages `libxray.so` and `libtun2socks.so` for all four ABI directories, plus `geoip.dat` and `geosite.dat`; its `verifyRuntimeInputs` task requires those eight native-library files and two assets before packaging. This is source-level packaging evidence; still inspect the resolved AAR and final APK contents in CI.
+- The producer's `build_tun2socks.sh` builds tun2socks from the upstream `xjasonlyu/tun2socks` repository. Its exact source commit and per-ABI binary hashes must be recorded independently in the runtime provenance/SBOM; do not treat the Xray Core commit as tun2socks provenance.
 - License, SBOM, transitive native libraries, reproducibility and vulnerability review remain explicit release gates. Do not infer them from the Maven coordinate or checksum alone.
 
 ## Process and socket-protection protocol observed in the producer source
@@ -38,9 +40,9 @@ The environment variable must be absent from standalone probes and config valida
 
 ## TUN data path observed in the producer service
 
-The producer service creates a TUN with Android `VpnService.Builder.establish()`. It then starts a distinct `libtun2socks.so` worker and transfers the TUN descriptor to that worker over a Unix filesystem socket using descriptor passing. The forwarder connects the captured packets to the local SOCKS inbound exposed by Xray.
+The producer service creates a TUN with Android `VpnService.Builder.establish()`. It then starts a distinct `libtun2socks.so` worker and transfers the TUN descriptor to that worker over a Unix filesystem socket using descriptor passing. The forwarder connects the captured packets to the local SOCKS inbound exposed by Xray. The producer AAR build module declares both `libxray.so` and `libtun2socks.so` as required packaged files for each supported ABI, so both are shipped in the same runtime artifact; they remain separate processes with separate source/provenance concerns.
 
-Therefore, the published Xray AAR alone is not evidence that Nexo has all required forwarding binaries. Confirm the source, exact version, ABI matrix, hashes, licensing, invocation arguments and FD protocol for `libtun2socks.so` independently. Do not assume it is contained in the Xray AAR.
+Nexo must inspect the resolved AAR and final APK to prove both libraries and the required GeoIP/GeoSite assets are actually present for the selected ABI. Record tun2socks' exact source commit, build recipe, per-ABI hashes, licensing, invocation arguments and FD protocol independently; do not attribute the forwarder binary to the Xray Core commit.
 
 The service's production start ordering is materially important:
 
@@ -60,7 +62,7 @@ This sequence is a source-level observation, not permission to copy the upstream
 - Do not register or start a second production service during the implementation phase.
 - Do not report Connected when only the Xray process or config validator succeeds.
 - Do not pass a TUN FD by its numeric descriptor value; use the documented descriptor-transfer mechanism and prove ownership/closure.
-- Treat Xray and tun2socks as separate runtime dependencies with separate provenance and ABI evidence.
+- Treat Xray and tun2socks as separate native processes shipped by the pinned AAR; retain separate source provenance and per-ABI integrity evidence for each.
 - Keep profile JSON, credentials, server names, UUIDs, broker paths and process output out of logs and user-visible exception text.
 - Make stop idempotent and bounded. On cancellation, timeout, service revoke, process death or partial startup, close every resource owned by that session.
 - Any missing runtime capability, unsupported profile option, ABI mismatch or failed socket-protection handshake must fail closed.
