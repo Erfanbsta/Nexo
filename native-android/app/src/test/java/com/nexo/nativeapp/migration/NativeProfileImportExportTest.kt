@@ -19,7 +19,7 @@ class NativeProfileImportExportTest {
     private val cipher = Base64TestCipher()
 
     @Test
-    fun importStoresEncryptedPayloadAndExportReturnsOriginalLink() = runBlocking {
+    fun importStoresEncryptedPayloadAndExportReturnsOriginalLink(): Unit = runBlocking {
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp#Office"
         val saved = NativeProfileImporter(repository, cipher).importVlessLink(link)
 
@@ -28,7 +28,7 @@ class NativeProfileImportExportTest {
     }
 
     @Test
-    fun importingSameLinkTwiceIsRejectedWithoutAddingSecondRow() = runBlocking {
+    fun importingSameLinkTwiceIsRejectedWithoutAddingSecondRow(): Unit = runBlocking {
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp#Office"
         NativeProfileImporter(repository, cipher).importVlessLink(link)
         assertThrows(IllegalArgumentException::class.java) {
@@ -38,7 +38,7 @@ class NativeProfileImportExportTest {
     }
 
     @Test
-    fun newProfileSortOrderAppendsAfterExistingProfiles() = runBlocking {
+    fun newProfileSortOrderAppendsAfterExistingProfiles(): Unit = runBlocking {
         val first = NativeProfileImporter(repository, cipher).importVlessLink(
             "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp#First"
         )
@@ -50,7 +50,7 @@ class NativeProfileImportExportTest {
     }
 
     @Test
-    fun exportRejectsUnknownProfileId() = runBlocking {
+    fun exportRejectsUnknownProfileId(): Unit = runBlocking {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { NativeProfileExporter(repository, cipher).exportShareLink("missing") }
         }
