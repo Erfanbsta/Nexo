@@ -552,7 +552,7 @@ private fun NativeProfileImportScreen(
             Text("Import Native profile", style = MaterialTheme.typography.headlineLarge)
             Text("Paste a VLESS share link or raw Xray JSON config. It is validated and encrypted before Native metadata is saved. Import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
             TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            Button(enabled = !importing, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open VLESS link file") }
+            Button(enabled = !importing, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open profile link or Xray JSON file") }
             TextField(value = link, onValueChange = { link = it.take(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, label = { Text("VLESS link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(enabled = !importing && link.isNotBlank(), onClick = {
