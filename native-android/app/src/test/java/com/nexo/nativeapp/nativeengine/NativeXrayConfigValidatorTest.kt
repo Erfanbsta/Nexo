@@ -110,10 +110,6 @@ class NativeXrayConfigValidatorTest {
     ): NativeXrayConfigValidator {
         val root = createTempDir(prefix = "nexo-xray-validator-test")
         val nativeDir = File(root, "native").apply { mkdirs() }
-        File(nativeDir, "libxray.so").apply {
-            writeText("test executable")
-            setExecutable(true)
-        }
         val privateDir = File(root, "private").apply { mkdirs() }
         installFakeRuntime(nativeDir)
         return NativeXrayConfigValidator(
