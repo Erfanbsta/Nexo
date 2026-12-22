@@ -303,6 +303,8 @@ private fun NativeProfilesScreen(
                                                     "The profile configuration is empty or invalid."
                                                 NativeProfileConfigValidationUseCase.Outcome.UnsupportedFeature ->
                                                     "This config requires an Xray managed transport that Native Nexo does not support yet."
+                                                NativeProfileConfigValidationUseCase.Outcome.SessionAssemblyFailed ->
+                                                    "Native could not prepare a private local SOCKS endpoint for this profile."
                                                 NativeProfileConfigValidationUseCase.Outcome.ConfigTooLarge ->
                                                     "The profile configuration exceeds the size limit."
                                                 NativeProfileConfigValidationUseCase.Outcome.RuntimeUnavailable ->
