@@ -49,15 +49,23 @@ class NativeXrayRuntimeProbe(
         }, "nexo-xray-version-output-reader").apply { isDaemon = true; start() }
         val waiter = Thread({ process.waitFor() }, "nexo-xray-version-probe")
             .apply { isDaemon = true; start() }
-        waiter.join(PROCESS_TIMEOUT_MILLIS)
-        if (waiter.isAlive) {
-            process.destroyForcibly()
-            waiter.join(PROCESS_REAP_TIMEOUT_MILLIS)
+        try {
+            waiter.join(PROCESS_TIMEOUT_MILLIS)
+            if (waiter.isAlive) {
+                process.destroyForcibly()
+                waiter.join(PROCESS_REAP_TIMEOUT_MILLIS)
+                reader.join(PROCESS_REAP_TIMEOUT_MILLIS)
+                error("The Xray version probe timed out")
+            }
             reader.join(PROCESS_REAP_TIMEOUT_MILLIS)
-            error("The Xray version probe timed out")
+            check(!reader.isAlive) { "The Xray version output did not finish reading" }
+        } catch (interrupted: InterruptedException) {
+            process.destroyForcibly()
+            runCatching { waiter.join(PROCESS_REAP_TIMEOUT_MILLIS) }
+            runCatching { reader.join(PROCESS_REAP_TIMEOUT_MILLIS) }
+            Thread.currentThread().interrupt()
+            throw interrupted
         }
-        reader.join(PROCESS_REAP_TIMEOUT_MILLIS)
-        check(!reader.isAlive) { "The Xray version output did not finish reading" }
         val outputBytes = synchronized(output) { output.toByteArray() }
         val outputText = String(outputBytes, Charsets.UTF_8)
         check(process.exitValue() == 0) { "The Xray version probe failed" }
