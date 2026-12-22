@@ -1,0 +1,120 @@
+# Nexo 5.0.0 — Consolidated Native Migration Audit & Work Plan
+
+**Audit date:** 2026-12-22  
+**Repository:** `Erfanbsta/Nexo`  
+**Target:** Native Android Kotlin + Jetpack Compose app with production Xray connectivity, safe user-data migration, and a controlled Flutter retirement path.
+
+> This is a source/workflow audit and implementation plan. It is not a device test, live VPN certification, penetration test, full dependency CVE/SBOM audit, or release approval.
+
+## Non-negotiable architecture and release constraints
+
+- Preserve `applicationId com.nexo.nexo_vpn`, signing identity, update compatibility, encrypted data, profile IDs, selected profile, and user settings.
+- The existing Flutter/plugin implementation remains the only active Android `VpnService`/TUN owner until a Native replacement is fully integrated and accepted. Never start a second competing VPN service.
+- Native Xray must be integrated directly through a supported Android native interface (JNI/AAR/gomobile/maintained equivalent), not Flutter as the runtime bridge.
+- A packaged Xray executable, version probe, Kotlin UI, or successful CI build is not a live VPN. Require real TUN traffic, DNS/routing, lifecycle, recovery, and no-leak acceptance.
+- Preserve Flutter and original user data until parity, verified backup/restore, rollback/recovery, and final acceptance are proven.
+- Merge does not publish a release. Production release remains explicit and manual; ordinary CI builds test artifacts only.
+- Device testing is deferred during implementation by user request, but remains a final required acceptance gate.
+
+## Audit snapshot
+
+### Current Flutter production path
+
+- Flutter `pubspec.yaml` version: **4.1.1+30**.
+- Flutter currently owns the app UI, profile/config parsing and VPN lifecycle via the existing `flutter_vless` integration.
+- `VpnConnectionController` delegates lifecycle and metrics to `VpnService`; the service/plugin remains the actual tunnel owner.
+- `ConfigurationParserService` delegates share-link and multi-format parsing/config generation to `FlutterVless`. Native cannot assume the existing Dart-generated configuration can be used unchanged until the format contract and compatibility tests are ported.
+- Existing functionality to inventory and port: Home/connection state, profile list and import/export, subscriptions and refresh, settings/theme/localization, DNS, routing, split tunneling, delay tests, quick tile, deep links/share intents, QR scan, notifications, backup/recovery and storage behavior.
+
+### Current Native Android foundation
+
+- Kotlin + Jetpack Compose shell, navigation, settings/theme basics, Room profile metadata, DataStore preferences, encrypted profile payloads, profile CRUD/import/export/editor, subscription source management and bounded HTTPS fetch/review/import exist.
+- Native legacy snapshot import has versioned parsing, preview/preflight, explicit consent, encrypted backup verification and Room transaction groundwork. It is not yet a complete Flutter-to-Native settings/subscription migration with durable cross-restart recovery.
+- Xray Android runtime dependency is pinned and checksum verification metadata exists; `NativeXrayRuntimeProbe` only runs `libxray.so version`. It explicitly does not create a VpnService/TUN, run user configs, or carry traffic.
+- Native Home explicitly states that Native VPN connection is not available and Flutter remains the active owner.
+- Native feature parity matrix is intentionally conservative and should be kept current as features are added.
+
+### Version/build/infrastructure findings
+
+- Native `native-android/app/build.gradle.kts`: `versionName 4.0.0`, `versionCode 29`; Flutter is `4.1.1+30`. This drift must be resolved in the Native release-readiness stage, not by prematurely publishing a Native release.
+- Native uses compileSdk 36, targetSdk 35, minSdk 23 and Java/Kotlin bytecode target 17.
+- Native CI installs Gradle 8.13 and Java 17 explicitly. No committed Gradle Wrapper is present; do not hand-author wrapper files. Generate and validate a real wrapper if adopting it.
+- Android SDK/Build Tools package revisions are not independently pinned.
+- Xray artifacts have targeted strict checksum verification; that is not complete verification of all dependency families.
+- Full SBOM, CVE, license and native binary provenance/ABI review remain open.
+- Main CI builds a smoke/test APK; release signing/publishing is gated behind explicit manual workflow input.
+- Artifact retention and manual Actions cache cleanup workflows already exist; do not recreate them. Cache cleanup does not delete workflow runs or automatically clear on each build.
+- Latest workflow runs and failures must be rechecked before PR readiness; historical green runs only validate the code/toolchain at their specific SHA.
+
+## Work already completed — do not duplicate
+
+- Phases 0–4 initial Flutter stabilization, architecture boundaries and current-engine lifecycle encapsulation (not Native VPN cutover).
+- Phase 5 Native module foundation: Compose, Room, DataStore, encrypted profile storage, navigation and Native test workflow.
+- Phase 6 groundwork: profile snapshot codec/preflight, encrypted backup verification, migration screen/executor, Native import/export/edit, subscription source repository and fetch/review/import, Xray dependency and process probe.
+- CI/toolchain coordination baseline and dependency verification for Xray runtime.
+- Main APK and Native test artifact retention reduction, Gradle caching setup, manual Actions cache cleanup workflow.
+- Documentation baseline and parity matrix; update rather than replace them.
+
+## Consolidated Nexo 5.0.0 implementation sequence
+
+### A. Complete source audit and contracts
+- Produce a concrete Dart-to-Kotlin inventory mapping screens, models, storage, parser/config, subscription, settings, DNS/routing/split tunnel, VPN lifecycle, QR/share/deep-link, delay/metrics and release functions.
+- Compare existing implementations and tests before creating new abstractions.
+- Define typed Native engine/config/lifecycle interfaces, single-owner state machine, error/cancellation/timeout semantics, logging redaction and persistence ownership.
+- Review v2rayNG and Happ architecture patterns for design reference only; do not copy unlicensed code.
+
+### B. Real Native Xray integration
+- Confirm exact packaged runtime API, source/provenance, ABI support, license, version, config schema, tun2socks/TUN handoff and required socket protection behavior.
+- Implement Kotlin config conversion and validation from the existing app's supported profile formats; reject unsupported fields explicitly rather than silently losing them.
+- Implement runtime start/stop/status/errors with bounded output, cancellation, serialized lifecycle, cleanup and repeat-run/crash tests.
+- Establish a real Android VpnService/TUN integration with foreground notification, consent, routes, DNS, MTU, IPv4/IPv6, per-app split tunnel and network-change handling.
+- Maintain one active service owner and a reversible cutover plan; no dual service.
+
+### C. Native feature parity and user experience
+- Port Home/connection controls only when backed by real engine state; accurate connected/connecting/disconnecting/error states, latency, traffic counters and diagnostics.
+- Port profile list, protocol-aware import/export, QR/file/share intents, editing, grouping, selection, duplicate prevention and ordering.
+- Port subscription source storage, bounded secure fetch, refresh/reconciliation, preserving local metadata, error/status and cancellation.
+- Port settings/theme/localization, DNS, routing, split tunnel, quick tile, delay test, about/licenses and accessibility.
+- Keep UI state in ViewModels/use cases and engine/persistence behind tested contracts; avoid an unnecessary full rewrite of Flutter Home or speculative abstractions.
+
+### D. Safe data migration and recovery
+- Export the exact current Flutter persisted schema (profiles, selected ID, settings, subscription metadata and supported fields) into a versioned DTO with fixtures from real serialization.
+- Preview counts/selection/unsupported fields and hash; require explicit user consent.
+- Create and verify encrypted backup before any write; use staged durable journal/transaction, restart recovery, idempotency, abort/restore and explicit completion state.
+- Test malformed/empty/large data, duplicate IDs, unsupported profiles, key loss, storage failure, interruption/restart and rollback.
+- Never delete or mutate Flutter data or its active connection before approved cutover.
+
+### E. Security, build and release readiness
+- Verify native runtime origin, license, hashes, symbols and ABI packaging; add dependency SBOM/CVE/license scan with manageable policy and pinned tool versions.
+- Review Android manifest/exported components/permissions, backup rules, deep links, network security, secret handling and logs.
+- Decide and test Gradle Wrapper generation, SDK/build-tools reproducibility, local Flutter version manifest and CI workflow consolidation.
+- Align Native version/app artifact identity with the intended 5.0.0 rollout only after compatibility and upgrade strategy is clear.
+- Keep signing/release workflows manual; no release-on-merge.
+
+### F. Acceptance gates before Flutter retirement
+- Automated Kotlin unit/integration tests, Flutter regression tests during coexistence, config golden tests, migration fixtures/rollback tests, CI build/package verification and static security checks.
+- User-run device acceptance later: connect/disconnect, actual packet flow, DNS, IPv4/IPv6, routing/split tunnel, app background/foreground, permission denial, process death, network switch, repeated connections, endurance, leak checks and upgrade/data preservation.
+- Flutter removal only after all feature parity and acceptance gates pass; preserve a rollback path until stable.
+
+## Open blockers / unknowns requiring evidence
+
+1. Exact native Xray Android API and TUN handoff capability are not yet proven by the current process probe.
+2. Full Native config conversion/execution and live packet flow are not implemented.
+3. Native VpnService/TUN lifecycle and one-owner cutover are not implemented.
+4. Full feature parity and production migration of settings/subscription records are incomplete.
+5. Device/no-leak/endurance acceptance is intentionally deferred.
+6. Complete dependency/native binary SBOM, CVE, license and provenance audit is outstanding.
+7. Native production version/signing/update strategy must be confirmed before release.
+
+## PR validation checklist
+
+- [ ] Review all changed files and ensure no duplicated existing feature.
+- [ ] Native Kotlin/Compose compile and unit tests pass.
+- [ ] Flutter analyze/tests and integrated Android build pass where Flutter source is touched.
+- [ ] Xray artifact verification and ABI checks pass.
+- [ ] Migration fixtures, backup restore, interruption/restart and rollback tests pass.
+- [ ] Manifest/security checks pass; no secrets or raw credentials in logs.
+- [ ] Confirm no second VPN service/TUN owner is introduced.
+- [ ] Confirm no release is published or triggered.
+- [ ] Update parity matrix, roadmap, changelog and audit with actual implemented scope.
+- [ ] Clearly document any remaining acceptance/device test not run.
