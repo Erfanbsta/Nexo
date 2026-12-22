@@ -184,5 +184,8 @@ class NativeXraySessionConfig internal constructor(
             "mtu: 1500\n" +
             "loglevel: error\n"
 
+    internal fun <T> withSocksCredentials(block: (String, String) -> T): T =
+        block(localSocksUsername, localSocksPassword)
+
     override fun toString(): String = "NativeXraySessionConfig(localSocksPort=$localSocksPort)"
 }
