@@ -27,6 +27,14 @@ object NativeTrojanConfigConverter {
         require(query["allowInsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
         val security = (query["security"] ?: "tls").lowercase()
         require(security == "tls") { "Trojan profiles require TLS; security mode is unsupported." }
+        query["fp"]?.takeIf { it.isNotBlank() }?.let { fingerprint ->
+            require(fingerprint.lowercase() in setOf("chrome", "firefox", "safari", "ios", "android", "edge", "qq", "random", "randomized")) {
+                "Unsupported TLS fingerprint."
+            }
+        }
+        query["alpn"]?.takeIf { it.isNotBlank() }?.let { alpn ->
+            require(alpn.split(",").all { it.isNotBlank() && it.length <= 255 }) { "Malformed ALPN list." }
+        }
         val stream = JSONObject().put("network", network).put("security", security)
         if (network == "ws") {
             val ws = JSONObject()
