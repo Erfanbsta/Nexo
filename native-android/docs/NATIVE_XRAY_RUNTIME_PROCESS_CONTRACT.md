@@ -41,6 +41,8 @@ The observed protocol commands are:
 
 The broker must authenticate the peer UID, validate command/descriptor count, bound reads and deadlines, close received descriptors on every path, and reject requests after shutdown. A failed protection acknowledgement must fail closed; it must never silently allow the socket to route back into the VPN.
 
+Nexo now has a standalone NativeXraySocketProtector implementing this broker contract: it is constructed with an already-owned VpnService, uses an abstract LocalServerSocket, checks peer UID, bounds client concurrency and reads, handles H/P descriptor protection and D physical-network DNS, and has bounded shutdown observation. It does not instantiate VpnService, create a TUN, or launch Xray. It is not yet wired into a production service/session owner; the future owner must start it before Xray, call configureXrayEnvironment, awaitVerified, and close it on every partial-start/stop/revoke path.
+
 The environment variable must be absent from standalone probes and config validators. It is set only for the owned VPN engine process while the matching broker is alive.
 
 ## TUN data path observed in the producer service
