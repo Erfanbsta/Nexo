@@ -125,5 +125,16 @@ PR history: phases 0–4 (#139–#159), phase 5 (#160), phase 6 groundwork (#161
 - Device tests may be deferred during coding but final VPN/network acceptance stays pending and cannot be claimed passed.
 - Update this roadmap/status in each phase PR. Do not start Flutter removal before runtime, VPN ownership, migration, parity, security, and device gates pass.
 
-## Immediate next phase
-Phase 6 is the next incomplete implementation phase. Review the existing executor and finish its safe end-to-end migration path in one cohesive PR. Keep migration opt-in, preserve Flutter source data and the active tunnel, and do not expose unfinished native features to production. Phase 7 follows only after migration contracts and runtime/service boundaries are reliable.
+## Consolidated Native Completion Phase — single comprehensive PR
+
+**Status:** In progress; scope is defined in `docs/NATIVE_COMPLETION_PHASE.md`. This supersedes the immediate sequential execution of separate remaining Phases 6–9 for implementation planning, while retaining their safety/acceptance gates.
+
+- Bring all remaining Native feature work into one implementation branch and one final comprehensive PR: foundation/CI root-cause fixes, native profile/config/parser/import-export/QR flows, subscription management, settings and UI parity, production migration/recovery UX, native Xray runtime, single-owner VPN service/TUN integration, diagnostics, security and tests.
+- Existing Phase 6 migration core is reused and completed; do not rewrite or bypass its consent, encrypted backup, verification, transaction, idempotence, and source-preservation guarantees.
+- Do not downgrade dependencies as a speculative fix. Investigate the Native CI dependency graph and coordinate any necessary SDK/AGP/Gradle/Kotlin change as a tested set.
+- Batch implementation; user reviews and merges one PR. No release after merge.
+- The PR must include a Flutter-to-Native parity matrix, runtime provenance/ABI/license notes, migration/recovery guide, lifecycle/ownership diagram, and test evidence.
+- **Hard gates remain:** native Xray runtime invocation, actual TUN packet flow, one service/TUN owner, real device traffic/DNS/routing/no-leak validation, verified migration/recovery, and user acceptance. Do not claim the phase complete or remove Flutter/`flutter_vless` merely because CI compiles.
+- If a high-risk integration cannot be honestly implemented and verified in the phase, it must remain explicitly blocking/deferred with a concrete evidence requirement—not a fake stub or unsafe cutover.
+
+Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
