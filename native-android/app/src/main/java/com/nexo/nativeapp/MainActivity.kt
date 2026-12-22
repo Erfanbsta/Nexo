@@ -47,6 +47,7 @@ import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.migration.NativeProfileImporter
+import com.nexo.nativeapp.migration.NativeProfileEditor
 import com.nexo.nativeapp.migration.NativeProfileExporter
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
 import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
@@ -96,6 +97,7 @@ class MainActivity : ComponentActivity() {
                                 onImportProfile = { navController.navigate("import-profile") },
                                 onImportSubscription = { navController.navigate("import-subscription") },
                                 onImportLegacySnapshot = { navController.navigate("legacy-migration") },
+                                onEditProfile = { id -> navController.navigate("edit-profile/$id") },
                                 onManageSubscriptionSources = { navController.navigate("subscription-sources") },
                                 onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
                                 onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
@@ -120,6 +122,17 @@ class MainActivity : ComponentActivity() {
                             NativeProfileImportScreen(
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
                                 initialLink = pendingSharedProfileLink.orEmpty(),
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("edit-profile/{profileId}") { entry ->
+                            val profileId = entry.arguments?.getString("profileId") ?: error("Profile ID is missing.")
+                            val profile = container.profileRepository.findById(profileId) ?: error("Profile was not found.")
+                            val plaintext = container.profileSecretStore.decrypt(profile.secretKey).toString(Charsets.UTF_8)
+                            NativeProfileEditScreen(
+                                profileName = profile.displayName,
+                                initialPayload = plaintext,
+                                onSave = { payload -> NativeProfileEditor(container.profileRepository, container.profileSecretStore).updatePayload(profileId, payload) },
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -193,6 +206,7 @@ private fun NativeProfilesScreen(
     onImportSubscription: () -> Unit,
     onImportLegacySnapshot: () -> Unit,
     onManageSubscriptionSources: () -> Unit,
+    onEditProfile: (String) -> Unit,
     onExportProfile: suspend (String) -> String,
     onMoveProfile: suspend (String, Int) -> Unit,
     onRenameProfile: suspend (String, String) -> Unit,
@@ -248,6 +262,7 @@ private fun NativeProfilesScreen(
                             }
                             TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move up") }
                             TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
+                            TextButton(onClick = { onEditProfile(profile.id) }) { Text("Edit config") }
                             TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }
                             TextButton(onClick = { groupTarget = profile; groupValue = profile.groupName.orEmpty(); groupError = null }) { Text("Group") }
                             TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Profile payload copied. It contains sensitive server credentials; share only with trusted recipients." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export profile") }
