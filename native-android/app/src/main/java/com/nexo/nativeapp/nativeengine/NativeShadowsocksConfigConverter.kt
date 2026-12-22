@@ -14,7 +14,7 @@ object NativeShadowsocksConfigConverter {
         val raw = link.trim()
         require(raw.length in 1..MAX_LINK_LENGTH) { "Shadowsocks link is empty or too large." }
         require(raw.startsWith("ss://", true)) { "Only Shadowsocks share links are supported." }
-        val uri = URI(raw)
+        val uri = try { URI(raw) } catch (failure: Exception) { throw IllegalArgumentException("Shadowsocks URI is malformed.", failure) }
         require(uri.host?.isNotBlank() == true) { "Shadowsocks link has no server host." }
         require(uri.port in 1..65535) { "Shadowsocks link has an invalid server port." }
         val userInfo = uri.rawUserInfo?.takeIf { it.isNotBlank() } ?: error("Shadowsocks link has no credentials.")
@@ -24,7 +24,7 @@ object NativeShadowsocksConfigConverter {
         require(method in SUPPORTED_CIPHERS) { "Unsupported Shadowsocks cipher '$method'." }
         require(password.isNotBlank() && password.length <= 1024) { "Shadowsocks password is missing or too large." }
         val query = parseQuery(uri.rawQuery.orEmpty())
-        require(query["plugin"].isNullOrBlank()) { "Shadowsocks plugin transports are not supported by Native conversion." }
+        require(query.keys.all { it in setOf("plugin", "remarks", "group") }) { "Unknown Shadowsocks query options are unsupported." }\n        require(query["plugin"].isNullOrBlank()) { "Shadowsocks plugin transports are not supported by Native conversion." }
         val outbound = JSONObject().put("tag", "proxy").put("protocol", "shadowsocks")
             .put("settings", JSONObject().put("servers", JSONArray().put(
                 JSONObject().put("address", uri.host).put("port", uri.port).put("method", method).put("password", password)
