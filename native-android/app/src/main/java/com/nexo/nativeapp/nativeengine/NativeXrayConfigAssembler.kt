@@ -22,26 +22,30 @@ class NativeXrayConfigAssembler(
             ?: throw IllegalArgumentException("Xray config has no outbound list.")
         require(outbounds.length() > 0) { "Xray config has no outbound entries." }
 
-        val inbounds = config.optJSONArray("inbounds") ?: JSONArray().also { config.put("inbounds", it) }
-        val usedPorts = (0 until inbounds.length()).mapNotNull { index ->
-            (inbounds.optJSONObject(index)?.opt("port") as? Number)?.toInt()
-        }.toSet()
-        val port = (0 until MAX_PORT_ATTEMPTS)
-            .map { portAllocator() }
-            .firstOrNull { it in 1..65_535 && it !in usedPorts }
-            ?: throw IllegalStateException("A free loopback SOCKS port could not be allocated.")
+        val inbounds = when {
+            !config.has("inbounds") -> JSONArray().also { config.put("inbounds", it) }
+            config.opt("inbounds") is JSONArray -> config.getJSONArray("inbounds")
+            else -> throw IllegalArgumentException("Xray inbound list is invalid.")
+        }
+        val port = (0 until MAX_PORT_ATTEMPTS).firstNotNullOfOrNull {
+            portAllocator().takeIf { candidate ->
+                candidate in 1..65_535 && (0 until inbounds.length()).none { index ->
+                    inboundUsesPort(inbounds.optJSONObject(index)?.opt("port"), candidate)
+                }
+            }
+        } ?: throw IllegalStateException("A free loopback SOCKS port could not be allocated.")
 
-        val inboundTags = (0 until inbounds.length()).mapNotNull { inbounds.optJSONObject(it)?.optString("tag") }
-            .filter { it.isNotBlank() }.toSet()
+        val inboundTags = (0 until inbounds.length()).mapNotNull {
+            inbounds.optJSONObject(it)?.opt("tag") as? String
+        }.filter { it.isNotBlank() }.toSet()
         val inboundTag = generateUniqueTag(inboundTags)
         val username = randomHex(CREDENTIAL_BYTES)
         val password = randomHex(CREDENTIAL_BYTES)
 
         val defaultOutbound = outbounds.optJSONObject(0)
             ?: throw IllegalArgumentException("The first Xray outbound is invalid.")
-        val outboundTag = defaultOutbound.optString("tag").takeIf { it.isNotBlank() } ?: generateOutboundTag(outbounds).also {
-            defaultOutbound.put("tag", it)
-        }
+        val outboundTag = (defaultOutbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
+            ?: generateOutboundTag(outbounds).also { defaultOutbound.put("tag", it) }
 
         val socksInbound = JSONObject()
             .put("tag", inboundTag)
@@ -61,8 +65,16 @@ class NativeXrayConfigAssembler(
             )
         inbounds.put(socksInbound)
 
-        val routing = config.optJSONObject("routing") ?: JSONObject().also { config.put("routing", it) }
-        val rules = routing.optJSONArray("rules") ?: JSONArray().also { routing.put("rules", it) }
+        val routing = when {
+            !config.has("routing") -> JSONObject().also { config.put("routing", it) }
+            config.opt("routing") is JSONObject -> config.getJSONObject("routing")
+            else -> throw IllegalArgumentException("Xray routing section is invalid.")
+        }
+        val rules = when {
+            !routing.has("rules") -> JSONArray().also { routing.put("rules", it) }
+            routing.opt("rules") is JSONArray -> routing.getJSONArray("rules")
+            else -> throw IllegalArgumentException("Xray routing rules are invalid.")
+        }
         rules.put(
             JSONObject()
                 .put("type", "field")
@@ -71,6 +83,17 @@ class NativeXrayConfigAssembler(
         )
 
         return NativeXraySessionConfig(config.toString(), port, username, password)
+    }
+
+    private fun inboundUsesPort(value: Any?, candidate: Int): Boolean = when (value) {
+        is Number -> value.toInt() == candidate
+        is String -> {
+            val parts = value.split('-')
+            val start = parts.firstOrNull()?.toIntOrNull()
+            val end = parts.getOrNull(1)?.toIntOrNull() ?: start
+            parts.size in 1..2 && start != null && end != null && candidate in minOf(start, end)..maxOf(start, end)
+        }
+        else -> false
     }
 
     private fun generateUniqueTag(existing: Set<String>): String {
