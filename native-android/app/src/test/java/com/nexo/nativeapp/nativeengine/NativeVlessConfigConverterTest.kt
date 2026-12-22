@@ -74,6 +74,16 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
+    fun rejectsMalformedFingerprintAlpnAndRealityShortId() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        assertRejected(base + "type=tcp&security=tls&fp=unknown-client")
+        assertRejected(base + "type=tcp&security=tls&alpn=h2,,http%2F1.1")
+        assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&sid=xyz")
+        assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&sid=1234567890abcdef12")
+        assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&sid=abc")
+    }
+
+    @Test
     fun acceptsCaseInsensitiveKnownQueryKeys() {
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?TYPE=ws&SECURITY=tls&SNI=cdn.example.com"
         val stream = JSONObject(NativeVlessConfigConverter.convert(link))
