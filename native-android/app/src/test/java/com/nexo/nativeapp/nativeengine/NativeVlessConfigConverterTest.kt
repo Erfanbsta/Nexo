@@ -73,6 +73,8 @@ class NativeVlessConfigConverterTest {
         assertRejected(base + "type=tcp&security=none&path=%2Fedge")
         assertRejected(base + "type=ws&security=tls&serviceName=grpc-edge")
         assertRejected(base + "type=tcp&security=none&sni=front.example")
+        assertRejected(base + "type=tcp&network=ws&security=tls")
+        assertRejected(base + "type=tcp&security=tls&pbk=unexpected")
     }
 
     @Test
