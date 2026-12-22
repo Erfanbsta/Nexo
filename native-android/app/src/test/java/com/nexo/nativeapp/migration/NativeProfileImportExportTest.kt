@@ -94,6 +94,27 @@ class NativeProfileImportExportTest {
     }
 
     @Test
+    fun importRejectsOversizedExistingCiphertextBeforeDecrypting(): Unit = runBlocking {
+        repository.save(ProfileReference(
+            id = "oversized-existing",
+            displayName = "Oversized",
+            secretKey = "x".repeat(NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS + 1),
+            sortOrder = 0,
+        ))
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                NativeProfileImporter(repository, cipher).importVlessLink(
+                    "vless://123e4567-e89b-12d3-a456-426614174099@example.org:443#New"
+                )
+            }
+        }
+
+        assertEquals("An existing encrypted profile exceeds the size limit; import was aborted.", failure.message)
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
     fun importingFailsClosedWhenExistingEncryptedPayloadCannotBeDecrypted(): Unit = runBlocking {
         repository.save(ProfileReference(
             id = "corrupt-existing",
