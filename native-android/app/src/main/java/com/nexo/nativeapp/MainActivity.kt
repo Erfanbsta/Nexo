@@ -221,8 +221,8 @@ private fun NativeProfilesScreen(
                             TextButton(onClick = { scope.launch { onSelectProfile(profile.id) } }) {
                                 Text(if (selectedId == profile.id) "Selected" else "Select")
                             }
-                            TextButton(onClick = { scope.launch { runCatching { onMoveProfile(profile.id, -1) } } }) { Text("Move up") }
-                            TextButton(onClick = { scope.launch { runCatching { onMoveProfile(profile.id, 1) } } }) { Text("Move down") }
+                            TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move up") }
+                            TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
                             TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }
                             TextButton(onClick = { groupTarget = profile; groupValue = profile.groupName.orEmpty(); groupError = null }) { Text("Group") }
                             TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Share link copied. Anyone with this link may use your VPN profile." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export link") }
@@ -264,6 +264,14 @@ private fun NativeProfilesScreen(
                 else { scope.launch { try { onSetProfileGroup(profile.id, group); groupTarget = null } catch (failure: Exception) { groupError = failure.message ?: "Group update failed." } } }
             }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { groupTarget = null }) { Text("Cancel") } },
+        )
+    }
+    moveMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { moveMessage = null },
+            title = { Text("Profile ordering") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { moveMessage = null }) { Text("OK") } },
         )
     }
     exportMessage?.let { message ->
