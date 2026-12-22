@@ -28,6 +28,28 @@ class NativeProfileImportExportTest {
     }
 
     @Test
+    fun importingSameLinkTwiceIsRejectedWithoutAddingSecondRow() = runBlocking {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp#Office"
+        NativeProfileImporter(repository, cipher).importVlessLink(link)
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { NativeProfileImporter(repository, cipher).importVlessLink(link) }
+        }
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
+    fun newProfileSortOrderAppendsAfterExistingProfiles() = runBlocking {
+        val first = NativeProfileImporter(repository, cipher).importVlessLink(
+            "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp#First"
+        )
+        val second = NativeProfileImporter(repository, cipher).importVlessLink(
+            "vless://123e4567-e89b-12d3-a456-426614174001@example.net:443?type=tcp#Second"
+        )
+        assertEquals(0, first.sortOrder)
+        assertEquals(1, second.sortOrder)
+    }
+
+    @Test
     fun exportRejectsUnknownProfileId() = runBlocking {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { NativeProfileExporter(repository, cipher).exportShareLink("missing") }
