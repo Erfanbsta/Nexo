@@ -66,7 +66,12 @@ class NativeTun2SocksController(
                 "The private TUN descriptor socket path is too long."
             }
 
-            if (!ownsGeneration() || stopRequested) return failStart(stagedConfig, stagedSocket, null)
+            if (!ownsGeneration() || stopRequested) {
+                if (!failStart(stagedConfig, stagedSocket)) {
+                    throw IllegalStateException("Could not clean up an unstarted tun2socks attempt.")
+                }
+                return false
+            }
             child = processLauncher.start(
                 listOf(
                     executable.absolutePath,
@@ -92,18 +97,18 @@ class NativeTun2SocksController(
                 workerAlive = { NativeProcessCompat.isAlive(child) },
             )
             if (!transferred || !ownsGeneration() || stopRequested || !NativeProcessCompat.isAlive(child)) {
-                stop()
+                if (!stop()) throw IllegalStateException("A failed tun2socks start could not be stopped safely.")
                 return false
             }
             return true
         } catch (failure: Exception) {
-            if (child != null) {
-                stop()
-            } else {
-                failStart(stagedConfig, stagedSocket, null)
+            val cleaned = if (child != null) stop() else failStart(stagedConfig, stagedSocket)
+            if (!cleaned) {
+                failure.addSuppressed(IllegalStateException("The failed tun2socks attempt did not clean up completely."))
             }
             if (failure is InterruptedException) {
                 Thread.currentThread().interrupt()
+                if (!cleaned) throw IllegalStateException("Interrupted tun2socks startup could not be stopped safely.", failure)
                 return false
             }
             throw failure
@@ -200,17 +205,13 @@ class NativeTun2SocksController(
         }
     }
 
-    private fun failStart(config: File?, socket: File?, child: Process?): Boolean {
-        child?.let { runCatching { NativeProcessCompat.destroyForcibly(it) } }
+    private fun failStart(config: File?, socket: File?): Boolean =
         synchronized(lock) {
             starting = false
-            if (process === child) process = null
             configFile = config
             socketFile = socket
             deletePrivateFilesLocked()
         }
-        return false
-    }
 
     private fun deletePrivateFilesLocked(): Boolean {
         val config = configFile
