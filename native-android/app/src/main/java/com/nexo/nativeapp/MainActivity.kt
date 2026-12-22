@@ -71,7 +71,10 @@ class MainActivity : ComponentActivity() {
                                 onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
                                 onImportProfile = { navController.navigate("import-profile") },
                                 onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
-                                onRenameProfile = { id, name ->\n                                    val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")\n                                    container.profileRepository.save(existing.copy(displayName = name.trim()))\n                                },
+                                onRenameProfile = { id, name ->
+                                    val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
+                                    container.profileRepository.save(existing.copy(displayName = name.trim()))
+                                },
                                 onDeleteProfile = { id ->
                                     container.profileRepository.remove(id)
                                     if (container.preferencesRepository.selectedProfileId.first() == id) {
@@ -133,6 +136,7 @@ private fun NativeProfilesScreen(
     onSelectProfile: suspend (String) -> Unit,
     onImportProfile: () -> Unit,
     onExportProfile: suspend (String) -> String,
+    onRenameProfile: suspend (String, String) -> Unit,
     onDeleteProfile: suspend (String) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -140,7 +144,10 @@ private fun NativeProfilesScreen(
     val selectedId by selectedProfileId.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     var pendingDelete by remember { mutableStateOf<ProfileReference?>(null) }
-    var exportMessage by remember { mutableStateOf<String?>(null) }\n    var renameTarget by remember { mutableStateOf<ProfileReference?>(null) }\n    var renameValue by remember { mutableStateOf("") }\n    var renameError by remember { mutableStateOf<String?>(null) }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+    var renameTarget by remember { mutableStateOf<ProfileReference?>(null) }
+    var renameValue by remember { mutableStateOf("") }
+    var renameError by remember { mutableStateOf<String?>(null) }
     val clipboard = LocalClipboardManager.current
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -172,7 +179,8 @@ private fun NativeProfilesScreen(
                             TextButton(onClick = { scope.launch { onSelectProfile(profile.id) } }) {
                                 Text(if (selectedId == profile.id) "Selected" else "Select")
                             }
-                            TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }\n                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Share link copied. Anyone with this link may use your VPN profile." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export link") }
+                            TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }
+                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Share link copied. Anyone with this link may use your VPN profile." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export link") }
                             TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
                         }
                     }
@@ -187,7 +195,20 @@ private fun NativeProfilesScreen(
         }
     }
 
-    renameTarget?.let { profile ->\n        AlertDialog(\n            onDismissRequest = { renameTarget = null },\n            title = { Text("Rename profile") },\n            text = { Column { TextField(value = renameValue, onValueChange = { renameValue = it; renameError = null }, label = { Text("Profile name") }, singleLine = true); renameError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },\n            confirmButton = { TextButton(onClick = {\n                val name = renameValue.trim()\n                if (name.isBlank() || name.length > 120) { renameError = "Name must contain 1–120 characters." }\n                else { scope.launch { try { onRenameProfile(profile.id, name); renameTarget = null } catch (failure: Exception) { renameError = failure.message ?: "Rename failed." } } }\n            }) { Text("Save") } },\n            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } },\n        )\n    }\n    exportMessage?.let { message ->
+    renameTarget?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text("Rename profile") },
+            text = { Column { TextField(value = renameValue, onValueChange = { renameValue = it; renameError = null }, label = { Text("Profile name") }, singleLine = true); renameError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+            confirmButton = { TextButton(onClick = {
+                val name = renameValue.trim()
+                if (name.isBlank() || name.length > 120) { renameError = "Name must contain 1–120 characters." }
+                else { scope.launch { try { onRenameProfile(profile.id, name); renameTarget = null } catch (failure: Exception) { renameError = failure.message ?: "Rename failed." } } }
+            }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } },
+        )
+    }
+    exportMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { exportMessage = null },
             title = { Text("Profile export") },
