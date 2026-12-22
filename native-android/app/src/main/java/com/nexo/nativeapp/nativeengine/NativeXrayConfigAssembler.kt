@@ -9,7 +9,9 @@ import java.security.SecureRandom
 /**
  * Adds the private loopback SOCKS ingress required by the tun2socks forwarder.
  * The generated credentials are ephemeral and must only be written to app-private
- * files; neither the JSON nor the YAML config may be logged.
+ * files; neither the JSON nor the YAML config may be logged. The selected port is
+ * checked by bind-and-release, so the eventual process owner must handle a bind race
+ * by stopping the failed attempt and assembling a fresh session config.
  */
 class NativeXrayConfigAssembler(
     private val secureRandom: SecureRandom = SecureRandom(),
