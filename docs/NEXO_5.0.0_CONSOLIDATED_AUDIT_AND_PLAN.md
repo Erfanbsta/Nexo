@@ -162,3 +162,5 @@ This review raises confidence that a native implementation is feasible with the 
 - Tightened insecure-TLS bypass rejection in VLESS, Trojan and VMess converters to normalize case and recognize both boolean and numeric-string forms (including True/1) rather than relying on a narrow spelling. Added regression tests for mixed-case/numeric bypass values.
 - Hardened Xray config validator temporary-file handling so temp creation errors map to safe storage/runtime results and any created file is still deleted in finally. Added a test for unavailable private storage.
 - Raw Xray configs in the Native resolver now pass through the existing canonical bounded profile parser (outbound type/count, proxy-outbound presence, routing limits) before returning; full engine schema acceptance still requires packaged Xray -test.
+
+- Additional protocol safety review: VMess conversion now rejects unknown TLS/security mode values instead of silently treating them as TLS-disabled; Trojan conversion requires TLS because the share-link protocol is TLS-based. Regression tests exercise VMess Reality-as-TLS downgrade and Trojan security=none rejection.
