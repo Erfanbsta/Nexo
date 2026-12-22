@@ -67,6 +67,7 @@ class NativeProfileImportExportTest {
         private val profiles = linkedMapOf<String, ProfileReference>()
         override fun observeProfiles(): Flow<List<ProfileReference>> = flowOf(profiles.values.toList())
         override suspend fun save(profile: ProfileReference) { profiles[profile.id] = profile }
+        override suspend fun saveBatch(profiles: List<ProfileReference>) { profiles.forEach { this.profiles[it.id] = it } }
         override suspend fun remove(id: String) { profiles.remove(id) }
         override suspend fun clear() { profiles.clear() }
         override suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity) {
