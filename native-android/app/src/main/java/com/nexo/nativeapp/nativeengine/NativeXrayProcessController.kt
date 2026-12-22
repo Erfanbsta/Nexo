@@ -7,7 +7,6 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.util.concurrent.TimeUnit
 
 /**
  * Owns one Xray child process and its socket-protection broker for an already-owned
