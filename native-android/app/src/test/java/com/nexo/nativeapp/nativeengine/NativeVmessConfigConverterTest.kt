@@ -27,7 +27,7 @@ class NativeVmessConfigConverterTest {
     fun rejectsMalformedBase64AndOversizedEncodedProfiles() {
         assertRejected("vmess://%%%")
         assertRejected("vmess://" + "A".repeat(NativeVmessConfigConverter.MAX_LINK_LENGTH))
-        assertRejected("vmess://" + encoded("x".repeat(NativeVmessConfigConverter.MAX_DECODED_JSON_BYTES + 1)))
+        assertRejected("vmess://" + encoded("x".repeat(12 * 1024 + 1)))
     }
 
     @Test
