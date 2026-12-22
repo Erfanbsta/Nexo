@@ -1,7 +1,10 @@
 package com.nexo.nativeapp.nativeengine
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,29 +15,41 @@ import kotlinx.coroutines.flow.asStateFlow
  * The adapter must be the one Nexo-owned VPN service/runtime implementation;
  * do not connect this coordinator to the Flutter service or instantiate a
  * second Android VpnService. The current production tunnel remains Flutter's.
+ *
+ * This class coordinates engine calls only; it does not certify TUN readiness
+ * or packet flow. A production adapter must return from start() only after the
+ * tunnel is actually ready, and must enforce its own process/FD cleanup.
  */
 class NativeVpnSessionCoordinator(
     private val engine: NativeVpnEngine,
+    private val startTimeoutMillis: Long = DEFAULT_START_TIMEOUT_MILLIS,
+    private val stopTimeoutMillis: Long = DEFAULT_STOP_TIMEOUT_MILLIS,
 ) {
     private val transitionLock = Mutex()
     private val mutableState = MutableStateFlow<SessionState>(SessionState.Disconnected)
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
+    init {
+        require(startTimeoutMillis in 1..MAX_OPERATION_TIMEOUT_MILLIS)
+        require(stopTimeoutMillis in 1..MAX_OPERATION_TIMEOUT_MILLIS)
+    }
+
     suspend fun connect(configJson: String) = transitionLock.withLock {
         require(configJson.isNotBlank()) { "Xray config is empty." }
+        require(configJson.length <= MAX_CONFIG_CHARS) { "Xray config exceeds the Native engine limit." }
         when (mutableState.value) {
             SessionState.Connected -> return@withLock
             SessionState.Connecting, SessionState.Disconnecting -> error("A Native VPN transition is already in progress.")
-            is SessionState.Failed -> engine.stop()
+            is SessionState.Failed -> cleanupBeforeRetry()
             SessionState.Disconnected -> Unit
         }
         mutableState.value = SessionState.Connecting
         try {
-            engine.start(configJson)
+            withTimeout(startTimeoutMillis) { engine.start(configJson) }
             mutableState.value = SessionState.Connected
-        } catch (failure: Exception) {
-            runCatching { engine.stop() }
-            mutableState.value = SessionState.Failed(failure.safeMessage())
+        } catch (failure: Throwable) {
+            withContext(NonCancellable) { runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } } }
+            mutableState.value = SessionState.Failed(failure.safeStateMessage())
             throw failure
         }
     }
@@ -43,16 +58,33 @@ class NativeVpnSessionCoordinator(
         if (mutableState.value == SessionState.Disconnected) return@withLock
         mutableState.value = SessionState.Disconnecting
         try {
-            engine.stop()
+            withTimeout(stopTimeoutMillis) { engine.stop() }
             mutableState.value = SessionState.Disconnected
-        } catch (failure: Exception) {
-            mutableState.value = SessionState.Failed(failure.safeMessage())
+        } catch (failure: Throwable) {
+            mutableState.value = SessionState.Failed(failure.safeStateMessage())
             throw failure
         }
     }
 
-    private fun Exception.safeMessage(): String =
-        message?.take(240)?.takeIf { it.isNotBlank() } ?: "Native VPN engine operation failed."
+    private suspend fun cleanupBeforeRetry() {
+        withTimeout(stopTimeoutMillis) { engine.stop() }
+        mutableState.value = SessionState.Disconnected
+    }
+
+    // Never surface adapter/process output here: it may contain server details
+    // or credentials. The original exception is still rethrown to the caller.
+    private fun Throwable.safeStateMessage(): String = when (this) {
+        is kotlinx.coroutines.TimeoutCancellationException -> "Native VPN engine operation timed out."
+        is kotlinx.coroutines.CancellationException -> "Native VPN engine operation was cancelled."
+        else -> "Native VPN engine operation failed."
+    }
+
+    companion object {
+        const val MAX_CONFIG_CHARS = 2 * 1024 * 1024
+        const val DEFAULT_START_TIMEOUT_MILLIS = 30_000L
+        const val DEFAULT_STOP_TIMEOUT_MILLIS = 10_000L
+        const val MAX_OPERATION_TIMEOUT_MILLIS = 120_000L
+    }
 
     sealed interface SessionState {
         data object Disconnected : SessionState
@@ -65,6 +97,11 @@ class NativeVpnSessionCoordinator(
 
 /** Runtime/service adapter contract. A production implementation is still pending. */
 interface NativeVpnEngine {
+    /**
+     * Start the sole Native VPN service/runtime and return only when the tunnel
+     * is ready. Must not return success for config validation or process launch
+     * alone, and must support cancellation/cleanup on coordinator timeout.
+     */
     suspend fun start(configJson: String)
     suspend fun stop()
 }
