@@ -41,6 +41,7 @@
 - The socket broker now defaults to denying physical DNS until the owning session explicitly selects config-mode DNS or a pinned proxy-endpoint allowlist. It also exposes bounded physical-network-only bootstrap resolution for proxy hostnames; the session owner must pin those IPs before TUN activation.
 - Hardened NativeVpnSessionCoordinator profile switching: it keeps only an in-memory SHA-256 fingerprint of the active config, treats identical requests as idempotent, and stops the prior session before starting a different profile. Fingerprints are cleared on stop/failure; regression coverage verifies switch ordering.
 - Extended strict UTF-8 handling to profile export, profile edit duplicate checks, the profile editor screen, and both file-import screens so corrupted bytes are never silently replacement-decoded.
+- Centralized encrypted profile payload limits and enforced ciphertext/plaintext bounds before duplicate checks, edits, config resolution, and subscription-source URL decryption; added oversized stored-ciphertext regression coverage.
 
 - Added `NativeSubscriptionFetcher`: HTTPS-only URL validation (no embedded credentials or nonstandard ports), redirect refusal, finite connect/read timeouts, declared and streamed byte-size guards, empty-response rejection, and parser validation before returning content. Added Internet permission and URL validation tests. This fetcher does not persist source URLs or mutate profile records.\n\n## Work packages — all part of this one phase
 
