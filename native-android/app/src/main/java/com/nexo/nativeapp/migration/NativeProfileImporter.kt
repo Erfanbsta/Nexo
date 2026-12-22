@@ -2,7 +2,8 @@ package com.nexo.nativeapp.migration
 
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.domain.ProfileReference
-import com.nexo.nativeapp.security.ProfilePayloadCipher\nimport kotlinx.coroutines.flow.first
+import com.nexo.nativeapp.security.ProfilePayloadCipher
+import kotlinx.coroutines.flow.first
 import java.util.UUID
 
 /**
