@@ -131,12 +131,10 @@ class NativeXraySocketProtector(
         try {
             accepted.use { socket ->
                 socket.soTimeout = CLIENT_READ_TIMEOUT_MILLIS
-                if (socket.peerCredentials.uid != Process.myUid()) return@use
-
                 val command = socket.inputStream.read()
-                if (command < 0) return@use
                 val descriptors = socket.ancillaryFileDescriptors.orEmpty()
                 try {
+                    if (command < 0 || socket.peerCredentials.uid != Process.myUid()) return@use
                     if (closed) return@use
                     when (command) {
                         COMMAND_HANDSHAKE, COMMAND_PROTECT -> {
