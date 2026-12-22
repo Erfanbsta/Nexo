@@ -28,28 +28,29 @@ class NativeSubscriptionFetcher(
         var connection: HttpURLConnection? = null
         try {
             currentCoroutineContext().ensureActive()
-            connection = connectionFactory(url)
-            connection.requestMethod = "GET"
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            connection.instanceFollowRedirects = false
-            connection.useCaches = false
-            connection.setRequestProperty("Accept", "text/plain, application/octet-stream")
-            connection.setRequestProperty("User-Agent", "Nexo-Native-Subscription")
+            val activeConnection = connectionFactory(url)
+            connection = activeConnection
+            activeConnection.requestMethod = "GET"
+            activeConnection.connectTimeout = CONNECT_TIMEOUT_MS
+            activeConnection.readTimeout = READ_TIMEOUT_MS
+            activeConnection.instanceFollowRedirects = false
+            activeConnection.useCaches = false
+            activeConnection.setRequestProperty("Accept", "text/plain, application/octet-stream")
+            activeConnection.setRequestProperty("User-Agent", "Nexo-Native-Subscription")
 
-            val status = connection.responseCode
+            val status = activeConnection.responseCode
             require(status == HttpURLConnection.HTTP_OK) {
                 if (status in 300..399) "Subscription server redirected the request; redirects are not followed."
                 else "Subscription fetch failed with HTTP status $status."
             }
 
-            val declaredLength = connection.contentLengthLong
+            val declaredLength = activeConnection.contentLengthLong
             require(declaredLength <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
                 "Subscription response is too large (maximum 1 MB)."
             }
 
             val output = ByteArrayOutputStream()
-            connection.inputStream.use { input ->
+            activeConnection.inputStream.use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 var total = 0
                 while (true) {
