@@ -64,7 +64,7 @@ object NativeProfilePayloadParser {
 
     private fun parseOtherShareLink(value: String, requestedName: String?): ParsedNativeProfilePayload.GenericShareLink? {
         val scheme = value.substringBefore("://", "").lowercase()
-        if (scheme !in setOf("vmess", "trojan", "ss", "socks", "socks5", "hysteria2", "hy2")) return null
+        if (scheme !in setOf("vmess", "trojan", "ss", "socks", "socks5")) return null
         require(value.length <= MAX_PAYLOAD_BYTES) { "Share link is too large." }
         val decodedVmess = if (scheme == "vmess") {
             val encoded = value.substringAfter("://").substringBefore('#').trim()
