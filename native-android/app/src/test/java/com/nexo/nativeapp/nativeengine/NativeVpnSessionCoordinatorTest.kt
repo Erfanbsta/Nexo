@@ -36,7 +36,7 @@ class NativeVpnSessionCoordinatorTest {
             fail("Expected engine startup failure")
         } catch (_: IllegalStateException) { }
         assertEquals(1, engine.stops)
-        assertEquals(NativeVpnSessionCoordinator.SessionState.Failed("simulated start failure"), coordinator.state.value)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation failed."), coordinator.state.value)
     }
 
     @Test
