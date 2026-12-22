@@ -1,0 +1,61 @@
+package com.nexo.nativeapp.nativeengine
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URI
+import java.net.URLDecoder
+
+/** Conservative Shadowsocks share-link converter; plugin transports and unsupported ciphers fail closed. */
+object NativeShadowsocksConfigConverter {
+    const val MAX_LINK_LENGTH = 16_384
+    private val SUPPORTED_CIPHERS = setOf("aes-128-gcm", "aes-256-gcm", "chacha20-poly1305")
+
+    fun convert(link: String): String {
+        val raw = link.trim()
+        require(raw.length in 1..MAX_LINK_LENGTH) { "Shadowsocks link is empty or too large." }
+        require(raw.startsWith("ss://", true)) { "Only Shadowsocks share links are supported." }
+        val uri = URI(raw)
+        require(uri.host?.isNotBlank() == true) { "Shadowsocks link has no server host." }
+        require(uri.port in 1..65535) { "Shadowsocks link has an invalid server port." }
+        val userInfo = uri.rawUserInfo?.takeIf { it.isNotBlank() } ?: error("Shadowsocks link has no credentials.")
+        val credentials = decodeCredentials(userInfo)
+        val method = credentials.substringBefore(':').lowercase()
+        val password = credentials.substringAfter(':', "")
+        require(method in SUPPORTED_CIPHERS) { "Unsupported Shadowsocks cipher '$method'." }
+        require(password.isNotBlank() && password.length <= 1024) { "Shadowsocks password is missing or too large." }
+        val query = parseQuery(uri.rawQuery.orEmpty())
+        require(query["plugin"].isNullOrBlank()) { "Shadowsocks plugin transports are not supported by Native conversion." }
+        val outbound = JSONObject().put("tag", "proxy").put("protocol", "shadowsocks")
+            .put("settings", JSONObject().put("servers", JSONArray().put(
+                JSONObject().put("address", uri.host).put("port", uri.port).put("method", method).put("password", password)
+            )))
+        return JSONObject().put("log", JSONObject().put("loglevel", "warning"))
+            .put("outbounds", JSONArray().put(outbound).put(JSONObject().put("protocol", "freedom").put("tag", "direct")))
+            .put("routing", JSONObject().put("domainStrategy", "AsIs")
+                .put("rules", JSONArray().put(JSONObject().put("type", "field").put("outboundTag", "proxy").put("network", "tcp,udp"))))
+            .toString()
+    }
+
+    private fun decodeCredentials(raw: String): String {
+        val decoded = URLDecoder.decode(raw.replace("+", "%2B"), Charsets.UTF_8.name())
+        val bytes = try {
+            java.util.Base64.getUrlDecoder().decode(decoded)
+        } catch (_: IllegalArgumentException) {
+            try { java.util.Base64.getDecoder().decode(decoded) } catch (_: IllegalArgumentException) { null }
+        }
+        return bytes?.let { String(it, Charsets.UTF_8) } ?: decoded
+    }
+
+    private fun parseQuery(raw: String): Map<String, String> {
+        if (raw.isBlank()) return emptyMap()
+        val result = linkedMapOf<String, String>()
+        raw.split('&').filter { it.isNotBlank() }.forEach { pair ->
+            val key = URLDecoder.decode(pair.substringBefore("=").replace("+", "%2B"), Charsets.UTF_8.name())
+            val value = URLDecoder.decode(pair.substringAfter("=", "").replace("+", "%2B"), Charsets.UTF_8.name())
+            require(key !in result) { "Duplicate Shadowsocks query parameter." }
+            require(key.length <= 128 && value.length <= 4096) { "Shadowsocks query parameter is too large." }
+            result[key] = value
+        }
+        return result
+    }
+}
