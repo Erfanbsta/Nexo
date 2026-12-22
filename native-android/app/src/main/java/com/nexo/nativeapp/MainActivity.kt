@@ -302,7 +302,7 @@ private fun NativeProfilesScreen(
                                                 NativeProfileConfigValidationUseCase.Outcome.InvalidConfig ->
                                                     "The profile configuration is empty or invalid."
                                                 NativeProfileConfigValidationUseCase.Outcome.UnsupportedFeature ->
-                                                    "This config requires an Xray managed service that Native Nexo does not support yet."
+                                                    "This config uses an Xray feature or field combination that Native Nexo does not support yet."
                                                 NativeProfileConfigValidationUseCase.Outcome.SessionAssemblyFailed ->
                                                     "Native could not prepare a private local SOCKS endpoint for this profile."
                                                 NativeProfileConfigValidationUseCase.Outcome.ConfigTooLarge ->
