@@ -35,7 +35,7 @@ import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.domain.ProfileReference
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.Flow\nimport kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
