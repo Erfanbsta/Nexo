@@ -110,10 +110,15 @@ object NativeProfilePayloadParser {
             } catch (failure: Exception) {
                 throw IllegalArgumentException("VMess link payload is not valid UTF-8.", failure)
             }
-            JSONObject(decodedText).also { json ->
-                require(json.optString("add").isNotBlank()) { "VMess link is missing its server address." }
-                require(json.optInt("port") in 1..65535) { "VMess link has an invalid port." }
-                require(json.optString("id").isNotBlank()) { "VMess link is missing its user ID." }
+            val json = try {
+                JSONObject(decodedText)
+            } catch (failure: Exception) {
+                throw IllegalArgumentException("VMess link payload is not valid JSON.", failure)
+            }
+            json.also {
+                require(it.optString("add").isNotBlank()) { "VMess link is missing its server address." }
+                require(it.optInt("port") in 1..65535) { "VMess link has an invalid port." }
+                require(it.optString("id").isNotBlank()) { "VMess link is missing its user ID." }
             }
         } else null
         if (scheme == "ss") {
