@@ -22,13 +22,13 @@ object NativeVmessConfigConverter {
         val host = profile.optString("add").trim()
         require(host.isNotBlank() && host.length <= 253) { "VMess profile has an invalid server host." }
         val port = profile.optString("port").toIntOrNull()
-        require(port in 1..65535) { "VMess profile has an invalid server port." }
+        require(port != null && port in 1..65535) { "VMess profile has an invalid server port." }
         val id = profile.optString("id").trim()
         require(id.matches(Regex("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}"))) {
             "VMess profile has a malformed UUID."
         }
         val alterId = profile.optString("aid", "0").toIntOrNull()
-        require(alterId in 0..65535) { "VMess alterId is invalid." }
+        require(alterId != null && alterId in 0..65535) { "VMess alterId is invalid." }
         val cipher = profile.optString("scy", "auto").lowercase()
         require(cipher in setOf("auto", "aes-128-gcm", "chacha20-poly1305", "none")) {
             "Unsupported VMess security '$cipher'."
