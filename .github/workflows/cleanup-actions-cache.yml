@@ -1,10 +1,19 @@
-name: Actions Cache Cleanup
+name: Actions & Artifacts Cleanup
 
 on:
   workflow_dispatch:
     inputs:
+      cleanup_scope:
+        description: "Choose what to clean"
+        required: true
+        type: choice
+        options:
+          - caches
+          - old_artifacts
+          - both
+        default: both
       confirm_cleanup:
-        description: "Type DELETE to confirm removal of all repository Actions caches"
+        description: "Type DELETE to confirm the selected cleanup"
         required: true
         type: string
 
@@ -14,11 +23,12 @@ permissions:
 
 jobs:
   cleanup:
-    name: Delete repository Actions caches
+    name: Clean selected Actions storage
     runs-on: ubuntu-latest
     if: ${{ inputs.confirm_cleanup == 'DELETE' }}
     steps:
-      - name: Delete all existing Actions caches
+      - name: Delete repository Actions caches
+        if: ${{ inputs.cleanup_scope == 'caches' || inputs.cleanup_scope == 'both' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -36,5 +46,41 @@ jobs:
               "repos/${REPOSITORY}/actions/caches/${cache_id}"
             echo "Deleted cache ID: ${cache_id}"
           done
+          echo "Actions cache cleanup complete."
 
-          echo "Cleanup complete. No source files, artifacts, releases, or workflow runs were deleted."
+      - name: Delete older artifacts while retaining the newest of each name
+        if: ${{ inputs.cleanup_scope == 'old_artifacts' || inputs.cleanup_scope == 'both' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          artifact_records="$(gh api --paginate --jq '.artifacts[] | {id, name, created_at}' \
+            "repos/${REPOSITORY}/actions/artifacts")"
+
+          if [[ -z "${artifact_records}" ]]; then
+            echo "No Actions artifacts found."
+            exit 0
+          fi
+
+          # Keep the newest artifact for each artifact name (e.g. main APK and
+          # Native test APK). Delete only older entries with the same name.
+          mapfile -t artifact_ids_to_delete < <(
+            printf '%s\n' "${artifact_records}" |
+              jq -s 'sort_by(.created_at) | reverse | group_by(.name) |
+                .[] | .[1:][] | .id'
+          )
+
+          echo "Found $(printf '%s\n' "${artifact_records}" | jq -s 'length') artifacts."
+          echo "Keeping the newest artifact for each distinct name."
+          echo "Deleting ${#artifact_ids_to_delete[@]} older artifacts."
+
+          for artifact_id in "${artifact_ids_to_delete[@]}"; do
+            gh api --method DELETE \
+              "repos/${REPOSITORY}/actions/artifacts/${artifact_id}"
+            echo "Deleted artifact ID: ${artifact_id}"
+          done
+
+          echo "Artifact cleanup complete. Workflow runs and logs were not deleted."
