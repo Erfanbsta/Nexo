@@ -43,7 +43,7 @@ class NativeXrayProcessController(
         require(sessionConfig.localSocksPort in 1..65_535)
         require(sessionConfig.json.toByteArray(Charsets.UTF_8).size <= MAX_CONFIG_BYTES)
         synchronized(lock) {
-            check(process == null && !starting) { "An Xray process is already active." }
+            check(process == null && !starting && activeBroker == null) { "An Xray process is already active." }
             check(deletePrivateConfigLocked()) { "A previous private Xray config could not be removed." }
             starting = true
             stopRequested = false
@@ -134,10 +134,13 @@ class NativeXrayProcessController(
             }
         }
 
-        val broker = synchronized(lock) {
-            activeBroker.also { activeBroker = null }
-        }
+        val broker = synchronized(lock) { activeBroker }
         val brokerClosed = broker?.let { runCatching { it.close() }.isSuccess } ?: true
+        if (brokerClosed && broker != null) {
+            synchronized(lock) {
+                if (activeBroker === broker) activeBroker = null
+            }
+        }
         val configDeleted = synchronized(lock) { deletePrivateConfigLocked() }
         return brokerClosed && configDeleted
     }
@@ -160,7 +163,6 @@ class NativeXrayProcessController(
             val notify = synchronized(lock) {
                 if (process === child && !stopRequested) {
                     process = null
-                    activeBroker = null
                     deletePrivateConfigLocked()
                     true
                 } else {
@@ -168,7 +170,12 @@ class NativeXrayProcessController(
                 }
             }
             if (notify) {
-                runCatching { broker.close() }
+                val brokerClosed = runCatching { broker.close() }.isSuccess
+                if (brokerClosed) {
+                    synchronized(lock) {
+                        if (activeBroker === broker) activeBroker = null
+                    }
+                }
                 runCatching { onUnexpectedExit(exitCode) }
             }
         }, MONITOR_THREAD_NAME).apply {
@@ -204,11 +211,15 @@ class NativeXrayProcessController(
     private fun failStart(config: File?, broker: NativeXraySocketProtectionBroker): Boolean {
         synchronized(lock) {
             starting = false
-            activeBroker = null
             configFile = config
             deletePrivateConfigLocked()
         }
-        runCatching { broker.close() }
+        val brokerClosed = runCatching { broker.close() }.isSuccess
+        if (brokerClosed) {
+            synchronized(lock) {
+                if (activeBroker === broker) activeBroker = null
+            }
+        }
         return false
     }
 
@@ -255,9 +266,8 @@ class NativeXrayProcessController(
                 } catch (_: IOException) {
                     try {
                         Thread.sleep(READY_RETRY_DELAY_MILLIS)
-                    } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        return false
+                    } catch (interrupted: InterruptedException) {
+                        throw interrupted
                     }
                 }
             }
