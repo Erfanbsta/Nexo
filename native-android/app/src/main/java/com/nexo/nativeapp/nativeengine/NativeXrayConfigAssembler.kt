@@ -23,6 +23,18 @@ class NativeXrayConfigAssembler(
             "Xray config exceeds the session assembly size limit."
         }
         val config = JSONObject(rawConfig)
+        canonicalize(config, setOf("inbounds", "outbounds", "routing"))
+        config.optJSONArray("inbounds")?.let { inbounds ->
+            for (index in 0 until inbounds.length()) {
+                inbounds.optJSONObject(index)?.let { canonicalize(it, setOf("tag", "protocol", "listen", "port", "settings")) }
+            }
+        }
+        config.optJSONArray("outbounds")?.let { outbounds ->
+            for (index in 0 until outbounds.length()) {
+                outbounds.optJSONObject(index)?.let { canonicalize(it, setOf("tag", "protocol")) }
+            }
+        }
+        config.optJSONObject("routing")?.let { canonicalize(it, setOf("rules")) }
         val outbounds = config.optJSONArray("outbounds")
             ?: throw IllegalArgumentException("Xray config has no outbound list.")
         require(outbounds.length() > 0) { "Xray config has no outbound entries." }
@@ -66,6 +78,7 @@ class NativeXrayConfigAssembler(
                         JSONArray().put(JSONObject().put("user", username).put("pass", password)),
                     )
                     .put("udp", true)
+                    .put("ip", LOOPBACK_ADDRESS)
                     .put("userLevel", 0),
             )
         inbounds.put(socksInbound)
@@ -88,6 +101,20 @@ class NativeXrayConfigAssembler(
         )
 
         return NativeXraySessionConfig(config.toString(), port, username, password)
+    }
+
+    private fun canonicalize(value: JSONObject, fields: Set<String>) {
+        val seen = mutableSetOf<String>()
+        for (key in value.keys().asSequence().toList()) {
+            val canonical = fields.firstOrNull { it.equals(key, ignoreCase = true) } ?: continue
+            require(key.all { it.code < 128 }) { "Unsupported Xray config field spelling." }
+            require(seen.add(canonical)) { "Conflicting Xray config field aliases." }
+            if (key != canonical) {
+                val child = value.get(key)
+                value.remove(key)
+                value.put(canonical, child)
+            }
+        }
     }
 
     private fun inboundUsesPort(value: Any?, candidate: Int): Boolean = when (value) {
@@ -133,7 +160,7 @@ class NativeXrayConfigAssembler(
         private const val LOOPBACK_ADDRESS = "127.0.0.1"
         private const val INBOUND_TAG_PREFIX = "nexo-socks-"
         private const val OUTBOUND_TAG_PREFIX = "nexo-default-"
-        private const val CREDENTIAL_BYTES = 16
+        private const val CREDENTIAL_BYTES = 32
         private const val TAG_BYTES = 6
         private const val MAX_INPUT_CONFIG_BYTES = 2 * 1024 * 1024
         private const val MAX_PORT_ATTEMPTS = 16
