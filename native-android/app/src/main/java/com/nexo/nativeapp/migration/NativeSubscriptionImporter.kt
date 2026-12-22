@@ -20,6 +20,9 @@ class NativeSubscriptionImporter(
         val parsed = NativeSubscriptionParser.parse(content).profiles
         val existing = repository.observeProfiles().first()
         val existingPayloads = existing.map { profile ->
+            if (profile.secretKey.length > NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
+                throw IllegalStateException("An existing encrypted profile exceeds the size limit; subscription import was aborted.")
+            }
             val decrypted = try {
                 cipher.decrypt(profile.secretKey)
             } catch (failure: Exception) {
@@ -27,6 +30,9 @@ class NativeSubscriptionImporter(
                     "An existing profile could not be decrypted safely; subscription import was aborted.",
                     failure,
                 )
+            }
+            if (decrypted.size > NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                throw IllegalStateException("An existing profile payload exceeds the size limit; subscription import was aborted.")
             }
             try {
                 Charsets.UTF_8.newDecoder()
