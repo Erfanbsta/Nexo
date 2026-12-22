@@ -12,7 +12,7 @@ class RoomProfileRepository(
     private val database: NexoDatabase,
 ) : ProfileRepository {
     override fun observeProfiles(): Flow<List<ProfileReference>> =
-        dao.observeAll().map { rows -> rows.map(ProfileEntity::toReference) }
+        dao.observeAll().map { rows -> rows.map { it.toReference() } }
 
     override suspend fun save(profile: ProfileReference) {
         require(profile.isValid()) { "Invalid profile metadata." }
@@ -48,7 +48,7 @@ class RoomProfileRepository(
         require(profiles.all(ProfileReference::isValid)) { "One or more imported profiles are invalid." }
         require(migrationRecord.importedCount == profiles.size) { "Migration count does not match imported profiles." }
         database.withTransaction {
-            dao.commitMigration(profiles.map(ProfileReference::toEntity), migrationRecord)
+            dao.commitMigration(profiles.map { it.toEntity() }, migrationRecord)
         }
     }
 
