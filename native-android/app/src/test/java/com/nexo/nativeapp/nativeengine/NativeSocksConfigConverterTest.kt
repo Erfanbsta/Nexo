@@ -1,0 +1,33 @@
+package com.nexo.nativeapp.nativeengine
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class NativeSocksConfigConverterTest {
+    @Test
+    fun convertsAuthenticatedSocks5Uri() {
+        val config = JSONObject(NativeSocksConfigConverter.convert("socks5://user:pass@proxy.example:1080"))
+        val outbound = config.getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("socks", outbound.getString("protocol"))
+        val server = outbound.getJSONObject("settings").getJSONArray("servers").getJSONObject(0)
+        assertEquals("proxy.example", server.getString("address"))
+        assertEquals(1080, server.getInt("port"))
+        val user = server.getJSONArray("users").getJSONObject(0)
+        assertEquals("user", user.getString("user"))
+        assertEquals("pass", user.getString("pass"))
+    }
+
+    @Test
+    fun rejectsMissingPortAndUnsupportedOptions() {
+        assertRejected("socks5://proxy.example")
+        assertRejected("socks5://proxy.example:1080?udp=1")
+    }
+
+    private fun assertRejected(link: String) {
+        try {
+            NativeSocksConfigConverter.convert(link)
+            throw AssertionError("Invalid or unsupported SOCKS URI must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+}
