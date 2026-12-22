@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -22,7 +23,7 @@ class NativeProfileConfigValidationUseCaseTest {
         }
         val privateDir = File(root, "private").apply { mkdirs() }
         val validator = NativeXrayConfigValidator(nativeDir, privateDir) { command, _, _, _ ->
-            assert(command.contains("-test"))
+            assertTrue(command.contains("-test"))
             NativeXrayConfigValidator.CommandResult(0, false)
         }
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp"
