@@ -36,7 +36,7 @@ class NativeVpnSessionCoordinator(
 
     suspend fun connect(configJson: String) = transitionLock.withLock {
         require(configJson.isNotBlank()) { "Xray config is empty." }
-        require(configJson.length <= MAX_CONFIG_CHARS) { "Xray config exceeds the Native engine limit." }
+        require(configJson.toByteArray(Charsets.UTF_8).size <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
         when (mutableState.value) {
             SessionState.Connected -> return@withLock
             SessionState.Connecting, SessionState.Disconnecting -> error("A Native VPN transition is already in progress.")
@@ -80,7 +80,7 @@ class NativeVpnSessionCoordinator(
     }
 
     companion object {
-        const val MAX_CONFIG_CHARS = 2 * 1024 * 1024
+        const val MAX_CONFIG_BYTES = 2 * 1024 * 1024
         const val DEFAULT_START_TIMEOUT_MILLIS = 30_000L
         const val DEFAULT_STOP_TIMEOUT_MILLIS = 10_000L
         const val MAX_OPERATION_TIMEOUT_MILLIS = 120_000L
