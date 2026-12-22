@@ -114,7 +114,9 @@ class NativeSubscriptionFetcher(
             require(url.host.isNotBlank() && url.userInfo == null && url.host.none { it.isWhitespace() || it.isISOControl() }) {
                 "Subscription URL must have a valid host and cannot contain embedded credentials."
             }
-            require(runCatching { url.toURI().rawFragment }.getOrNull() == null) { "Subscription URL cannot contain a fragment." }
+            val uri = runCatching { url.toURI() }
+                .getOrElse { throw IllegalArgumentException("Subscription URL is invalid.") }
+            require(uri.rawFragment == null) { "Subscription URL cannot contain a fragment." }
             require(url.port == -1 || url.port == 443) {
                 "Only the standard HTTPS port is supported."
             }
