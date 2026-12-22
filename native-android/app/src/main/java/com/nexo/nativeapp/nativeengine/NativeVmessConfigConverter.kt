@@ -2,6 +2,8 @@ package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 /** Converts common VMess base64 JSON share links to Xray JSON with strict bounds. */
 object NativeVmessConfigConverter {
@@ -16,7 +18,16 @@ object NativeVmessConfigConverter {
         require(encoded.isNotBlank()) { "VMess link has no encoded profile." }
         val bytes = decodeBase64(encoded)
         require(bytes.size in 1..MAX_DECODED_JSON_BYTES) { "VMess decoded profile is empty or too large." }
-        val profile = try { JSONObject(String(bytes, Charsets.UTF_8)) } catch (failure: Exception) {
+        val decodedJson = try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString()
+        } catch (failure: Exception) {
+            throw IllegalArgumentException("VMess profile is not valid UTF-8.", failure)
+        }
+        val profile = try { JSONObject(decodedJson) } catch (failure: Exception) {
             throw IllegalArgumentException("VMess profile JSON is invalid.", failure)
         }
         val host = profile.optString("add").trim()
