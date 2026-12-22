@@ -89,14 +89,22 @@ object NativeVlessConfigConverter {
         return config.toString()
     }
 
+    private val SUPPORTED_QUERY_KEYS = setOf(
+        "type", "network", "headertype", "flow", "allowinsecure", "security",
+        "path", "host", "servicename", "mode", "sni", "fp", "alpn",
+        "pbk", "sid", "spx", "encryption"
+    )
+
     private fun parseQuery(raw: String): Map<String, String> {
         if (raw.isBlank()) return emptyMap()
         val result = LinkedHashMap<String, String>()
         raw.split('&').forEach { item ->
             if (item.isBlank()) return@forEach
             val key = URLDecoder.decode(item.substringBefore("=" ).replace("+", "%2B"), "UTF-8")
+                .lowercase()
             val value = URLDecoder.decode(item.substringAfter("=", "").replace("+", "%2B"), "UTF-8")
             require(key.length <= 128 && value.length <= 4096) { "VLESS query parameter is too large." }
+            require(key in SUPPORTED_QUERY_KEYS) { "Unsupported VLESS query parameter '$key'." }
             require(key !in result) { "Duplicate VLESS query parameter." }
             result[key] = value
         }
