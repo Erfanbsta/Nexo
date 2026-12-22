@@ -68,6 +68,14 @@ object NativeVmessConfigConverter {
                 .put("multiMode", profile.optString("mode").equals("multi", true)))
         }
         if (tlsEnabled) {
+            profile.optString("fp").takeIf { it.isNotBlank() }?.let { fingerprint ->
+                require(fingerprint.lowercase() in setOf("chrome", "firefox", "safari", "ios", "android", "edge", "qq", "random", "randomized")) {
+                    "Unsupported TLS fingerprint."
+                }
+            }
+            profile.optString("alpn").takeIf { it.isNotBlank() }?.let { alpn ->
+                require(alpn.split(",").all { it.isNotBlank() && it.length <= 255 }) { "Malformed ALPN list." }
+            }
             val tls = JSONObject()
             profile.optString("sni").takeIf { it.isNotBlank() }?.let { tls.put("serverName", it) }
             profile.optString("fp").takeIf { it.isNotBlank() }?.let { tls.put("fingerprint", it) }
