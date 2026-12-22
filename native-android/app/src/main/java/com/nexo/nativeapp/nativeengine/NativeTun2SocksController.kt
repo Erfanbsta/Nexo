@@ -2,7 +2,6 @@ package com.nexo.nativeapp.nativeengine
 
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileDescriptor
 import java.io.FileOutputStream
