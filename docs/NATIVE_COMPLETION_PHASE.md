@@ -97,3 +97,13 @@
 ## Execution policy
 
 Batch implementation on this branch and submit one final comprehensive PR for review. If a critical integration requires a separate prerequisite or cannot be responsibly verified in CI (especially Xray/TUN), document it as a blocking acceptance gate and do not fake or bypass it. User merges; assistant does not merge.
+
+
+## Implemented increment on this branch (not a completion claim)
+
+- Added a conservative VLESS URI parser with host/port/scheme validation and size/name limits.
+- Added a Native import screen and importer that encrypts the original VLESS share link through the injected Android Keystore cipher before persisting it.
+- Added parser unit tests for valid links, explicit names, unsupported schemes, missing ports, blank input, and oversized input.
+- Native import is profile storage only: it does not create a runtime config, invoke Xray, connect, or alter the Flutter-owned VPN service.
+- Added persistent Native-only selected-profile metadata and select/delete UI. This selection is not the active VPN profile.
+- Latest source still requires CI/build verification. Native VPN runtime, actual TUN traffic, subscriptions, full parity, production migration/recovery and device acceptance remain outstanding.
