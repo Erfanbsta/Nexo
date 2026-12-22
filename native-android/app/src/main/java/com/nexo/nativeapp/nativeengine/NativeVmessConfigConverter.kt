@@ -36,7 +36,6 @@ object NativeVmessConfigConverter {
             "Unsupported VMess security '$cipher'."
         }
         val network = profile.optString("net", "tcp").lowercase()
-        require(profile.optString("tls", "").lowercase() in setOf("", "tls", "true", "1", "none", "false", "0")) { "Unsupported VMess security mode." }
         require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VMess transport '$network'." }
         val headerType = profile.optString("type", "none").lowercase()
         require(network != "tcp" || headerType in setOf("", "none")) { "Unsupported VMess TCP header obfuscation." }
