@@ -28,7 +28,13 @@ class NativeSubscriptionFetcher(
         var connection: HttpURLConnection? = null
         try {
             currentCoroutineContext().ensureActive()
-            val activeConnection = connectionFactory(url)
+            val activeConnection = try {
+                connectionFactory(url)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                throw IOException("Subscription fetch failed. Check the source URL and network connection.")
+            }
             connection = activeConnection
             activeConnection.requestMethod = "GET"
             activeConnection.connectTimeout = CONNECT_TIMEOUT_MS
