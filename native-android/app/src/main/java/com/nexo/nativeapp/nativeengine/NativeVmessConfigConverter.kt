@@ -76,7 +76,8 @@ object NativeVmessConfigConverter {
         val paddingIndex = input.indexOf('=')
         val data = if (paddingIndex >= 0) input.substring(0, paddingIndex) else input
         val padding = if (paddingIndex >= 0) input.substring(paddingIndex) else ""
-        val expectedPadding = when (data.length % 4) { 0 -> 0; 2 -> 2; 3 -> 1; else -> -1 }\n        require(padding.length <= 2 && padding.all { it == '=' } && data.length % 4 != 1 && (padding.isEmpty() || padding.length == expectedPadding)) {
+        val expectedPadding = when (data.length % 4) { 0 -> 0; 2 -> 2; 3 -> 1; else -> -1 }
+        require(padding.length <= 2 && padding.all { it == '=' } && data.length % 4 != 1 && (padding.isEmpty() || padding.length == expectedPadding)) {
             "VMess profile encoding is invalid."
         }
         val output = java.io.ByteArrayOutputStream((data.length * 3) / 4)
