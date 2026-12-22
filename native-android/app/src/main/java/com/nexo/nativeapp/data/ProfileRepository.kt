@@ -2,7 +2,7 @@ package com.nexo.nativeapp.data
 import androidx.room.withTransaction
 import com.nexo.nativeapp.domain.ProfileReference
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.map\nimport kotlinx.coroutines.flow.first
 interface ProfileRepository {
     fun observeProfiles(): Flow<List<ProfileReference>>
     suspend fun save(profile: ProfileReference)
@@ -11,7 +11,7 @@ interface ProfileRepository {
     suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity)
     suspend fun getMigrationRecord(migrationId: String): MigrationRecordEntity?
     suspend fun existingProfileIds(): Set<String>
-    suspend fun findById(id: String): ProfileReference?
+    suspend fun findById(id: String): ProfileReference? = observeProfiles().first().firstOrNull { it.id == id }
 }
 class RoomProfileRepository(private val dao: ProfileDao, private val database: NexoDatabase) : ProfileRepository {
     override fun observeProfiles(): Flow<List<ProfileReference>> = dao.observeAll().map { rows -> rows.map { it.toDomain() } }
