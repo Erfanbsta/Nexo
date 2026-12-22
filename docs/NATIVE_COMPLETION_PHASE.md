@@ -110,5 +110,6 @@ Batch implementation on this branch and submit one final comprehensive PR for re
 - Added metadata-only rename validation and bounded import text fields; repository lookup retains a default interface implementation to avoid breaking existing fakes/adapters.
 - Native import is profile storage only: it does not create a runtime config, invoke Xray, connect, or alter the Flutter-owned VPN service.
 - Added persistent Native-only selected-profile metadata and select/delete UI. This selection is not the active VPN profile.
-- Added metadata-only profile rename and group assignment/clear flows without decrypting or modifying the encrypted share-link payload.\n- Native importer checks existing encrypted payloads to reject duplicate VLESS links, with a round-trip test for duplicate prevention.
+- Added metadata-only profile rename and group assignment/clear flows without decrypting or modifying the encrypted share-link payload.
+- Native importer checks existing encrypted payloads to reject duplicate VLESS links, with a round-trip test for duplicate prevention.
 - Latest source still requires CI/build verification. Native VPN runtime, actual TUN traffic, subscriptions, full parity, production migration/recovery and device acceptance remain outstanding.
