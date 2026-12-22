@@ -39,6 +39,6 @@ class NativeProfileExporter(
     }
 
     companion object {
-        const val MAX_ENCRYPTED_PROFILE_CHARS = 3 * 1024 * 1024
+        const val MAX_ENCRYPTED_PROFILE_CHARS = NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS
     }
 }
