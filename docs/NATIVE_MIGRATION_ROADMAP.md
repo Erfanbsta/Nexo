@@ -138,3 +138,13 @@ PR history: phases 0–4 (#139–#159), phase 5 (#160), phase 6 groundwork (#161
 - If a high-risk integration cannot be honestly implemented and verified in the phase, it must remain explicitly blocking/deferred with a concrete evidence requirement—not a fake stub or unsafe cutover.
 
 Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
+
+
+## PR #188 current implementation progress (2026-12-22)
+
+- Implemented a VLESS-to-Xray JSON converter for TCP/WS/gRPC and TLS/Reality; explicit rejects for unsupported transport/security and insecure TLS.
+- Implemented encrypted Native profile → engine config resolver (VLESS conversion and raw Xray JSON structural validation; unsupported share-link protocols fail explicitly).
+- Implemented bounded Xray `-test -config` process validator with private temp-file cleanup and structured timeout/runtime/storage/rejection outcomes.
+- Added a serialized Native VPN session coordinator contract and unit tests for lifecycle states, repeated connect, failure cleanup, and empty config. This is not a production `VpnService` adapter.
+- Unit tests are added for converter, resolver, validator and coordinator. The Native Foundation CI has multiple PR-head runs in progress; the earlier failed test-lambda compile issue is fixed in the branch, but current-head green status is not yet confirmed.
+- Production Xray process startup with Android TUN FD handoff, `VpnService` lifecycle, packet flow, DNS/routes/split tunnel, complete profile format support, full migration recovery UX/settings/subscription parity, security supply-chain scan and final device acceptance remain incomplete and blocking. Do not merge as complete or cut over Flutter based on this progress alone.
