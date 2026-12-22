@@ -24,6 +24,12 @@ object NativeTrojanConfigConverter {
         val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
         require(query["type"].isNullOrBlank() || query["network"].isNullOrBlank() || query["type"] == query["network"]) { "Conflicting Trojan network options." }
         require(network in setOf("tcp", "ws", "grpc")) { "Unsupported Trojan transport '$network'." }
+        require(network == "ws" || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
+            "Trojan WebSocket path/host options require the ws transport."
+        }
+        require(network == "grpc" || (query["servicename"].isNullOrBlank() && query["mode"].isNullOrBlank())) {
+            "Trojan gRPC serviceName/mode options require the grpc transport."
+        }
         require(query["allowinsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
         val security = (query["security"] ?: "tls").lowercase()
         require(security == "tls") { "Trojan profiles require TLS; security mode is unsupported." }
@@ -43,7 +49,7 @@ object NativeTrojanConfigConverter {
             stream.put("wsSettings", ws)
         }
         if (network == "grpc") {
-            stream.put("grpcSettings", JSONObject().put("servicename", query["servicename"].orEmpty())
+            stream.put("grpcSettings", JSONObject().put("serviceName", query["servicename"].orEmpty())
                 .put("multiMode", query["mode"]?.equals("multi", true) == true))
         }
         if (security == "tls") {
