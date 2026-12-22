@@ -34,10 +34,11 @@ class RoomProfileRepository(private val dao: ProfileDao, private val database: N
             require(currentIndex >= 0) { "Profile was not found." }
             val targetIndex = currentIndex + direction
             require(targetIndex in ordered.indices) { "Profile is already at the list boundary." }
-            val current = ordered[currentIndex]
-            val target = ordered[targetIndex]
-            dao.updateSortOrder(current.id, target.sortOrder)
-            dao.updateSortOrder(target.id, current.sortOrder)
+            val reordered = ordered.toMutableList().apply {
+                val current = removeAt(currentIndex)
+                add(targetIndex, current)
+            }
+            reordered.forEachIndexed { index, profile -> dao.updateSortOrder(profile.id, index) }
         }
     }
     override suspend fun remove(id: String) = dao.deleteById(id)
