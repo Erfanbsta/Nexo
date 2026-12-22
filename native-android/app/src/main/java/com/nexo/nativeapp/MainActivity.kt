@@ -508,7 +508,7 @@ private fun NativeProfileImportScreen(
                             val count = input.read(buffer)
                             if (count < 0) break
                             total += count
-                            require(total <= 16 * 1024) { "Selected file is too large. Choose a text VLESS link file under 16 KB." }
+                            require(total <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) { "Selected profile payload is too large (maximum 1 MB)." }
                             output.write(buffer, 0, count)
                         }
                         output.toByteArray()
@@ -533,7 +533,7 @@ private fun NativeProfileImportScreen(
             Text("Paste a VLESS share link or raw Xray JSON config. It is validated and encrypted before Native metadata is saved. Import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
             TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(enabled = !importing, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open VLESS link file") }
-            TextField(value = link, onValueChange = { link = it.take(16 * 1024); error = null }, label = { Text("VLESS link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            TextField(value = link, onValueChange = { link = it.take(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, label = { Text("VLESS link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(enabled = !importing && link.isNotBlank(), onClick = {
                 importing = true
