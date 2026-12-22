@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.domain.ProfileReference
@@ -94,6 +95,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onImportProfile = { navController.navigate("import-profile") },
                                 onImportSubscription = { navController.navigate("import-subscription") },
+                                onManageSubscriptionSources = { navController.navigate("subscription-sources") },
                                 onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
                                 onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
                                 onRenameProfile = { id, name ->
@@ -117,6 +119,14 @@ class MainActivity : ComponentActivity() {
                             NativeProfileImportScreen(
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
                                 initialLink = pendingSharedProfileLink.orEmpty(),
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("subscription-sources") {
+                            NativeSubscriptionSourcesScreen(
+                                sources = NativeSubscriptionSourceRepository(this@MainActivity, container.profileSecretStore),
+                                fetcher = NativeSubscriptionFetcher(),
+                                importer = NativeSubscriptionImporter(container.profileRepository, container.profileSecretStore),
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -172,6 +182,7 @@ private fun NativeProfilesScreen(
     onSelectProfile: suspend (String) -> Unit,
     onImportProfile: () -> Unit,
     onImportSubscription: () -> Unit,
+    onManageSubscriptionSources: () -> Unit,
     onExportProfile: suspend (String) -> String,
     onMoveProfile: suspend (String, Int) -> Unit,
     onRenameProfile: suspend (String, String) -> Unit,
@@ -201,6 +212,7 @@ private fun NativeProfilesScreen(
             Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
             Button(onClick = onImportProfile) { Text("Import VLESS link") }
             Button(onClick = onImportSubscription) { Text("Import subscription content") }
+            Button(onClick = onManageSubscriptionSources) { Text("Manage HTTPS subscription sources") }
             if (profileList.isEmpty()) {
                 Text("No profiles have been imported into Native storage.")
             } else {
