@@ -1,40 +1,52 @@
 package com.nexo.nativeapp
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.nexo.nativeapp.data.ThemePreference
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val container by lazy { (application as NexoNativeApplication).container }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            NexoNativeTheme {
+            val theme by container.preferencesRepository.theme.collectAsState(initial = ThemePreference.SYSTEM)
+            NexoNativeTheme(theme) {
                 val navController = rememberNavController()
                 Scaffold { padding ->
                     NavHost(navController, startDestination = "home", modifier = Modifier.padding(padding)) {
                         composable("home") {
-                            FoundationScreen("Nexo", "Native Android foundation",
-                                "Kotlin + Compose shell is isolated from the current Flutter app. VPN runtime and profile migration arrive in later phases.",
-                                { navController.navigate("settings") })
+                            HomeScreen(onOpenSettings = { navController.navigate("settings") })
                         }
                         composable("settings") {
-                            FoundationScreen("Settings", "Native preferences foundation",
-                                "Theme and app preferences will be wired to DataStore as native features migrate.",
-                                { navController.popBackStack() })
+                            NativeSettingsScreen(
+                                preferences = container.preferencesRepository,
+                                onBack = { navController.popBackStack() },
+                            )
                         }
                     }
                 }
@@ -42,20 +54,95 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
 @Composable
-private fun FoundationScreen(title: String, subtitle: String, detail: String, onNavigate: () -> Unit) {
+private fun HomeScreen(onOpenSettings: () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineLarge)
-            Text(subtitle, style = MaterialTheme.typography.titleMedium)
-            Text(detail, style = MaterialTheme.typography.bodyLarge)
-            Button(onClick = onNavigate) {
-                Text(if (title == "Nexo") "Open Settings" else "Back to Home")
-            }
+        Column(
+            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Nexo", style = MaterialTheme.typography.headlineLarge)
+            Text("Native Android migration", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Native profile and VPN features are still under development. " +
+                    "Your existing Flutter VPN remains the active connection owner.",
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Button(onClick = onOpenSettings) { Text("Settings") }
         }
     }
 }
+
 @Composable
-private fun NexoNativeTheme(content: @Composable () -> Unit) {
-    MaterialTheme(content = content)
+private fun NativeSettingsScreen(
+    preferences: com.nexo.nativeapp.data.AppPreferencesRepository,
+    onBack: () -> Unit,
+) {
+    val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
+    val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
+    val scope = rememberCoroutineScope()
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Text("Settings", style = MaterialTheme.typography.headlineLarge)
+            Text("Appearance", style = MaterialTheme.typography.titleMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemePreference.entries.forEach { option ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(option.name.lowercase().replaceFirstChar { it.uppercase() })
+                        Switch(
+                            checked = theme == option,
+                            onCheckedChange = { selected ->
+                                if (selected) scope.launch { preferences.setTheme(option) }
+                            },
+                        )
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Haptic feedback", style = MaterialTheme.typography.titleMedium)
+                    Text("Enable vibration feedback for supported actions.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(
+                    checked = hapticsEnabled,
+                    onCheckedChange = { enabled -> scope.launch { preferences.setHapticsEnabled(enabled) } },
+                )
+            }
+            Text(
+                "VPN engine, DNS, routing, and profile controls are not yet migrated to Native.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(onClick = onBack) { Text("Back") }
+        }
+    }
+}
+
+@Composable
+private fun NexoNativeTheme(
+    preference: ThemePreference,
+    content: @Composable () -> Unit,
+) {
+    val dark = when (preference) {
+        ThemePreference.DARK -> true
+        ThemePreference.LIGHT -> false
+        ThemePreference.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
+    MaterialTheme(
+        colorScheme = if (dark) androidx.compose.material3.darkColorScheme()
+        else androidx.compose.material3.lightColorScheme(),
+        content = content,
+    )
 }
