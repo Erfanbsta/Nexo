@@ -28,7 +28,7 @@ class NativeProfileConfigResolver(
             raw.startsWith("{") -> {
                 // Basic structural check here; full schema acceptance is delegated to Xray -test.
                 val json = JSONObject(raw)
-                require(json.optJSONArray("outbounds")?.length() in 1..128) {
+                val outboundCount = json.optJSONArray("outbounds")?.length() ?: 0\n                require(outboundCount in 1..128) {
                     "Stored Xray config must contain 1–128 outbounds."
                 }
                 raw
