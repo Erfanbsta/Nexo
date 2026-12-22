@@ -1,15 +1,13 @@
 package com.nexo.nativeapp.migration
 
-import android.util.Base64
+import java.util.Base64
 
 /**
- * Parses downloaded subscription contents only; it deliberately does not fetch remote URLs.
+ * Parses subscription response content only; it deliberately does not fetch remote URLs.
  * Accepts plain newline-delimited VLESS links or a Base64-wrapped text subscription.
- * Every non-comment entry must be a supported VLESS URI before the caller may import it.
+ * Every non-comment entry must be a supported VLESS URI before import can proceed.
  */
-data class ParsedSubscription(
-    val profiles: List<ParsedProfileLink>,
-)
+data class ParsedSubscription(val profiles: List<ParsedProfileLink>)
 
 object NativeSubscriptionParser {
     fun parse(content: String): ParsedSubscription {
@@ -25,20 +23,27 @@ object NativeSubscriptionParser {
         require(entries.size <= MAX_PROFILE_COUNT) { "Subscription contains too many profiles." }
 
         val parsed = entries.map { ProfileLinkParser.parse(it) }
-        val unique = parsed.distinctBy { it.payload }
-        require(unique.size == parsed.size) { "Subscription contains duplicate profile links." }
-        return ParsedSubscription(unique)
+        require(parsed.distinctBy { it.payload }.size == parsed.size) {
+            "Subscription contains duplicate profile links."
+        }
+        return ParsedSubscription(parsed)
     }
 
     private fun decodeIfBase64(value: String): String {
-        if (value.startsWith("vless://") || value.contains("\\nvless://")) return value
+        if (value.startsWith("vless://", ignoreCase = true) ||
+            value.contains("\\nvless://", ignoreCase = true)
+        ) return value
+
         val compact = value.filterNot { it.isWhitespace() }
         if (compact.isEmpty() || compact.any { it !in BASE64_CHARS }) return value
-        return runCatching {
-            String(Base64.decode(compact, Base64.DEFAULT), Charsets.UTF_8)
-        }.getOrDefault(value).takeIf { decoded ->
-            decoded.contains("vless://", ignoreCase = true)
-        } ?: value
+
+        val decoded = runCatching {
+            val bytes = runCatching { Base64.getDecoder().decode(compact) }
+                .getOrElse { Base64.getUrlDecoder().decode(compact) }
+            String(bytes, Charsets.UTF_8)
+        }.getOrNull() ?: return value
+
+        return decoded.takeIf { it.contains("vless://", ignoreCase = true) } ?: value
     }
 
     private const val MAX_CONTENT_LENGTH = 1024 * 1024
