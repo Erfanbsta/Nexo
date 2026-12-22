@@ -40,7 +40,7 @@ class NativeXrayRuntimeProbeTest {
         val nativeDir = temporaryFolder.newFolder("missing-geodata-capability-native")
         val privateDir = temporaryFolder.newFolder("missing-geodata-capability-private")
         createExecutable(nativeDir, "libxray.so", runtimeScript("26.11.9", 0))
-        createExecutable(nativeDir, "libtun2socks.so", "#!/bin/sh\\nexit 0\\n")
+        createExecutable(nativeDir, "libtun2socks.so", "#!/bin/sh\nexit 0\n")
 
         val failure = runCatching {
             NativeXrayRuntimeProbe(nativeDir, privateDir).inspect()
@@ -76,11 +76,14 @@ class NativeXrayRuntimeProbeTest {
         assertEquals("The packaged Xray executable is unavailable", failure?.message)
     }
 
-    private fun runtimeScript(version: String, capabilities: Int): String =
-        "#!/bin/sh\\n" +
-            "if [ \"\$1\" = \"version\" ]; then printf 'Xray $version (test runtime)\\\\n'; " +
-            "elif [ \"\$1\" = \"native-services\" ]; then " +
-            "printf '{\\\"stage\\\":\\\"capabilities\\\",\\\"code\\\":0,\\\"managed_service_lifetimes\\\":$capabilities}\\\\n'; fi\\n"
+    private fun runtimeScript(version: String, capabilities: Int): String = """
+        #!/bin/sh
+        if [ "${'$'}1" = "version" ]; then
+          printf 'Xray $version (test runtime)\\n'
+        elif [ "${'$'}1" = "native-services" ]; then
+          printf '{"stage":"capabilities","code":0,"managed_service_lifetimes":$capabilities}\\n'
+        fi
+    """.trimIndent()
 
     private fun createExecutable(directory: File, name: String, contents: String) {
         val file = File(directory, name)
