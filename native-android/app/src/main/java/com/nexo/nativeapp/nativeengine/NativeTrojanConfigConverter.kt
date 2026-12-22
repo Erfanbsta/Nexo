@@ -61,7 +61,7 @@ object NativeTrojanConfigConverter {
         if (raw.isBlank()) return emptyMap()
         val result = linkedMapOf<String, String>()
         raw.split('&').filter { it.isNotBlank() }.forEach { pair ->
-            val key = decode(pair.substringBefore("="))
+            val key = decode(pair.substringBefore("=")).lowercase()
             val value = decode(pair.substringAfter("=", ""))
             require(key.length <= 128 && value.length <= 4096) { "Trojan query parameter is too large." }
             require(key !in result) { "Duplicate Trojan query parameter." }
