@@ -16,7 +16,8 @@ class NativeProfileImporter(
     suspend fun importVlessLink(rawLink: String, displayName: String? = null): ProfileReference {
         val parsed = ProfileLinkParser.parse(rawLink, displayName)
         val encryptedPayload = cipher.encrypt(parsed.payload.toByteArray(Charsets.UTF_8))
-        val existingIds = repository.existingProfileIds()\n        val profile = ProfileReference(
+        val existingIds = repository.existingProfileIds()
+        val profile = ProfileReference(
             id = UUID.randomUUID().toString(),
             displayName = parsed.displayName,
             secretKey = encryptedPayload,
