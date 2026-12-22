@@ -16,6 +16,14 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
+    packaging {
+        jniLibs {
+            // Xray and tun2socks are launched as child executables from nativeLibraryDir,
+            // not loaded only through System.loadLibrary(). Ensure APK install extracts
+            // the packaged .so files to real executable paths.
+            useLegacyPackaging = true
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
