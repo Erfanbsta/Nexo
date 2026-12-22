@@ -13,7 +13,8 @@ The Native Android module already packages and probes the Xray executable, but a
 
 - Gradle coordinate in `native-android/app/build.gradle.kts`: `dev.tfox.fluttervless:xray-android:26.11.9-protect1`.
 - Gradle dependency verification pins the AAR SHA-256 to `bd3aaa2015e4afe4b7e8b4ac0f03cd71a0d6cce2091ef95fee35fac7a5ec6a1d`; the POM is pinned separately.
-- Runtime executable expected by the Android integration: `libxray.so` in `ApplicationInfo.nativeLibraryDir`.
+- Runtime executables expected by the Android integration: `libxray.so` and `libtun2socks.so` in `ApplicationInfo.nativeLibraryDir`.
+- The Native Android app explicitly enables `jniLibs.useLegacyPackaging = true`, because these `.so` files are launched as child executables with `ProcessBuilder`; loading them only from an unextracted APK entry is insufficient. Confirm the installed paths and executable permissions on the final APK/device acceptance matrix.
 - The upstream Android Gradle source declares ABI filters `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`. This is producer build configuration, not proof that every ABI is present and loadable in the published AAR; inspect the resolved artifact before release.
 - The producer source revision records Xray Core commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9` in its runtime build metadata.
 - The producer AAR module explicitly packages `libxray.so` and `libtun2socks.so` for all four ABI directories, plus `geoip.dat` and `geosite.dat`; its `verifyRuntimeInputs` task requires those eight native-library files and two assets before packaging. This is source-level packaging evidence; still inspect the resolved AAR and final APK contents in CI.
