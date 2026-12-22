@@ -38,7 +38,7 @@ object NativeVmessConfigConverter {
         val headerType = profile.optString("type", "none").lowercase()
         require(network != "tcp" || headerType in setOf("", "none")) { "Unsupported VMess TCP header obfuscation." }
         val tlsEnabled = profile.optString("tls", "").lowercase() in setOf("tls", "true", "1")
-        require(profile.optBoolean("allowInsecure", false).not()) { "Insecure TLS bypass is unsupported." }
+        require(profile.optString("allowInsecure", "false").lowercase() !in setOf("true", "1")) { "Insecure TLS bypass is unsupported." }
         val stream = JSONObject().put("network", network).put("security", if (tlsEnabled) "tls" else "none")
         if (network == "ws") {
             val ws = JSONObject()
