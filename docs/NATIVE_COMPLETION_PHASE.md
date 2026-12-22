@@ -119,3 +119,11 @@ Batch implementation on this branch and submit one final comprehensive PR for re
 - Added metadata-only profile rename and group assignment/clear flows without decrypting or modifying the encrypted share-link payload.
 - Native importer checks existing encrypted payloads to reject duplicate VLESS links, with a round-trip test for duplicate prevention.
 - Latest source still requires CI/build verification. Native VPN runtime, actual TUN traffic, subscriptions, full parity, production migration/recovery and device acceptance remain outstanding.
+
+
+## Follow-up Native increment after PR #181 merge
+
+- Added a Native subscription-source repository using DataStore for source metadata and Android Keystore-backed encryption for the saved HTTPS URL. It validates source URLs before storage, caps the source count, supports rename, secure URL replacement, URL retrieval with revalidation, and atomic source deletion without touching imported profiles.
+- Added a Compose source-management screen: save HTTPS source, fetch with the bounded fetcher, display validated content/count for user review, then explicitly import the reviewed content. Failed fetches do not mutate profiles; deleting a source leaves imported profiles intact.
+- Wired the source-management route from Native profile management. This is still Native profile metadata/content import only; it does not refresh/reconcile an existing subscription automatically or activate VPN.
+- Automated CI must verify this increment. Subscription repository Android-context/DataStore integration tests, source edit UI, last-refresh/error metadata, safe reconciliation and complete migration UX remain follow-up items.
