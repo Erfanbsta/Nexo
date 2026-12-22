@@ -30,7 +30,7 @@ internal object NativeProcessCompat {
         require(timeoutMillis >= 0)
         if (!isAlive(process)) return true
         val completed = CountDownLatch(1)
-        val waiter = Thread({
+        Thread({
             runCatching { process.waitFor() }
             completed.countDown()
         }, "nexo-process-reaper").apply {
