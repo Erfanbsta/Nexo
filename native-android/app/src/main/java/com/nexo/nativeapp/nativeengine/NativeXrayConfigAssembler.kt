@@ -19,6 +19,9 @@ class NativeXrayConfigAssembler(
 ) {
     fun assemble(rawConfig: String): NativeXraySessionConfig {
         require(rawConfig.isNotBlank()) { "Xray config is empty." }
+        require(rawConfig.toByteArray(Charsets.UTF_8).size <= MAX_INPUT_CONFIG_BYTES) {
+            "Xray config exceeds the session assembly size limit."
+        }
         val config = JSONObject(rawConfig)
         val outbounds = config.optJSONArray("outbounds")
             ?: throw IllegalArgumentException("Xray config has no outbound list.")
@@ -132,6 +135,7 @@ class NativeXrayConfigAssembler(
         private const val OUTBOUND_TAG_PREFIX = "nexo-default-"
         private const val CREDENTIAL_BYTES = 16
         private const val TAG_BYTES = 6
+        private const val MAX_INPUT_CONFIG_BYTES = 2 * 1024 * 1024
         private const val MAX_PORT_ATTEMPTS = 16
         private const val MAX_TAG_ATTEMPTS = 16
         private const val HEX = "0123456789abcdef"
