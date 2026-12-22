@@ -28,6 +28,15 @@ class NativeProfileConfigResolverTest {
     }
 
     @Test
+    fun rejectsRawConfigWithoutProxyOutbound() = runTest {
+        val raw = """{"outbounds":[{"protocol":"freedom"}]}"""
+        try {
+            NativeProfileConfigResolver(FakeRepository(raw), PlainCipher).resolve("profile-1")
+            fail("Raw config without proxy outbound must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
     fun rejectsUnsupportedProtocolsAndMissingProfile() = runTest {
         try {
             NativeProfileConfigResolver(FakeRepository("hysteria2://pw@server.example:443"), PlainCipher).resolve("profile-1")
