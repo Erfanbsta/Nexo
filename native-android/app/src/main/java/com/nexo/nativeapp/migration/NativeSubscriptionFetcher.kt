@@ -2,9 +2,11 @@ package com.nexo.nativeapp.migration
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
@@ -23,9 +25,10 @@ class NativeSubscriptionFetcher(
 ) {
     suspend fun fetch(source: String): String = withContext(Dispatchers.IO) {
         val url = validateSource(source)
-        val connection = connectionFactory(url)
+        var connection: HttpURLConnection? = null
         try {
             currentCoroutineContext().ensureActive()
+            connection = connectionFactory(url)
             connection.requestMethod = "GET"
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
@@ -73,8 +76,16 @@ class NativeSubscriptionFetcher(
             }
             NativeSubscriptionContentParser.parse(content)
             content
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (invalidContent: IllegalArgumentException) {
+            throw invalidContent
+        } catch (_: Exception) {
+            // Platform/network exceptions may include the complete source URL, including
+            // query tokens. Never expose or persist those exception messages.
+            throw IOException("Subscription fetch failed. Check the source URL and network connection.")
         } finally {
-            connection.disconnect()
+            connection?.let { runCatching { it.disconnect() } }
         }
     }
 
