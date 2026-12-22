@@ -158,7 +158,7 @@ class NativeTun2SocksControllerTest {
         }
 
         override fun exitValue(): Int {
-            check(!alive) { "Process is still running." }
+            if (alive) throw IllegalThreadStateException("Process is still running.")
             return code
         }
 
