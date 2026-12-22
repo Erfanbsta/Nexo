@@ -1,5 +1,9 @@
 package com.nexo.nativeapp.domain
-/**\n * Native profile metadata. `secretKey` stores only the encrypted payload envelope (ciphertext + IV);\n * plaintext share links/configs must never enter Room or UI state. The encryption key stays in\n * Android Keystore via ProfileSecretStore.\n */
+/**
+ * Native profile metadata. `secretKey` stores only the encrypted payload envelope (ciphertext + IV);
+ * plaintext share links/configs must never enter Room or UI state. The encryption key stays in
+ * Android Keystore via ProfileSecretStore.
+ */
 data class ProfileReference(
     val id: String,
     val displayName: String,
