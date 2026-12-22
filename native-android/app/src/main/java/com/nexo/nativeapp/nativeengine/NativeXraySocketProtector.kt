@@ -75,7 +75,7 @@ class NativeXraySocketProtector(
 
     /** Resolves a proxy endpoint only on a physical Network before TUN routing is active. */
     fun resolveBootstrapHostname(hostname: String): List<String> {
-        require(hostname.isNotBlank() && hostname.length <= MAX_DNS_NAME_LENGTH && hostname.none(Char::isWhitespace)) {
+        require(hostname.isNotBlank() && hostname.length <= MAX_DNS_NAME_LENGTH && hostname.none { it.isWhitespace() }) {
             "Proxy endpoint hostname is invalid."
         }
         val network = physicalNetworkProvider()
