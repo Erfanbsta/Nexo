@@ -4,10 +4,10 @@ import java.util.Base64
 
 /**
  * Parses subscription response content only; it deliberately does not fetch remote URLs.
- * Accepts plain newline-delimited VLESS links or a Base64-wrapped text subscription.
- * Every non-comment entry must be a supported VLESS URI before import can proceed.
+ * Accepts plain newline-delimited supported share links or a Base64-wrapped text subscription.
+ * Every non-comment entry must validate through NativeProfilePayloadParser before import.
  */
-data class ParsedSubscription(val profiles: List<ParsedProfileLink>)
+data class ParsedSubscription(val profiles: List<ParsedNativeProfilePayload>)
 
 object NativeSubscriptionParser {
     fun parse(content: String): ParsedSubscription {
@@ -22,7 +22,7 @@ object NativeSubscriptionParser {
         require(entries.isNotEmpty()) { "Subscription contains no profile links." }
         require(entries.size <= MAX_PROFILE_COUNT) { "Subscription contains too many profiles." }
 
-        val parsed = entries.map { ProfileLinkParser.parse(it) }
+        val parsed = entries.map { NativeProfilePayloadParser.parse(it) }
         require(parsed.distinctBy { it.payload }.size == parsed.size) {
             "Subscription contains duplicate profile links."
         }
@@ -30,8 +30,10 @@ object NativeSubscriptionParser {
     }
 
     private fun decodeIfBase64(value: String): String {
-        if (value.startsWith("vless://", ignoreCase = true) ||
-            value.contains("\nvless://", ignoreCase = true)
+        if (SUPPORTED_SCHEMES.any { scheme ->
+                value.startsWith("$scheme://", ignoreCase = true) ||
+                    value.contains("\n$scheme://", ignoreCase = true)
+            }
         ) return value
 
         val compact = value.filterNot { it.isWhitespace() }
@@ -43,9 +45,10 @@ object NativeSubscriptionParser {
             String(bytes, Charsets.UTF_8)
         }.getOrNull() ?: return value
 
-        return decoded.takeIf { it.contains("vless://", ignoreCase = true) } ?: value
+        return decoded.takeIf { decodedText -> SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) } } ?: value
     }
 
+    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "hysteria2", "hy2")
     private const val MAX_CONTENT_LENGTH = 1024 * 1024
     private const val MAX_PROFILE_COUNT = 500
     private const val BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-"
