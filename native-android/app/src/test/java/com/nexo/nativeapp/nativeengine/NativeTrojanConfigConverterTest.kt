@@ -1,0 +1,35 @@
+package com.nexo.nativeapp.nativeengine
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class NativeTrojanConfigConverterTest {
+    @Test
+    fun convertsTlsWebSocketTrojanWithEncodedPasswordAndPlusPath() {
+        val config = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://secret%2Bpass@example.com:443?type=ws&security=tls&sni=front.example&path=%2Fedge%2Bv2&host=front.example"
+        ))
+        val outbound = config.getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("trojan", outbound.getString("protocol"))
+        val server = outbound.getJSONObject("settings").getJSONArray("servers").getJSONObject(0)
+        assertEquals("secret+pass", server.getString("password"))
+        val stream = outbound.getJSONObject("streamSettings")
+        assertEquals("ws", stream.getString("network"))
+        assertEquals("/edge+v2", stream.getJSONObject("wsSettings").getString("path"))
+        assertEquals("front.example", stream.getJSONObject("tlsSettings").getString("serverName"))
+    }
+
+    @Test
+    fun rejectsUnsupportedTransportAndInsecureTls() {
+        assertRejected("trojan://secret@example.com:443?type=kcp")
+        assertRejected("trojan://secret@example.com:443?allowInsecure=1")
+    }
+
+    private fun assertRejected(link: String) {
+        try {
+            NativeTrojanConfigConverter.convert(link)
+            throw AssertionError("Unsupported or unsafe Trojan config must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+}
