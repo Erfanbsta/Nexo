@@ -56,12 +56,14 @@ class NativeProfileImporter(
         }
         require(payload !in existingPayloads) { "This profile is already imported." }
 
+        val maxSortOrder = existingProfiles.maxOfOrNull { it.sortOrder } ?: -1
+        require(maxSortOrder < Int.MAX_VALUE) { "Profile ordering capacity is exhausted." }
         val encryptedPayload = cipher.encrypt(payload.toByteArray(Charsets.UTF_8))
         val profile = ProfileReference(
             id = UUID.randomUUID().toString(),
             displayName = name,
             secretKey = encryptedPayload,
-            sortOrder = (existingProfiles.maxOfOrNull { it.sortOrder } ?: -1) + 1,
+            sortOrder = maxSortOrder + 1,
         )
         repository.save(profile)
         return profile
