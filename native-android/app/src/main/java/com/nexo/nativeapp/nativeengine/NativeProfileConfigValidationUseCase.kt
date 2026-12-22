@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
  */
 class NativeProfileConfigValidationUseCase(
     private val resolver: NativeProfileConfigResolver,
+    private val configAssembler: NativeXrayConfigAssembler,
     private val validator: NativeXrayConfigValidator,
 ) {
     suspend fun validate(profileId: String): Outcome {
@@ -19,7 +20,16 @@ class NativeProfileConfigValidationUseCase(
         } catch (_: Exception) {
             return Outcome.ProfileResolutionFailed
         }
-        val result = withContext(Dispatchers.IO) { validator.validate(config) }
+        val sessionConfig = try {
+            withContext(Dispatchers.IO) { configAssembler.assemble(config) }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: IllegalArgumentException) {
+            return Outcome.InvalidConfig
+        } catch (_: Exception) {
+            return Outcome.SessionAssemblyFailed
+        }
+        val result = withContext(Dispatchers.IO) { validator.validate(sessionConfig.json) }
         return when (result) {
             NativeXrayConfigValidator.ValidationResult.Valid -> Outcome.ConfigAcceptedByEngine
             NativeXrayConfigValidator.ValidationResult.InvalidInput -> Outcome.InvalidConfig
@@ -38,6 +48,7 @@ class NativeProfileConfigValidationUseCase(
         data object ProfileResolutionFailed : Outcome
         data object InvalidConfig : Outcome
         data object UnsupportedFeature : Outcome
+        data object SessionAssemblyFailed : Outcome
         data object ConfigTooLarge : Outcome
         data object RuntimeUnavailable : Outcome
         data object AssetsUnavailable : Outcome
