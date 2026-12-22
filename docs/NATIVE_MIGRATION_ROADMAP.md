@@ -163,3 +163,9 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - VLESS Reality short IDs are checked for even-length hexadecimal encoding and a maximum of 16 characters.
 - Dedicated regression tests were added for malformed fingerprint, ALPN, and Reality short-ID cases.
 - This is parser/config-conversion hardening only. It does not prove native Xray runtime startup, VPN/TUN packet flow, or feature parity. Run the manual Native CI workflow at a deliberate batch checkpoint before relying on these changes.
+
+
+## Follow-up converter input hardening batch (2026-12-23)
+- Shadowsocks credentials decoded from Base64 are now decoded as strict UTF-8; malformed byte sequences fail instead of being replaced silently. Regression coverage added.
+- SOCKS URI credentials now reject multiple username/password separators rather than silently truncating ambiguous input. Regression coverage added.
+- These changes harden imported profile parsing only. They do not add support for Shadowsocks plugins/advanced modes or establish native VPN runtime connectivity.
