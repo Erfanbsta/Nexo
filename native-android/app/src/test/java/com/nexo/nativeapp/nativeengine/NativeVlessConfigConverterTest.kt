@@ -68,6 +68,13 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
+    fun rejectsVisionFlowWithoutTlsOrRealityAndHeaderObfuscation() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        assertRejected(base + "type=tcp&security=none&flow=xtls-rprx-vision")
+        assertRejected(base + "type=tcp&security=tls&headerType=http")
+    }
+
+    @Test
     fun rejectsUnknownOptionsInsteadOfSilentlyDroppingThem() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         assertRejected(base + "type=tcp&security=none&unsupportedFeature=enabled")
