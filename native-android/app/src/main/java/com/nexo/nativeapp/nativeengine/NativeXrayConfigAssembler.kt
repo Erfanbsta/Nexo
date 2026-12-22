@@ -1,0 +1,132 @@
+package com.nexo.nativeapp.nativeengine
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.security.SecureRandom
+
+/**
+ * Adds the private loopback SOCKS ingress required by the tun2socks forwarder.
+ * The generated credentials are ephemeral and must only be written to app-private
+ * files; neither the JSON nor the YAML config may be logged.
+ */
+class NativeXrayConfigAssembler(
+    private val secureRandom: SecureRandom = SecureRandom(),
+    private val portAllocator: () -> Int = ::allocateLoopbackPort,
+) {
+    fun assemble(rawConfig: String): NativeXraySessionConfig {
+        require(rawConfig.isNotBlank()) { "Xray config is empty." }
+        val config = JSONObject(rawConfig)
+        val outbounds = config.optJSONArray("outbounds")
+            ?: throw IllegalArgumentException("Xray config has no outbound list.")
+        require(outbounds.length() > 0) { "Xray config has no outbound entries." }
+
+        val inbounds = config.optJSONArray("inbounds") ?: JSONArray().also { config.put("inbounds", it) }
+        val usedPorts = (0 until inbounds.length()).mapNotNull { index ->
+            (inbounds.optJSONObject(index)?.opt("port") as? Number)?.toInt()
+        }.toSet()
+        val port = (0 until MAX_PORT_ATTEMPTS)
+            .map { portAllocator() }
+            .firstOrNull { it in 1..65_535 && it !in usedPorts }
+            ?: throw IllegalStateException("A free loopback SOCKS port could not be allocated.")
+
+        val inboundTags = (0 until inbounds.length()).mapNotNull { inbounds.optJSONObject(it)?.optString("tag") }
+            .filter { it.isNotBlank() }.toSet()
+        val inboundTag = generateUniqueTag(inboundTags)
+        val username = randomHex(CREDENTIAL_BYTES)
+        val password = randomHex(CREDENTIAL_BYTES)
+
+        val defaultOutbound = outbounds.optJSONObject(0)
+            ?: throw IllegalArgumentException("The first Xray outbound is invalid.")
+        val outboundTag = defaultOutbound.optString("tag").takeIf { it.isNotBlank() } ?: generateOutboundTag(outbounds).also {
+            defaultOutbound.put("tag", it)
+        }
+
+        val socksInbound = JSONObject()
+            .put("tag", inboundTag)
+            .put("listen", LOOPBACK_ADDRESS)
+            .put("port", port)
+            .put("protocol", "socks")
+            .put(
+                "settings",
+                JSONObject()
+                    .put("auth", "password")
+                    .put(
+                        "accounts",
+                        JSONArray().put(JSONObject().put("user", username).put("pass", password)),
+                    )
+                    .put("udp", true)
+                    .put("userLevel", 0),
+            )
+        inbounds.put(socksInbound)
+
+        val routing = config.optJSONObject("routing") ?: JSONObject().also { config.put("routing", it) }
+        val rules = routing.optJSONArray("rules") ?: JSONArray().also { routing.put("rules", it) }
+        rules.put(
+            JSONObject()
+                .put("type", "field")
+                .put("inboundTag", JSONArray().put(inboundTag))
+                .put("outboundTag", outboundTag),
+        )
+
+        return NativeXraySessionConfig(config.toString(), port, username, password)
+    }
+
+    private fun generateUniqueTag(existing: Set<String>): String {
+        repeat(MAX_TAG_ATTEMPTS) {
+            val candidate = "$INBOUND_TAG_PREFIX${randomHex(TAG_BYTES)}"
+            if (candidate !in existing) return candidate
+        }
+        throw IllegalStateException("A unique local SOCKS inbound tag could not be generated.")
+    }
+
+    private fun generateOutboundTag(outbounds: JSONArray): String {
+        val existing = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toSet()
+        repeat(MAX_TAG_ATTEMPTS) {
+            val candidate = "$OUTBOUND_TAG_PREFIX${randomHex(TAG_BYTES)}"
+            if (candidate !in existing) return candidate
+        }
+        throw IllegalStateException("A unique default outbound tag could not be generated.")
+    }
+
+    private fun randomHex(byteCount: Int): String {
+        val bytes = ByteArray(byteCount).also(secureRandom::nextBytes)
+        return buildString(byteCount * 2) {
+            bytes.forEach { value ->
+                val unsigned = value.toInt() and 0xff
+                append(HEX[unsigned ushr 4])
+                append(HEX[unsigned and 0x0f])
+            }
+        }
+    }
+
+    companion object {
+        private const val LOOPBACK_ADDRESS = "127.0.0.1"
+        private const val INBOUND_TAG_PREFIX = "nexo-socks-"
+        private const val OUTBOUND_TAG_PREFIX = "nexo-default-"
+        private const val CREDENTIAL_BYTES = 16
+        private const val TAG_BYTES = 6
+        private const val MAX_PORT_ATTEMPTS = 16
+        private const val MAX_TAG_ATTEMPTS = 16
+        private const val HEX = "0123456789abcdef"
+
+        private fun allocateLoopbackPort(): Int =
+            ServerSocket(0, 1, InetAddress.getByName(LOOPBACK_ADDRESS)).use { it.localPort }
+    }
+}
+
+/** Redacted session handoff; do not log the JSON or the generated tun2socks YAML. */
+class NativeXraySessionConfig internal constructor(
+    val json: String,
+    val localSocksPort: Int,
+    private val localSocksUsername: String,
+    private val localSocksPassword: String,
+) {
+    fun tun2SocksYaml(): String =
+        "proxy: 'socks5://$localSocksUsername:$localSocksPassword@127.0.0.1:$localSocksPort'\n" +
+            "mtu: 1500\n" +
+            "loglevel: error\n"
+
+    override fun toString(): String = "NativeXraySessionConfig(localSocksPort=$localSocksPort)"
+}
