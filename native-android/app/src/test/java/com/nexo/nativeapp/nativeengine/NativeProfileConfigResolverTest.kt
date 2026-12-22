@@ -1,0 +1,113 @@
+package com.nexo.nativeapp.nativeengine
+
+import com.nexo.nativeapp.data.MigrationRecordEntity
+import com.nexo.nativeapp.data.ProfileRepository
+import com.nexo.nativeapp.domain.ProfileReference
+import com.nexo.nativeapp.security.ProfilePayloadCipher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
+import org.junit.Test
+
+class NativeProfileConfigResolverTest {
+    @Test
+    fun resolvesVlessShareLinkToXrayJson() = runTest {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp&security=tls&sni=front.example"
+        val resolver = NativeProfileConfigResolver(FakeRepository(link), PlainCipher)
+        val config = JSONObject(resolver.resolve("profile-1"))
+        assertEquals("vless", config.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+    }
+
+    @Test
+    fun returnsStoredXrayJsonAfterStructuralCheck() = runTest {
+        val raw = """{"outbounds":[{"protocol":"vless","settings":{}}]}"""
+        assertEquals(raw, NativeProfileConfigResolver(FakeRepository(raw), PlainCipher).resolve("profile-1"))
+    }
+
+    @Test
+    fun rejectsRawConfigWithoutProxyOutbound() = runTest {
+        val raw = """{"outbounds":[{"protocol":"freedom"}]}"""
+        try {
+            NativeProfileConfigResolver(FakeRepository(raw), PlainCipher).resolve("profile-1")
+            fail("Raw config without proxy outbound must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun rejectsUnsupportedProtocolsAndMissingProfile() = runTest {
+        try {
+            NativeProfileConfigResolver(FakeRepository("hysteria2://pw@server.example:443"), PlainCipher).resolve("profile-1")
+            fail("Unsupported protocol must not be silently converted")
+        } catch (_: IllegalStateException) { }
+        try {
+            NativeProfileConfigResolver(FakeRepository(null), PlainCipher).resolve("missing")
+            fail("Missing profile must fail")
+        } catch (_: IllegalStateException) { }
+    }
+
+    @Test
+    fun rejectsOversizedEncryptedPayloadBeforeDecryption() = runTest {
+        val oversized = "x".repeat(NativeProfileConfigResolver.MAX_ENCRYPTED_PROFILE_CHARS + 1)
+        try {
+            NativeProfileConfigResolver(FakeRepository(oversized), object : ProfilePayloadCipher {
+                override fun encrypt(plaintext: ByteArray): String = error("Not used")
+                override fun decrypt(encoded: String): ByteArray = error("Oversized data must be rejected before decrypt")
+            }).resolve("profile-1")
+            fail("Oversized encrypted profile must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun rejectsEmptyEncryptedPayloadBeforeDecryption() = runTest {
+        val resolver = NativeProfileConfigResolver(FakeRepository(""), object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = error("Not used")
+            override fun decrypt(encoded: String): ByteArray = error("Empty ciphertext must fail before decrypt")
+        })
+        try {
+            resolver.resolve("profile-1")
+            fail("Empty encrypted payload must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun rejectsMalformedUtf8AfterDecryption() = runTest {
+        val resolver = NativeProfileConfigResolver(FakeRepository("invalid-utf8"), object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = error("Not used")
+            override fun decrypt(encoded: String): ByteArray = byteArrayOf(0xC3.toByte(), 0x28)
+        })
+        try {
+            resolver.resolve("profile-1")
+            fail("Malformed UTF-8 must be rejected")
+        } catch (failure: IllegalStateException) {
+            assertEquals("Native profile payload is not valid UTF-8.", failure.message)
+        }
+    }
+
+    @Test
+    fun selectedResolverRequiresSelection() = runTest {
+        try {
+            NativeProfileConfigResolver(FakeRepository(null), PlainCipher).resolveSelected(null)
+            fail("Missing selection must fail")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    private class FakeRepository(payload: String?) : ProfileRepository {
+        private val profile = payload?.let { ProfileReference("profile-1", "Test", it, 0) }
+        override fun observeProfiles(): Flow<List<ProfileReference>> = flowOf(listOfNotNull(profile))
+        override suspend fun save(profile: ProfileReference) = Unit
+        override suspend fun remove(id: String) = Unit
+        override suspend fun clear() = Unit
+        override suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity) = Unit
+        override suspend fun getMigrationRecord(migrationId: String): MigrationRecordEntity? = null
+        override suspend fun existingProfileIds(): Set<String> = setOfNotNull(profile?.id)
+        override suspend fun findById(id: String): ProfileReference? = profile?.takeIf { it.id == id }
+    }
+
+    private object PlainCipher : ProfilePayloadCipher {
+        override fun encrypt(plaintext: ByteArray): String = plaintext.decodeToString()
+        override fun decrypt(encoded: String): ByteArray = encoded.toByteArray()
+    }
+}

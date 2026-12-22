@@ -14,6 +14,14 @@ class NativeProfileShareIntentParserTest {
     }
 
     @Test
+    fun acceptsAllCurrentlySupportedNativeShareLinkSchemes() {
+        listOf("vmess://encoded", "trojan://pw@host:443", "ss://encoded@host:443", "socks://host:1080", "socks5://host:1080")
+            .forEach { link ->
+                assertEquals(link, NativeProfileShareIntentParser.parse(Intent.ACTION_SEND, "text/plain", link, null))
+            }
+    }
+
+    @Test
     fun extractsVlessDeepLinkFromViewIntent() {
         val link = "vless://id@example.com:443?security=tls"
         assertEquals(link, NativeProfileShareIntentParser.parse(Intent.ACTION_VIEW, null, null, link))
@@ -26,7 +34,7 @@ class NativeProfileShareIntentParserTest {
     }
 
     @Test
-    fun rejectsNonVlessAndOversizedPayloads() {
+    fun rejectsUnsupportedSchemesAndOversizedPayloads() {
         assertThrows(IllegalArgumentException::class.java) {
             NativeProfileShareIntentParser.parse(Intent.ACTION_SEND, "text/plain", "https://example.com", null)
         }

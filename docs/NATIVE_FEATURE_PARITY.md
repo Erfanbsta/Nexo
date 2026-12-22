@@ -31,5 +31,27 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 - Flutter migration JSON (schema version 1) can be selected from storage, previewed and imported only after explicit consent and a verified encrypted backup. The importer uses the existing Room transaction/idempotency mechanism.
 - These additions do not configure Xray, create a VPN service, start TUN, or make Native a production connection path.
 
-- Native share-link/config payload importer now validates common share-link protocols (VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2) and raw Xray JSON structure/outbound count before encrypting the original payload. This is import/export validation only, not config conversion or runtime execution.
+- Native share-link/config payload importer validates the currently supported import protocols (VLESS, VMess, Trojan, Shadowsocks, SOCKS) and raw Xray JSON structure/outbound count before encrypting the original payload. Protocols without a current converter, including Hysteria2/Hy2, are rejected rather than stored as connectable profiles. This is import/export validation only, not runtime execution.
 - Native profile editing validates a changed share-link or raw Xray JSON payload and re-encrypts it while preserving profile identity, order, group and selected state; it does not apply the config to a VPN runtime.
+
+
+## PR #188 additions (in progress)
+- Added Native VLESS URI → Xray client JSON conversion for supported TCP, WebSocket and gRPC transports with TLS/Reality options. Unsupported transports/security and TLS insecure-certificate bypass are rejected rather than silently altered. Unit tests cover common config structure and rejection cases.
+- Added bounded raw-Xray JSON config-test execution through the packaged `libxray.so` binary, with time/output limits, private temporary config cleanup and structured failure states. This is config validation only; no VPNService/TUN or packet flow is present.
+- These components are not wired into connect/disconnect yet. Existing Flutter VPN remains the sole active tunnel owner.
+
+- Added a mutex-serialized Native VPN session coordinator contract with explicit disconnected/connecting/connected/disconnecting/failed states, idempotent connect while already connected, and best-effort engine cleanup on startup failure. Unit tests cover transitions and failure behavior. No production Android VpnService/TUN adapter is connected yet, so this coordinator is not a working VPN connection by itself.
+
+- Added a Native encrypted-profile config resolver that loads the selected profile, decrypts it only in memory, converts VLESS links through the tested converter, structurally checks raw Xray JSON, and explicitly rejects share-link protocols without a converter. Resolver does not launch Xray or VPN.
+
+- PR #188 converter scope update: Native config resolution now converts VLESS (supported TCP/WS/gRPC with TLS/Reality constraints), VMess (bounded base64 JSON, TCP/WS/gRPC, conservative cipher/TLS settings), Trojan (TCP/WS/gRPC with TLS or explicit none), and common SIP002 Shadowsocks (AEAD allowlist, no plugin transport). Unsupported fields are rejected. SOCKS, Hysteria2, Clash, sing-box, WireGuard and advanced raw-config conversion/runtime checks remain incomplete.
+- PR #188 safety update: resolver payload and coordinator config sizes are capped at 2 MiB; coordinator start/stop are bounded by timeouts, cleans up after startup failure/cancellation and redacts engine exception messages from state. These contracts do not constitute a real service or live connection.
+
+- Additional PR #188 progress: basic SOCKS5/SOCKS share-link conversion (server/port and optional user/password) is now supported in the Xray config resolver. Unsupported query/fragment options and invalid ports/credentials are rejected; tests cover auth and reject cases.
+- Config-converter scope currently includes VLESS, VMess, Trojan, SIP002 Shadowsocks and basic SOCKS5. These converters produce Xray JSON only; they do not prove the generated config passes the packaged engine's test mode or establishes traffic. Hysteria2, Clash/sing-box, WireGuard and full URI/options parity remain unsupported.
+
+- Native URI import and Android share/deep-link entry points accept VLESS, VMess, Trojan, Shadowsocks, SOCKS and SOCKS5 formats, aligned with the currently available converters. Hysteria2/Hy2 are rejected until a converter exists. Config conversion remains limited to supported VLESS, VMess, Trojan, Shadowsocks and basic SOCKS5 options; no converter is wired to a live VPN.
+- Raw Xray JSON now passes bounded protocol/outbound/routing checks before config resolution; the packaged Xray config-test and live runtime integration are still separate acceptance steps.
+- Kotlin 2.2 Native build has switched to the supported compilerOptions JVM 17 DSL; CI validation pending.
+
+- PR #188 strict-input hardening: VMess import enforces link/decoded byte limits, strict UTF-8, canonical Base64 padding/trailing bits and normalized malformed-JSON errors. Legacy Shadowsocks import rejects malformed Base64 padding and invalid UTF-8 credentials; regression tests cover these cases. Trojan/VLESS case-normalized query parsing now maps security-related options consistently, and VLESS Vision flow requires TLS or Reality. CI is still needed to compile and execute these tests.

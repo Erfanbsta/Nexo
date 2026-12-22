@@ -20,6 +20,35 @@ class NativeProfilePayloadParserTest {
         assert(parsed is ParsedNativeProfilePayload.GenericShareLink)
     }
 
+    @Test fun acceptsSupportedNativeConverterProtocols() {
+        val socks = NativeProfilePayloadParser.parse("socks5://proxy.example:1080")
+        assertEquals("socks5", (socks as ParsedNativeProfilePayload.GenericShareLink).protocol)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsLegacyShadowsocksImportWithInvalidPadding() {
+        NativeProfilePayloadParser.parse("ss://YWVzLTEyOC1nY206cGFzcw===@server.example:8388")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsShadowsocksImportWithInvalidBase64Credentials() {
+        NativeProfilePayloadParser.parse("ss://%%%invalid%%%@server.example:8388")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsShadowsocksImportWithMalformedUtf8Credentials() {
+        val credential = android.util.Base64.encodeToString(
+            byteArrayOf(0x61, 0x65, 0x73, 0x2d, 0x31, 0x32, 0x38, 0x2d, 0x67, 0x63, 0x6d, 0x3a, 0x80.toByte()),
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
+        )
+        NativeProfilePayloadParser.parse("ss://$credential@server.example:8388")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsHysteriaShareLinkWithoutNativeConverter() {
+        NativeProfilePayloadParser.parse("hysteria2://password@example.com:443")
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsTrojanLinkWithoutCredential() {
         NativeProfilePayloadParser.parse("trojan://example.com:443#edge")
@@ -44,8 +73,53 @@ class NativeProfilePayloadParserTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsHysteriaOutboundNotSupportedByXray() {
+        NativeProfilePayloadParser.parse("""{"outbounds":[{"protocol":"hysteria2"}]}""")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsUnknownOutboundProtocol() {
         NativeProfilePayloadParser.parse("""{"outbounds":[{"protocol":"made-up"}]}""")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsVmessImportPayloadBeyondConverterLimit() {
+        NativeProfilePayloadParser.parse("vmess://" + "A".repeat(16_385))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsVmessImportWithInvalidBase64Padding() {
+        NativeProfilePayloadParser.parse("vmess://eyJhZGQiOiJzZXJ2ZXIifQ===")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsVmessImportWithNonCanonicalBase64TrailingBits() {
+        NativeProfilePayloadParser.parse("vmess://YR")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsVmessImportWithNonCanonicalThreeCharacterBase64Tail() {
+        NativeProfilePayloadParser.parse("vmess://YWJ")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsVmessImportWithDecodedPayloadOverLimit() {
+        val bytes = ByteArray(12 * 1024 + 1) { 0x41 }
+        val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+        NativeProfilePayloadParser.parse("vmess://$encoded")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsVmessPayloadWithMalformedJsonAsImportValidationError() {
+        val encoded = android.util.Base64.encodeToString("{broken".toByteArray(), android.util.Base64.NO_WRAP)
+        NativeProfilePayloadParser.parse("vmess://$encoded")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsVmessPayloadWithMalformedUtf8() {
+        val bytes = byteArrayOf(0x7b, 0x22, 0x61, 0x64, 0x64, 0x22, 0x3a, 0x22, 0xc3.toByte(), 0x28, 0x22, 0x7d)
+        val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+        NativeProfilePayloadParser.parse("vmess://$encoded")
     }
 
     @Test(expected = IllegalArgumentException::class)

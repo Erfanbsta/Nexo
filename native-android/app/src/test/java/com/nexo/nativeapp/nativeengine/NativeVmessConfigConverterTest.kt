@@ -1,0 +1,74 @@
+package com.nexo.nativeapp.nativeengine
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.util.Base64
+
+class NativeVmessConfigConverterTest {
+    @Test
+    fun convertsTlsWebSocketVmessShareLink() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"0","scy":"auto","net":"ws","type":"none","host":"cdn.example","path":"/edge","tls":"tls","sni":"cdn.example","fp":"chrome"}"""
+        val link = "vmess://" + Base64.getUrlEncoder().withoutPadding().encodeToString(profile.toByteArray())
+        val config = JSONObject(NativeVmessConfigConverter.convert(link))
+        val outbound = config.getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("vmess", outbound.getString("protocol"))
+        val user = outbound.getJSONObject("settings").getJSONArray("vnext").getJSONObject(0)
+            .getJSONArray("users").getJSONObject(0)
+        assertEquals("123e4567-e89b-12d3-a456-426614174000", user.getString("id"))
+        assertEquals(0, user.getInt("alterId"))
+        val stream = outbound.getJSONObject("streamSettings")
+        assertEquals("ws", stream.getString("network"))
+        assertEquals("/edge", stream.getJSONObject("wsSettings").getString("path"))
+        assertEquals("cdn.example", stream.getJSONObject("tlsSettings").getString("serverName"))
+    }
+
+    @Test
+    fun rejectsMalformedBase64AndOversizedEncodedProfiles() {
+        assertRejected("vmess://%%%")
+        assertRejected("vmess://" + "A".repeat(NativeVmessConfigConverter.MAX_LINK_LENGTH))
+        assertRejected("vmess://" + encoded("x".repeat(12 * 1024 + 1)))
+    }
+
+    @Test
+    fun rejectsUnsupportedNetworkMalformedUuidAndInsecureTls() {
+        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"bad","net":"kcp"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":true}"""))
+        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"reality"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":"1"}"""))
+    }
+
+    @Test
+    fun acceptsStandardBase64AndRejectsInvalidPortsAndOversizedFields() {
+        val valid = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"tcp"}"""
+        assertEquals("vmess", JSONObject(NativeVmessConfigConverter.convert("vmess://" + Base64.getEncoder().encodeToString(valid.toByteArray())))
+            .getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+        assertRejected("vmess://" + encoded(valid.replace("\"port\":\"443\"", "\"port\":\"70000\"")))
+        assertRejected("vmess://" + encoded(valid.replace("\"add\":\"node.example\"", "\"add\":\"${"x".repeat(254)}\"")))
+    }
+
+    @Test
+    fun rejectsTransportOptionsThatWouldOtherwiseBeIgnored() {
+        val base = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000"}"""
+        assertRejected("vmess://" + encoded(base.dropLast(1) + ""","net":"tcp","host":"cdn.example"}"""))
+        assertRejected("vmess://" + encoded(base.dropLast(1) + ""","net":"ws","mode":"multi"}"""))
+        assertRejected("vmess://" + encoded(base.dropLast(1) + ""","net":"grpc","mode":"unexpected"}"""))
+    }
+
+    @Test
+    fun rejectsMalformedTlsFingerprintAndAlpn() {
+        val base = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"tls","net":"tcp"}"""
+        assertRejected("vmess://" + encoded(base.replace("\"tls\":\"tls\"", "\"tls\":\"tls\",\"fp\":\"unknown\"")))
+        assertRejected("vmess://" + encoded(base.replace("\"tls\":\"tls\"", "\"tls\":\"tls\",\"alpn\":\"h2,,http/1.1\"")))
+    }
+
+    private fun encoded(json: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+
+    private fun assertRejected(link: String) {
+        try {
+            NativeVmessConfigConverter.convert(link)
+            throw AssertionError("Invalid or unsupported VMess config must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+}

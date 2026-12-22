@@ -13,12 +13,14 @@ sealed interface ParsedNativeProfilePayload {
     data class XrayJson(override val displayName: String, override val payload: String) : ParsedNativeProfilePayload
 }
 
-/** Strict metadata validator for VLESS links and raw Xray JSON. Never launches a runtime. */
+/** Strict metadata validator for supported share links and raw Xray JSON. Never launches a runtime. */
 object NativeProfilePayloadParser {
     const val MAX_PAYLOAD_BYTES = 1024 * 1024
+    private const val MAX_VMESS_LINK_CHARS = 16_384
+    private const val MAX_VMESS_DECODED_BYTES = 12 * 1024
     private val supportedOutboundProtocols = setOf(
         "vless", "vmess", "trojan", "shadowsocks", "socks", "http", "wireguard",
-        "hysteria", "hysteria2", "freedom", "blackhole", "dns", "loopback",
+        "freedom", "blackhole", "dns", "loopback",
     )
 
     fun parse(raw: String, displayName: String? = null): ParsedNativeProfilePayload {
@@ -62,21 +64,61 @@ object NativeProfilePayloadParser {
 
     private fun parseOtherShareLink(value: String, requestedName: String?): ParsedNativeProfilePayload.GenericShareLink? {
         val scheme = value.substringBefore("://", "").lowercase()
-        if (scheme !in setOf("vmess", "trojan", "ss", "socks", "hysteria2", "hy2")) return null
+        if (scheme !in setOf("vmess", "trojan", "ss", "socks", "socks5")) return null
         require(value.length <= MAX_PAYLOAD_BYTES) { "Share link is too large." }
         val decodedVmess = if (scheme == "vmess") {
             val encoded = value.substringAfter("://").substringBefore('#').trim()
-            require(encoded.isNotEmpty() && encoded.length <= MAX_PAYLOAD_BYTES) { "VMess link has an invalid encoded payload." }
-            require(encoded.all { it.isLetterOrDigit() || it in "+/=_-" }) { "VMess link contains invalid Base64 characters." }
-            var normalized = encoded.replace('-', '+').replace('_', '/')
+            require(encoded.isNotEmpty() && encoded.length <= MAX_VMESS_LINK_CHARS) {
+                "VMess link has an invalid or oversized encoded payload."
+            }
+            require(encoded.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in "+/=_-" }) {
+                "VMess link contains invalid Base64 characters."
+            }
+            val paddingIndex = encoded.indexOf('=')
+            val data = if (paddingIndex >= 0) encoded.substring(0, paddingIndex) else encoded
+            val padding = if (paddingIndex >= 0) encoded.substring(paddingIndex) else ""
+            val expectedPadding = when (data.length % 4) { 0 -> 0; 2 -> 2; 3 -> 1; else -> -1 }
+            require(padding.length <= 2 && padding.all { it == '=' } && data.length % 4 != 1 &&
+                (padding.isEmpty() || (encoded.length % 4 == 0 && padding.length == expectedPadding))) {
+                "VMess link has invalid Base64 padding."
+            }
+            // Android's Base64 decoder may accept non-zero unused bits in the last
+            // Base64 symbol. Match the converter's canonical-encoding check here.
+            val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+            val canonicalTail = when (data.length % 4) {
+                2 -> alphabet.indexOf(data.last().let { if (it == '-') '+' else if (it == '_') '/' else it }) >= 0 &&
+                    (alphabet.indexOf(data.last().let { if (it == '-') '+' else if (it == '_') '/' else it }) and 0x0f) == 0
+                3 -> alphabet.indexOf(data.last().let { if (it == '-') '+' else if (it == '_') '/' else it }) >= 0 &&
+                    (alphabet.indexOf(data.last().let { if (it == '-') '+' else if (it == '_') '/' else it }) and 0x03) == 0
+                else -> true
+            }
+            require(canonicalTail) { "VMess link has non-canonical Base64 trailing bits." }
+            var normalized = data.replace('-', '+').replace('_', '/')
             while (normalized.length % 4 != 0) normalized += "="
             val bytes = try { android.util.Base64.decode(normalized, android.util.Base64.DEFAULT) } catch (failure: Exception) {
                 throw IllegalArgumentException("VMess link contains invalid Base64.", failure)
             }
-            JSONObject(bytes.toString(Charsets.UTF_8)).also { json ->
-                require(json.optString("add").isNotBlank()) { "VMess link is missing its server address." }
-                require(json.optInt("port") in 1..65535) { "VMess link has an invalid port." }
-                require(json.optString("id").isNotBlank()) { "VMess link is missing its user ID." }
+            require(bytes.size in 1..MAX_VMESS_DECODED_BYTES) { "VMess decoded payload is empty or too large." }
+            // Base64 decoding alone does not guarantee valid UTF-8. Replacement decoding
+            // can silently mutate a server address or credential before JSON validation.
+            val decodedText = try {
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(bytes))
+                    .toString()
+            } catch (failure: Exception) {
+                throw IllegalArgumentException("VMess link payload is not valid UTF-8.", failure)
+            }
+            val json = try {
+                JSONObject(decodedText)
+            } catch (failure: Exception) {
+                throw IllegalArgumentException("VMess link payload is not valid JSON.", failure)
+            }
+            json.also {
+                require(it.optString("add").isNotBlank()) { "VMess link is missing its server address." }
+                require(it.optInt("port") in 1..65535) { "VMess link has an invalid port." }
+                require(it.optString("id").isNotBlank()) { "VMess link is missing its user ID." }
             }
         } else null
         if (scheme == "ss") {
@@ -99,23 +141,46 @@ object NativeProfilePayloadParser {
         return ParsedNativeProfilePayload.GenericShareLink(name, value, scheme)
     }
 
+    private fun strictUtf8(bytes: ByteArray): String = try {
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+            .decode(java.nio.ByteBuffer.wrap(bytes))
+            .toString()
+    } catch (failure: Exception) {
+        throw IllegalArgumentException("Shadowsocks credentials are not valid UTF-8.", failure)
+    }
+
     private fun validateShadowsocks(value: String) {
         val authority = value.substringAfter("://").substringBefore('#').substringBefore('?')
         val uri = runCatching { java.net.URI(value) }.getOrNull()
         if (uri?.host != null && uri.port in 1..65535 && !uri.rawUserInfo.isNullOrBlank()) {
-            val credential = runCatching {
+            val credential = try {
                 val normalized = uri.rawUserInfo.replace('-', '+').replace('_', '/')
-                android.util.Base64.decode(normalized, android.util.Base64.DEFAULT).toString(Charsets.UTF_8)
-            }.getOrDefault(uri.rawUserInfo)
+                strictUtf8(android.util.Base64.decode(normalized, android.util.Base64.DEFAULT))
+            } catch (failure: Exception) {
+                throw IllegalArgumentException("Shadowsocks link has invalid Base64 or UTF-8 credentials.", failure)
+            }
             require(credential.contains(':')) { "Shadowsocks link has an invalid method/password credential." }
             return
         }
         val normalized = authority.replace('-', '+').replace('_', '/')
-        require(normalized.isNotEmpty() && normalized.all { it.isLetterOrDigit() || it in "+/=" }) {
+        require(normalized.isNotEmpty() && normalized.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in "+/=" }) {
             "Legacy Shadowsocks link contains invalid Base64 characters."
         }
-        val decoded = runCatching { android.util.Base64.decode(normalized, android.util.Base64.DEFAULT).toString(Charsets.UTF_8) }
-            .getOrElse { throw IllegalArgumentException("Shadowsocks link is not valid Base64.") }
+        val paddingIndex = normalized.indexOf('=')
+        val data = if (paddingIndex >= 0) normalized.substring(0, paddingIndex) else normalized
+        val padding = if (paddingIndex >= 0) normalized.substring(paddingIndex) else ""
+        val expectedPadding = when (data.length % 4) { 0 -> 0; 2 -> 2; 3 -> 1; else -> -1 }
+        require(data.length % 4 != 1 && padding.length <= 2 && padding.all { it == '=' } &&
+            (padding.isEmpty() || (normalized.length % 4 == 0 && padding.length == expectedPadding))) {
+            "Legacy Shadowsocks link has invalid Base64 padding."
+        }
+        val decoded = try {
+            strictUtf8(android.util.Base64.decode(normalized, android.util.Base64.DEFAULT))
+        } catch (failure: Exception) {
+            throw IllegalArgumentException("Shadowsocks link is not valid Base64 or UTF-8.", failure)
+        }
         require(Regex("^[^:]+:.+@[^@]+:[0-9]{1,5}$").matches(decoded)) {
             "Legacy Shadowsocks link must encode method:password@host:port."
         }

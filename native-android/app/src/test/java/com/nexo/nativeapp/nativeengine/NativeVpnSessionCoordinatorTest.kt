@@ -1,0 +1,104 @@
+package com.nexo.nativeapp.nativeengine
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
+import org.junit.Test
+
+class NativeVpnSessionCoordinatorTest {
+    @Test
+    fun successfulConnectAndDisconnectReportAccurateStates() = runTest {
+        val engine = FakeEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        coordinator.connect("{}")
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
+        assertEquals(1, engine.starts)
+        coordinator.disconnect()
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+        assertEquals(1, engine.stops)
+    }
+
+    @Test
+    fun repeatedConnectDoesNotStartSecondEngineSession() = runTest {
+        val engine = FakeEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        coordinator.connect("{}")
+        coordinator.connect("{}")
+        assertEquals(1, engine.starts)
+    }
+
+    @Test
+    fun failedStartAttemptsCleanupAndExposeRedactedFailureState() = runTest {
+        val engine = FakeEngine(failStart = true)
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        try {
+            coordinator.connect("{}")
+            fail("Expected engine startup failure")
+        } catch (_: IllegalStateException) { }
+        assertEquals(1, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation failed."), coordinator.state.value)
+    }
+
+    @Test
+    fun startTimeoutTriggersCleanupAndRedactedTimeoutState() = runTest {
+        val engine = FakeEngine(startDelayMillis = 100)
+        val coordinator = NativeVpnSessionCoordinator(engine, startTimeoutMillis = 10)
+        try {
+            coordinator.connect("{}")
+            fail("Expected engine startup timeout")
+        } catch (_: TimeoutCancellationException) { }
+        assertEquals(1, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation timed out."), coordinator.state.value)
+    }
+
+    @Test
+    fun oversizedConfigRejectedBeforeEngineStarts() = runTest {
+        val engine = FakeEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        try {
+            coordinator.connect("x".repeat(NativeVpnSessionCoordinator.MAX_CONFIG_BYTES + 1))
+            fail("Oversized config must be rejected")
+        } catch (_: IllegalArgumentException) { }
+        assertEquals(0, engine.starts)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    @Test
+    fun multibyteConfigRejectedByUtf8ByteLimit() = runTest {
+        val engine = FakeEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        try {
+            coordinator.connect("é".repeat(NativeVpnSessionCoordinator.MAX_CONFIG_BYTES / 2 + 1))
+            fail("Oversized UTF-8 config must be rejected")
+        } catch (_: IllegalArgumentException) { }
+        assertEquals(0, engine.starts)
+    }
+
+    @Test
+    fun emptyConfigRejectedBeforeEngineStarts() = runTest {
+        val engine = FakeEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        try {
+            coordinator.connect(" ")
+            fail("Empty config must be rejected")
+        } catch (_: IllegalArgumentException) { }
+        assertEquals(0, engine.starts)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    private class FakeEngine(
+        private val failStart: Boolean = false,
+        private val startDelayMillis: Long = 0,
+    ) : NativeVpnEngine {
+        var starts = 0
+        var stops = 0
+        override suspend fun start(configJson: String) {
+            starts++
+            if (startDelayMillis > 0) delay(startDelayMillis)
+            if (failStart) error("simulated start failure with private endpoint details")
+        }
+        override suspend fun stop() { stops++ }
+    }
+}
