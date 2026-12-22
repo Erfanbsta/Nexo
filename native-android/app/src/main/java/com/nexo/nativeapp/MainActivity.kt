@@ -196,8 +196,8 @@ private fun HomeScreen(
             Text("Native Android migration", style = MaterialTheme.typography.titleMedium)
             Text("Saved native profiles: ${profileList.size}", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Native profile import and VPN connection are not available yet. " +
-                    "Your existing Flutter VPN remains the active connection owner.",
+                "Native profile management is available, but Native VPN connection is not ready yet. " +
+                    "Your existing Flutter VPN remains the active connection owner until Native tunnel acceptance.",
                 style = MaterialTheme.typography.bodyLarge,
             )
             Button(onClick = onManageProfiles) { Text("Manage native profiles") }
