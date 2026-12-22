@@ -30,7 +30,7 @@ object NativeVlessConfigConverter {
         require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VLESS transport '$network'." }
         require(query["headerType"].isNullOrBlank() || query["headerType"] == "none") { "Unsupported TCP header obfuscation." }
         require(query["flow"].isNullOrBlank() || query["flow"] == "xtls-rprx-vision") { "Unsupported VLESS flow." }
-        require(query["allowInsecure"] !in setOf("1", "true", "TRUE")) { "Insecure TLS bypass is unsupported." }
+        require(query["allowInsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
         val security = query["security"]?.lowercase() ?: "none"
         require(security in setOf("none", "tls", "reality")) { "Unsupported VLESS security '$security'." }
 
