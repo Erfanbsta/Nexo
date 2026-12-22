@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.first
 interface ProfileRepository {
     fun observeProfiles(): Flow<List<ProfileReference>>
     suspend fun save(profile: ProfileReference)
+    suspend fun saveBatch(profiles: List<ProfileReference>)
     suspend fun remove(id: String)
     suspend fun clear()
     suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity)
@@ -19,6 +20,10 @@ class RoomProfileRepository(private val dao: ProfileDao, private val database: N
     override suspend fun save(profile: ProfileReference) {
         require(profile.isValid()) { "Invalid profile metadata." }
         dao.upsert(profile.toEntity())
+    }
+    override suspend fun saveBatch(profiles: List<ProfileReference>) {
+        require(profiles.all { it.isValid() }) { "Invalid profile metadata in import batch." }
+        database.withTransaction { dao.insertProfiles(profiles.map { it.toEntity() }) }
     }
     override suspend fun remove(id: String) = dao.deleteById(id)
     override suspend fun clear() = dao.deleteAll()
