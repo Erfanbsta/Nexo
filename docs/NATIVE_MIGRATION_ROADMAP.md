@@ -169,3 +169,8 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - Shadowsocks credentials decoded from Base64 are now decoded as strict UTF-8; malformed byte sequences fail instead of being replaced silently. Regression coverage added.
 - SOCKS URI credentials now reject multiple username/password separators rather than silently truncating ambiguous input. Regression coverage added.
 - These changes harden imported profile parsing only. They do not add support for Shadowsocks plugins/advanced modes or establish native VPN runtime connectivity.
+
+
+## Native profile resolver boundary checks (2026-12-23)
+- Resolver now rejects blank encrypted profile data before invoking the decryptor, with a regression test proving the decrypt step is not called.
+- This closes a small input-validation gap at the encrypted-storage boundary; it does not change encryption format or perform data migration.
