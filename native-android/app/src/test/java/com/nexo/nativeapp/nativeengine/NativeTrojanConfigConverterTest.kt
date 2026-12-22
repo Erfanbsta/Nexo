@@ -32,6 +32,13 @@ class NativeTrojanConfigConverterTest {
     }
 
     @Test
+    fun rejectsTransportOptionsThatWouldOtherwiseBeIgnored() {
+        assertRejected("trojan://secret@example.com:443?type=tcp&path=%2Fedge")
+        assertRejected("trojan://secret@example.com:443?type=ws&serviceName=grpc-edge")
+        assertRejected("trojan://secret@example.com:443?type=tcp&mode=multi")
+    }
+
+    @Test
     fun rejectsUnsupportedTransportAndInsecureTls() {
         assertRejected("trojan://secret@example.com:443?type=kcp")
         assertRejected("trojan://secret@example.com:443?allowInsecure=1")
