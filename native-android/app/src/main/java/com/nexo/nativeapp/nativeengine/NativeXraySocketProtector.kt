@@ -139,7 +139,7 @@ class NativeXraySocketProtector(
                             val input = DataInputStream(socket.inputStream)
                             val querySize = input.readUnsignedShort()
                             require(querySize in DNS_MIN_PACKET_BYTES..DNS_MAX_PACKET_BYTES)
-                            val query = ByteArray(querySize).also(input::readFully)
+                            val query = ByteArray(querySize).also { input.readFully(it) }
                             val permittedNames = allowedPhysicalDnsNames
                             if (!NativeXrayPhysicalDns.isQueryAllowed(query, permittedNames)) return@use
                             val network = physicalNetworkProvider() ?: return@use
