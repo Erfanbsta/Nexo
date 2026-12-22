@@ -72,12 +72,11 @@ class NativeXrayAssetInstaller(
                 throw IOException("Could not restrict private Xray asset permissions.")
             }
 
-            published = publisher.publish(staged, target)
-            if (!published) {
-                // Another installer or the engine may have published a newer file.
-                // Preserve it and discard our staged copy.
-                requireUsableTarget(target)
-            }
+            val didPublish = publisher.publish(staged, target)
+            // Verify the publication result before retaining the staged backing file.
+            // A competing publisher may have won and must be preserved instead.
+            requireUsableTarget(target)
+            published = didPublish
         } finally {
             if (!published && staged.exists() && !staged.delete()) {
                 throw IOException("Could not clean staged Xray asset.")
