@@ -91,7 +91,7 @@ class NativeTun2SocksController(
                 ownsGeneration = { ownsGeneration() && !stopRequested },
                 workerAlive = { NativeProcessCompat.isAlive(child) },
             )
-            if (!transferred || !ownsGeneration() || stopRequested || !child.isAlive) {
+            if (!transferred || !ownsGeneration() || stopRequested || !NativeProcessCompat.isAlive(child)) {
                 stop()
                 return false
             }
@@ -197,7 +197,7 @@ class NativeTun2SocksController(
     }
 
     private fun failStart(config: File?, socket: File?, child: Process?): Boolean {
-        child?.let { runCatching { it.destroyForcibly() } }
+        child?.let { runCatching { NativeProcessCompat.destroyForcibly(it) } }
         synchronized(lock) {
             starting = false
             if (process === child) process = null
