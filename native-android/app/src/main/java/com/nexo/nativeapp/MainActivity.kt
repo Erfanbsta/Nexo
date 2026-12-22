@@ -48,6 +48,7 @@ import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.migration.NativeProfileImporter
 import com.nexo.nativeapp.migration.NativeProfileEditor
+import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeProbe
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import com.nexo.nativeapp.migration.NativeProfileExporter
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
@@ -57,6 +58,8 @@ import com.nexo.nativeapp.migration.NativeSubscriptionContentParser
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as NexoNativeApplication).container }
@@ -443,6 +446,9 @@ private fun NativeSettingsScreen(
     val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var runtimeStatus by remember { mutableStateOf<String?>(null) }
+    var runtimeChecking by remember { mutableStateOf(false) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -480,8 +486,28 @@ private fun NativeSettingsScreen(
                     onCheckedChange = { enabled -> scope.launch { preferences.setHapticsEnabled(enabled) } },
                 )
             }
+            Text("Native runtime diagnostics", style = MaterialTheme.typography.titleMedium)
+            Text("This probe runs the APK-packaged Xray binary's version command only. It does not start VPN, TUN, tun2socks, or a connection.", style = MaterialTheme.typography.bodySmall)
+            Button(enabled = !runtimeChecking, onClick = {
+                runtimeChecking = true
+                runtimeStatus = null
+                scope.launch {
+                    try {
+                        val info = withContext(Dispatchers.IO) {
+                            val privateDir = java.io.File(context.noBackupFilesDir, "native_xray_probe").apply {
+                                if (!exists()) check(mkdirs()) { "Could not create private runtime probe directory." }
+                            }
+                            NativeXrayRuntimeProbe(java.io.File(context.applicationInfo.nativeLibraryDir), privateDir).inspect()
+                        }
+                        runtimeStatus = "Packaged Xray runtime: ${info.version}. Probe only; VPN is not connected."
+                    } catch (failure: Exception) {
+                        runtimeStatus = failure.message ?: "Native runtime probe failed."
+                    } finally { runtimeChecking = false }
+                }
+            }) { Text(if (runtimeChecking) "Checking runtime…" else "Check packaged Xray runtime") }
+            runtimeStatus?.let { Text(it, color = if (it.contains("failed", true) || it.contains("unavailable", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
             Text(
-                "VPN engine, DNS, routing, and profile import/export are not yet migrated to Native.",
+                "VPN engine, DNS, routing, and profile import/export are not yet fully migrated to Native.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(onClick = onBack) { Text("Back") }
