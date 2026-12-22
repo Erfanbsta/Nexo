@@ -16,6 +16,7 @@ sealed interface ParsedNativeProfilePayload {
 /** Strict metadata validator for supported share links and raw Xray JSON. Never launches a runtime. */
 object NativeProfilePayloadParser {
     const val MAX_PAYLOAD_BYTES = 1024 * 1024
+    private const val MAX_VMSS_LINK_CHARS = 16_384
     private val supportedOutboundProtocols = setOf(
         "vless", "vmess", "trojan", "shadowsocks", "socks", "http", "wireguard",
         "freedom", "blackhole", "dns", "loopback",
@@ -66,7 +67,9 @@ object NativeProfilePayloadParser {
         require(value.length <= MAX_PAYLOAD_BYTES) { "Share link is too large." }
         val decodedVmess = if (scheme == "vmess") {
             val encoded = value.substringAfter("://").substringBefore('#').trim()
-            require(encoded.isNotEmpty() && encoded.length <= MAX_PAYLOAD_BYTES) { "VMess link has an invalid encoded payload." }
+            require(encoded.isNotEmpty() && encoded.length <= MAX_VMSS_LINK_CHARS) {
+                "VMess link has an invalid or oversized encoded payload."
+            }
             require(encoded.all { it.isLetterOrDigit() || it in "+/=_-" }) { "VMess link contains invalid Base64 characters." }
             var normalized = encoded.replace('-', '+').replace('_', '/')
             while (normalized.length % 4 != 0) normalized += "="
