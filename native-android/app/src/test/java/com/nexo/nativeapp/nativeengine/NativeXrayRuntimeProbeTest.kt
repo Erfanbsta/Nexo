@@ -56,7 +56,7 @@ class NativeXrayRuntimeProbeTest {
     @Test fun failsClosedWhenTunForwarderIsMissing() {
         val nativeDir = temporaryFolder.newFolder("missing-forwarder-native")
         val privateDir = temporaryFolder.newFolder("missing-forwarder-private")
-        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nprintf 'Xray 26.11.9 (test runtime)\\n'\n")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nprintf 'Xray 26.11.9 (test runtime)\n'\n")
 
         val failure = runCatching {
             NativeXrayRuntimeProbe(nativeDir, privateDir).inspect()
