@@ -42,6 +42,9 @@ class NativeSubscriptionImporter(
             }
         }.toSet()
         val incomingPayloads = parsed.map { it.payload }
+        require(incomingPayloads.distinct().size == incomingPayloads.size) {
+            "Subscription contains duplicate profiles."
+        }
         require(incomingPayloads.none { it in existingPayloads }) {
             "Subscription contains a profile that is already imported."
         }
