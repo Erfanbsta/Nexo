@@ -127,14 +127,19 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("edit-profile/{profileId}") { entry ->
                             val profileId = entry.arguments?.getString("profileId") ?: error("Profile ID is missing.")
-                            val profile = container.profileRepository.findById(profileId) ?: error("Profile was not found.")
-                            val plaintext = container.profileSecretStore.decrypt(profile.secretKey).toString(Charsets.UTF_8)
-                            NativeProfileEditScreen(
-                                profileName = profile.displayName,
-                                initialPayload = plaintext,
-                                onSave = { payload -> NativeProfileEditor(container.profileRepository, container.profileSecretStore).updatePayload(profileId, payload) },
-                                onBack = { navController.popBackStack() },
-                            )
+                            val profileList by container.profileRepository.observeProfiles().collectAsState(initial = emptyList())
+                            val profile = profileList.firstOrNull { it.id == profileId }
+                            if (profile == null) {
+                                Text("Loading profile…")
+                            } else {
+                                val plaintext = container.profileSecretStore.decrypt(profile.secretKey).toString(Charsets.UTF_8)
+                                NativeProfileEditScreen(
+                                    profileName = profile.displayName,
+                                    initialPayload = plaintext,
+                                    onSave = { payload -> NativeProfileEditor(container.profileRepository, container.profileSecretStore).updatePayload(profileId, payload) },
+                                    onBack = { navController.popBackStack() },
+                                )
+                            }
                         }
                         composable("legacy-migration") {
                             NativeLegacyMigrationScreen(
