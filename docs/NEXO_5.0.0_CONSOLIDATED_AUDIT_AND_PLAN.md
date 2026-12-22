@@ -174,3 +174,5 @@ This review raises confidence that a native implementation is feasible with the 
 - Native Foundation CI now also has a 20-minute job timeout in addition to PR-head concurrency cancellation, so stale runs are cancelled on newer commits and genuinely hung jobs cannot consume runners indefinitely. Workflow validation is pending.
 
 - Native profile export now checks encrypted storage size before decrypting and caps decrypted UTF-8 payload bytes before parsing/returning the original share link. Added round-trip and oversized-before-decrypt tests to avoid an import/export path being less bounded than the engine resolver.
+
+- Added a Native profile-config validation use case that combines encrypted profile resolution/conversion with Xray config-test and returns non-sensitive typed outcomes (accepted-by-engine, invalid, unavailable, timeout, etc.). It explicitly does not report VPN connected or packet flow. Tests cover engine config acceptance and unsupported-protocol failure; coroutine cancellation is propagated rather than swallowed.
