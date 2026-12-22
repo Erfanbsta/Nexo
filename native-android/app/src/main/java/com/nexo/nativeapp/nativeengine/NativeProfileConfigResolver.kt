@@ -1,0 +1,44 @@
+package com.nexo.nativeapp.nativeengine
+
+import com.nexo.nativeapp.data.ProfileRepository
+import com.nexo.nativeapp.security.ProfilePayloadCipher
+import kotlinx.coroutines.flow.first
+import org.json.JSONObject
+
+/**
+ * Resolves an encrypted Native profile into the Xray JSON input expected by
+ * the engine adapter. It never starts a process or VPN service.
+ */
+class NativeProfileConfigResolver(
+    private val repository: ProfileRepository,
+    private val cipher: ProfilePayloadCipher,
+) {
+    suspend fun resolve(profileId: String): String {
+        require(profileId.isNotBlank()) { "Profile ID is required." }
+        val profile = repository.findById(profileId) ?: error("Selected Native profile was not found.")
+        val payload = try {
+            cipher.decrypt(profile.secretKey).toString(Charsets.UTF_8)
+        } catch (failure: Exception) {
+            throw IllegalStateException("Native profile could not be decrypted safely.", failure)
+        }
+        val raw = payload.trim()
+        require(raw.isNotBlank()) { "Native profile payload is empty." }
+        return when {
+            raw.startsWith("vless://", ignoreCase = true) -> NativeVlessConfigConverter.convert(raw)
+            raw.startsWith("{") -> {
+                // Basic structural check here; full schema acceptance is delegated to Xray -test.
+                val json = JSONObject(raw)
+                require(json.optJSONArray("outbounds")?.length() in 1..128) {
+                    "Stored Xray config must contain 1–128 outbounds."
+                }
+                raw
+            }
+            else -> error("This Native profile protocol does not yet have an Xray config converter.")
+        }
+    }
+
+    suspend fun resolveSelected(selectedProfileId: String?): String {
+        require(!selectedProfileId.isNullOrBlank()) { "No Native profile is selected." }
+        return resolve(selectedProfileId)
+    }
+}
