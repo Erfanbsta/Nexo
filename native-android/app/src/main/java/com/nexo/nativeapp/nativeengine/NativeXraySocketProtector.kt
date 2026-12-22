@@ -67,6 +67,12 @@ class NativeXraySocketProtector(
         allowedPhysicalDnsNames = names?.map { it.removeSuffix(".").lowercase(Locale.ROOT) }?.toSet()
     }
 
+    /** Adds the exact environment key compiled into the pinned Xray runtime. */
+    fun configureXrayEnvironment(environment: MutableMap<String, String>) {
+        check(!closed) { "Xray socket protector is closed." }
+        environment[PROTECT_SOCKET_ENV] = socketName
+    }
+
     private fun serve() {
         while (!closed) {
             try {
@@ -180,6 +186,7 @@ class NativeXraySocketProtector(
     }
 
     companion object {
+        const val PROTECT_SOCKET_ENV = "FLUTTER_VLESS_PROTECT_SOCKET"
         private const val MAX_CLIENTS = 8
         private const val CLIENT_KEEP_ALIVE_SECONDS = 10L
         private const val CLIENT_READ_TIMEOUT_MILLIS = 2_000
