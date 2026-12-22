@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit
 class NativeXrayConfigValidator(
     private val nativeLibraryDir: File,
     private val privateDirectory: File,
+    private val assetInstaller: NativeXrayAssetInstaller,
     private val commandRunner: CommandRunner = ProcessCommandRunner(),
 ) {
     fun validate(rawConfig: String): ValidationResult {
@@ -26,6 +27,12 @@ class NativeXrayConfigValidator(
         val executable = File(nativeLibraryDir, XRAY_EXECUTABLE)
         if (!executable.isFile || !executable.canExecute()) {
             return ValidationResult.RuntimeUnavailable
+        }
+
+        val runtimeEnvironment = try {
+            mutableMapOf<String, String>().also(assetInstaller::configureEnvironment)
+        } catch (_: Exception) {
+            return ValidationResult.AssetsUnavailable
         }
 
         var configFile: File? = null
@@ -48,6 +55,7 @@ class NativeXrayConfigValidator(
                     workingDirectory = privateDirectory,
                     timeoutMillis = PROCESS_TIMEOUT_MILLIS,
                     maxOutputBytes = MAX_OUTPUT_BYTES,
+                    environment = runtimeEnvironment,
                 )
                 result = when {
                     commandResult.timedOut -> ValidationResult.TimedOut
@@ -76,6 +84,7 @@ class NativeXrayConfigValidator(
         data object InvalidInput : ValidationResult
         data object ConfigTooLarge : ValidationResult
         data object RuntimeUnavailable : ValidationResult
+        data object AssetsUnavailable : ValidationResult
         data object StorageFailure : ValidationResult
         data object TimedOut : ValidationResult
         data object Rejected : ValidationResult
@@ -84,7 +93,7 @@ class NativeXrayConfigValidator(
     data class CommandResult(val exitCode: Int, val timedOut: Boolean)
 
     fun interface CommandRunner {
-        fun run(command: List<String>, workingDirectory: File, timeoutMillis: Long, maxOutputBytes: Int): CommandResult
+        fun run(command: List<String>, workingDirectory: File, timeoutMillis: Long, maxOutputBytes: Int, environment: Map<String, String>): CommandResult
     }
 
     private class ProcessCommandRunner : CommandRunner {
@@ -93,6 +102,7 @@ class NativeXrayConfigValidator(
             workingDirectory: File,
             timeoutMillis: Long,
             maxOutputBytes: Int,
+            environment: Map<String, String>,
         ): CommandResult {
             val process = ProcessBuilder(command)
                 .directory(workingDirectory)
@@ -101,6 +111,7 @@ class NativeXrayConfigValidator(
                     environment().remove("FLUTTER_VLESS_PROTECT_SOCKET")
                     environment().remove("XRAY_TUN_FD")
                     environment().remove("xray.tun.fd")
+                    environment().putAll(environment)
                 }
                 .start()
 
