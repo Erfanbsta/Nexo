@@ -58,4 +58,19 @@ class NativeVlessConfigConverterTest {
             throw AssertionError("Malformed UUID must be rejected")
         } catch (_: IllegalArgumentException) { }
     }
+    @Test
+    fun rejectsDuplicateParametersAndIncompleteRealityOptions() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        assertRejected(base + "type=ws&type=tcp")
+        assertRejected(base + "type=tcp&security=reality&pbk=key")
+        assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&allowInsecure=1")
+    }
+
+    private fun assertRejected(link: String) {
+        try {
+            NativeVlessConfigConverter.convert(link)
+            throw AssertionError("Unsafe or unsupported config must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
 }
