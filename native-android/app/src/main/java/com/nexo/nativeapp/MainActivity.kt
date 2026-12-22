@@ -61,6 +61,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as NexoNativeApplication).container }
@@ -138,13 +140,22 @@ class MainActivity : ComponentActivity() {
                             if (profile == null) {
                                 Text("Loading profile…")
                             } else {
-                                val plaintext = container.profileSecretStore.decrypt(profile.secretKey).toString(Charsets.UTF_8)
-                                NativeProfileEditScreen(
-                                    profileName = profile.displayName,
-                                    initialPayload = plaintext,
-                                    onSave = { payload -> NativeProfileEditor(container.profileRepository, container.profileSecretStore).updatePayload(profileId, payload) },
-                                    onBack = { navController.popBackStack() },
-                                )
+                                val plaintext = runCatching {
+                                    decodeUtf8Strict(
+                                        container.profileSecretStore.decrypt(profile.secretKey),
+                                        "Stored profile payload is not valid UTF-8.",
+                                    )
+                                }.getOrNull()
+                                if (plaintext == null) {
+                                    Text("Stored profile could not be decoded safely; editing is disabled.")
+                                } else {
+                                    NativeProfileEditScreen(
+                                        profileName = profile.displayName,
+                                        initialPayload = plaintext,
+                                        onSave = { payload -> NativeProfileEditor(container.profileRepository, container.profileSecretStore).updatePayload(profileId, payload) },
+                                        onBack = { navController.popBackStack() },
+                                    )
+                                }
                             }
                         }
                         composable("legacy-migration") {
@@ -432,7 +443,7 @@ private fun NativeSubscriptionImportScreen(
                             }
                             output.write(buffer, 0, count)
                         }
-                        output.toByteArray().toString(Charsets.UTF_8)
+                        decodeUtf8Strict(output.toByteArray(), "Selected subscription file is not valid UTF-8.")
                     } ?: error("Could not read selected subscription file.")
                     NativeSubscriptionContentParser.parse(loaded)
                     content = loaded
@@ -609,7 +620,7 @@ private fun NativeProfileImportScreen(
                         }
                         output.toByteArray()
                     } ?: error("Could not read selected file.")
-                    val importedText = bytes.toString(Charsets.UTF_8).trim()
+                    val importedText = decodeUtf8Strict(bytes, "Selected profile file is not valid UTF-8.").trim()
                     NativeProfilePayloadParser.parse(importedText)
                     link = importedText
                     error = null
@@ -650,3 +661,13 @@ private fun NativeProfileImportScreen(
     }
 }
 
+
+private fun decodeUtf8Strict(bytes: ByteArray, errorMessage: String): String = try {
+    Charsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+        .decode(ByteBuffer.wrap(bytes))
+        .toString()
+} catch (failure: Exception) {
+    throw IllegalArgumentException(errorMessage, failure)
+}
