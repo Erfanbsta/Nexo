@@ -10,7 +10,6 @@ import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.system.Os
 import android.system.OsConstants
-import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.FileDescriptor
