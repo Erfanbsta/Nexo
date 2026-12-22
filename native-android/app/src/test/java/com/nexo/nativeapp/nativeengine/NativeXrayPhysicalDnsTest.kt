@@ -42,7 +42,7 @@ class NativeXrayPhysicalDnsTest {
         assertEquals(0x8180, u16(response, 2))
         assertEquals(1, u16(response, 4))
         assertEquals(1, u16(response, 6))
-        assertEquals(16, u16(response, response.size - 6))
+        assertEquals(4, u16(response, response.size - 6))
         assertEquals(listOf(192, 0, 2, 10), response.takeLast(4).map { it.toInt() and 255 })
     }
 
