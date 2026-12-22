@@ -3,6 +3,7 @@ package com.nexo.nativeapp.nativeengine
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -104,6 +105,23 @@ class NativeXrayConfigValidatorTest {
             NativeXrayConfigValidator.CommandResult(1, false)
         }
         assertEquals(NativeXrayConfigValidator.ValidationResult.Rejected, validator.validate("{}"))
+    }
+
+    @Test
+    fun interruptedValidationPropagatesCancellationAndDeletesTemporaryConfig() {
+        var configPath: String? = null
+        val validator = validator { command, _, _, _, _ ->
+            configPath = command.last()
+            throw InterruptedException("cancelled")
+        }
+
+        try {
+            val failure = runCatching { validator.validate("{}") }.exceptionOrNull()
+            assertTrue(failure is CancellationException)
+            assertFalse(File(requireNotNull(configPath)).exists())
+        } finally {
+            Thread.interrupted()
+        }
     }
 
     @Test
