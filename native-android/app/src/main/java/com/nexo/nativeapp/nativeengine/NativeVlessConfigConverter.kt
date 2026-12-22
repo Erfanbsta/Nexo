@@ -28,9 +28,12 @@ object NativeVlessConfigConverter {
         val query = parseQuery(uri.rawQuery.orEmpty())
         val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
         require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VLESS transport '$network'." }
-        require(query["headerType"].isNullOrBlank() || query["headerType"] == "none") { "Unsupported TCP header obfuscation." }
+        require(query["headertype"].isNullOrBlank() || query["headertype"] == "none") { "Unsupported TCP header obfuscation." }
         require(query["flow"].isNullOrBlank() || query["flow"] == "xtls-rprx-vision") { "Unsupported VLESS flow." }
-        require(query["allowInsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
+        require(query["flow"].isNullOrBlank() || security in setOf("tls", "reality")) {
+            "VLESS Vision flow requires TLS or Reality security."
+        }
+        require(query["allowinsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
         val security = query["security"]?.lowercase() ?: "none"
         require(security in setOf("none", "tls", "reality")) { "Unsupported VLESS security '$security'." }
         query["fp"]?.takeIf { it.isNotBlank() }?.let { fingerprint ->
@@ -64,7 +67,7 @@ object NativeVlessConfigConverter {
             query["sni"]?.takeIf { it.isNotBlank() }?.let { tls.put("serverName", it) }
             query["fp"]?.takeIf { it.isNotBlank() }?.let { tls.put("fingerprint", it) }
             query["alpn"]?.takeIf { it.isNotBlank() }?.let { tls.put("alpn", JSONArray(it.split(','))) }
-            require(query["allowInsecure"] != "1" && query["allowInsecure"] != "true") {
+            require(query["allowinsecure"] != "1" && query["allowinsecure"] != "true") {
                 "Insecure TLS certificate bypass is not supported in Native conversion."
             }
             stream.put("tlsSettings", tls)
