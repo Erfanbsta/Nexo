@@ -17,8 +17,8 @@ class NativeProfileExporter(
             ?: throw IllegalArgumentException("Profile was not found.")
         val plaintext = cipher.decrypt(profile.secretKey)
         val link = plaintext.toString(Charsets.UTF_8)
-        // Re-validate the payload before returning plaintext to the explicit export caller.
-        ProfileLinkParser.parse(link, profile.displayName)
+        // Re-validate supported payload before returning plaintext to the explicit export caller.
+        NativeProfilePayloadParser.parse(link, profile.displayName)
         return link
     }
 
