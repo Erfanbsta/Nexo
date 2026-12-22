@@ -25,6 +25,7 @@ class NativeProfileConfigResolver(
         require(raw.length <= MAX_PROFILE_PAYLOAD_CHARS) { "Native profile payload exceeds the size limit." }
         return when {
             raw.startsWith("vless://", ignoreCase = true) -> NativeVlessConfigConverter.convert(raw)
+            raw.startsWith("trojan://", ignoreCase = true) -> NativeTrojanConfigConverter.convert(raw)
             raw.startsWith("{") -> {
                 // Basic structural check here; full schema acceptance is delegated to Xray -test.
                 val json = JSONObject(raw)
