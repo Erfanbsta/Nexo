@@ -75,6 +75,10 @@ class MainActivity : ComponentActivity() {
                                     val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
                                     container.profileRepository.save(existing.copy(displayName = name.trim()))
                                 },
+                                onSetProfileGroup = { id, group ->
+                                    val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
+                                    container.profileRepository.save(existing.copy(groupName = group.trim().takeIf { it.isNotEmpty() }))
+                                },
                                 onDeleteProfile = { id ->
                                     container.profileRepository.remove(id)
                                     if (container.preferencesRepository.selectedProfileId.first() == id) {
@@ -137,6 +141,7 @@ private fun NativeProfilesScreen(
     onImportProfile: () -> Unit,
     onExportProfile: suspend (String) -> String,
     onRenameProfile: suspend (String, String) -> Unit,
+    onSetProfileGroup: suspend (String, String) -> Unit,
     onDeleteProfile: suspend (String) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -147,7 +152,10 @@ private fun NativeProfilesScreen(
     var exportMessage by remember { mutableStateOf<String?>(null) }
     var renameTarget by remember { mutableStateOf<ProfileReference?>(null) }
     var renameValue by remember { mutableStateOf("") }
-    var renameError by remember { mutableStateOf<String?>(null) }\n    var groupTarget by remember { mutableStateOf<ProfileReference?>(null) }\n    var groupValue by remember { mutableStateOf("") }\n    var groupError by remember { mutableStateOf<String?>(null) }
+    var renameError by remember { mutableStateOf<String?>(null) }
+    var groupTarget by remember { mutableStateOf<ProfileReference?>(null) }
+    var groupValue by remember { mutableStateOf("") }
+    var groupError by remember { mutableStateOf<String?>(null) }
     val clipboard = LocalClipboardManager.current
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -179,7 +187,8 @@ private fun NativeProfilesScreen(
                             TextButton(onClick = { scope.launch { onSelectProfile(profile.id) } }) {
                                 Text(if (selectedId == profile.id) "Selected" else "Select")
                             }
-                            TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }\n                            TextButton(onClick = { groupTarget = profile; groupValue = profile.groupName.orEmpty(); groupError = null }) { Text("Group") }
+                            TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }
+                            TextButton(onClick = { groupTarget = profile; groupValue = profile.groupName.orEmpty(); groupError = null }) { Text("Group") }
                             TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Share link copied. Anyone with this link may use your VPN profile." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export link") }
                             TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
                         }
@@ -208,7 +217,20 @@ private fun NativeProfilesScreen(
             dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } },
         )
     }
-    groupTarget?.let { profile ->\n        AlertDialog(\n            onDismissRequest = { groupTarget = null },\n            title = { Text("Profile group") },\n            text = { Column { TextField(value = groupValue, onValueChange = { groupValue = it.take(120); groupError = null }, label = { Text("Group name (blank clears)") }, singleLine = true); groupError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },\n            confirmButton = { TextButton(onClick = {\n                val group = groupValue.trim()\n                if (group.length > 120) groupError = "Group name must be at most 120 characters."\n                else { scope.launch { try { onSetProfileGroup(profile.id, group); groupTarget = null } catch (failure: Exception) { groupError = failure.message ?: "Group update failed." } } }\n            }) { Text("Save") } },\n            dismissButton = { TextButton(onClick = { groupTarget = null }) { Text("Cancel") } },\n        )\n    }\n    exportMessage?.let { message ->
+    groupTarget?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { groupTarget = null },
+            title = { Text("Profile group") },
+            text = { Column { TextField(value = groupValue, onValueChange = { groupValue = it.take(120); groupError = null }, label = { Text("Group name (blank clears)") }, singleLine = true); groupError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+            confirmButton = { TextButton(onClick = {
+                val group = groupValue.trim()
+                if (group.length > 120) groupError = "Group name must be at most 120 characters."
+                else { scope.launch { try { onSetProfileGroup(profile.id, group); groupTarget = null } catch (failure: Exception) { groupError = failure.message ?: "Group update failed." } } }
+            }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { groupTarget = null }) { Text("Cancel") } },
+        )
+    }
+    exportMessage?.let { message ->
         AlertDialog(
             onDismissRequest = { exportMessage = null },
             title = { Text("Profile export") },
