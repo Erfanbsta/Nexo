@@ -67,12 +67,19 @@ fun NativeLegacyMigrationScreen(
                         out.toByteArray().toString(Charsets.UTF_8)
                     } ?: error("Could not read migration snapshot.")
                     val decoded = LegacyProfileSnapshotCodec.decode(loaded)
-                    val plan = LegacyProfileMigrationPreflight.prepare(decoded, repository.existingProfileIds())
                     val hash = sha256(loaded.toByteArray(Charsets.UTF_8))
+                    val stableMigrationId = UUID.nameUUIDFromBytes(hash.toByteArray(Charsets.UTF_8)).toString()
+                    val prior = repository.getMigrationRecord(stableMigrationId)
+                    val plan = if (prior == null) LegacyProfileMigrationPreflight.prepare(decoded, repository.existingProfileIds()) else null
                     snapshotText = loaded
                     snapshotHash = hash
-                    migrationId = UUID.randomUUID().toString()
-                    preview = "Schema ${decoded.schemaVersion}; ${plan.profiles.size} profiles; selected profile: ${plan.selectedProfileId ?: "none"}. Hash: $hash"
+                    migrationId = stableMigrationId
+                    preview = if (prior == null) {
+                        "Schema ${decoded.schemaVersion}; ${plan!!.profiles.size} profiles; selected profile: ${plan.selectedProfileId ?: "none"}. Hash: $hash"
+                    } else {
+                        require(prior.snapshotSha256.equals(hash, ignoreCase = true)) { "Migration ID hash mismatch." }
+                        "This exact snapshot was already imported successfully. Hash: $hash"
+                    }
                     consent = false
                     error = null
                 } catch (failure: Exception) {
@@ -99,6 +106,14 @@ fun NativeLegacyMigrationScreen(
                     error = null
                     scope.launch {
                         try {
+                            val prior = repository.getMigrationRecord(migrationId)
+                            if (prior != null) {
+                                require(prior.snapshotSha256.equals(snapshotHash, ignoreCase = true)) { "Migration ID hash mismatch." }
+                                preview = "This exact snapshot was already imported; no duplicate profiles were written."
+                                snapshotText = ""
+                                consent = false
+                                return@launch
+                            }
                             val decoded = LegacyProfileSnapshotCodec.decode(snapshotText)
                             val plan = LegacyProfileMigrationPreflight.prepare(decoded, repository.existingProfileIds())
                             val bytes = snapshotText.toByteArray(Charsets.UTF_8)
