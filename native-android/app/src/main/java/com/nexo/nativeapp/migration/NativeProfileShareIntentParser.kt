@@ -4,11 +4,12 @@ import android.content.Intent
 
 /**
  * Extracts a profile share payload from Android share/deep-link intents.
- * It accepts only bounded text that begins with a VLESS URI; importing and encrypting
+ * It accepts bounded text for the Native converters' currently supported share-link protocols; importing and encrypting
  * still happens through NativeProfileImporter after explicit user confirmation.
  */
 object NativeProfileShareIntentParser {
     const val MAX_SHARED_TEXT_LENGTH = 16 * 1024
+    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "socks5")
 
     fun extract(intent: Intent?): String? {
         if (intent == null) return null
@@ -28,8 +29,8 @@ object NativeProfileShareIntentParser {
         require(candidate.length <= MAX_SHARED_TEXT_LENGTH) {
             "Shared profile link is too large."
         }
-        require(candidate.startsWith("vless://", ignoreCase = true)) {
-            "Only VLESS share links can be imported from Android share intents."
+        require(SUPPORTED_SCHEMES.any { candidate.startsWith("$it://", ignoreCase = true) }) {
+            "This share-link protocol is not supported by the Native importer yet."
         }
         return candidate
     }
