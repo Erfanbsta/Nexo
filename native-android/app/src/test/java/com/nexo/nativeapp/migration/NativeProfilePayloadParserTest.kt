@@ -49,6 +49,11 @@ class NativeProfilePayloadParserTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsHysteriaOutboundNotSupportedByXray() {
+        NativeProfilePayloadParser.parse("""{"outbounds":[{"protocol":"hysteria2"}]}""")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsUnknownOutboundProtocol() {
         NativeProfilePayloadParser.parse("""{"outbounds":[{"protocol":"made-up"}]}""")
     }
