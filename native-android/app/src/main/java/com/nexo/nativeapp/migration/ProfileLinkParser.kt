@@ -47,7 +47,7 @@ object ProfileLinkParser {
     }
 
     private fun decodeFragment(fragment: String): String =
-        runCatching { java.net.URLDecoder.decode(fragment, Charsets.UTF_8.name()) }
+        runCatching { java.net.URLDecoder.decode(fragment.replace("+", "%2B"), Charsets.UTF_8.name()) }
             .getOrDefault(fragment)
 
     private const val MAX_LINK_LENGTH = 16 * 1024
