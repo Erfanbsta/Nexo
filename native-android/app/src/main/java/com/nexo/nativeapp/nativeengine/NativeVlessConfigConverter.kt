@@ -59,7 +59,7 @@ object NativeVlessConfigConverter {
             query["fp"]?.takeIf { it.isNotBlank() }?.let { reality.put("fingerprint", it) }
             query["pbk"]?.takeIf { it.isNotBlank() }?.let { reality.put("publicKey", it) }
             query["sid"]?.takeIf { it.isNotBlank() }?.let { reality.put("shortId", it) }
-            query["spx"]?.takeIf { it.isNotBlank() }?.let { reality.put(" spiderX", it) }
+            query["spx"]?.takeIf { it.isNotBlank() }?.let { reality.put("spiderX", it) }
             require(reality.has("publicKey")) { "Reality VLESS link is missing the public key (pbk)." }
             stream.put("realitySettings", reality)
         }
