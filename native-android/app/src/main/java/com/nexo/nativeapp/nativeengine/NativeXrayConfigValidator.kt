@@ -38,6 +38,7 @@ class NativeXrayConfigValidator(
         } catch (_: Exception) {
             return ValidationResult.RuntimeUnavailable
         }
+        val executable = File(nativeLibraryDir, XRAY_EXECUTABLE)
 
         val runtimeEnvironment = try {
             mutableMapOf<String, String>().also { assetInstaller.configureEnvironment(it) }
