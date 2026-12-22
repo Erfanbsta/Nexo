@@ -22,6 +22,13 @@ class NativeProfileConfigResolverProtocolTest {
         val vmess = "vmess://" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(vmessJson.toByteArray())
         val vmessConfig = JSONObject(NativeProfileConfigResolver(FakeRepository(vmess), Cipher).resolve("p"))
         assertEquals("vmess", vmessConfig.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+
+        val ssAuth = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("aes-128-gcm:secret".toByteArray())
+        val ssConfig = JSONObject(NativeProfileConfigResolver(FakeRepository("ss://$ssAuth@server.example:8388"), Cipher).resolve("p"))
+        assertEquals("shadowsocks", ssConfig.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+
+        val socksConfig = JSONObject(NativeProfileConfigResolver(FakeRepository("socks5://user:pass@server.example:1080"), Cipher).resolve("p"))
+        assertEquals("socks", socksConfig.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
     }
 
     private class FakeRepository(payload: String) : ProfileRepository {
