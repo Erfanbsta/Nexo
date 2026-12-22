@@ -67,6 +67,21 @@ class NativeVlessConfigConverterTest {
         assertRejected(base + "type=tcp&security=tls&allowInsecure=True")
     }
 
+    @Test
+    fun rejectsUnknownOptionsInsteadOfSilentlyDroppingThem() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        assertRejected(base + "type=tcp&security=none&unsupportedFeature=enabled")
+    }
+
+    @Test
+    fun acceptsCaseInsensitiveKnownQueryKeys() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?TYPE=ws&SECURITY=tls&SNI=cdn.example.com"
+        val stream = JSONObject(NativeVlessConfigConverter.convert(link))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("ws", stream.getString("network"))
+        assertEquals("cdn.example.com", stream.getJSONObject("tlsSettings").getString("serverName"))
+    }
+
     private fun assertRejected(link: String) {
         try {
             NativeVlessConfigConverter.convert(link)
