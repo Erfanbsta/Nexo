@@ -1,0 +1,99 @@
+package com.nexo.nativeapp.nativeengine
+
+import com.nexo.nativeapp.migration.ProfileLinkParser
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URI
+import java.net.URLDecoder
+
+/**
+ * Converts supported VLESS share URIs into a minimal Xray client config.
+ * Deliberately rejects unsupported transports/security rather than silently
+ * creating a profile that would connect differently from the user's intent.
+ */
+object NativeVlessConfigConverter {
+    const val MAX_LINK_LENGTH = 16_384
+
+    fun convert(link: String): String {
+        val raw = link.trim()
+        require(raw.length in 1..MAX_LINK_LENGTH) { "VLESS link is empty or too large." }
+        val parsed = ProfileLinkParser.parse(raw)
+        val uri = URI(raw)
+        require(uri.scheme.equals("vless", true)) { "Only VLESS share links are supported by this converter." }
+        val host = uri.host?.takeIf { it.isNotBlank() } ?: error("VLESS link has no server host.")
+        require(uri.port in 1..65535) { "VLESS link has an invalid server port." }
+        val uuid = uri.rawUserInfo?.takeIf { it.isNotBlank() } ?: error("VLESS link has no UUID.")
+        require(uuid.length <= 128 && uuid.matches(Regex("[0-9a-fA-F-]{16,64}"))) { "VLESS UUID is malformed." }
+
+        val query = parseQuery(uri.rawQuery.orEmpty())
+        val network = query["type"]?.lowercase() ?: "tcp"
+        require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VLESS transport '$network'." }
+        val security = query["security"]?.lowercase() ?: "none"
+        require(security in setOf("none", "tls", "reality")) { "Unsupported VLESS security '$security'." }
+
+        val stream = JSONObject().put("network", network).put("security", security)
+        if (network == "ws") {
+            val ws = JSONObject()
+            query["path"]?.takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
+            query["host"]?.takeIf { it.isNotBlank() }?.let { ws.put("headers", JSONObject().put("Host", it)) }
+            stream.put("wsSettings", ws)
+        }
+        if (network == "grpc") {
+            val serviceName = query["serviceName"] ?: query["serviceName".lowercase()]
+            stream.put("grpcSettings", JSONObject().put("serviceName", serviceName.orEmpty())
+                .put("multiMode", query["mode"]?.equals("multi", true) == true))
+        }
+        if (security == "tls") {
+            val tls = JSONObject()
+            query["sni"]?.takeIf { it.isNotBlank() }?.let { tls.put("serverName", it) }
+            query["fp"]?.takeIf { it.isNotBlank() }?.let { tls.put("fingerprint", it) }
+            query["alpn"]?.takeIf { it.isNotBlank() }?.let { tls.put("alpn", JSONArray(it.split(','))) }
+            require(query["allowInsecure"] != "1" && query["allowInsecure"] != "true") {
+                "Insecure TLS certificate bypass is not supported in Native conversion."
+            }
+            stream.put("tlsSettings", tls)
+        }
+        if (security == "reality") {
+            val reality = JSONObject()
+            query["sni"]?.takeIf { it.isNotBlank() }?.let { reality.put("serverName", it) }
+            query["fp"]?.takeIf { it.isNotBlank() }?.let { reality.put("fingerprint", it) }
+            query["pbk"]?.takeIf { it.isNotBlank() }?.let { reality.put("publicKey", it) }
+            query["sid"]?.takeIf { it.isNotBlank() }?.let { reality.put("shortId", it) }
+            query["spx"]?.takeIf { it.isNotBlank() }?.let { reality.put(" spiderX", it) }
+            require(reality.has("publicKey")) { "Reality VLESS link is missing the public key (pbk)." }
+            stream.put("realitySettings", reality)
+        }
+
+        val user = JSONObject().put("id", uuid).put("encryption", query["encryption"] ?: "none")
+        query["flow"]?.takeIf { it.isNotBlank() }?.let { user.put("flow", it) }
+        val outbound = JSONObject()
+            .put("tag", "proxy")
+            .put("protocol", "vless")
+            .put("settings", JSONObject().put("vnext", JSONArray().put(
+                JSONObject().put("address", host).put("port", uri.port).put("users", JSONArray().put(user))
+            )))
+            .put("streamSettings", stream)
+        val config = JSONObject()
+            .put("log", JSONObject().put("loglevel", "warning"))
+            .put("outbounds", JSONArray().put(outbound).put(JSONObject().put("protocol", "freedom").put("tag", "direct")))
+            .put("routing", JSONObject().put("domainStrategy", "AsIs")
+                .put("rules", JSONArray().put(JSONObject().put("type", "field").put("outboundTag", "proxy").put("network", "tcp,udp"))))
+        // ProfileLinkParser is the project's canonical parser; invoking it ensures
+        // display-name/URI assumptions stay aligned with import validation.
+        require(parsed.payload.isNotBlank())
+        return config.toString()
+    }
+
+    private fun parseQuery(raw: String): Map<String, String> {
+        if (raw.isBlank()) return emptyMap()
+        val result = LinkedHashMap<String, String>()
+        raw.split('&').forEach { item ->
+            if (item.isBlank()) return@forEach
+            val key = URLDecoder.decode(item.substringBefore('='), "UTF-8")
+            val value = URLDecoder.decode(item.substringAfter('=', ""), "UTF-8")
+            require(key.length <= 128 && value.length <= 4096) { "VLESS query parameter is too large." }
+            result[key] = value
+        }
+        return result
+    }
+}
