@@ -58,11 +58,22 @@ class NativeVpnSessionCoordinatorTest {
         val engine = FakeEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
         try {
-            coordinator.connect("x".repeat(NativeVpnSessionCoordinator.MAX_CONFIG_CHARS + 1))
+            coordinator.connect("x".repeat(NativeVpnSessionCoordinator.MAX_CONFIG_BYTES + 1))
             fail("Oversized config must be rejected")
         } catch (_: IllegalArgumentException) { }
         assertEquals(0, engine.starts)
         assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    @Test
+    fun multibyteConfigRejectedByUtf8ByteLimit() = runTest {
+        val engine = FakeEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        try {
+            coordinator.connect("é".repeat(NativeVpnSessionCoordinator.MAX_CONFIG_BYTES / 2 + 1))
+            fail("Oversized UTF-8 config must be rejected")
+        } catch (_: IllegalArgumentException) { }
+        assertEquals(0, engine.starts)
     }
 
     @Test
