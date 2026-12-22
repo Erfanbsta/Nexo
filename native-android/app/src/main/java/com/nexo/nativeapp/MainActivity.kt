@@ -3,6 +3,7 @@ package com.nexo.nativeapp
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,12 +19,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,10 +35,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.nexo.nativeapp.data.AppPreferencesRepository
-import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.domain.ProfileReference
-import kotlinx.coroutines.flow.Flow\nimport kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -59,7 +62,14 @@ class MainActivity : ComponentActivity() {
                         composable("profiles") {
                             NativeProfilesScreen(
                                 profiles = container.profileRepository.observeProfiles(),
-                                onDeleteProfile = { id -> container.profileRepository.remove(id) },
+                                selectedProfileId = container.preferencesRepository.selectedProfileId,
+                                onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
+                                onDeleteProfile = { id ->
+                                    container.profileRepository.remove(id)
+                                    if (container.preferencesRepository.selectedProfileId.first() == id) {
+                                        container.preferencesRepository.selectNativeProfile(null)
+                                    }
+                                },
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -105,12 +115,16 @@ private fun HomeScreen(
 @Composable
 private fun NativeProfilesScreen(
     profiles: Flow<List<ProfileReference>>,
+    selectedProfileId: Flow<String?>,
+    onSelectProfile: suspend (String) -> Unit,
     onDeleteProfile: suspend (String) -> Unit,
     onBack: () -> Unit,
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
+    val selectedId by selectedProfileId.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     var pendingDelete by remember { mutableStateOf<ProfileReference?>(null) }
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
@@ -128,27 +142,41 @@ private fun NativeProfilesScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(profile.displayName, style = MaterialTheme.typography.titleMedium)
+                            if (selectedId == profile.id) {
+                                Text("Selected (metadata only)", style = MaterialTheme.typography.labelMedium)
+                            }
                             profile.groupName?.takeIf { it.isNotBlank() }?.let {
                                 Text(it, style = MaterialTheme.typography.bodySmall)
                             }
                         }
-                        Column(horizontalAlignment = Alignment.End) {\n                            TextButton(onClick = { scope.launch { onSelectProfile(profile.id) } }) { Text(if (selectedId == profile.id) "Selected" else "Select") }\n                            TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }\n                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            TextButton(onClick = { scope.launch { onSelectProfile(profile.id) } }) {
+                                Text(if (selectedId == profile.id) "Selected" else "Select")
+                            }
+                            TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
+                        }
                     }
                 }
             }
             Text(
-                "This screen manages Native metadata only. Import, edit, export, selection, and VPN " +
-                    "activation are intentionally unavailable until their secure config/runtime paths are implemented.",
+                "This screen manages Native metadata only. Import, edit, export, and VPN activation " +
+                    "are intentionally unavailable until secure config/runtime paths are implemented.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Button(onClick = onBack) { Text("Back") }
         }
     }
+
     pendingDelete?.let { profile ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text("Delete native profile?") },
-            text = { Text("Remove \"${profile.displayName}\" from Native profile metadata? This does not affect profiles or the active VPN in Flutter.") },
+            text = {
+                Text(
+                    "Remove \"${profile.displayName}\" from Native profile metadata? " +
+                        "This does not affect profiles or the active VPN in Flutter."
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
@@ -224,11 +252,10 @@ private fun NexoNativeTheme(
     val dark = when (preference) {
         ThemePreference.DARK -> true
         ThemePreference.LIGHT -> false
-        ThemePreference.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+        ThemePreference.SYSTEM -> isSystemInDarkTheme()
     }
     MaterialTheme(
-        colorScheme = if (dark) androidx.compose.material3.darkColorScheme()
-        else androidx.compose.material3.lightColorScheme(),
+        colorScheme = if (dark) darkColorScheme() else lightColorScheme(),
         content = content,
     )
 }
