@@ -19,6 +19,7 @@ class NativeProfileConfigResolver(
         require(profileId.isNotBlank()) { "Profile ID is required." }
         val profile = repository.findById(profileId) ?: error("Selected Native profile was not found.")
         require(profile.secretKey.length <= MAX_ENCRYPTED_PROFILE_CHARS) { "Encrypted Native profile payload exceeds the size limit." }
+        require(profile.secretKey.isNotBlank()) { "Encrypted Native profile payload is empty." }
         val decrypted = try {
             cipher.decrypt(profile.secretKey)
         } catch (failure: Exception) {
