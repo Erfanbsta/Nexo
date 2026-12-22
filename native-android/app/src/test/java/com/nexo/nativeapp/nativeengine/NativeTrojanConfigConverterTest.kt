@@ -24,6 +24,7 @@ class NativeTrojanConfigConverterTest {
     fun rejectsUnsupportedTransportAndInsecureTls() {
         assertRejected("trojan://secret@example.com:443?type=kcp")
         assertRejected("trojan://secret@example.com:443?allowInsecure=1")
+        assertRejected("trojan://secret@example.com:443?allowInsecure=TrUe")
     }
 
     private fun assertRejected(link: String) {
