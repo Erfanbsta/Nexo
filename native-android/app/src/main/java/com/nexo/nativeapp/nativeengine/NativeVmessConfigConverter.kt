@@ -48,6 +48,12 @@ object NativeVmessConfigConverter {
         }
         val network = profile.optString("net", "tcp").lowercase()
         require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VMess transport '$network'." }
+        val transportHost = profile.optString("host")
+        val transportPath = profile.optString("path")
+        val grpcMode = profile.optString("mode")
+        require(network == "ws" || transportHost.isBlank()) { "VMess transport host requires ws." }
+        require(network == "ws" || transportPath.isBlank() || network == "grpc") { "VMess transport path requires ws or grpc." }
+        require(network == "grpc" || grpcMode.isBlank()) { "VMess mode requires grpc." }
         val headerType = profile.optString("type", "none").lowercase()
         require(network != "tcp" || headerType in setOf("", "none")) { "Unsupported VMess TCP header obfuscation." }
         val tlsMode = profile.optString("tls", "").lowercase()
@@ -55,8 +61,8 @@ object NativeVmessConfigConverter {
         val tlsEnabled = tlsMode in setOf("tls", "true", "1")
         require(profile.optString("allowInsecure", "false").lowercase() !in setOf("true", "1")) { "Insecure TLS bypass is unsupported." }
         val stream = JSONObject().put("network", network).put("security", if (tlsEnabled) "tls" else "none")
-        profile.optString("host").takeIf { it.isNotBlank() }?.let { require(it.length <= 253 && it.none(Char::isWhitespace)) { "VMess transport host is invalid." } }
-        profile.optString("path").takeIf { it.isNotBlank() }?.let { require(it.length <= 2048) { "VMess transport path is too long." } }
+        transportHost.takeIf { it.isNotBlank() }?.let { require(it.length <= 253 && it.none(Char::isWhitespace)) { "VMess transport host is invalid." } }
+        transportPath.takeIf { it.isNotBlank() }?.let { require(it.length <= 2048) { "VMess transport path is too long." } }
         if (network == "ws") {
             val ws = JSONObject()
             profile.optString("path").takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
@@ -64,8 +70,8 @@ object NativeVmessConfigConverter {
             stream.put("wsSettings", ws)
         }
         if (network == "grpc") {
-            stream.put("grpcSettings", JSONObject().put("serviceName", profile.optString("path"))
-                .put("multiMode", profile.optString("mode").equals("multi", true)))
+            stream.put("grpcSettings", JSONObject().put("serviceName", transportPath)
+                .put("multiMode", grpcMode.equals("multi", true)))
         }
         if (tlsEnabled) {
             profile.optString("fp").takeIf { it.isNotBlank() }?.let { fingerprint ->
