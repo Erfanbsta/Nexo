@@ -44,7 +44,18 @@ object NativeShadowsocksConfigConverter {
         } catch (_: IllegalArgumentException) {
             try { java.util.Base64.getDecoder().decode(decoded) } catch (_: IllegalArgumentException) { null }
         }
-        return bytes?.let { String(it, Charsets.UTF_8) } ?: decoded
+        return bytes?.let { byteArray ->
+            val strict = try {
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(byteArray))
+                    .toString()
+            } catch (failure: Exception) {
+                throw IllegalArgumentException("Shadowsocks credentials are not valid UTF-8.", failure)
+            }
+            strict
+        } ?: decoded
     }
 
     private fun parseQuery(raw: String): Map<String, String> {
