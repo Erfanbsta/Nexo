@@ -16,20 +16,29 @@ class NativeProfileImporter(
 ) {
     suspend fun importVlessLink(rawLink: String, displayName: String? = null): ProfileReference {
         val parsed = ProfileLinkParser.parse(rawLink, displayName)
+        return importValidatedPayload(parsed.payload, parsed.displayName)
+    }
+
+    suspend fun importPayload(rawPayload: String, displayName: String? = null): ProfileReference {
+        val parsed = NativeProfilePayloadParser.parse(rawPayload, displayName)
+        return importValidatedPayload(parsed.payload, parsed.displayName)
+    }
+
+    private suspend fun importValidatedPayload(payload: String, name: String): ProfileReference {
         val existingProfiles = repository.observeProfiles().first()
 
         // Reject duplicate links before writing; decrypt only encrypted payload envelopes.
         val duplicate = existingProfiles.any { existing ->
             runCatching {
-                cipher.decrypt(existing.secretKey).toString(Charsets.UTF_8) == parsed.payload
+                cipher.decrypt(existing.secretKey).toString(Charsets.UTF_8) == payload
             }.getOrDefault(false)
         }
         require(!duplicate) { "This VLESS profile is already imported." }
 
-        val encryptedPayload = cipher.encrypt(parsed.payload.toByteArray(Charsets.UTF_8))
+        val encryptedPayload = cipher.encrypt(payload.toByteArray(Charsets.UTF_8))
         val profile = ProfileReference(
             id = UUID.randomUUID().toString(),
-            displayName = parsed.displayName,
+            displayName = name,
             secretKey = encryptedPayload,
             sortOrder = (existingProfiles.maxOfOrNull { it.sortOrder } ?: -1) + 1,
         )
