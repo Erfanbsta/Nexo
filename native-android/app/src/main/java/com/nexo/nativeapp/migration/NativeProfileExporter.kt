@@ -15,11 +15,20 @@ class NativeProfileExporter(
         require(profileId.isNotBlank()) { "Profile ID is required." }
         val profile = repository.findById(profileId)
             ?: throw IllegalArgumentException("Profile was not found.")
+        require(profile.secretKey.length <= MAX_ENCRYPTED_PROFILE_CHARS) {
+            "Encrypted profile payload exceeds the export size limit."
+        }
         val plaintext = cipher.decrypt(profile.secretKey)
+        require(plaintext.size <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+            "Decrypted profile payload exceeds the export size limit."
+        }
         val link = plaintext.toString(Charsets.UTF_8)
         // Re-validate supported payload before returning plaintext to the explicit export caller.
         NativeProfilePayloadParser.parse(link, profile.displayName)
         return link
     }
 
+    companion object {
+        const val MAX_ENCRYPTED_PROFILE_CHARS = 3 * 1024 * 1024
+    }
 }
