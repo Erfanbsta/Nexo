@@ -154,3 +154,7 @@ This review raises confidence that a native implementation is feasible with the 
 
 - Added basic SOCKS5/SOCKS URI → Xray socks outbound conversion and wired it into encrypted Native profile resolution. Optional user/password auth is supported; unsupported query/fragment options fail closed. Unit tests cover the outbound shape and rejects.
 - Fixed the last known Native validator test compile failure at run #163 by updating the oversized-config test's injected runner lambda to the required four-argument signature. Run #164 is checking that change; later commits are queued/running and need validation at the final PR head.
+
+- Native profile import/share-intent path now accepts VLESS, VMess, Trojan, SIP002 Shadowsocks, SOCKS and SOCKS5 schemes that have converter coverage; the Android manifest registers these URI schemes and parser tests cover multiple protocols. Hysteria2/Hy2 remain import-validation-only and cannot be resolved into Xray config.
+- Resolver now caps the encrypted profile field before decrypting, then caps decoded UTF-8 bytes (rather than Kotlin character count) to prevent oversized stored payloads from expanding into excessive memory. Added a test proving oversized encrypted data is rejected before the cipher is called.
+- SOCKS5 auth now requires both username and password when credentials are supplied; malformed/partial auth fails closed.
