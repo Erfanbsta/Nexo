@@ -65,6 +65,7 @@ class NativeXraySocketProtector(
      * a non-empty set allows only address lookups for the named proxy endpoints.
      */
     fun allowPhysicalDnsForEndpointNames(names: Set<String>?) {
+        check(!closed) { "Xray socket protector is closed." }
         require(names == null || names.size <= MAX_ALLOWED_DNS_NAMES) {
             "Too many proxy endpoint names were supplied for physical DNS."
         }
@@ -85,6 +86,7 @@ class NativeXraySocketProtector(
 
     /** Resolves a proxy endpoint only on a physical Network before TUN routing is active. */
     fun resolveBootstrapHostname(hostname: String): List<String> {
+        check(!closed) { "Xray socket protector is closed." }
         require(hostname.isNotBlank() && hostname.length <= MAX_DNS_NAME_LENGTH && hostname.none { it.isWhitespace() }) {
             "Proxy endpoint hostname is invalid."
         }
