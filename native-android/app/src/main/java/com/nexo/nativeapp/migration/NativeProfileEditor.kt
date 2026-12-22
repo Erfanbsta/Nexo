@@ -4,6 +4,8 @@ import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
 import kotlinx.coroutines.flow.first
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 /** Edits a saved encrypted payload without changing its profile ID/order/group or selecting it. */
 class NativeProfileEditor(
@@ -16,8 +18,26 @@ class NativeProfileEditor(
         val parsed = NativeProfilePayloadParser.parse(editedPayload, existing.displayName)
         val profiles = repository.observeProfiles().first()
         val duplicate = profiles.filterNot { it.id == profileId }.any { other ->
-            val otherPayload = runCatching { cipher.decrypt(other.secretKey).toString(Charsets.UTF_8) }
-                .getOrElse { error("An existing profile could not be decrypted safely; profile edit was aborted.") }
+            val decrypted = try {
+                cipher.decrypt(other.secretKey)
+            } catch (failure: Exception) {
+                throw IllegalStateException(
+                    "An existing profile could not be decrypted safely; profile edit was aborted.",
+                    failure,
+                )
+            }
+            val otherPayload = try {
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(decrypted))
+                    .toString()
+            } catch (failure: Exception) {
+                throw IllegalStateException(
+                    "An existing profile payload is not valid UTF-8; profile edit was aborted.",
+                    failure,
+                )
+            }
             otherPayload == parsed.payload
         }
         require(!duplicate) { "This profile payload is already saved in another profile." }
