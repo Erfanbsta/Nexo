@@ -404,7 +404,7 @@ jobs:
           name: Nexo-main-${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
       - name: Configure Android release signing
         if: github.event_name == 'workflow_dispatch'
@@ -511,7 +511,7 @@ jobs:
             build/app/outputs/flutter-apk/app-*-release.apk
             build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
 
   publish-release:
     name: Publish GitHub Release
