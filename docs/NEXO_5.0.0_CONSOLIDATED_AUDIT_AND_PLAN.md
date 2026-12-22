@@ -187,3 +187,5 @@ This review raises confidence that a native implementation is feasible with the 
 - Hardened VMess, Trojan, Shadowsocks and SOCKS URI parsers: malformed URI handling now returns controlled validation errors; query options are bounded/allowlisted, conflicting Trojan network parameters rejected, VMess host/security/metadata validated. These are config conversion improvements, not a live VPN engine.
 
 - Run #211 failed at Native Kotlin compilation (APK packaging had progressed): accidental literal escaped newline sequences were inserted into the Shadowsocks, Trojan and VMess converter source while adding validation statements. Corrected all three files by restoring actual line breaks in commit series ending at 141a1bd; latest head requires a fresh CI run.
+
+- Run #217 passed native app compilation and debug APK assembly, then failed one of 112 JVM tests: malformed VMess Base64 was thrown as IllegalStateException instead of the converter's expected IllegalArgumentException validation type. Fixed decoder to return a controlled IllegalArgumentException; removed a redundant duplicate TLS-mode validation. New head CI pending.
