@@ -33,6 +33,19 @@ object NativeVlessConfigConverter {
         require(query["allowInsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
         val security = query["security"]?.lowercase() ?: "none"
         require(security in setOf("none", "tls", "reality")) { "Unsupported VLESS security '$security'." }
+        query["fp"]?.takeIf { it.isNotBlank() }?.let { fingerprint ->
+            require(fingerprint.lowercase() in setOf("chrome", "firefox", "safari", "ios", "android", "edge", "qq", "random", "randomized")) {
+                "Unsupported TLS fingerprint."
+            }
+        }
+        query["alpn"]?.takeIf { it.isNotBlank() }?.let { alpn ->
+            require(alpn.split(",").all { it.isNotBlank() && it.length <= 255 }) { "Malformed ALPN list." }
+        }
+        query["sid"]?.takeIf { it.isNotBlank() }?.let { shortId ->
+            require(shortId.length <= 16 && shortId.matches(Regex("[0-9a-fA-F]*")) && shortId.length % 2 == 0) {
+                "Reality short ID must be an even-length hexadecimal value of at most 16 characters."
+            }
+        }
 
         val stream = JSONObject().put("network", network).put("security", security)
         if (network == "ws") {
