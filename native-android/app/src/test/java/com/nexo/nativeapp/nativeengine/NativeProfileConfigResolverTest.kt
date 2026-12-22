@@ -61,6 +61,18 @@ class NativeProfileConfigResolverTest {
     }
 
     @Test
+    fun rejectsEmptyEncryptedPayloadBeforeDecryption() = runTest {
+        val resolver = NativeProfileConfigResolver(FakeRepository(""), object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = error("Not used")
+            override fun decrypt(encoded: String): ByteArray = error("Empty ciphertext must fail before decrypt")
+        })
+        try {
+            resolver.resolve("profile-1")
+            fail("Empty encrypted payload must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
     fun rejectsMalformedUtf8AfterDecryption() = runTest {
         val resolver = NativeProfileConfigResolver(FakeRepository("invalid-utf8"), object : ProfilePayloadCipher {
             override fun encrypt(plaintext: ByteArray): String = error("Not used")
