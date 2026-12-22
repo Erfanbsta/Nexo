@@ -13,8 +13,7 @@ class NativeProfileExporter(
 ) {
     suspend fun exportShareLink(profileId: String): String {
         require(profileId.isNotBlank()) { "Profile ID is required." }
-        val profile = repository.observeProfilesSnapshot()
-            .firstOrNull { it.id == profileId }
+        val profile = repository.findById(profileId)
             ?: throw IllegalArgumentException("Profile was not found.")
         val plaintext = cipher.decrypt(profile.secretKey)
         val link = plaintext.toString(Charsets.UTF_8)
@@ -23,6 +22,4 @@ class NativeProfileExporter(
         return link
     }
 
-    private suspend fun ProfileRepository.observeProfilesSnapshot() =
-        kotlinx.coroutines.flow.first(observeProfiles())
 }
