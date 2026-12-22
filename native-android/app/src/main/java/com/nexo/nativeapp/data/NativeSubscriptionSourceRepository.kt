@@ -51,7 +51,7 @@ class NativeSubscriptionSourceRepository(
         val encryptedUrl = cipher.encrypt(url.toByteArray(Charsets.UTF_8))
         context.nativeSubscriptionSources.edit { prefs ->
             val current = prefs[idsKey].orEmpty()
-            current.forEach { existingId ->
+            current.filter { it != id }.forEach { existingId ->
                 val existingEncrypted = prefs[urlKey(existingId)] ?: return@forEach
                 val existingUrl = runCatching { cipher.decrypt(existingEncrypted).toString(Charsets.UTF_8) }.getOrNull()
                 require(existingUrl != url) { "This subscription URL is already saved." }
