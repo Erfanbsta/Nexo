@@ -137,6 +137,7 @@ class NativeTun2SocksController(
         if (monitor != null && monitor !== Thread.currentThread()) {
             try {
                 monitor.join(MONITOR_JOIN_TIMEOUT_MILLIS)
+                if (monitor.isAlive) return false
             } catch (interrupted: InterruptedException) {
                 Thread.currentThread().interrupt()
                 return false
