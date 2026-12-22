@@ -250,7 +250,7 @@ private fun NativeProfilesScreen(
                             TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
                             TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }
                             TextButton(onClick = { groupTarget = profile; groupValue = profile.groupName.orEmpty(); groupError = null }) { Text("Group") }
-                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Share link copied. Anyone with this link may use your VPN profile." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export link") }
+                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Profile payload copied. It contains sensitive server credentials; share only with trusted recipients." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export profile") }
                             TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
                         }
                     }
@@ -514,9 +514,7 @@ private fun NativeProfileImportScreen(
                         output.toByteArray()
                     } ?: error("Could not read selected file.")
                     val importedText = bytes.toString(Charsets.UTF_8).trim()
-                    require(importedText.startsWith("vless://", ignoreCase = true)) {
-                        "Selected file must contain one VLESS share link in plain text."
-                    }
+                    NativeProfilePayloadParser.parse(importedText)
                     link = importedText
                     error = null
                 } catch (failure: Exception) {
@@ -531,18 +529,18 @@ private fun NativeProfileImportScreen(
             Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Import VLESS profile", style = MaterialTheme.typography.headlineLarge)
-            Text("The link is validated and encrypted before Native metadata is saved. Import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
+            Text("Import Native profile", style = MaterialTheme.typography.headlineLarge)
+            Text("Paste a VLESS share link or raw Xray JSON config. It is validated and encrypted before Native metadata is saved. Import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
             TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(enabled = !importing, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open VLESS link file") }
-            TextField(value = link, onValueChange = { link = it.take(16 * 1024); error = null }, label = { Text("VLESS share link") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            TextField(value = link, onValueChange = { link = it.take(16 * 1024); error = null }, label = { Text("VLESS link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(enabled = !importing && link.isNotBlank(), onClick = {
                 importing = true
                 error = null
                 scope.launch {
                     try {
-                        importer.importVlessLink(link, displayName)
+                        importer.importPayload(link, displayName)
                         onBack()
                     } catch (failure: Exception) {
                         error = failure.message ?: "Import failed. Please verify the link."
