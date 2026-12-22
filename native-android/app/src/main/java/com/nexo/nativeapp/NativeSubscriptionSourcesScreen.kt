@@ -87,9 +87,12 @@ fun NativeSubscriptionSourcesScreen(
                             try {
                                 val url = sources.getUrl(source.id)
                                 fetchedContent = fetcher.fetch(url)
+                                sources.recordFetchResult(source.id, true, "Fetched and validated; review before import")
                                 status = "Fetched and validated content. Review below before importing."
                             } catch (failure: Exception) {
-                                status = failure.message ?: "Subscription fetch failed."
+                                val message = failure.message ?: "Subscription fetch failed."
+                                runCatching { sources.recordFetchResult(source.id, false, message) }
+                                status = message
                             } finally { busy = false }
                         }
                     }) { Text("Fetch") }
@@ -107,6 +110,8 @@ fun NativeSubscriptionSourcesScreen(
                     }) { Text("Edit") }
                     TextButton(onClick = { pendingDelete = source.id }) { Text("Delete") }
                 }
+                source.lastFetchStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("ERROR:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary) }
+                source.lastFetchAtMillis?.let { Text("Last fetch: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))}", style = MaterialTheme.typography.labelSmall) }
             }
 
             if (fetchedContent.isNotBlank()) {
