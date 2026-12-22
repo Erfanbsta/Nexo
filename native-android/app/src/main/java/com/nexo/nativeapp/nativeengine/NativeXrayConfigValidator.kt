@@ -23,6 +23,9 @@ class NativeXrayConfigValidator(
         if (rawConfig.toByteArray(Charsets.UTF_8).size > MAX_CONFIG_BYTES) {
             return ValidationResult.ConfigTooLarge
         }
+        if (!NativeXrayConfigCompatibilityValidator.isSupported(rawConfig)) {
+            return ValidationResult.UnsupportedFeature
+        }
         if (!privateDirectory.isDirectory && !privateDirectory.mkdirs()) {
             return ValidationResult.RuntimeUnavailable
         }
@@ -98,6 +101,7 @@ class NativeXrayConfigValidator(
     sealed interface ValidationResult {
         data object Valid : ValidationResult
         data object InvalidInput : ValidationResult
+        data object UnsupportedFeature : ValidationResult
         data object ConfigTooLarge : ValidationResult
         data object RuntimeUnavailable : ValidationResult
         data object AssetsUnavailable : ValidationResult
