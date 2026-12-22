@@ -3,7 +3,6 @@ package com.nexo.nativeapp.migration
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
-import kotlinx.coroutines.flow.first
 import java.util.UUID
 
 /**
@@ -22,7 +21,7 @@ class NativeProfileImporter(
             id = UUID.randomUUID().toString(),
             displayName = parsed.displayName,
             secretKey = encryptedPayload,
-            sortOrder = existingIds.size,
+            sortOrder = (existingProfiles.maxOfOrNull { it.sortOrder } ?: -1) + 1,
         )
         repository.save(profile)
         return profile
