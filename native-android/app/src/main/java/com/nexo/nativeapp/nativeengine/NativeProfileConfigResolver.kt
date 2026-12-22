@@ -2,7 +2,8 @@ package com.nexo.nativeapp.nativeengine
 
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.security.ProfilePayloadCipher
-import org.json.JSONObject
+import com.nexo.nativeapp.migration.NativeProfilePayloadParser
+import com.nexo.nativeapp.migration.ParsedNativeProfilePayload
 
 /**
  * Resolves an encrypted Native profile into the Xray JSON input expected by
@@ -31,11 +32,11 @@ class NativeProfileConfigResolver(
             raw.startsWith("ss://", ignoreCase = true) -> NativeShadowsocksConfigConverter.convert(raw)
             raw.startsWith("socks://", ignoreCase = true) || raw.startsWith("socks5://", ignoreCase = true) -> NativeSocksConfigConverter.convert(raw)
             raw.startsWith("{") -> {
-                // Basic structural check here; full schema acceptance is delegated to Xray -test.
-                val json = JSONObject(raw)
-                val outboundCount = json.optJSONArray("outbounds")?.length() ?: 0
-                require(outboundCount in 1..128) {
-                    "Stored Xray config must contain 1–128 outbounds."
+                // Apply the same bounded import/schema checks to stored raw configs;
+                // full engine-specific schema acceptance still requires Xray -test.
+                val parsed = NativeProfilePayloadParser.parse(raw)
+                require(parsed is ParsedNativeProfilePayload.XrayJson) {
+                    "Stored Xray config could not be validated."
                 }
                 raw
             }
