@@ -40,6 +40,16 @@ class NativeXrayConfigCompatibilityValidatorTest {
     }
 
     @Test
+    fun rejectsScheduledGeodataUpdaterUntilNativeLifecycleSupportsIt() {
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"geodata":{"cron":"0 0 * * *"}}"""
+        ))
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"geodata":{"cron":""}}"""
+        ))
+    }
+
+    @Test
     fun malformedJsonIsLeftForXrayEngineToReject() {
         assertTrue(NativeXrayConfigCompatibilityValidator.isSupported("{"))
     }
