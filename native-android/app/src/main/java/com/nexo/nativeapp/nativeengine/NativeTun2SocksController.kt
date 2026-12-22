@@ -17,7 +17,7 @@ class NativeTun2SocksController(
     private val privateDirectory: File,
     private val processLauncher: ProcessLauncher = AndroidProcessLauncher,
     private val descriptorSender: DescriptorSender = AndroidDescriptorSender,
-) {
+) : NativeTun2SocksRuntime {
     private val lock = Any()
     @Volatile private var process: Process? = null
     @Volatile private var configFile: File? = null
@@ -33,11 +33,11 @@ class NativeTun2SocksController(
      * Returns false if the generation was revoked, the worker exited, or the TUN FD
      * could not be transferred. The caller continues to own [tunFileDescriptor].
      */
-    fun start(
+    override fun start(
         tunFileDescriptor: FileDescriptor,
         sessionConfig: NativeXraySessionConfig,
-        ownsGeneration: () -> Boolean = { true },
-        onUnexpectedExit: (exitCode: Int) -> Unit = {},
+        ownsGeneration: () -> Boolean,
+        onUnexpectedExit: (exitCode: Int) -> Unit,
     ): Boolean {
         check(tunFileDescriptor.valid()) { "The established TUN descriptor is invalid." }
         synchronized(lock) {
@@ -119,7 +119,7 @@ class NativeTun2SocksController(
      * Gracefully stops the worker, escalates to forcible termination, and removes
      * private config/socket files only after the child has exited.
      */
-    fun stop(): Boolean {
+    override fun stop(): Boolean {
         val child = synchronized(lock) {
             stopRequested = true
             if (starting && process == null) return false
