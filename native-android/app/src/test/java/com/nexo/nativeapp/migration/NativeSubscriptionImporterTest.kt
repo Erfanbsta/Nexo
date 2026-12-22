@@ -59,6 +59,27 @@ class NativeSubscriptionImporterTest {
     }
 
     @Test
+    fun rejectsOversizedExistingCiphertextBeforeSubscriptionImportDecryptsIt(): Unit = runBlocking {
+        repository.save(ProfileReference(
+            id = "oversized-existing",
+            displayName = "Oversized",
+            secretKey = "x".repeat(NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS + 1),
+            sortOrder = 0,
+        ))
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                NativeSubscriptionImporter(repository, cipher).importContent(
+                    "vless://123e4567-e89b-12d3-a456-426614174010@new.example:443?type=tcp#New"
+                )
+            }
+        }
+
+        assertEquals("An existing encrypted profile exceeds the size limit; subscription import was aborted.", failure.message)
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
     fun abortsSubscriptionImportWhenExistingPayloadHasMalformedUtf8(): Unit = runBlocking {
         repository.save(ProfileReference(
             id = "invalid-utf8-existing",
