@@ -303,6 +303,8 @@ private fun NativeProfilesScreen(
                                                 NativeProfileConfigValidationUseCase.Outcome.EngineRejectedConfig ->
                                                     "Xray rejected this profile configuration."
                                             }
+                                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                            throw cancelled
                                         } catch (_: Exception) {
                                             "Native profile validation failed safely."
                                         } finally {
