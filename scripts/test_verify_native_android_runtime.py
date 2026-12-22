@@ -13,7 +13,9 @@ def fake_elf(abi: str, alignment: int = 16 * 1024) -> bytes:
     header[:4] = b"\x7fELF"
     header[4] = elf_class
     header[5] = 1
+    header[16:18] = (3).to_bytes(2, "little")  # ET_DYN
     header[18:20] = machine.to_bytes(2, "little")
+    header[20:24] = (1).to_bytes(4, "little")  # ELF version
     if elf_class == 1:
         program_offset, entry_size = 52, 32
         struct.pack_into("<I", header, 28, program_offset)
@@ -37,6 +39,7 @@ def write_apk(
     omit: str | None = None,
     wrong_abi: str | None = None,
     bad_alignment: str | None = None,
+    wrong_type: str | None = None,
 ) -> None:
     with zipfile.ZipFile(path, "w") as archive:
         for abi in EXPECTED_ABIS:
@@ -46,7 +49,10 @@ def write_apk(
                     continue
                 source_abi = "x86_64" if abi == wrong_abi else abi
                 alignment = 4096 if abi == bad_alignment else 16 * 1024
-                archive.writestr(entry, fake_elf(source_abi, alignment))
+                data = bytearray(fake_elf(source_abi, alignment))
+                if abi == wrong_type:
+                    data[16:18] = (2).to_bytes(2, "little")
+                archive.writestr(entry, bytes(data))
         for asset in ("assets/geoip.dat", "assets/geosite.dat"):
             if asset != omit:
                 archive.writestr(asset, b"test-geodata")
@@ -72,6 +78,11 @@ class NativeRuntimeApkVerifierTest(unittest.TestCase):
     def test_rejects_library_with_wrong_elf_machine(self) -> None:
         write_apk(self.apk, wrong_abi="arm64-v8a")
         with self.assertRaisesRegex(VerificationError, "ELF machine"):
+            verify_apk(self.apk)
+
+    def test_rejects_native_library_that_is_not_an_elf_shared_object(self) -> None:
+        write_apk(self.apk, wrong_type="arm64-v8a")
+        with self.assertRaisesRegex(VerificationError, "not an ELF shared library"):
             verify_apk(self.apk)
 
     def test_rejects_native_library_without_16k_page_alignment(self) -> None:
