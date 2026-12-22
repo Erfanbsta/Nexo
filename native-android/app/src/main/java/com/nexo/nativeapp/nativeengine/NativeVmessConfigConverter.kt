@@ -20,10 +20,12 @@ object NativeVmessConfigConverter {
             throw IllegalArgumentException("VMess profile JSON is invalid.", failure)
         }
         val host = profile.optString("add").trim()
+        require(host.none { it.isWhitespace() || it == '/' || it == '@' }) { "VMess profile host contains invalid characters." }
         require(host.isNotBlank() && host.length <= 253) { "VMess profile has an invalid server host." }
         val port = profile.optString("port").toIntOrNull()
         require(port != null && port in 1..65535) { "VMess profile has an invalid server port." }
         val id = profile.optString("id").trim()
+        require(id.length <= 36) { "VMess profile UUID is too long." }
         require(id.matches(Regex("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}"))) {
             "VMess profile has a malformed UUID."
         }
