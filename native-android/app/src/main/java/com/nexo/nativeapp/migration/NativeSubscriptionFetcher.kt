@@ -69,15 +69,20 @@ class NativeSubscriptionFetcher(
         const val READ_TIMEOUT_MS = 15_000
 
         fun validateSource(source: String): URL {
-            require(source.length <= MAX_URL_LENGTH) { "Subscription URL is too long." }
-            val url = runCatching { URL(source.trim()) }
+            val normalizedSource = source.trim()
+            require(normalizedSource.length <= MAX_URL_LENGTH) { "Subscription URL is too long." }
+            require(normalizedSource.none { it.isWhitespace() || it.isISOControl() }) {
+                "Subscription URL cannot contain whitespace or control characters."
+            }
+            val url = runCatching { URL(normalizedSource) }
                 .getOrElse { throw IllegalArgumentException("Subscription URL is invalid.") }
             require(url.protocol.equals("https", ignoreCase = true)) {
                 "Only HTTPS subscription URLs are supported."
             }
-            require(!url.host.isNullOrBlank() && url.userInfo == null) {
-                "Subscription URL must have a host and cannot contain embedded credentials."
+            require(url.host.isNotBlank() && url.userInfo == null && url.host.none { it.isWhitespace() || it.isISOControl() }) {
+                "Subscription URL must have a valid host and cannot contain embedded credentials."
             }
+            require(url.fragment == null) { "Subscription URL cannot contain a fragment." }
             require(url.port == -1 || url.port == 443) {
                 "Only the standard HTTPS port is supported."
             }
