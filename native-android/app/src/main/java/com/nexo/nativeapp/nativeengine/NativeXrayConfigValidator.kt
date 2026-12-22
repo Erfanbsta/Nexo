@@ -161,6 +161,8 @@ class NativeXrayConfigValidator(
                 reader.join(REAP_TIMEOUT_MILLIS)
                 if (reader.isAlive) {
                     process.destroyForcibly()
+                    runCatching { process.waitFor(REAP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS) }
+                    runCatching { reader.join(REAP_TIMEOUT_MILLIS) }
                     return CommandResult(exitCode = -1, timedOut = true)
                 }
                 return CommandResult(exitCode = process.exitValue(), timedOut = false)
