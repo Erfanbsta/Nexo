@@ -47,6 +47,18 @@ class NativeSubscriptionImporterTest {
     }
 
     @Test
+    fun rejectsDuplicateEntriesWithinOneSubscriptionBeforeBatchWrite(): Unit = runBlocking {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174020@same.example:443?type=tcp#Same"
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { NativeSubscriptionImporter(repository, cipher).importContent("$link\\n$link") }
+        }
+
+        assertEquals("Subscription contains duplicate profiles.", failure.message)
+        assertEquals(0, repository.observeProfiles().first().size)
+    }
+
+    @Test
     fun abortsSubscriptionImportWhenExistingPayloadHasMalformedUtf8(): Unit = runBlocking {
         repository.save(ProfileReference(
             id = "invalid-utf8-existing",
