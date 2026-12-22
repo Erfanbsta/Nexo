@@ -1,23 +1,43 @@
+import struct
 import tempfile
 import unittest
-import warnings
 import zipfile
 from pathlib import Path
 
 from verify_native_android_runtime import EXPECTED_ABIS, VerificationError, verify_apk
 
 
-def fake_elf(abi: str) -> bytes:
+def fake_elf(abi: str, alignment: int = 16 * 1024) -> bytes:
     elf_class, machine = EXPECTED_ABIS[abi]
-    header = bytearray(64)
-    header[:4] = b"\x7fELF"
+    header = bytearray(52 + 32 if elf_class == 1 else 64 + 56)
+    header[:4] = b"\\x7fELF"
     header[4] = elf_class
     header[5] = 1
     header[18:20] = machine.to_bytes(2, "little")
+    if elf_class == 1:
+        program_offset, entry_size = 52, 32
+        struct.pack_into("<I", header, 28, program_offset)
+        struct.pack_into("<H", header, 42, entry_size)
+        struct.pack_into("<H", header, 44, 1)
+        struct.pack_into("<I", header, program_offset, 1)  # PT_LOAD
+        struct.pack_into("<I", header, program_offset + 28, alignment)
+    else:
+        program_offset, entry_size = 64, 56
+        struct.pack_into("<Q", header, 32, program_offset)
+        struct.pack_into("<H", header, 54, entry_size)
+        struct.pack_into("<H", header, 56, 1)
+        struct.pack_into("<I", header, program_offset, 1)  # PT_LOAD
+        struct.pack_into("<Q", header, program_offset + 48, alignment)
     return bytes(header)
 
 
-def write_apk(path: Path, *, omit: str | None = None, wrong_abi: str | None = None) -> None:
+def write_apk(
+    path: Path,
+    *,
+    omit: str | None = None,
+    wrong_abi: str | None = None,
+    bad_alignment: str | None = None,
+) -> None:
     with zipfile.ZipFile(path, "w") as archive:
         for abi in EXPECTED_ABIS:
             for library in ("libxray.so", "libtun2socks.so"):
@@ -25,7 +45,8 @@ def write_apk(path: Path, *, omit: str | None = None, wrong_abi: str | None = No
                 if entry == omit:
                     continue
                 source_abi = "x86_64" if abi == wrong_abi else abi
-                archive.writestr(entry, fake_elf(source_abi))
+                alignment = 4096 if abi == bad_alignment else 16 * 1024
+                archive.writestr(entry, fake_elf(source_abi, alignment))
         for asset in ("assets/geoip.dat", "assets/geosite.dat"):
             if asset != omit:
                 archive.writestr(asset, b"test-geodata")
@@ -41,10 +62,7 @@ class NativeRuntimeApkVerifierTest(unittest.TestCase):
 
     def test_accepts_all_native_libraries_and_assets_for_each_abi(self) -> None:
         write_apk(self.apk)
-        self.assertEqual(
-            {"abis": 4, "libraries": 8, "assets": 2},
-            verify_apk(self.apk),
-        )
+        self.assertEqual({"abis": 4, "libraries": 8, "assets": 2}, verify_apk(self.apk))
 
     def test_rejects_missing_forwarder_for_one_abi(self) -> None:
         write_apk(self.apk, omit="lib/arm64-v8a/libtun2socks.so")
@@ -54,6 +72,11 @@ class NativeRuntimeApkVerifierTest(unittest.TestCase):
     def test_rejects_library_with_wrong_elf_machine(self) -> None:
         write_apk(self.apk, wrong_abi="arm64-v8a")
         with self.assertRaisesRegex(VerificationError, "ELF machine"):
+            verify_apk(self.apk)
+
+    def test_rejects_native_library_without_16k_page_alignment(self) -> None:
+        write_apk(self.apk, bad_alignment="arm64-v8a")
+        with self.assertRaisesRegex(VerificationError, "smaller than 16 KiB"):
             verify_apk(self.apk)
 
     def test_rejects_missing_geodata(self) -> None:
