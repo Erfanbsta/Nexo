@@ -9,7 +9,7 @@ class NativeVlessConfigConverterTest {
     @Test
     fun convertsTlsWebSocketVlessIntoXrayOutbound() {
         val config = JSONObject(NativeVlessConfigConverter.convert(
-            "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?encryption=none&type=ws&security=tls&sni=cdn.example.com&path=%2Fedge&host=cdn.example.com#Demo"
+            "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?encryption=none&type=ws&security=tls&sni=cdn.example.com&path=%2Fedge%2Bv2&host=cdn.example.com#Demo"
         ))
         val outbound = config.getJSONArray("outbounds").getJSONObject(0)
         assertEquals("vless", outbound.getString("protocol"))
@@ -19,7 +19,7 @@ class NativeVlessConfigConverterTest {
         val stream = outbound.getJSONObject("streamSettings")
         assertEquals("ws", stream.getString("network"))
         assertEquals("tls", stream.getString("security"))
-        assertEquals("/edge", stream.getJSONObject("wsSettings").getString("path"))
+        assertEquals("/edge+v2", stream.getJSONObject("wsSettings").getString("path"))
         assertEquals("cdn.example.com", stream.getJSONObject("tlsSettings").getString("serverName"))
         assertTrue(config.getJSONArray("outbounds").length() == 2)
     }
