@@ -7,7 +7,6 @@ import java.io.FileDescriptor
 import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
-import java.util.concurrent.TimeUnit
 
 /**
  * Starts the pinned tun2socks forwarder and transfers an already-established TUN FD.
@@ -28,7 +27,7 @@ class NativeTun2SocksController(
     @Volatile private var stopRequested = false
 
     val isAlive: Boolean
-        get() = process?.isAlive == true
+        get() = process?.let(NativeProcessCompat::isAlive) == true
 
     /**
      * Returns false if the generation was revoked, the worker exited, or the TUN FD
@@ -90,7 +89,7 @@ class NativeTun2SocksController(
                 socketPath = stagedSocket.absolutePath,
                 tunFileDescriptor = tunFileDescriptor,
                 ownsGeneration = { ownsGeneration() && !stopRequested },
-                workerAlive = { child.isAlive },
+                workerAlive = { NativeProcessCompat.isAlive(child) },
             )
             if (!transferred || !ownsGeneration() || stopRequested || !child.isAlive) {
                 stop()
@@ -122,17 +121,11 @@ class NativeTun2SocksController(
             process
         }
         if (child != null) {
-            try {
-                child.destroy()
-                if (!child.waitFor(GRACEFUL_STOP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
-                    child.destroyForcibly()
-                }
-                if (!child.waitFor(FORCED_STOP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
-                    return false
-                }
-            } catch (interrupted: InterruptedException) {
-                child.destroyForcibly()
-                Thread.currentThread().interrupt()
+            child.destroy()
+            if (!NativeProcessCompat.awaitExit(child, GRACEFUL_STOP_TIMEOUT_MILLIS)) {
+                NativeProcessCompat.destroyForcibly(child)
+            }
+            if (!NativeProcessCompat.awaitExit(child, FORCED_STOP_TIMEOUT_MILLIS)) {
                 return false
             }
         }
