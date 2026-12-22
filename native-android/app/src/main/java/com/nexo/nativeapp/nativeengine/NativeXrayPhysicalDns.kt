@@ -48,6 +48,7 @@ internal object NativeXrayPhysicalDns {
 
     /** null permits config-mode physical DNS; an empty set explicitly denies all physical DNS. */
     internal fun isQueryAllowed(query: ByteArray, allowedEndpointNames: Set<String>?): Boolean {
+        if (query.size !in DNS_HEADER_BYTES..MAX_DNS_PACKET_BYTES) return false
         if (allowedEndpointNames == null) return true
         if (allowedEndpointNames.isEmpty()) return false
         return runCatching {
