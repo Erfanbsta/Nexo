@@ -32,3 +32,4 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 - These additions do not configure Xray, create a VPN service, start TUN, or make Native a production connection path.
 
 - Native share-link/config payload importer now validates common share-link protocols (VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2) and raw Xray JSON structure/outbound count before encrypting the original payload. This is import/export validation only, not config conversion or runtime execution.
+- Native profile editing validates a changed share-link or raw Xray JSON payload and re-encrypts it while preserving profile identity, order, group and selected state; it does not apply the config to a VPN runtime.
