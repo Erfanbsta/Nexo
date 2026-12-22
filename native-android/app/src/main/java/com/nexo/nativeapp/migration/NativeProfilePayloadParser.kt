@@ -73,7 +73,18 @@ object NativeProfilePayloadParser {
             val bytes = try { android.util.Base64.decode(normalized, android.util.Base64.DEFAULT) } catch (failure: Exception) {
                 throw IllegalArgumentException("VMess link contains invalid Base64.", failure)
             }
-            JSONObject(bytes.toString(Charsets.UTF_8)).also { json ->
+            // Base64 decoding alone does not guarantee valid UTF-8. Replacement decoding
+            // can silently mutate a server address or credential before JSON validation.
+            val decodedText = try {
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(bytes))
+                    .toString()
+            } catch (failure: Exception) {
+                throw IllegalArgumentException("VMess link payload is not valid UTF-8.", failure)
+            }
+            JSONObject(decodedText).also { json ->
                 require(json.optString("add").isNotBlank()) { "VMess link is missing its server address." }
                 require(json.optInt("port") in 1..65535) { "VMess link has an invalid port." }
                 require(json.optString("id").isNotBlank()) { "VMess link is missing its user ID." }
