@@ -19,7 +19,7 @@ class NativeXrayProcessController(
     private val runtimeProbe: NativeXrayRuntimeProbe = NativeXrayRuntimeProbe(nativeLibraryDir, privateDirectory),
     private val processLauncher: ProcessLauncher = AndroidProcessLauncher,
     private val socksReadinessProbe: SocksReadinessProbe = AndroidSocksReadinessProbe,
-) {
+) : NativeXrayProcessRuntime {
     private val lock = Any()
     @Volatile private var process: Process? = null
     @Volatile private var configFile: File? = null
@@ -35,11 +35,11 @@ class NativeXrayProcessController(
      * Takes ownership of [broker] once the call passes the active-session guard.
      * The broker must belong to the same existing VpnService that owns the TUN.
      */
-    fun start(
+    override fun start(
         sessionConfig: NativeXraySessionConfig,
         broker: NativeXraySocketProtectionBroker,
-        ownsGeneration: () -> Boolean = { true },
-        onUnexpectedExit: (exitCode: Int) -> Unit = {},
+        ownsGeneration: () -> Boolean,
+        onUnexpectedExit: (exitCode: Int) -> Unit,
     ): Boolean {
         require(sessionConfig.localSocksPort in 1..65_535)
         require(sessionConfig.json.toByteArray(Charsets.UTF_8).size <= MAX_CONFIG_BYTES)
@@ -113,7 +113,7 @@ class NativeXrayProcessController(
     }
 
     /** Stops Xray before closing its broker and deleting the credential-bearing config. */
-    fun stop(): Boolean {
+    override fun stop(): Boolean {
         val child = synchronized(lock) {
             stopRequested = true
             if (starting && process == null) return false
