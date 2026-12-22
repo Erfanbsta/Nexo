@@ -45,6 +45,12 @@ class NativeTrojanConfigConverterTest {
         assertEquals("front.example", stream.getJSONObject("tlsSettings").getString("serverName"))
     }
 
+    @Test
+    fun rejectsMalformedTlsFingerprintAndAlpn() {
+        assertRejected("trojan://secret@example.com:443?security=tls&fp=unsupported")
+        assertRejected("trojan://secret@example.com:443?security=tls&alpn=h2,,http%2F1.1")
+    }
+
     private fun assertRejected(link: String) {
         try {
             NativeTrojanConfigConverter.convert(link)
