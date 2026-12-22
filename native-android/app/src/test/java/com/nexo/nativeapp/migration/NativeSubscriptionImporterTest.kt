@@ -54,7 +54,7 @@ class NativeSubscriptionImporterTest {
             runBlocking { NativeSubscriptionImporter(repository, cipher).importContent("$link\n$link") }
         }
 
-        assertEquals("Subscription contains duplicate profiles.", failure.message)
+        assertEquals("Subscription contains duplicate profile links.", failure.message)
         assertEquals(0, repository.observeProfiles().first().size)
     }
 
