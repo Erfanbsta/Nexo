@@ -8,6 +8,7 @@ interface ProfileRepository {
     fun observeProfiles(): Flow<List<ProfileReference>>
     suspend fun save(profile: ProfileReference)
     suspend fun saveBatch(profiles: List<ProfileReference>) { profiles.forEach { save(it) } }
+    suspend fun move(id: String, direction: Int)
     suspend fun remove(id: String)
     suspend fun clear()
     suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity)
@@ -24,6 +25,20 @@ class RoomProfileRepository(private val dao: ProfileDao, private val database: N
     override suspend fun saveBatch(profiles: List<ProfileReference>) {
         require(profiles.all { it.isValid() }) { "Invalid profile metadata in import batch." }
         database.withTransaction { dao.insertProfiles(profiles.map { it.toEntity() }) }
+    }
+    override suspend fun move(id: String, direction: Int) {
+        require(direction == -1 || direction == 1) { "Move direction must be -1 or 1." }
+        database.withTransaction {
+            val ordered = dao.observeAll().first()
+            val currentIndex = ordered.indexOfFirst { it.id == id }
+            require(currentIndex >= 0) { "Profile was not found." }
+            val targetIndex = currentIndex + direction
+            require(targetIndex in ordered.indices) { "Profile is already at the list boundary." }
+            val current = ordered[currentIndex]
+            val target = ordered[targetIndex]
+            dao.updateSortOrder(current.id, target.sortOrder)
+            dao.updateSortOrder(target.id, current.sortOrder)
+        }
     }
     override suspend fun remove(id: String) = dao.deleteById(id)
     override suspend fun clear() = dao.deleteAll()
