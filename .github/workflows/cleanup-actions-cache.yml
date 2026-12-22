@@ -1,0 +1,40 @@
+name: Actions Cache Cleanup
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_cleanup:
+        description: "Type DELETE to confirm removal of all repository Actions caches"
+        required: true
+        type: string
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  cleanup:
+    name: Delete repository Actions caches
+    runs-on: ubuntu-latest
+    if: ${{ inputs.confirm_cleanup == 'DELETE' }}
+    steps:
+      - name: Delete all existing Actions caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t cache_ids < <(
+            gh api --paginate --jq '.actions_caches[].id' \
+              "repos/${REPOSITORY}/actions/caches"
+          )
+
+          echo "Found ${#cache_ids[@]} Actions cache entries."
+          for cache_id in "${cache_ids[@]}"; do
+            gh api --method DELETE \
+              "repos/${REPOSITORY}/actions/caches/${cache_id}"
+            echo "Deleted cache ID: ${cache_id}"
+          done
+
+          echo "Cleanup complete. No source files, artifacts, releases, or workflow runs were deleted."
