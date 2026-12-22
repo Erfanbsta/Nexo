@@ -1,6 +1,7 @@
 package com.nexo.nativeapp
 
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -51,12 +52,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val sharedProfileLink = NativeProfileShareIntentParser.extract(intent)
         setContent {
             val theme by container.preferencesRepository.theme.collectAsState(initial = ThemePreference.SYSTEM)
             NexoNativeTheme(theme) {
                 val navController = rememberNavController()
                 Scaffold { padding ->
-                    NavHost(navController, startDestination = "home", modifier = Modifier.padding(padding)) {
+                    NavHost(navController, startDestination = if (sharedProfileLink != null) "import-profile" else "home", modifier = Modifier.padding(padding)) {
                         composable("home") {
                             HomeScreen(
                                 profiles = container.profileRepository.observeProfiles(),
@@ -94,6 +96,7 @@ class MainActivity : ComponentActivity() {
                         composable("import-profile") {
                             NativeProfileImportScreen(
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
+                                initialLink = sharedProfileLink.orEmpty(),
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -336,9 +339,10 @@ private fun NexoNativeTheme(
 @Composable
 private fun NativeProfileImportScreen(
     importer: NativeProfileImporter,
+    initialLink: String,
     onBack: () -> Unit,
 ) {
-    var link by remember { mutableStateOf("") }
+    var link by remember { mutableStateOf(initialLink) }
     var displayName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
