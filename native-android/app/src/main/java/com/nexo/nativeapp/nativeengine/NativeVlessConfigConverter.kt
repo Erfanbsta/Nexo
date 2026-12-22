@@ -33,6 +33,7 @@ object NativeVlessConfigConverter {
         require(network == "ws" || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
             "VLESS WebSocket path/host options require the ws transport."
         }
+        require(query["mode"].isNullOrBlank() || query["mode"] == "multi") { "Unsupported VLESS gRPC mode." }
         require(network == "grpc" || (query["servicename"].isNullOrBlank() && query["mode"].isNullOrBlank())) {
             "VLESS gRPC serviceName/mode options require the grpc transport."
         }
