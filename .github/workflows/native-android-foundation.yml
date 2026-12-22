@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   native-foundation:
-    name: Build native Kotlin + Compose foundation
+    name: Compile, test, and package native Kotlin + Compose app
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -26,4 +26,4 @@ jobs:
         run: gradle :app:assembleDebug --no-daemon
       - name: Run native unit tests
         working-directory: native-android
-        run: gradle :app:testDebugUnitTest --no-daemon
+        run: gradle :app:testDebugUnitTest --no-daemon\n      - name: Upload test-only APK artifact\n        uses: actions/upload-artifact@v6\n        with:\n          name: nexo-native-debug-test-only\n          path: native-android/app/build/outputs/apk/debug/app-debug.apk\n          if-no-files-found: error\n          retention-days: 7
