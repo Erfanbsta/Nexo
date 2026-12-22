@@ -36,6 +36,7 @@ class NativeTrojanConfigConverterTest {
         assertRejected("trojan://secret@example.com:443?type=tcp&path=%2Fedge")
         assertRejected("trojan://secret@example.com:443?type=ws&serviceName=grpc-edge")
         assertRejected("trojan://secret@example.com:443?type=tcp&mode=multi")
+        assertRejected("trojan://secret@example.com:443?type=grpc&mode=unexpected")
     }
 
     @Test
