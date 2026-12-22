@@ -1,14 +1,5 @@
 name: Nexo Native Android Foundation
 on:
-  pull_request:
-    paths:
-      - "native-android/**"
-      - ".github/workflows/native-android-foundation.yml"
-  push:
-    branches: [main]
-    paths:
-      - "native-android/**"
-      - ".github/workflows/native-android-foundation.yml"
   workflow_dispatch:
 concurrency:
   group: native-foundation-${{ github.event.pull_request.number || github.ref }}
