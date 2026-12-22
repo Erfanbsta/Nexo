@@ -44,6 +44,7 @@ import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.migration.NativeProfileImporter
 import com.nexo.nativeapp.migration.NativeProfileExporter
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
+import com.nexo.nativeapp.migration.NativeProfileShareIntentParser
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
