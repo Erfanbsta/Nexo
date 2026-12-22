@@ -174,3 +174,9 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 ## Native profile resolver boundary checks (2026-12-23)
 - Resolver now rejects blank encrypted profile data before invoking the decryptor, with a regression test proving the decrypt step is not called.
 - This closes a small input-validation gap at the encrypted-storage boundary; it does not change encryption format or perform data migration.
+
+
+## VMess import UTF-8 hardening (2026-12-23)
+- Native import metadata validation now rejects malformed UTF-8 bytes in VMess Base64 payloads instead of allowing Java replacement decoding to alter the JSON text.
+- Added a regression test with an invalid UTF-8 byte sequence inside an otherwise Base64-valid payload.
+- This check protects the import boundary; the stricter Native VMess config converter still performs its own bounds, schema-field, and transport validation when resolving a profile.
