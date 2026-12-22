@@ -4,6 +4,8 @@ import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.security.ProfilePayloadCipher
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import com.nexo.nativeapp.migration.ParsedNativeProfilePayload
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 /**
  * Resolves an encrypted Native profile into the Xray JSON input expected by
@@ -17,14 +19,27 @@ class NativeProfileConfigResolver(
         require(profileId.isNotBlank()) { "Profile ID is required." }
         val profile = repository.findById(profileId) ?: error("Selected Native profile was not found.")
         require(profile.secretKey.length <= MAX_ENCRYPTED_PROFILE_CHARS) { "Encrypted Native profile payload exceeds the size limit." }
-        val payload = try {
-            cipher.decrypt(profile.secretKey).toString(Charsets.UTF_8)
+        val decrypted = try {
+            cipher.decrypt(profile.secretKey)
         } catch (failure: Exception) {
             throw IllegalStateException("Native profile could not be decrypted safely.", failure)
         }
+        require(decrypted.size <= MAX_PROFILE_PAYLOAD_BYTES) {
+            "Native profile payload exceeds the size limit."
+        }
+        // Reject malformed UTF-8 instead of silently replacing bytes with U+FFFD.
+        // Replacement decoding can alter credentials or config tokens before validation.
+        val payload = try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(decrypted))
+                .toString()
+        } catch (failure: Exception) {
+            throw IllegalStateException("Native profile payload is not valid UTF-8.", failure)
+        }
         val raw = payload.trim()
         require(raw.isNotBlank()) { "Native profile payload is empty." }
-        require(raw.toByteArray(Charsets.UTF_8).size <= MAX_PROFILE_PAYLOAD_BYTES) { "Native profile payload exceeds the size limit." }
         return when {
             raw.startsWith("vless://", ignoreCase = true) -> NativeVlessConfigConverter.convert(raw)
             raw.startsWith("trojan://", ignoreCase = true) -> NativeTrojanConfigConverter.convert(raw)
