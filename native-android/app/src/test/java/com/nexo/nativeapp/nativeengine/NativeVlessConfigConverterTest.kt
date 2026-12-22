@@ -64,6 +64,7 @@ class NativeVlessConfigConverterTest {
         assertRejected(base + "type=ws&type=tcp")
         assertRejected(base + "type=tcp&security=reality&pbk=key")
         assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&allowInsecure=1")
+        assertRejected(base + "type=tcp&security=tls&allowInsecure=True")
     }
 
     private fun assertRejected(link: String) {
