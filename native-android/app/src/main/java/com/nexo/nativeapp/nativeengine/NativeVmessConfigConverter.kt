@@ -1,6 +1,5 @@
 package com.nexo.nativeapp.nativeengine
 
-import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -15,11 +14,7 @@ object NativeVmessConfigConverter {
         require(raw.startsWith("vmess://", true)) { "Only VMess share links are supported." }
         val encoded = raw.substringAfter("://").trim()
         require(encoded.isNotBlank()) { "VMess link has no encoded profile." }
-        val bytes = try {
-            Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-        } catch (failure: IllegalArgumentException) {
-            throw IllegalArgumentException("VMess profile encoding is invalid.", failure)
-        }
+        val bytes = decodeBase64(encoded)
         require(bytes.size in 1..MAX_DECODED_JSON_BYTES) { "VMess decoded profile is empty or too large." }
         val profile = try { JSONObject(String(bytes, Charsets.UTF_8)) } catch (failure: Exception) {
             throw IllegalArgumentException("VMess profile JSON is invalid.", failure)
@@ -73,5 +68,38 @@ object NativeVmessConfigConverter {
             .put("routing", JSONObject().put("domainStrategy", "AsIs")
                 .put("rules", JSONArray().put(JSONObject().put("type", "field").put("outboundTag", "proxy").put("network", "tcp,udp"))))
             .toString()
+    }
+    // Small bounded decoder avoids Android-only Base64 APIs in JVM unit tests
+    // and remains compatible with minSdk 23. Both URL-safe and standard alphabets
+    // are accepted; whitespace and malformed padding are rejected.
+    private fun decodeBase64(input: String): ByteArray {
+        val paddingIndex = input.indexOf('=')
+        val data = if (paddingIndex >= 0) input.substring(0, paddingIndex) else input
+        val padding = if (paddingIndex >= 0) input.substring(paddingIndex) else ""
+        require(padding.length <= 2 && padding.all { it == '=' } && data.length % 4 != 1) {
+            "VMess profile encoding is invalid."
+        }
+        val output = java.io.ByteArrayOutputStream((data.length * 3) / 4)
+        var accumulator = 0
+        var bits = 0
+        data.forEach { char ->
+            val value = when (char) {
+                in 'A'..'Z' -> char.code - 'A'.code
+                in 'a'..'z' -> char.code - 'a'.code + 26
+                in '0'..'9' -> char.code - '0'.code + 52
+                '-', '+' -> 62
+                '_', '/' -> 63
+                else -> error("VMess profile encoding contains an invalid character.")
+            }
+            accumulator = (accumulator shl 6) or value
+            bits += 6
+            if (bits >= 8) {
+                bits -= 8
+                output.write((accumulator shr bits) and 0xff)
+                accumulator = accumulator and ((1 shl bits) - 1)
+            }
+        }
+        require(bits < 6 && accumulator == 0) { "VMess profile encoding has invalid trailing bits." }
+        return output.toByteArray()
     }
 }
