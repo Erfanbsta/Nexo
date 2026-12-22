@@ -18,7 +18,7 @@ object NativeProfilePayloadParser {
     const val MAX_PAYLOAD_BYTES = 1024 * 1024
     private val supportedOutboundProtocols = setOf(
         "vless", "vmess", "trojan", "shadowsocks", "socks", "http", "wireguard",
-        "hysteria", "hysteria2", "freedom", "blackhole", "dns", "loopback",
+        "freedom", "blackhole", "dns", "loopback",
     )
 
     fun parse(raw: String, displayName: String? = null): ParsedNativeProfilePayload {
