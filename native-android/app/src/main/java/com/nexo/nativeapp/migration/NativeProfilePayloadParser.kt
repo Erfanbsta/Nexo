@@ -1,6 +1,5 @@
 package com.nexo.nativeapp.migration
 
-import org.json.JSONArray
 import org.json.JSONObject
 
 sealed interface ParsedNativeProfilePayload {
@@ -33,8 +32,11 @@ object NativeProfilePayloadParser {
         }
         parseOtherShareLink(value, displayName)?.let { return it }
 
+        require(value.startsWith("{")) {
+            "Native import accepts a supported share link or raw Xray JSON config."
+        }
         val root = try { JSONObject(value) } catch (failure: Exception) {
-            throw IllegalArgumentException("Native import accepts a VLESS link or raw Xray JSON config.", failure)
+            throw IllegalArgumentException("Native import accepts a supported share link or raw Xray JSON config.", failure)
         }
         val outbounds = root.optJSONArray("outbounds")
             ?: throw IllegalArgumentException("Xray JSON must include an outbounds array.")
@@ -64,9 +66,13 @@ object NativeProfilePayloadParser {
         require(value.length <= MAX_PAYLOAD_BYTES) { "Share link is too large." }
         val decodedVmess = if (scheme == "vmess") {
             val encoded = value.substringAfter("://").substringBefore('#').trim()
+            require(encoded.isNotEmpty() && encoded.length <= MAX_PAYLOAD_BYTES) { "VMess link has an invalid encoded payload." }
+            require(encoded.all { it.isLetterOrDigit() || it in "+/=_-" }) { "VMess link contains invalid Base64 characters." }
             var normalized = encoded.replace('-', '+').replace('_', '/')
             while (normalized.length % 4 != 0) normalized += "="
-            val bytes = android.util.Base64.decode(normalized, android.util.Base64.DEFAULT)
+            val bytes = try { android.util.Base64.decode(normalized, android.util.Base64.DEFAULT) } catch (failure: Exception) {
+                throw IllegalArgumentException("VMess link contains invalid Base64.", failure)
+            }
             JSONObject(bytes.toString(Charsets.UTF_8)).also { json ->
                 require(json.optString("add").isNotBlank()) { "VMess link is missing its server address." }
                 require(json.optInt("port") in 1..65535) { "VMess link has an invalid port." }
@@ -105,6 +111,9 @@ object NativeProfilePayloadParser {
             return
         }
         val normalized = authority.replace('-', '+').replace('_', '/')
+        require(normalized.isNotEmpty() && normalized.all { it.isLetterOrDigit() || it in "+/=" }) {
+            "Legacy Shadowsocks link contains invalid Base64 characters."
+        }
         val decoded = runCatching { android.util.Base64.decode(normalized, android.util.Base64.DEFAULT).toString(Charsets.UTF_8) }
             .getOrElse { throw IllegalArgumentException("Shadowsocks link is not valid Base64.") }
         require(Regex("^[^:]+:.+@[^@]+:[0-9]{1,5}$").matches(decoded)) {
