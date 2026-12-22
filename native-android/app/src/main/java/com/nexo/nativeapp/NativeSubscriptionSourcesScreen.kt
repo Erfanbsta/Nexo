@@ -83,6 +83,7 @@ fun NativeSubscriptionSourcesScreen(
                     TextButton(enabled = !busy, onClick = {
                         busy = true
                         status = null
+                        fetchedContent = ""
                         scope.launch {
                             try {
                                 val url = sources.getUrl(source.id)
@@ -108,7 +109,7 @@ fun NativeSubscriptionSourcesScreen(
                             finally { busy = false }
                         }
                     }) { Text("Edit") }
-                    TextButton(onClick = { pendingDelete = source.id }) { Text("Delete") }
+                    TextButton(enabled = !busy, onClick = { pendingDelete = source.id }) { Text("Delete") }
                 }
                 source.lastFetchStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("ERROR:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary) }
                 source.lastFetchAtMillis?.let { Text("Last fetch: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))}", style = MaterialTheme.typography.labelSmall) }
@@ -173,12 +174,14 @@ fun NativeSubscriptionSourcesScreen(
             title = { Text("Delete subscription source?") },
             text = { Text("Delete this saved source and its encrypted URL? Imported profiles remain unchanged.") },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(enabled = !busy, onClick = {
                     pendingDelete = null
+                    busy = true
                     scope.launch {
                         runCatching { sources.remove(id) }
                             .onSuccess { status = "Source deleted. Imported profiles were kept." }
                             .onFailure { status = it.message ?: "Could not delete source." }
+                        busy = false
                     }
                 }) { Text("Delete") }
             },
