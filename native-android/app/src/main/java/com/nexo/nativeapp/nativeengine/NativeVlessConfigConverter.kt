@@ -26,6 +26,8 @@ object NativeVlessConfigConverter {
         require(uuid.matches(Regex("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}"))) { "VLESS UUID is malformed." }
 
         val query = parseQuery(uri.rawQuery.orEmpty())
+        require(query["type"].isNullOrBlank() || query["network"].isNullOrBlank() ||
+            query["type"] == query["network"]) { "Conflicting VLESS network options." }
         val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
         require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VLESS transport '$network'." }
         require(network == "ws" || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
@@ -114,8 +116,15 @@ object NativeVlessConfigConverter {
 
     private fun securityOptionsAllowed(query: Map<String, String>): Boolean {
         val security = query["security"]?.lowercase() ?: "none"
-        return security in setOf("tls", "reality") ||
-            listOf("sni", "fp", "alpn", "pbk", "sid", "spx").all { query[it].isNullOrBlank() }
+        val allowed = when (security) {
+            "none" -> emptySet()
+            "tls" -> setOf("sni", "fp", "alpn")
+            "reality" -> setOf("sni", "fp", "pbk", "sid", "spx")
+            else -> return true // The primary security-mode validation reports the unsupported value.
+        }
+        return setOf("sni", "fp", "alpn", "pbk", "sid", "spx")
+            .filterNot { it in allowed }
+            .all { query[it].isNullOrBlank() }
     }
 
     private val SUPPORTED_QUERY_KEYS = setOf(
