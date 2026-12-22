@@ -47,7 +47,8 @@ import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.migration.NativeProfileImporter
 import com.nexo.nativeapp.migration.NativeProfileExporter
-import com.nexo.nativeapp.migration.NativeSubscriptionImporter\nimport com.nexo.nativeapp.migration.NativeSubscriptionFetcher
+import com.nexo.nativeapp.migration.NativeSubscriptionImporter
+import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
 import com.nexo.nativeapp.migration.NativeProfileShareIntentParser
 import com.nexo.nativeapp.migration.NativeSubscriptionContentParser
 import kotlinx.coroutines.flow.Flow
