@@ -41,3 +41,5 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 - These components are not wired into connect/disconnect yet. Existing Flutter VPN remains the sole active tunnel owner.
 
 - Added a mutex-serialized Native VPN session coordinator contract with explicit disconnected/connecting/connected/disconnecting/failed states, idempotent connect while already connected, and best-effort engine cleanup on startup failure. Unit tests cover transitions and failure behavior. No production Android VpnService/TUN adapter is connected yet, so this coordinator is not a working VPN connection by itself.
+
+- Added a Native encrypted-profile config resolver that loads the selected profile, decrypts it only in memory, converts VLESS links through the tested converter, structurally checks raw Xray JSON, and explicitly rejects share-link protocols without a converter. Resolver does not launch Xray or VPN.
