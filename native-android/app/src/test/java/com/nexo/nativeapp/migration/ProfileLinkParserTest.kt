@@ -28,6 +28,12 @@ class ProfileLinkParserTest {
     }
 
     @Test
+    fun preservesPlusInEncodedNameFragment() {
+        val parsed = ProfileLinkParser.parse("vless://id@example.com:443#A+B%20C")
+        assertEquals("A+B C", parsed.displayName)
+    }
+
+    @Test
     fun rejectsOversizedAuthorityId() {
         assertThrows(IllegalArgumentException::class.java) {
             ProfileLinkParser.parse("vless://" + "x".repeat(300) + "@example.com:443")
