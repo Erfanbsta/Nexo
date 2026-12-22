@@ -164,3 +164,5 @@ This review raises confidence that a native implementation is feasible with the 
 - Raw Xray configs in the Native resolver now pass through the existing canonical bounded profile parser (outbound type/count, proxy-outbound presence, routing limits) before returning; full engine schema acceptance still requires packaged Xray -test.
 
 - Additional protocol safety review: VMess conversion now rejects unknown TLS/security mode values instead of silently treating them as TLS-disabled; Trojan conversion requires TLS because the share-link protocol is TLS-based. Regression tests exercise VMess Reality-as-TLS downgrade and Trojan security=none rejection.
+
+- Tightened raw Xray JSON outbound allowlist to exclude Hysteria/Hysteria2 protocol names, which are not Xray outbound protocols; profile links can still be imported for preservation but remain explicitly unsupported for Native conversion/runtime. Added a negative parser test.
