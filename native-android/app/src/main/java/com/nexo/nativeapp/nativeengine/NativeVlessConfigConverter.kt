@@ -30,12 +30,12 @@ object NativeVlessConfigConverter {
         require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VLESS transport '$network'." }
         require(query["headertype"].isNullOrBlank() || query["headertype"] == "none") { "Unsupported TCP header obfuscation." }
         require(query["flow"].isNullOrBlank() || query["flow"] == "xtls-rprx-vision") { "Unsupported VLESS flow." }
-        require(query["flow"].isNullOrBlank() || security in setOf("tls", "reality")) {
-            "VLESS Vision flow requires TLS or Reality security."
-        }
         require(query["allowinsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
         val security = query["security"]?.lowercase() ?: "none"
         require(security in setOf("none", "tls", "reality")) { "Unsupported VLESS security '$security'." }
+        require(query["flow"].isNullOrBlank() || security in setOf("tls", "reality")) {
+            "VLESS Vision flow requires TLS or Reality security."
+        }
         query["fp"]?.takeIf { it.isNotBlank() }?.let { fingerprint ->
             require(fingerprint.lowercase() in setOf("chrome", "firefox", "safari", "ios", "android", "edge", "qq", "random", "randomized")) {
                 "Unsupported TLS fingerprint."
