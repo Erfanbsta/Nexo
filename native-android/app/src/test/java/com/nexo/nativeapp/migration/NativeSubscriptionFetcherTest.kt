@@ -39,5 +39,11 @@ class NativeSubscriptionFetcherTest {
         assertThrows(IllegalArgumentException::class.java) {
             NativeSubscriptionFetcher.validateSource("https:///missing-host")
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionFetcher.validateSource("https://example.com/sub.txt#fragment")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionFetcher.validateSource("https://example.com/sub path")
+        }
     }
 }
