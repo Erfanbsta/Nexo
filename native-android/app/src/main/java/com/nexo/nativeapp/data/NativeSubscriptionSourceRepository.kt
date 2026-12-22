@@ -89,7 +89,13 @@ class NativeSubscriptionSourceRepository(
         val url = NativeSubscriptionFetcher.validateSource(sourceUrl).toExternalForm()
         val encryptedUrl = cipher.encrypt(url.toByteArray(Charsets.UTF_8))
         context.nativeSubscriptionSources.edit { prefs ->
-            require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
+            val current = prefs[idsKey].orEmpty()
+            require(id in current) { "Subscription source was not found." }
+            current.filter { it != id }.forEach { otherId ->
+                val otherEncrypted = prefs[urlKey(otherId)] ?: return@forEach
+                val otherUrl = runCatching { cipher.decrypt(otherEncrypted).toString(Charsets.UTF_8) }.getOrNull()
+                require(otherUrl != url) { "This subscription URL is already saved." }
+            }
             prefs[urlKey(id)] = encryptedUrl
         }
     }
