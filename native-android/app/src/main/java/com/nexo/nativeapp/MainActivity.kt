@@ -132,7 +132,7 @@ private fun NativeProfilesScreen(
                                 Text(it, style = MaterialTheme.typography.bodySmall)
                             }
                         }
-                        TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
+                        Column(horizontalAlignment = Alignment.End) {\n                            TextButton(onClick = { scope.launch { onSelectProfile(profile.id) } }) { Text(if (selectedId == profile.id) "Selected" else "Select") }\n                            TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }\n                        }
                     }
                 }
             }
