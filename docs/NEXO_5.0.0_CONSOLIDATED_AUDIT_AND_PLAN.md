@@ -158,3 +158,7 @@ This review raises confidence that a native implementation is feasible with the 
 - Native profile import/share-intent path now accepts VLESS, VMess, Trojan, SIP002 Shadowsocks, SOCKS and SOCKS5 schemes that have converter coverage; the Android manifest registers these URI schemes and parser tests cover multiple protocols. Hysteria2/Hy2 remain import-validation-only and cannot be resolved into Xray config.
 - Resolver now caps the encrypted profile field before decrypting, then caps decoded UTF-8 bytes (rather than Kotlin character count) to prevent oversized stored payloads from expanding into excessive memory. Added a test proving oversized encrypted data is rejected before the cipher is called.
 - SOCKS5 auth now requires both username and password when credentials are supplied; malformed/partial auth fails closed.
+
+- Tightened insecure-TLS bypass rejection in VLESS, Trojan and VMess converters to normalize case and recognize both boolean and numeric-string forms (including True/1) rather than relying on a narrow spelling. Added regression tests for mixed-case/numeric bypass values.
+- Hardened Xray config validator temporary-file handling so temp creation errors map to safe storage/runtime results and any created file is still deleted in finally. Added a test for unavailable private storage.
+- Raw Xray configs in the Native resolver now pass through the existing canonical bounded profile parser (outbound type/count, proxy-outbound presence, routing limits) before returning; full engine schema acceptance still requires packaged Xray -test.
