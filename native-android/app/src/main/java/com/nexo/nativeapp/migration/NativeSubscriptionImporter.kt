@@ -4,6 +4,7 @@ import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.UUID
@@ -16,7 +17,8 @@ class NativeSubscriptionImporter(
     private val repository: ProfileRepository,
     private val cipher: ProfilePayloadCipher,
 ) {
-    suspend fun importContent(content: String): List<ProfileReference> {
+    suspend fun importContent(content: String): List<ProfileReference> =
+        NativeProfileMutationLock.mutex.withLock {
         val parsed = NativeSubscriptionParser.parse(content).profiles
         val existing = repository.observeProfiles().first()
         val existingPayloads = existing.map { profile ->
@@ -68,6 +70,6 @@ class NativeSubscriptionImporter(
             )
         }
         repository.saveBatch(profiles)
-        return profiles
+        profiles
     }
 }
