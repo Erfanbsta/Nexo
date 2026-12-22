@@ -1,5 +1,7 @@
 # Nexo Infrastructure & Dependency Audit — Corrective Baseline
 
+> Historical corrective record. Its initial CI failure analysis and baseline table describe the earlier PR #168–#170 mismatch; use the 2026-12-22 refresh below for current repository state.
+
 Audit / corrective PR: 2026-12-21. Repository: `Erfanbsta/Nexo`.
 
 This audit covers repository configuration and hosted CI logs. It is not a device test, VPN runtime certification, penetration test, or full supply-chain security audit.
@@ -72,3 +74,45 @@ This baseline was previously validated by Native Foundation run #6 on commit `76
 ## Audit status
 
 The toolchain mismatch and automatic-major-update hazard are addressed by the changes in this PR. The audit is not considered validated until both post-merge workflows pass. The listed technical debt remains open and must not be represented as completed.
+
+
+## Current repository refresh — 2026-12-22 (after PR #185)
+
+This addendum supersedes historical version snapshots above where they differ. It is a GitHub source/workflow review, not a local build, device test, complete supply-chain scan or release certification.
+
+### Current checked-in Native baseline
+
+| Component | Current declaration | Note |
+|---|---|---|
+| JDK | 17 | CI toolchain baseline |
+| Gradle | 8.13 | Installed by Native Foundation workflow; no committed Gradle Wrapper |
+| AGP | 8.13.2 | Coordinated with Gradle 8.13 |
+| Kotlin Android / Compose | 2.2.21 | Keep paired and CI-tested |
+| KSP | 2.2.21-2.0.5 | Current value differs from historical 2.2.21-2.0.4 table |
+| Compose BOM | 2025.11.00 | Current value; do not update blindly |
+| Room runtime / KTX / compiler | 2.8.5 | Current value differs from historical 2.8.4 table |
+| Xray Android runtime | 26.11.9-protect1 | Maven artifact verification metadata records SHA-256 for AAR/POM/source/javadoc artifacts |
+| Android SDK levels | compileSdk 36 / targetSdk 35 / minSdk 23 | Current Native app config |
+| Bytecode target | Java/Kotlin 17 | Current Native app config |
+
+### App version metadata drift
+
+- Flutter `pubspec.yaml` declares `4.1.1+30`.
+- `native-android/app/build.gradle.kts` declares `versionName 4.0.0` and `versionCode 29`.
+- Native Foundation currently builds a test/foundation artifact, not a public production release. Do not silently adjust version metadata here; align it in a dedicated Native release/parity readiness change after artifact identity and upgrade policy are decided.
+
+### Low-risk infrastructure debt disposition
+
+1. **Gradle Wrapper:** still absent. A wrapper improves reproducibility, but must be generated using the selected Gradle distribution and validated in CI; do not hand-author wrapper files.
+2. **Exact Android SDK/Build Tools revisions:** not independently pinned. Review whether deterministic package revision pinning is practical with current AGP/runner; make it a separate tested infrastructure change.
+3. **Local Flutter toolchain:** CI pins Flutter 3.50.3, but repository has no FVM/toolchain manifest. A local setup file is a candidate follow-up, not included in this refresh.
+4. **GitHub Actions cache:** PR #184 introduced `gradle/actions/setup-gradle@v6` for Gradle cache handling; PR #185 added a manually dispatched Actions-cache cleanup workflow. Cleanup has to be explicitly run and is not part of ordinary build CI.
+5. **Artifact retention:** PR #183 reduced main APK artifact retention to 7 days and Native test APK retention to 3 days. This reduces future artifact storage; it does not clear existing artifacts or Actions cache.
+6. **Dependency security:** Xray artifacts have targeted checksum verification; all other dependency families are not covered by a complete SBOM/CVE/license scan. Do not claim full supply-chain validation.
+7. **Release safety:** ordinary main CI validates/builds test artifacts only; release signing/publishing remains behind explicit manual workflow input. This refresh does not dispatch a release.
+
+### Validation boundary
+
+- No dependency versions, lockfiles, Gradle/AGP/Kotlin settings, Android SDK levels, app runtime, VPN service, TUN ownership, release configuration or CI workflow behavior were changed by this documentation refresh.
+- Current Native Foundation and Main Build green runs are evidence of automated build/test status only; they do not establish live Native VPN operation, migration parity or device traffic correctness.
+- The manual Actions-cache cleanup workflow itself remains separately user-triggered and should be verified by its own run log.
