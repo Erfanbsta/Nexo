@@ -52,7 +52,7 @@ class NativeRuntimeApkVerifierTest(unittest.TestCase):
             verify_apk(self.apk)
 
     def test_rejects_library_with_wrong_elf_machine(self) -> None:
-        write_apk(self.apk, wrong_abi="armeabi-v7a")
+        write_apk(self.apk, wrong_abi="arm64-v8a")
         with self.assertRaisesRegex(VerificationError, "ELF machine"):
             verify_apk(self.apk)
 
