@@ -60,6 +60,24 @@ class NativeProfileImportExportTest {
     }
 
     @Test
+    fun importingFailsClosedWhenExistingEncryptedPayloadCannotBeDecrypted(): Unit = runBlocking {
+        repository.save(ProfileReference(
+            id = "corrupt-existing",
+            displayName = "Unreadable profile",
+            secretKey = "not-valid-base64!",
+            sortOrder = 0,
+        ))
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                NativeProfileImporter(repository, cipher).importVlessLink(
+                    "vless://123e4567-e89b-12d3-a456-426614174009@example.org:443#New"
+                )
+            }
+        }
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
     fun newProfileSortOrderAppendsAfterExistingProfiles(): Unit = runBlocking {
         val first = NativeProfileImporter(repository, cipher).importVlessLink(
             "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp#First"
