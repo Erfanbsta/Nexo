@@ -24,7 +24,8 @@ object NativeShadowsocksConfigConverter {
         require(method in SUPPORTED_CIPHERS) { "Unsupported Shadowsocks cipher '$method'." }
         require(password.isNotBlank() && password.length <= 1024) { "Shadowsocks password is missing or too large." }
         val query = parseQuery(uri.rawQuery.orEmpty())
-        require(query.keys.all { it in setOf("plugin", "remarks", "group") }) { "Unknown Shadowsocks query options are unsupported." }\n        require(query["plugin"].isNullOrBlank()) { "Shadowsocks plugin transports are not supported by Native conversion." }
+        require(query.keys.all { it in setOf("plugin", "remarks", "group") }) { "Unknown Shadowsocks query options are unsupported." }
+        require(query["plugin"].isNullOrBlank()) { "Shadowsocks plugin transports are not supported by Native conversion." }
         val outbound = JSONObject().put("tag", "proxy").put("protocol", "shadowsocks")
             .put("settings", JSONObject().put("servers", JSONArray().put(
                 JSONObject().put("address", uri.host).put("port", uri.port).put("method", method).put("password", password)
