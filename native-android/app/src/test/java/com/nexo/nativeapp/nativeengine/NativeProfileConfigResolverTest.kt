@@ -30,7 +30,7 @@ class NativeProfileConfigResolverTest {
     @Test
     fun rejectsUnsupportedProtocolsAndMissingProfile() = runTest {
         try {
-            NativeProfileConfigResolver(FakeRepository("trojan://pw@server.example:443"), PlainCipher).resolve("profile-1")
+            NativeProfileConfigResolver(FakeRepository("hysteria2://pw@server.example:443"), PlainCipher).resolve("profile-1")
             fail("Unsupported protocol must not be silently converted")
         } catch (_: IllegalStateException) { }
         try {
