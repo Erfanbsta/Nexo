@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
                                 onImportProfile = { navController.navigate("import-profile") },
                                 onImportSubscription = { navController.navigate("import-subscription") },
                                 onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
+                                onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
                                 onRenameProfile = { id, name ->
                                     val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
                                     container.profileRepository.save(existing.copy(displayName = name.trim()))
@@ -171,6 +172,7 @@ private fun NativeProfilesScreen(
     onImportProfile: () -> Unit,
     onImportSubscription: () -> Unit,
     onExportProfile: suspend (String) -> String,
+    onMoveProfile: suspend (String, Int) -> Unit,
     onRenameProfile: suspend (String, String) -> Unit,
     onSetProfileGroup: suspend (String, String) -> Unit,
     onDeleteProfile: suspend (String) -> Unit,
@@ -219,6 +221,8 @@ private fun NativeProfilesScreen(
                             TextButton(onClick = { scope.launch { onSelectProfile(profile.id) } }) {
                                 Text(if (selectedId == profile.id) "Selected" else "Select")
                             }
+                            TextButton(onClick = { scope.launch { runCatching { onMoveProfile(profile.id, -1) } } }) { Text("Move up") }
+                            TextButton(onClick = { scope.launch { runCatching { onMoveProfile(profile.id, 1) } } }) { Text("Move down") }
                             TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }
                             TextButton(onClick = { groupTarget = profile; groupValue = profile.groupName.orEmpty(); groupError = null }) { Text("Group") }
                             TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Share link copied. Anyone with this link may use your VPN profile." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export link") }
