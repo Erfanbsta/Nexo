@@ -124,6 +124,27 @@ class NativeProfileImportExportTest {
     }
 
     @Test
+    fun importRejectsSortOrderOverflowWithoutPersistingProfile(): Unit = runBlocking {
+        repository.save(ProfileReference(
+            id = "max-order",
+            displayName = "Last profile",
+            secretKey = cipher.encrypt("trojan://secret@example.net:443".toByteArray(Charsets.UTF_8)),
+            sortOrder = Int.MAX_VALUE,
+        ))
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                NativeProfileImporter(repository, cipher).importVlessLink(
+                    "vless://123e4567-e89b-12d3-a456-426614174030@example.org:443#New"
+                )
+            }
+        }
+
+        assertEquals("Profile ordering capacity is exhausted.", failure.message)
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
     fun exportRejectsUnknownProfileId(): Unit = runBlocking {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { NativeProfileExporter(repository, cipher).exportShareLink("missing") }
