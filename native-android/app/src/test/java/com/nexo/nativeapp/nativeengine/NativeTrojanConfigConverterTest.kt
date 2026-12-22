@@ -35,6 +35,16 @@ class NativeTrojanConfigConverterTest {
         assertRejected("trojan://secret@example.com:443?unknown=1")
     }
 
+    @Test
+    fun acceptsCaseInsensitiveKnownQueryKeys() {
+        val config = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://secret@example.com:443?TYPE=ws&SECURITY=tls&SNI=front.example"
+        ))
+        val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("ws", stream.getString("network"))
+        assertEquals("front.example", stream.getJSONObject("tlsSettings").getString("serverName"))
+    }
+
     private fun assertRejected(link: String) {
         try {
             NativeTrojanConfigConverter.convert(link)
