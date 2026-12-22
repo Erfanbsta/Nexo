@@ -49,7 +49,7 @@ The environment variable must be absent from standalone probes and config valida
 
 The producer service creates a TUN with Android `VpnService.Builder.establish()`. It then starts a distinct `libtun2socks.so` worker and transfers the TUN descriptor to that worker over a Unix filesystem socket using descriptor passing. The forwarder connects the captured packets to the local SOCKS inbound exposed by Xray. The producer AAR build module declares both `libxray.so` and `libtun2socks.so` as required packaged files for each supported ABI, so both are shipped in the same runtime artifact; they remain separate processes with separate source/provenance concerns.
 
-Nexo must inspect the resolved AAR and final APK to prove both libraries and the required GeoIP/GeoSite assets are actually present for the selected ABI. Record tun2socks' exact source commit, build recipe, per-ABI hashes, licensing, invocation arguments and FD protocol independently; do not attribute the forwarder binary to the Xray Core commit.
+Nexo now has an automated APK verifier for all four ABI directories, both native libraries, ELF type/version/machine and 16 KiB PT_LOAD alignment, plus GeoIP/GeoSite assets. CI must run it against the assembled APK, and the final acceptance artifact still needs independent inspection. Record tun2socks' exact source commit, build recipe, per-ABI hashes, licensing, invocation arguments and FD protocol independently; do not attribute the forwarder binary to the Xray Core commit.
 
 The service's production start ordering is materially important:
 
@@ -84,4 +84,4 @@ These references identify the producer revision reviewed above:
 - Android VPN service: https://github.com/XIIIFOX/flutter_vless/blob/a56429a73d0229ffd5ac5223bfabdcd6a7c19724/packages/flutter_vless_android/android/src/main/kotlin/com/github/tfox/flutter_vless/xray/service/XrayVPNService.kt
 - Android Xray process owner: https://github.com/XIIIFOX/flutter_vless/blob/a56429a73d0229ffd5ac5223bfabdcd6a7c19724/packages/flutter_vless_android/android/src/main/kotlin/com/github/tfox/flutter_vless/xray/core/XrayCoreManager.kt
 
-**Acceptance still outstanding:** inspect the resolved AAR and forwarding binary; implement the reviewed Nexo-owned broker/runtime/forwarder; test FD lifecycle, protection failures, cancellation and process death; prove real traffic, DNS, IPv4/IPv6, routes and split tunnel on devices; complete SBOM/CVE/license review.
+**Acceptance still outstanding:** run CI and inspect the resolved AAR/final APK and forwarding binary; integrate the broker helper into the single Nexo-owned session lifecycle; implement Xray process ownership and the tun2socks/TUN descriptor handoff; test FD lifecycle, protection failures, cancellation and process death; prove real traffic, DNS, IPv4/IPv6, routes and split tunnel on devices; complete SBOM/CVE/license review.
