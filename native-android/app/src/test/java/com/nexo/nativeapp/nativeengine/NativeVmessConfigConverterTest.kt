@@ -48,6 +48,13 @@ class NativeVmessConfigConverterTest {
         assertRejected("vmess://" + encoded(valid.replace("\"add\":\"node.example\"", "\"add\":\"${"x".repeat(254)}\"")))
     }
 
+    @Test
+    fun rejectsMalformedTlsFingerprintAndAlpn() {
+        val base = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"tls","net":"tcp"}"""
+        assertRejected("vmess://" + encoded(base.replace("\"tls\":\"tls\"", "\"tls\":\"tls\",\"fp\":\"unknown\"")))
+        assertRejected("vmess://" + encoded(base.replace("\"tls\":\"tls\"", "\"tls\":\"tls\",\"alpn\":\"h2,,http/1.1\"")))
+    }
+
     private fun encoded(json: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
 
     private fun assertRejected(link: String) {
