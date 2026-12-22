@@ -1,0 +1,77 @@
+package com.nexo.nativeapp.nativeengine
+
+import android.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Converts common VMess base64 JSON share links to Xray JSON with strict bounds. */
+object NativeVmessConfigConverter {
+    const val MAX_LINK_LENGTH = 16_384
+    private const val MAX_DECODED_JSON_BYTES = 12 * 1024
+
+    fun convert(link: String): String {
+        val raw = link.trim()
+        require(raw.length in 1..MAX_LINK_LENGTH) { "VMess link is empty or too large." }
+        require(raw.startsWith("vmess://", true)) { "Only VMess share links are supported." }
+        val encoded = raw.substringAfter("://").trim()
+        require(encoded.isNotBlank()) { "VMess link has no encoded profile." }
+        val bytes = try {
+            Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        } catch (failure: IllegalArgumentException) {
+            throw IllegalArgumentException("VMess profile encoding is invalid.", failure)
+        }
+        require(bytes.size in 1..MAX_DECODED_JSON_BYTES) { "VMess decoded profile is empty or too large." }
+        val profile = try { JSONObject(String(bytes, Charsets.UTF_8)) } catch (failure: Exception) {
+            throw IllegalArgumentException("VMess profile JSON is invalid.", failure)
+        }
+        val host = profile.optString("add").trim()
+        require(host.isNotBlank() && host.length <= 253) { "VMess profile has an invalid server host." }
+        val port = profile.optString("port").toIntOrNull()
+        require(port in 1..65535) { "VMess profile has an invalid server port." }
+        val id = profile.optString("id").trim()
+        require(id.matches(Regex("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}"))) {
+            "VMess profile has a malformed UUID."
+        }
+        val alterId = profile.optString("aid", "0").toIntOrNull()
+        require(alterId in 0..65535) { "VMess alterId is invalid." }
+        val cipher = profile.optString("scy", "auto").lowercase()
+        require(cipher in setOf("auto", "aes-128-gcm", "chacha20-poly1305", "none")) {
+            "Unsupported VMess security '$cipher'."
+        }
+        val network = profile.optString("net", "tcp").lowercase()
+        require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VMess transport '$network'." }
+        val headerType = profile.optString("type", "none").lowercase()
+        require(network != "tcp" || headerType in setOf("", "none")) { "Unsupported VMess TCP header obfuscation." }
+        val tlsEnabled = profile.optString("tls", "").lowercase() in setOf("tls", "true", "1")
+        require(profile.optBoolean("allowInsecure", false).not()) { "Insecure TLS bypass is unsupported." }
+        val stream = JSONObject().put("network", network).put("security", if (tlsEnabled) "tls" else "none")
+        if (network == "ws") {
+            val ws = JSONObject()
+            profile.optString("path").takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
+            profile.optString("host").takeIf { it.isNotBlank() }?.let { ws.put("headers", JSONObject().put("Host", it)) }
+            stream.put("wsSettings", ws)
+        }
+        if (network == "grpc") {
+            stream.put("grpcSettings", JSONObject().put("serviceName", profile.optString("path"))
+                .put("multiMode", profile.optString("mode").equals("multi", true)))
+        }
+        if (tlsEnabled) {
+            val tls = JSONObject()
+            profile.optString("sni").takeIf { it.isNotBlank() }?.let { tls.put("serverName", it) }
+            profile.optString("fp").takeIf { it.isNotBlank() }?.let { tls.put("fingerprint", it) }
+            profile.optString("alpn").takeIf { it.isNotBlank() }?.let { tls.put("alpn", JSONArray(it.split(','))) }
+            stream.put("tlsSettings", tls)
+        }
+        val user = JSONObject().put("id", id).put("alterId", alterId).put("security", cipher)
+        val outbound = JSONObject().put("tag", "proxy").put("protocol", "vmess")
+            .put("settings", JSONObject().put("vnext", JSONArray().put(
+                JSONObject().put("address", host).put("port", port).put("users", JSONArray().put(user))
+            )))
+            .put("streamSettings", stream)
+        return JSONObject().put("log", JSONObject().put("loglevel", "warning"))
+            .put("outbounds", JSONArray().put(outbound).put(JSONObject().put("protocol", "freedom").put("tag", "direct")))
+            .put("routing", JSONObject().put("domainStrategy", "AsIs")
+                .put("rules", JSONArray().put(JSONObject().put("type", "field").put("outboundTag", "proxy").put("network", "tcp,udp"))))
+            .toString()
+    }
+}
