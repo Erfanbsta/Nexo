@@ -25,6 +25,7 @@ class NativeTrojanConfigConverterTest {
         assertRejected("trojan://secret@example.com:443?type=kcp")
         assertRejected("trojan://secret@example.com:443?allowInsecure=1")
         assertRejected("trojan://secret@example.com:443?allowInsecure=TrUe")
+        assertRejected("trojan://secret@example.com:443?security=none")
     }
 
     private fun assertRejected(link: String) {
