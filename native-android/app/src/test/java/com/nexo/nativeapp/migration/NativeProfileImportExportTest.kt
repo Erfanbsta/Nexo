@@ -60,6 +60,40 @@ class NativeProfileImportExportTest {
     }
 
     @Test
+    fun importingSameNonVlessProfileTwiceUsesProtocolNeutralDuplicateError(): Unit = runBlocking {
+        val link = "trojan://secret@example.net:443#Node"
+        NativeProfileImporter(repository, cipher).importPayload(link)
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { NativeProfileImporter(repository, cipher).importPayload(link) }
+        }
+
+        assertEquals("This profile is already imported.", failure.message)
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
+    fun importingFailsClosedWhenExistingPayloadContainsMalformedUtf8(): Unit = runBlocking {
+        repository.save(ProfileReference(
+            id = "invalid-utf8-existing",
+            displayName = "Invalid UTF-8 profile",
+            secretKey = Base64.getEncoder().encodeToString(byteArrayOf(0xC3.toByte(), 0x28)),
+            sortOrder = 0,
+        ))
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                NativeProfileImporter(repository, cipher).importVlessLink(
+                    "vless://123e4567-e89b-12d3-a456-426614174009@example.org:443#New"
+                )
+            }
+        }
+
+        assertEquals("An existing profile payload is not valid UTF-8; import was aborted.", failure.message)
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
     fun importingFailsClosedWhenExistingEncryptedPayloadCannotBeDecrypted(): Unit = runBlocking {
         repository.save(ProfileReference(
             id = "corrupt-existing",
