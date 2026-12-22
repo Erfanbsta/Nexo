@@ -17,6 +17,7 @@ sealed interface ParsedNativeProfilePayload {
 object NativeProfilePayloadParser {
     const val MAX_PAYLOAD_BYTES = 1024 * 1024
     private const val MAX_VMESS_LINK_CHARS = 16_384
+    private const val MAX_VMESS_DECODED_BYTES = 12 * 1024
     private val supportedOutboundProtocols = setOf(
         "vless", "vmess", "trojan", "shadowsocks", "socks", "http", "wireguard",
         "freedom", "blackhole", "dns", "loopback",
@@ -70,12 +71,23 @@ object NativeProfilePayloadParser {
             require(encoded.isNotEmpty() && encoded.length <= MAX_VMESS_LINK_CHARS) {
                 "VMess link has an invalid or oversized encoded payload."
             }
-            require(encoded.all { it.isLetterOrDigit() || it in "+/=_-" }) { "VMess link contains invalid Base64 characters." }
-            var normalized = encoded.replace('-', '+').replace('_', '/')
+            require(encoded.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in "+/=_-" }) {
+                "VMess link contains invalid Base64 characters."
+            }
+            val paddingIndex = encoded.indexOf('=')
+            val data = if (paddingIndex >= 0) encoded.substring(0, paddingIndex) else encoded
+            val padding = if (paddingIndex >= 0) encoded.substring(paddingIndex) else ""
+            val expectedPadding = when (data.length % 4) { 0 -> 0; 2 -> 2; 3 -> 1; else -> -1 }
+            require(padding.length <= 2 && padding.all { it == '=' } && data.length % 4 != 1 &&
+                (padding.isEmpty() || (encoded.length % 4 == 0 && padding.length == expectedPadding))) {
+                "VMess link has invalid Base64 padding."
+            }
+            var normalized = data.replace('-', '+').replace('_', '/')
             while (normalized.length % 4 != 0) normalized += "="
             val bytes = try { android.util.Base64.decode(normalized, android.util.Base64.DEFAULT) } catch (failure: Exception) {
                 throw IllegalArgumentException("VMess link contains invalid Base64.", failure)
             }
+            require(bytes.size in 1..MAX_VMESS_DECODED_BYTES) { "VMess decoded payload is empty or too large." }
             // Base64 decoding alone does not guarantee valid UTF-8. Replacement decoding
             // can silently mutate a server address or credential before JSON validation.
             val decodedText = try {
