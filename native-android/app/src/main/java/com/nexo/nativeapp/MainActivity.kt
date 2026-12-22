@@ -141,10 +141,10 @@ class MainActivity : ComponentActivity() {
                                 Text("Loading profile…")
                             } else {
                                 val plaintext = runCatching {
-                                    decodeUtf8Strict(
-                                        container.profileSecretStore.decrypt(profile.secretKey),
-                                        "Stored profile payload is not valid UTF-8.",
-                                    )
+                                    require(profile.secretKey.length <= NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS)
+                                    val decrypted = container.profileSecretStore.decrypt(profile.secretKey)
+                                    require(decrypted.size <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES)
+                                    decodeUtf8Strict(decrypted, "Stored profile payload is not valid UTF-8.")
                                 }.getOrNull()
                                 if (plaintext == null) {
                                     Text("Stored profile could not be decoded safely; editing is disabled.")
