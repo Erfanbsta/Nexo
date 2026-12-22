@@ -6,7 +6,7 @@ import org.junit.Test
 
 class LegacyProfileSnapshotCodecTest {
     @Test fun decodesFlutterExporterSchemaAndNullableGroupAndSelection() {
-        val json = """{"schemaVersion":1,"selectedProfileId":"p1","profiles":[{"id":"p1","displayName":"Node One","groupName":null,"payloadJson":"{\\"protocol\\":\\"vless\\"}"}]}"""
+        val json = """{"schemaVersion":1,"selectedProfileId":"p1","profiles":[{"id":"p1","displayName":"Node One","groupName":null,"payloadJson":"{\"protocol\":\"vless\"}"}]}"""
         val snapshot = LegacyProfileSnapshotCodec.decode(json)
         assertEquals(1, snapshot.schemaVersion)
         assertEquals("p1", snapshot.selectedProfileId)
