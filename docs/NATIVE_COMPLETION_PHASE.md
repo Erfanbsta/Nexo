@@ -127,3 +127,13 @@ Batch implementation on this branch and submit one final comprehensive PR for re
 - Added a Compose source-management screen: save HTTPS source, fetch with the bounded fetcher, display validated content/count for user review, then explicitly import the reviewed content. Failed fetches do not mutate profiles; deleting a source leaves imported profiles intact.
 - Wired the source-management route from Native profile management. This is still Native profile metadata/content import only; it does not refresh/reconcile an existing subscription automatically or activate VPN.
 - Automated CI must verify this increment. Subscription repository Android-context/DataStore integration tests, source edit UI, last-refresh/error metadata, safe reconciliation and complete migration UX remain follow-up items.
+
+
+## Expanded Native migration follow-up (PR #182)
+
+- Native subscription source management now includes encrypted URL persistence, duplicate-URL prevention, editable source name/URL, secure fetch/review/import, source deletion that preserves imported profiles, and persistent last-fetch timestamp/result.
+- Added a version-1 JSON decoder matching the current Flutter `LegacyProfileMigrationExporter` schema, with a 16 MB snapshot cap and bounded profile count.
+- Added an explicit Native migration UI to select a Flutter JSON snapshot, preview schema/count/selected profile and hash, run side-effect-free preflight, require consent, create and verify an encrypted app-private backup, and then import via the existing atomic Room migration executor. Selected profile metadata is restored after successful import.
+- Added unit coverage for snapshot decode, nullable group/selection fields, malformed JSON and size cap.
+- Flutter source remains unchanged; no settings/subscription migration, rollback UX, or active VPN changes are claimed. If snapshot validation, backup verification or Room transaction fails, the screen reports failure and keeps the original Flutter data.
+- CI has not been re-run by request: complete this implementation batch first, then run the aggregate checks and fix compile/test issues together.
