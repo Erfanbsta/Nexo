@@ -41,8 +41,8 @@ class NativeXrayConfigValidatorTest {
         val validator = validator { command, _, timeout, maxOutput ->
             configPath = command.last()
             assertTrue(command.contains("-test"))
-            assertTrue(timeout > 0)
-            assertTrue(maxOutput > 0)
+            assertTrue(timeout in 1..10_000)
+            assertTrue(maxOutput in 1..8_192)
             NativeXrayConfigValidator.CommandResult(0, false)
         }
 
