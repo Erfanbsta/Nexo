@@ -97,7 +97,7 @@ object NativeVmessConfigConverter {
                 in '0'..'9' -> char.code - '0'.code + 52
                 '-', '+' -> 62
                 '_', '/' -> 63
-                else -> error("VMess profile encoding contains an invalid character.")
+                else -> throw IllegalArgumentException("VMess profile encoding contains an invalid character.")
             }
             accumulator = (accumulator shl 6) or value
             bits += 6
