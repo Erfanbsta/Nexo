@@ -68,7 +68,7 @@ class NativeXrayConfigValidatorTest {
             configPath = command.last()
             environment = runtimeEnvironment
             assertTrue(command.contains("-test"))
-            assertTrue(timeout in 1..10_000)
+            assertTrue(timeout in 1L..10_000L)
             assertTrue(maxOutput in 1..8_192)
             NativeXrayConfigValidator.CommandResult(0, false)
         }
