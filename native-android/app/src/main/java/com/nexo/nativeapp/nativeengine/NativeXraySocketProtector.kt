@@ -73,6 +73,20 @@ class NativeXraySocketProtector(
         environment[PROTECT_SOCKET_ENV] = socketName
     }
 
+    /** Resolves a proxy endpoint only on a physical Network before TUN routing is active. */
+    fun resolveBootstrapHostname(hostname: String): List<String> {
+        require(hostname.isNotBlank() && hostname.length <= MAX_DNS_NAME_LENGTH && hostname.none(Char::isWhitespace)) {
+            "Proxy endpoint hostname is invalid."
+        }
+        val network = physicalNetworkProvider()
+            ?: throw IllegalStateException("No physical network is available for endpoint bootstrap.")
+        return network.getAllByName(hostname)
+            .mapNotNull { it.hostAddress }
+            .distinct()
+            .take(MAX_BOOTSTRAP_ADDRESSES)
+            .also { require(it.isNotEmpty()) { "Proxy endpoint hostname did not resolve." } }
+    }
+
     private fun serve() {
         while (!closed) {
             try {
@@ -196,6 +210,8 @@ class NativeXraySocketProtector(
         private const val MAX_CLOSE_TIMEOUT_MILLIS = 3_000L
         private const val DNS_MIN_PACKET_BYTES = 12
         private const val DNS_MAX_PACKET_BYTES = 4_096
+        private const val MAX_DNS_NAME_LENGTH = 253
+        private const val MAX_BOOTSTRAP_ADDRESSES = 16
 
         private const val COMMAND_HANDSHAKE = 'H'.code
         private const val COMMAND_PROTECT = 'P'.code
