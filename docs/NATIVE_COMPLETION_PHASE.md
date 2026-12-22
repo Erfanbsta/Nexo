@@ -27,10 +27,10 @@
 ## Latest branch increments (implementation only; not acceptance)
 
 - Native VLESS link import now checks encrypted existing payloads for duplicates and appends sort order from current records; tests cover duplicate rejection and ordering.
-- Native subscription content import now validates the bounded plain/Base64 parser output, rejects links already present in the vault, encrypts all incoming payloads before persistence, and writes the complete batch through a Room transaction. Unit tests cover batch import and duplicate failure. This still accepts downloaded content only: URL source management, network fetch/refresh, and reconciliation remain unimplemented.
+- Native subscription content import now validates the bounded plain/Base64 parser output, rejects links already present in the vault, encrypts all incoming payloads before persistence, and writes the complete batch through a Room transaction. Unit tests cover batch import and duplicate failure. URL fetching is now implemented as a separate HTTPS-only bounded fetcher with explicit redirect rejection, connection/read timeouts, a 1 MB response cap, UTF-8 decoding and parser validation. URL source persistence/UI, refresh orchestration/status, and safe profile reconciliation remain unimplemented.
 - A code review found and fixed an importer reference error (`existingProfiles` was used before being defined); latest branch changes need CI validation.
 
-## Work packages — all part of this one phase
+- Added `NativeSubscriptionFetcher`: HTTPS-only URL validation (no embedded credentials or nonstandard ports), redirect refusal, finite connect/read timeouts, declared and streamed byte-size guards, empty-response rejection, and parser validation before returning content. Added Internet permission and URL validation tests. This fetcher does not persist source URLs or mutate profile records.\n\n## Work packages — all part of this one phase
 
 ### A. Foundation, dependency wiring, and production structure
 - Audit current Native module and dependency graph from the actual resolved Gradle graph; fix the current Native Foundation CI failure at its root without speculative downgrades.
