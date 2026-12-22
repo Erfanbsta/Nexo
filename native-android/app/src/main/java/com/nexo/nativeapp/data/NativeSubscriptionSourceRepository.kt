@@ -52,8 +52,10 @@ class NativeSubscriptionSourceRepository(
         context.nativeSubscriptionSources.edit { prefs ->
             val current = prefs[idsKey].orEmpty()
             current.filter { it != id }.forEach { existingId ->
-                val existingEncrypted = prefs[urlKey(existingId)] ?: return@forEach
-                val existingUrl = runCatching { cipher.decrypt(existingEncrypted).toString(Charsets.UTF_8) }.getOrNull()
+                val existingEncrypted = prefs[urlKey(existingId)]
+                    ?: error("Saved subscription source data is incomplete; repair or remove it first.")
+                val existingUrl = runCatching { cipher.decrypt(existingEncrypted).toString(Charsets.UTF_8) }
+                    .getOrElse { error("Saved subscription URL could not be decrypted; repair or remove that source first.") }
                 require(existingUrl != url) { "This subscription URL is already saved." }
             }
             require(current.size < MAX_SOURCES) { "Maximum of 50 subscription sources reached." }
@@ -97,8 +99,10 @@ class NativeSubscriptionSourceRepository(
             val current = prefs[idsKey].orEmpty()
             require(id in current) { "Subscription source was not found." }
             current.filter { it != id }.forEach { otherId ->
-                val otherEncrypted = prefs[urlKey(otherId)] ?: return@forEach
-                val otherUrl = runCatching { cipher.decrypt(otherEncrypted).toString(Charsets.UTF_8) }.getOrNull()
+                val otherEncrypted = prefs[urlKey(otherId)]
+                    ?: error("Saved subscription source data is incomplete; repair or remove it first.")
+                val otherUrl = runCatching { cipher.decrypt(otherEncrypted).toString(Charsets.UTF_8) }
+                    .getOrElse { error("Saved subscription URL could not be decrypted; repair or remove that source first.") }
                 require(otherUrl != url) { "This subscription URL is already saved." }
             }
             prefs[nameKey(id)] = name
@@ -137,6 +141,6 @@ class NativeSubscriptionSourceRepository(
     companion object {
         const val MAX_SOURCES = 50
         const val MAX_NAME_LENGTH = 120
-        private val UUID_PATTERN = Regex("[0-9a-fA-F-]{36}")
+        private val UUID_PATTERN = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
     }
 }
