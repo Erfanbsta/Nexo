@@ -36,6 +36,15 @@ class NativeXrayConfigValidatorTest {
     }
 
     @Test
+    fun wrongPinnedXrayVersionIsRejectedBeforeConfigTest() {
+        val validator = validator(
+            runner = { _, _, _, _, _ -> error("Config test must not run with an unpinned runtime") },
+            version = "26.11.8",
+        )
+        assertEquals(NativeXrayConfigValidator.ValidationResult.RuntimeUnavailable, validator.validate("{}"))
+    }
+
+    @Test
     fun unavailableBundledAssetsAreReportedWithoutLaunchingRuntime() {
         val root = createTempDir(prefix = "nexo-xray-validator-assets-test")
         val nativeDir = File(root, "native").apply { mkdirs() }
@@ -107,11 +116,12 @@ class NativeXrayConfigValidatorTest {
 
     private fun validator(
         runner: NativeXrayConfigValidator.CommandRunner,
+        version: String = "26.11.9",
     ): NativeXrayConfigValidator {
         val root = createTempDir(prefix = "nexo-xray-validator-test")
         val nativeDir = File(root, "native").apply { mkdirs() }
         val privateDir = File(root, "private").apply { mkdirs() }
-        installFakeRuntime(nativeDir)
+        installFakeRuntime(nativeDir, version)
         return NativeXrayConfigValidator(
             nativeDir,
             privateDir,
