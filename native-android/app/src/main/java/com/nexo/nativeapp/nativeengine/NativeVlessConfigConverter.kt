@@ -23,7 +23,7 @@ object NativeVlessConfigConverter {
         val host = uri.host?.takeIf { it.isNotBlank() } ?: error("VLESS link has no server host.")
         require(uri.port in 1..65535) { "VLESS link has an invalid server port." }
         val uuid = uri.rawUserInfo?.takeIf { it.isNotBlank() } ?: error("VLESS link has no UUID.")
-        require(uuid.length <= 128 && uuid.matches(Regex("[0-9a-fA-F-]{16,64}"))) { "VLESS UUID is malformed." }
+        require(uuid.matches(Regex("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}"))) { "VLESS UUID is malformed." }
 
         val query = parseQuery(uri.rawQuery.orEmpty())
         val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
