@@ -143,3 +143,7 @@ This review raises confidence that a native implementation is feasible with the 
 - The coordinator contract explicitly requires the production adapter to return only after actual tunnel readiness; config validation or process launch alone cannot transition to Connected.
 - CI full-log inspection found a literal escaped newline accidentally committed in NativeProfileConfigResolver.kt (Kotlin syntax error). It has been corrected in the branch. The latest CI reruns are still pending; earlier red runs refer to older commit SHAs and are not proof of the corrected head.
 - These changes harden the control contract but do not implement or certify a production Android VpnService/TUN engine.
+
+
+- Added a conservative Trojan share-link → Xray outbound converter for TCP/WS/gRPC and TLS/explicit-none security, including encoded password and transport parameters. It rejects unsupported transport/security and insecure TLS bypass; encrypted profile resolution now dispatches VLESS and Trojan links to their respective converters. Unit tests cover the supported conversion and negative cases. This does not yet provide VMess, Shadowsocks, SOCKS, Hysteria2, Clash, sing-box, or raw config runtime execution beyond structural checks.
+- Native foundation workflow now uses per-PR concurrency cancellation so newer head commits supersede stale validation runs instead of stacking many expensive build jobs. The change itself awaits workflow validation.
