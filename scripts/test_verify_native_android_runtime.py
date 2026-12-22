@@ -10,7 +10,7 @@ from verify_native_android_runtime import EXPECTED_ABIS, VerificationError, veri
 def fake_elf(abi: str, alignment: int = 16 * 1024) -> bytes:
     elf_class, machine = EXPECTED_ABIS[abi]
     header = bytearray(52 + 32 if elf_class == 1 else 64 + 56)
-    header[:4] = b"\\x7fELF"
+    header[:4] = b"\x7fELF"
     header[4] = elf_class
     header[5] = 1
     header[18:20] = machine.to_bytes(2, "little")
