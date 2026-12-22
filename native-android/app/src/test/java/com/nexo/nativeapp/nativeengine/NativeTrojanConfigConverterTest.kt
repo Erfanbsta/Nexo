@@ -21,6 +21,17 @@ class NativeTrojanConfigConverterTest {
     }
 
     @Test
+    fun mapsGrpcServiceNameFromCaseNormalizedOption() {
+        val config = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://secret@example.com:443?type=grpc&serviceName=grpc-edge&mode=multi"
+        ))
+        val grpc = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("grpcSettings")
+        assertEquals("grpc-edge", grpc.getString("serviceName"))
+        assertEquals(true, grpc.getBoolean("multiMode"))
+    }
+
+    @Test
     fun rejectsUnsupportedTransportAndInsecureTls() {
         assertRejected("trojan://secret@example.com:443?type=kcp")
         assertRejected("trojan://secret@example.com:443?allowInsecure=1")
