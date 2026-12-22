@@ -156,8 +156,7 @@ fun NativeSubscriptionSourcesScreen(
                 busy = true
                 scope.launch {
                     try {
-                        sources.rename(id, editName)
-                        sources.updateUrl(id, editUrl)
+                        sources.update(id, editName, editUrl)
                         status = "Subscription source updated."
                         editTarget = null
                     } catch (failure: Exception) { editError = failure.message ?: "Could not update source." }
