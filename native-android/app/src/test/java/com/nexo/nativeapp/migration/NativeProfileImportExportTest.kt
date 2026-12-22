@@ -28,6 +28,28 @@ class NativeProfileImportExportTest {
     }
 
     @Test
+    fun importsAndExportsRawXrayJsonWithoutPlaintextStorage(): Unit = runBlocking {
+        val config = """{"outbounds":[{"protocol":"vless","tag":"proxy"}],"remarks":"JSON profile"}"""
+        val saved = NativeProfileImporter(repository, cipher).importPayload(config)
+        assertNotEquals(config, saved.secretKey)
+        assertEquals(config, NativeProfileExporter(repository, cipher).exportShareLink(saved.id))
+    }
+
+    @Test
+    fun editorPreservesProfileIdentityMetadataAndEncryptsUpdatedPayload(): Unit = runBlocking {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443#Original"
+        val saved = NativeProfileImporter(repository, cipher).importVlessLink(link)
+        repository.save(saved.copy(groupName = "Favorites"))
+        val updatedPayload = "trojan://secret@example.net:443#Edited"
+        val updated = NativeProfileEditor(repository, cipher).updatePayload(saved.id, updatedPayload)
+        assertEquals(saved.id, updated.id)
+        assertEquals(saved.displayName, updated.displayName)
+        assertEquals(saved.sortOrder, updated.sortOrder)
+        assertEquals("Favorites", updated.groupName)
+        assertEquals(updatedPayload, cipher.decrypt(updated.secretKey).toString(Charsets.UTF_8))
+    }
+
+    @Test
     fun importingSameLinkTwiceIsRejectedWithoutAddingSecondRow(): Unit = runBlocking {
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp#Office"
         NativeProfileImporter(repository, cipher).importVlessLink(link)
