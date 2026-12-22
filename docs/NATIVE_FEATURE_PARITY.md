@@ -15,7 +15,7 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 | Subscriptions (`subscriptions_page.dart`) | Bounded raw/Base64 VLESS content parser and UI for already-downloaded content; bounded SAF file import (1 MB), duplicate/invalid-entry checks and atomic encrypted import. URL/source management, secure fetching, refresh/status, transactional profile reconciliation preserving user metadata still absent | URL/source management, secure fetch, timeouts/cancellation, refresh/status, transactional profile reconciliation, preserving user metadata |
 | About/version (`about_page.dart`) | Not implemented | Native app version, runtime/build provenance, licenses and diagnostics |
 | Existing Flutter VPN service/TUN owner | Intentionally remains current production owner | Native Xray runtime, supported Xray-to-TUN handoff, one-owner lifecycle, foreground service, routes/DNS/IPv4/IPv6, recovery and real-device no-leak proof |
-| Legacy data migration | Core primitives previously merged; Native production UX not implemented | Actual Flutter export fixtures, consent, verified backup, progress/recovery/rollback, settings/subscription migration and restart tests |
+| Legacy data migration | Added a Native import screen for the existing Flutter JSON exporter schema: bounded file selection, decode/preflight, profile count/hash preview, explicit consent, verified encrypted backup and atomic Room import; selected-profile metadata is restored. Still absent: migration of app settings/subscription records, progress/rollback UX, real Flutter fixture round-trip and restart/recovery acceptance | Actual Flutter export fixtures, consent, verified backup, progress/recovery/rollback, settings/subscription migration and restart tests |
 
 ## Completion policy
 
@@ -23,3 +23,10 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 - No Native VPN connect action should be exposed until a real Xray runtime and single-owner TUN handoff are implemented and verified.
 - Flutter and its data remain intact until all parity and migration acceptance gates pass.
 - The Native Foundation workflow produces a debug/test artifact only. It is not a release workflow.
+
+
+## PR #182 additions
+- Subscription sources are stored in Native DataStore with URL encrypted by the existing Android Keystore cipher; source list only exposes IDs/names and latest fetch result/time.
+- Users can add, edit, fetch, review, import, or delete a source. Source deletion does not delete imported profiles.
+- Flutter migration JSON (schema version 1) can be selected from storage, previewed and imported only after explicit consent and a verified encrypted backup. The importer uses the existing Room transaction/idempotency mechanism.
+- These additions do not configure Xray, create a VPN service, start TUN, or make Native a production connection path.
