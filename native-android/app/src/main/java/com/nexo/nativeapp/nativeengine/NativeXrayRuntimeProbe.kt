@@ -15,7 +15,7 @@ class NativeXrayRuntimeProbe(
 
     fun inspect(): RuntimeInfo {
         check(workingDirectory.isDirectory) { "Private runtime directory is unavailable" }
-        val executable = File(nativeLibraryDir, "libxray.so")
+        val executable = File(nativeLibraryDir, XRAY_EXECUTABLE)
         check(executable.isFile && executable.canExecute()) { "The packaged Xray executable is unavailable" }
         val process = ProcessBuilder(executable.absolutePath, "version")
             .directory(workingDirectory)
@@ -55,10 +55,15 @@ class NativeXrayRuntimeProbe(
         check(process.exitValue() == 0) { "The Xray version probe failed" }
         val version = VERSION_PATTERN.find(outputText)?.groupValues?.get(1)
             ?: error("The packaged Xray runtime returned an unrecognized version")
+        check(version == EXPECTED_XRAY_VERSION) {
+            "The packaged Xray runtime does not match the pinned version."
+        }
         return RuntimeInfo(version)
     }
 
     private companion object {
+        const val XRAY_EXECUTABLE = "libxray.so"
+        const val EXPECTED_XRAY_VERSION = "26.11.9"
         const val PROCESS_TIMEOUT_MILLIS = 5_000L
         const val PROCESS_REAP_TIMEOUT_MILLIS = 1_000L
         const val MAX_OUTPUT_BYTES = 8 * 1024
