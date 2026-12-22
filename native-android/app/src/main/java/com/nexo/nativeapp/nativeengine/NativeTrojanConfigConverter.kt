@@ -22,7 +22,7 @@ object NativeTrojanConfigConverter {
         val query = parseQuery(uri.rawQuery.orEmpty())
         val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
         require(network in setOf("tcp", "ws", "grpc")) { "Unsupported Trojan transport '$network'." }
-        require(query["allowInsecure"] !in setOf("1", "true", "TRUE")) { "Insecure TLS bypass is unsupported." }
+        require(query["allowInsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
         val security = (query["security"] ?: "tls").lowercase()
         require(security in setOf("tls", "none")) { "Unsupported Trojan security '$security'." }
         val stream = JSONObject().put("network", network).put("security", security)
