@@ -11,6 +11,8 @@ data class ProfileReference(
     val sortOrder: Int = 0,
     val groupName: String? = null,
 ) {
-    fun isValid(): Boolean = id.isNotBlank() && displayName.isNotBlank() &&
-        secretKey.isNotBlank() && sortOrder >= 0
+    fun isValid(): Boolean = id.isNotBlank() && id.length <= 128 &&
+        displayName.isNotBlank() && displayName.length <= 120 &&
+        (groupName == null || groupName.length <= 120) &&
+        secretKey.isNotBlank() && secretKey.length <= 32 * 1024 && sortOrder >= 0
 }
