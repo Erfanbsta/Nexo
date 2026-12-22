@@ -156,3 +156,10 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - Native profile config resolution now converts VLESS, VMess, Trojan, SIP002 Shadowsocks and basic SOCKS5 into Xray JSON, with conservative rejection of unsupported options. These are config conversion paths, not live VPN.
 - VMess Base64 decoding has strict input/padding/trailing-bit validation and dedicated regression tests.
 - Remaining high-risk gates are still runtime packaging/API provenance, actual Xray-to-TUN integration under a single VPN owner, transactional legacy settings/subscription migration, UI/feature parity, and security/device acceptance. Do not mark phases 3, 4, 6, 7, 8 or 9 complete based on this groundwork.
+
+
+## PR #188 latest converter hardening batch (2026-12-23)
+- VLESS, VMess, and Trojan converters now reject unsupported TLS fingerprint identifiers and malformed/empty ALPN list elements instead of emitting questionable Xray settings.
+- VLESS Reality short IDs are checked for even-length hexadecimal encoding and a maximum of 16 characters.
+- Dedicated regression tests were added for malformed fingerprint, ALPN, and Reality short-ID cases.
+- This is parser/config-conversion hardening only. It does not prove native Xray runtime startup, VPN/TUN packet flow, or feature parity. Run the manual Native CI workflow at a deliberate batch checkpoint before relying on these changes.
