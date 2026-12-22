@@ -28,6 +28,13 @@ class NativeTrojanConfigConverterTest {
         assertRejected("trojan://secret@example.com:443?security=none")
     }
 
+    @Test
+    fun rejectsDuplicateConflictingAndUnknownOptions() {
+        assertRejected("trojan://secret@example.com:443?type=ws&type=grpc")
+        assertRejected("trojan://secret@example.com:443?type=ws&network=grpc")
+        assertRejected("trojan://secret@example.com:443?unknown=1")
+    }
+
     private fun assertRejected(link: String) {
         try {
             NativeTrojanConfigConverter.convert(link)
