@@ -12,6 +12,19 @@ class NativeProfilePayloadParserTest {
         assert(parsed is ParsedNativeProfilePayload.ShareLink)
     }
 
+    @Test fun acceptsValidatedTrojanShareLink() {
+        val link = "trojan://secret@example.com:443?security=tls#edge"
+        val parsed = NativeProfilePayloadParser.parse(link)
+        assertEquals("edge", parsed.displayName)
+        assertEquals(link, parsed.payload)
+        assert(parsed is ParsedNativeProfilePayload.GenericShareLink)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsTrojanLinkWithoutCredential() {
+        NativeProfilePayloadParser.parse("trojan://example.com:443#edge")
+    }
+
     @Test fun acceptsRawXrayJsonWithProxyOutbound() {
         val json = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[]}}],"remarks":"Imported"}"""
         val parsed = NativeProfilePayloadParser.parse(json)
