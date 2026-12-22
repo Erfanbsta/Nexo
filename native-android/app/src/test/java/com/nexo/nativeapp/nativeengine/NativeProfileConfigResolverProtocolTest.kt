@@ -31,6 +31,16 @@ class NativeProfileConfigResolverProtocolTest {
         assertEquals("socks", socksConfig.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
     }
 
+    @Test
+    fun resolverDispatchesShadowsocksAndSocksLinks() = runTest {
+        val ssCredentials = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("aes-128-gcm:secret".toByteArray())
+        val ssConfig = JSONObject(NativeProfileConfigResolver(FakeRepository("ss://$ssCredentials@server.example:8388"), Cipher).resolve("p"))
+        assertEquals("shadowsocks", ssConfig.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+        val socksConfig = JSONObject(NativeProfileConfigResolver(FakeRepository("socks5://user:pass@proxy.example:1080"), Cipher).resolve("p"))
+        assertEquals("socks", socksConfig.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+    }
+
     private class FakeRepository(payload: String) : ProfileRepository {
         private val profile = ProfileReference("p", "Test", payload, 0)
         override fun observeProfiles(): Flow<List<ProfileReference>> = flowOf(listOf(profile))
