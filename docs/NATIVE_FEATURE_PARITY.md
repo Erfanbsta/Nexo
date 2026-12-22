@@ -33,3 +33,9 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 
 - Native share-link/config payload importer now validates common share-link protocols (VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2) and raw Xray JSON structure/outbound count before encrypting the original payload. This is import/export validation only, not config conversion or runtime execution.
 - Native profile editing validates a changed share-link or raw Xray JSON payload and re-encrypts it while preserving profile identity, order, group and selected state; it does not apply the config to a VPN runtime.
+
+
+## PR #188 additions (in progress)
+- Added Native VLESS URI → Xray client JSON conversion for supported TCP, WebSocket and gRPC transports with TLS/Reality options. Unsupported transports/security and TLS insecure-certificate bypass are rejected rather than silently altered. Unit tests cover common config structure and rejection cases.
+- Added bounded raw-Xray JSON config-test execution through the packaged `libxray.so` binary, with time/output limits, private temporary config cleanup and structured failure states. This is config validation only; no VPNService/TUN or packet flow is present.
+- These components are not wired into connect/disconnect yet. Existing Flutter VPN remains the sole active tunnel owner.
