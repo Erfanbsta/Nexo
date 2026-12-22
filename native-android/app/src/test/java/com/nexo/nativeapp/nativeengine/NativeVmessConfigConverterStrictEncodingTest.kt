@@ -20,6 +20,12 @@ class NativeVmessConfigConverterStrictEncodingTest {
     }
 
     @Test
+    fun rejectsMalformedUtf8BeforeJsonParsing() {
+        val invalidUtf8 = byteArrayOf(0xC3.toByte(), 0x28)
+        assertRejected("vmess://" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(invalidUtf8))
+    }
+
+    @Test
     fun rejectsNonJsonDecodedPayload() {
         assertRejected("vmess://" + java.util.Base64.getUrlEncoder().withoutPadding()
             .encodeToString("not-json".toByteArray()))
