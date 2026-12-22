@@ -87,5 +87,8 @@ class NativeSubscriptionFetcherTest {
         assertThrows(IllegalArgumentException::class.java) {
             NativeSubscriptionFetcher.validateSource("https://example.com/sub path")
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionFetcher.validateSource("https://example.com/%ZZ")
+        }
     }
 }
