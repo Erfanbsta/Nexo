@@ -74,6 +74,11 @@ class NativeXrayConfigValidator(
                     else -> ValidationResult.Rejected
                 }
             }
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw CancellationException("Native Xray config validation was interrupted.").apply {
+                initCause(interrupted)
+            }
         } catch (_: IOException) {
             result = ValidationResult.StorageFailure
         } catch (_: SecurityException) {
@@ -146,18 +151,26 @@ class NativeXrayConfigValidator(
                 start()
             }
 
-            if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
-                process.destroyForcibly()
-                process.waitFor(REAP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+            try {
+                if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
+                    process.destroyForcibly()
+                    process.waitFor(REAP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+                    reader.join(REAP_TIMEOUT_MILLIS)
+                    return CommandResult(exitCode = -1, timedOut = true)
+                }
                 reader.join(REAP_TIMEOUT_MILLIS)
-                return CommandResult(exitCode = -1, timedOut = true)
-            }
-            reader.join(REAP_TIMEOUT_MILLIS)
-            if (reader.isAlive) {
+                if (reader.isAlive) {
+                    process.destroyForcibly()
+                    return CommandResult(exitCode = -1, timedOut = true)
+                }
+                return CommandResult(exitCode = process.exitValue(), timedOut = false)
+            } catch (interrupted: InterruptedException) {
                 process.destroyForcibly()
-                return CommandResult(exitCode = -1, timedOut = true)
+                runCatching { process.waitFor(REAP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS) }
+                runCatching { reader.join(REAP_TIMEOUT_MILLIS) }
+                Thread.currentThread().interrupt()
+                throw interrupted
             }
-            return CommandResult(exitCode = process.exitValue(), timedOut = false)
         }
     }
 
