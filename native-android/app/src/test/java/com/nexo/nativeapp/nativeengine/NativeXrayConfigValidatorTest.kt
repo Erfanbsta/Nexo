@@ -1,6 +1,8 @@
 package com.nexo.nativeapp.nativeengine
 
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -9,13 +11,13 @@ import org.junit.Test
 class NativeXrayConfigValidatorTest {
     @Test
     fun blankConfigIsRejectedBeforeRuntimeLaunch() {
-        val validator = validator { _, _, _, _ -> error("Runtime must not be invoked") }
+        val validator = validator { _, _, _, _, _ -> error("Runtime must not be invoked") }
         assertEquals(NativeXrayConfigValidator.ValidationResult.InvalidInput, validator.validate("  "))
     }
 
     @Test
     fun oversizedConfigIsRejectedBeforeRuntimeLaunch() {
-        val validator = validator { _, _, _, _ -> error("Runtime must not be invoked") }
+        val validator = validator { _, _, _, _, _ -> error("Runtime must not be invoked") }
         val oversized = "x".repeat(2 * 1024 * 1024 + 1)
         assertEquals(NativeXrayConfigValidator.ValidationResult.ConfigTooLarge, validator.validate(oversized))
     }
@@ -29,17 +31,42 @@ class NativeXrayConfigValidatorTest {
             setExecutable(true)
         }
         val privatePath = File(root, "private").apply { writeText("not a directory") }
-        val validator = NativeXrayConfigValidator(nativeDir, privatePath) { _, _, _, _ ->
+        val assets = assetInstaller(File(root, "assets").apply { mkdirs() })
+        val validator = NativeXrayConfigValidator(nativeDir, privatePath, assets) { _, _, _, _, _ ->
             error("Runtime must not be invoked when private storage is unavailable")
         }
         assertEquals(NativeXrayConfigValidator.ValidationResult.RuntimeUnavailable, validator.validate("{}"))
     }
 
     @Test
-    fun successfulXrayConfigTestReturnsValidAndDeletesTemporaryFile() {
+    fun unavailableBundledAssetsAreReportedWithoutLaunchingRuntime() {
+        val root = createTempDir(prefix = "nexo-xray-validator-assets-test")
+        val nativeDir = File(root, "native").apply { mkdirs() }
+        File(nativeDir, "libxray.so").apply {
+            writeText("test executable")
+            setExecutable(true)
+        }
+        val privateDir = File(root, "private").apply { mkdirs() }
+        val assetDir = File(root, "assets").apply { mkdirs() }
+        val missingAssets = NativeXrayAssetInstaller(
+            assetDir,
+            NativeXrayAssetInstaller.AssetSource { throw IOException("asset unavailable") },
+            NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
+        )
+        val validator = NativeXrayConfigValidator(nativeDir, privateDir, missingAssets) { _, _, _, _, _ ->
+            error("Runtime must not be invoked when bundled geodata is unavailable")
+        }
+
+        assertEquals(NativeXrayConfigValidator.ValidationResult.AssetsUnavailable, validator.validate("{}"))
+    }
+
+    @Test
+    fun successfulXrayConfigTestReturnsValidDeletesTemporaryFileAndSetsGeodataEnvironment() {
         var configPath: String? = null
-        val validator = validator { command, _, timeout, maxOutput ->
+        var environment: Map<String, String> = emptyMap()
+        val validator = validator { command, _, timeout, maxOutput, runtimeEnvironment ->
             configPath = command.last()
+            environment = runtimeEnvironment
             assertTrue(command.contains("-test"))
             assertTrue(timeout in 1..10_000)
             assertTrue(maxOutput in 1..8_192)
@@ -48,11 +75,13 @@ class NativeXrayConfigValidatorTest {
 
         assertEquals(NativeXrayConfigValidator.ValidationResult.Valid, validator.validate("{\"outbounds\":[]}"))
         assertFalse(File(requireNotNull(configPath)).exists())
+        assertEquals(environment[NativeXrayAssetInstaller.XRAY_ASSET_ENV], environment[NativeXrayAssetInstaller.XRAY_ASSET_ENV_ALIAS])
+        assertTrue(File(requireNotNull(environment[NativeXrayAssetInstaller.XRAY_ASSET_ENV])).isDirectory)
     }
 
     @Test
     fun failedTemporaryConfigCleanupOverridesSuccessfulEngineValidation() {
-        val validator = validator { command, _, _, _ ->
+        val validator = validator { command, _, _, _, _ ->
             val configPath = File(command.last())
             assertTrue(configPath.delete())
             assertTrue(configPath.mkdir())
@@ -68,7 +97,7 @@ class NativeXrayConfigValidatorTest {
 
     @Test
     fun nonzeroXrayExitReturnsRejectedWithoutExposingNativeOutput() {
-        val validator = validator { _, _, _, _ ->
+        val validator = validator { _, _, _, _, _ ->
             NativeXrayConfigValidator.CommandResult(1, false)
         }
         assertEquals(NativeXrayConfigValidator.ValidationResult.Rejected, validator.validate("{}"))
@@ -76,7 +105,7 @@ class NativeXrayConfigValidatorTest {
 
     @Test
     fun timeoutIsReportedExplicitly() {
-        val validator = validator { _, _, _, _ ->
+        val validator = validator { _, _, _, _, _ ->
             NativeXrayConfigValidator.CommandResult(-1, true)
         }
         assertEquals(NativeXrayConfigValidator.ValidationResult.TimedOut, validator.validate("{}"))
@@ -92,6 +121,25 @@ class NativeXrayConfigValidatorTest {
             setExecutable(true)
         }
         val privateDir = File(root, "private").apply { mkdirs() }
-        return NativeXrayConfigValidator(nativeDir, privateDir, runner)
+        return NativeXrayConfigValidator(
+            nativeDir,
+            privateDir,
+            assetInstaller(File(root, "assets").apply { mkdirs() }),
+            runner,
+        )
     }
+
+    private fun assetInstaller(directory: File) = NativeXrayAssetInstaller(
+        directory,
+        NativeXrayAssetInstaller.AssetSource { name ->
+            ByteArrayInputStream(
+                when (name) {
+                    NativeXrayAssetInstaller.GEOIP_ASSET -> "geoip".toByteArray()
+                    NativeXrayAssetInstaller.GEOSITE_ASSET -> "geosite".toByteArray()
+                    else -> error("Unexpected asset name")
+                }
+            )
+        },
+        NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
+    )
 }
