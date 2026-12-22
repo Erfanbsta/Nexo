@@ -47,6 +47,16 @@ class NativeXrayConfigValidatorTest {
     }
 
     @Test
+    fun scheduledGeodataUpdaterIsRejectedBeforeLaunchingXray() {
+        val validator = validator(
+            runner = { _, _, _, _, _ -> error("Scheduled geodata updates are not integrated") },
+            version = "wrong-version",
+        )
+        val config = """{"geodata":{"cron":"0 0 * * *"}}"""
+        assertEquals(NativeXrayConfigValidator.ValidationResult.UnsupportedFeature, validator.validate(config))
+    }
+
+    @Test
     fun wrongPinnedXrayVersionIsRejectedBeforeConfigTest() {
         val validator = validator(
             runner = { _, _, _, _, _ -> error("Config test must not run with an unpinned runtime") },
