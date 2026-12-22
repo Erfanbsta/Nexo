@@ -7,6 +7,7 @@ import com.nexo.nativeapp.security.ProfilePayloadCipher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import java.util.Base64
 import org.junit.Assert.assertEquals
@@ -43,6 +44,21 @@ class NativeSubscriptionImporterTest {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { NativeSubscriptionImporter(repository, cipher).importContent("$existing\n$second") }
         }
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
+    fun concurrentSubscriptionImportsDoNotCreateDuplicateProfiles(): Unit = runBlocking {
+        val content = "vless://123e4567-e89b-12d3-a456-426614174060@same.example:443?type=tcp#Same"
+        val first = NativeSubscriptionImporter(repository, cipher)
+        val second = NativeSubscriptionImporter(repository, cipher)
+
+        val outcomes = listOf(
+            async { runCatching { first.importContent(content) } },
+            async { runCatching { second.importContent(content) } },
+        ).map { it.await() }
+
+        assertEquals(1, outcomes.count { it.isSuccess })
         assertEquals(1, repository.observeProfiles().first().size)
     }
 
