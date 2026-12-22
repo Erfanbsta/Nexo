@@ -117,7 +117,7 @@ fun NativeSubscriptionSourcesScreen(
 
             if (fetchedContent.isNotBlank()) {
                 Text("Fetched content review", style = MaterialTheme.typography.titleMedium)
-                Text("Validated profile count: ${runCatching { com.nexo.nativeapp.migration.NativeSubscriptionContentParser.parse(fetchedContent).size }.getOrDefault(0)}")
+                Text("Validated profile count: ${runCatching { com.nexo.nativeapp.migration.NativeSubscriptionContentParser.parse(fetchedContent).profiles.size }.getOrDefault(0)}")
                 TextField(
                     value = fetchedContent,
                     onValueChange = { fetchedContent = it.take(com.nexo.nativeapp.migration.NativeSubscriptionContentParser.MAX_CONTENT_BYTES) },
