@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 fun NativeLegacyMigrationScreen(
     repository: ProfileRepository,
     cipher: ProfilePayloadCipher,
+    onMigrationComplete: suspend (String?) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -105,6 +106,7 @@ fun NativeLegacyMigrationScreen(
                             val backupId = backupStore.createVerifiedBackup(bytes, snapshotHash!!)
                             val result = LegacyProfileMigrationExecutor(repository, cipher, backupStore)
                                 .import(plan, migrationId, snapshotHash!!, userConsent = true, backupId = backupId)
+                            result.selectedProfileId?.let { onMigrationComplete(it) }
                             preview = "Migration committed: ${result.importedProfileIds.size} profiles. Verified backup ID: $backupId. Flutter source remains intact."
                             snapshotText = ""
                             consent = false
