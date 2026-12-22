@@ -54,6 +54,7 @@ object NativeVmessConfigConverter {
         require(network == "ws" || transportHost.isBlank()) { "VMess transport host requires ws." }
         require(network == "ws" || transportPath.isBlank() || network == "grpc") { "VMess transport path requires ws or grpc." }
         require(network == "grpc" || grpcMode.isBlank()) { "VMess mode requires grpc." }
+        require(grpcMode.isBlank() || grpcMode.equals("multi", true)) { "Unsupported VMess gRPC mode." }
         val headerType = profile.optString("type", "none").lowercase()
         require(network != "tcp" || headerType in setOf("", "none")) { "Unsupported VMess TCP header obfuscation." }
         val tlsMode = profile.optString("tls", "").lowercase()
