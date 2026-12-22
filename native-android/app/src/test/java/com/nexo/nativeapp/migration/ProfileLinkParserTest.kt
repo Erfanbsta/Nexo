@@ -28,6 +28,20 @@ class ProfileLinkParserTest {
     }
 
     @Test
+    fun rejectsOversizedAuthorityId() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ProfileLinkParser.parse("vless://" + "x".repeat(300) + "@example.com:443")
+        }
+    }
+
+    @Test
+    fun rejectsOversizedNameFragment() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ProfileLinkParser.parse("vless://id@example.com:443#" + "n".repeat(400))
+        }
+    }
+
+    @Test
     fun rejectsUnsupportedSchemes() {
         assertThrows(IllegalArgumentException::class.java) {
             ProfileLinkParser.parse("vmess://example")
