@@ -168,3 +168,5 @@ This review raises confidence that a native implementation is feasible with the 
 - Tightened raw Xray JSON outbound allowlist to exclude Hysteria/Hysteria2 protocol names, which are not Xray outbound protocols; profile links can still be imported for preservation but remain explicitly unsupported for Native conversion/runtime. Added a negative parser test.
 
 - Added resolver-level integration tests that decrypt/resolve each currently converted protocol (Trojan, VMess, Shadowsocks and SOCKS5) and assert the resulting Xray outbound protocol, in addition to the VLESS resolver test.
+
+- Removed the Kotlin 2.2 `kotlinOptions.jvmTarget` deprecation warning in Native Gradle configuration by switching to the compilerOptions DSL with JVM 17 explicitly retained; CI must verify this Gradle/Kotlin DSL change.
