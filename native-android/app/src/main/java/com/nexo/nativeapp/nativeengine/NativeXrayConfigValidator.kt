@@ -6,7 +6,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 
 /**
- * Runs Xray's config test mode against a user-supplied raw Xray JSON document.
+ * Runs Xray's config test mode against a resolved Xray JSON document.
  *
  * This validates engine schema only. It does not start a VPN, open a TUN device,
  * establish proxy traffic, or convert share links into Xray JSON.
