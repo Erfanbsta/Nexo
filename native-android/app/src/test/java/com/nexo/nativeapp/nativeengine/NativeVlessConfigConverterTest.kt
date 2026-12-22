@@ -75,6 +75,7 @@ class NativeVlessConfigConverterTest {
         assertRejected(base + "type=tcp&security=none&sni=front.example")
         assertRejected(base + "type=tcp&network=ws&security=tls")
         assertRejected(base + "type=tcp&security=tls&pbk=unexpected")
+        assertRejected(base + "type=grpc&security=tls&mode=unexpected")
     }
 
     @Test
