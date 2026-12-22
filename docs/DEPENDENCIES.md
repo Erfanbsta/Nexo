@@ -21,7 +21,8 @@
 
 ## SDK and build baseline
 
-- Flutter app version: `4.1.1+30` (from `pubspec.yaml`).\n- Native Android foundation module currently declares `versionCode 29` / `versionName 4.0.0`; it is a test/foundation target, not the production Flutter release. Align before Native release/parity packaging; do not change it as part of this docs-only refresh.
+- Flutter app version: `4.1.1+30` (from `pubspec.yaml`).
+- Native Android foundation module currently declares `versionCode 29` / `versionName 4.0.0`; it is a test/foundation target, not the production Flutter release. Align before Native release/parity packaging; do not change it as part of this docs-only refresh.
 - Dart constraint: `>=3.14.0 <4.0.0`.
 - Flutter constraint: `>=3.47.0`.
 - Main CI currently pins Flutter 3.50.3 and Java 17; Native Foundation uses JDK 17 with Gradle 8.13, AGP 8.13.2, Kotlin plugins 2.2.21 and KSP 2.2.21-2.0.5. Confirm exact workflow paths/commands in the current `.github/workflows/` tree before changing this inventory.
@@ -73,4 +74,11 @@ Sources reviewed: XTLS/Xray-core GHSA-5wf9-h793-w73c; OSV CVE-2026-38093; mobile
 ## Native runtime packaging note
 
 The pinned `flutter_vless 1.1.8+1` integration reports Xray-core 26.11.9. The upstream Android runtime guide describes the separate Maven AAR `dev.tfox.fluttervless:xray-android:26.11.9-protect1`, which packages `libxray.so` and `libtun2socks.so` and documents Unix-socket/SCM_RIGHTS TUN-FD transfer. This is preliminary feasibility evidence only; inspect the exact resolved artifact and public wrapper/API before any Kotlin implementation. See the Phase 0 audit for PoC acceptance criteria.
-\n\n## Refresh notes — 2026-12-22\n\n- Reconciled direct Flutter dependency versions and app version against the current `pubspec.yaml`; this is documentation-only and does not modify `pubspec.lock`.\n- Native Gradle versions and Xray runtime coordinate are recorded as a current CI baseline, not a recommendation to upgrade.\n- Native app version metadata still trails Flutter `4.1.1+30`; keep Native artifacts test-only and resolve version alignment in a dedicated release-readiness change.\n- This document does not represent a full transitive vulnerability scan, SBOM, license audit or device validation.\n
+
+
+## Refresh notes — 2026-12-22
+
+- Reconciled direct Flutter dependency versions and app version against the current `pubspec.yaml`; this is documentation-only and does not modify `pubspec.lock`.
+- Native Gradle versions and Xray runtime coordinate are recorded as a current CI baseline, not a recommendation to upgrade.
+- Native app version metadata still trails Flutter `4.1.1+30`; keep Native artifacts test-only and resolve version alignment in a dedicated release-readiness change.
+- This document does not represent a full transitive vulnerability scan, SBOM, license audit or device validation.
