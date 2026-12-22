@@ -1,0 +1,137 @@
+package com.nexo.nativeapp.nativeengine
+
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/**
+ * Runs Xray's config test mode against a user-supplied raw Xray JSON document.
+ *
+ * This validates engine schema only. It does not start a VPN, open a TUN device,
+ * establish proxy traffic, or convert share links into Xray JSON.
+ */
+class NativeXrayConfigValidator(
+    private val nativeLibraryDir: File,
+    private val privateDirectory: File,
+    private val commandRunner: CommandRunner = ProcessCommandRunner(),
+) {
+    fun validate(rawConfig: String): ValidationResult {
+        if (rawConfig.isBlank()) return ValidationResult.InvalidInput
+        if (rawConfig.toByteArray(Charsets.UTF_8).size > MAX_CONFIG_BYTES) {
+            return ValidationResult.ConfigTooLarge
+        }
+        if (!privateDirectory.isDirectory && !privateDirectory.mkdirs()) {
+            return ValidationResult.RuntimeUnavailable
+        }
+        val executable = File(nativeLibraryDir, XRAY_EXECUTABLE)
+        if (!executable.isFile || !executable.canExecute()) {
+            return ValidationResult.RuntimeUnavailable
+        }
+
+        val configFile = File.createTempFile("nexo-xray-validate-", ".json", privateDirectory)
+        try {
+            if (!configFile.setReadable(false, false) ||
+                !configFile.setWritable(false, false) ||
+                !configFile.setReadable(true, true) ||
+                !configFile.setWritable(true, true)
+            ) return ValidationResult.StorageFailure
+
+            configFile.writeText(rawConfig, Charsets.UTF_8)
+            val result = commandRunner.run(
+                command = listOf(executable.absolutePath, "run", "-test", "-config", configFile.absolutePath),
+                workingDirectory = privateDirectory,
+                timeoutMillis = PROCESS_TIMEOUT_MILLIS,
+                maxOutputBytes = MAX_OUTPUT_BYTES,
+            )
+            return when {
+                result.timedOut -> ValidationResult.TimedOut
+                result.exitCode == 0 -> ValidationResult.Valid
+                else -> ValidationResult.Rejected
+            }
+        } catch (_: IOException) {
+            return ValidationResult.StorageFailure
+        } catch (_: SecurityException) {
+            return ValidationResult.RuntimeUnavailable
+        } catch (_: Exception) {
+            return ValidationResult.Rejected
+        } finally {
+            configFile.delete()
+        }
+    }
+
+    sealed interface ValidationResult {
+        data object Valid : ValidationResult
+        data object InvalidInput : ValidationResult
+        data object ConfigTooLarge : ValidationResult
+        data object RuntimeUnavailable : ValidationResult
+        data object StorageFailure : ValidationResult
+        data object TimedOut : ValidationResult
+        data object Rejected : ValidationResult
+    }
+
+    data class CommandResult(val exitCode: Int, val timedOut: Boolean)
+
+    fun interface CommandRunner {
+        fun run(command: List<String>, workingDirectory: File, timeoutMillis: Long, maxOutputBytes: Int): CommandResult
+    }
+
+    private class ProcessCommandRunner : CommandRunner {
+        override fun run(
+            command: List<String>,
+            workingDirectory: File,
+            timeoutMillis: Long,
+            maxOutputBytes: Int,
+        ): CommandResult {
+            val process = ProcessBuilder(command)
+                .directory(workingDirectory)
+                .redirectErrorStream(true)
+                .apply {
+                    environment().remove("FLUTTER_VLESS_PROTECT_SOCKET")
+                    environment().remove("XRAY_TUN_FD")
+                    environment().remove("xray.tun.fd")
+                }
+                .start()
+
+            // Drain concurrently so a verbose native process cannot deadlock on a full pipe.
+            val reader = Thread({
+                process.inputStream.use { stream ->
+                    val buffer = ByteArray(1024)
+                    var consumed = 0
+                    while (true) {
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        consumed += count
+                        if (consumed > maxOutputBytes) {
+                            process.destroyForcibly()
+                            break
+                        }
+                    }
+                }
+            }, "nexo-xray-config-validation-output").apply {
+                isDaemon = true
+                start()
+            }
+
+            if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly()
+                process.waitFor(REAP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+                reader.join(REAP_TIMEOUT_MILLIS)
+                return CommandResult(exitCode = -1, timedOut = true)
+            }
+            reader.join(REAP_TIMEOUT_MILLIS)
+            if (reader.isAlive) {
+                process.destroyForcibly()
+                return CommandResult(exitCode = -1, timedOut = true)
+            }
+            return CommandResult(exitCode = process.exitValue(), timedOut = false)
+        }
+    }
+
+    private companion object {
+        const val XRAY_EXECUTABLE = "libxray.so"
+        const val MAX_CONFIG_BYTES = 2 * 1024 * 1024
+        const val MAX_OUTPUT_BYTES = 8 * 1024
+        const val PROCESS_TIMEOUT_MILLIS = 10_000L
+        const val REAP_TIMEOUT_MILLIS = 1_000L
+    }
+}
