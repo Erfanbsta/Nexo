@@ -145,7 +145,7 @@ class NativeXrayConfigValidator(
                         if (count < 0) break
                         consumed += count
                         if (consumed > maxOutputBytes) {
-                            process.destroyForcibly()
+                            NativeProcessCompat.destroyForcibly(process)
                             break
                         }
                     }
@@ -155,24 +155,29 @@ class NativeXrayConfigValidator(
                 start()
             }
 
+            val waiter = Thread({ process.waitFor() }, "nexo-xray-config-validation-waiter").apply {
+                isDaemon = true
+                start()
+            }
             try {
-                if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
-                    process.destroyForcibly()
-                    process.waitFor(REAP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+                waiter.join(timeoutMillis)
+                if (waiter.isAlive) {
+                    NativeProcessCompat.destroyForcibly(process)
+                    waiter.join(REAP_TIMEOUT_MILLIS)
                     reader.join(REAP_TIMEOUT_MILLIS)
                     return CommandResult(exitCode = -1, timedOut = true)
                 }
                 reader.join(REAP_TIMEOUT_MILLIS)
                 if (reader.isAlive) {
-                    process.destroyForcibly()
-                    runCatching { process.waitFor(REAP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS) }
+                    NativeProcessCompat.destroyForcibly(process)
+                    runCatching { waiter.join(REAP_TIMEOUT_MILLIS) }
                     runCatching { reader.join(REAP_TIMEOUT_MILLIS) }
                     return CommandResult(exitCode = -1, timedOut = true)
                 }
                 return CommandResult(exitCode = process.exitValue(), timedOut = false)
             } catch (interrupted: InterruptedException) {
-                process.destroyForcibly()
-                runCatching { process.waitFor(REAP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS) }
+                NativeProcessCompat.destroyForcibly(process)
+                runCatching { waiter.join(REAP_TIMEOUT_MILLIS) }
                 runCatching { reader.join(REAP_TIMEOUT_MILLIS) }
                 Thread.currentThread().interrupt()
                 throw interrupted
