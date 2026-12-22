@@ -136,6 +136,9 @@ class NativeSubscriptionSourceRepository(
     }
 
     private fun decodeStoredUrl(encrypted: String): String {
+        if (encrypted.length > MAX_ENCRYPTED_URL_CHARS) {
+            throw IllegalStateException("Saved subscription URL exceeds the size limit; repair or remove that source first.")
+        }
         val bytes = try {
             cipher.decrypt(encrypted)
         } catch (failure: Exception) {
@@ -158,6 +161,7 @@ class NativeSubscriptionSourceRepository(
     private fun fetchStatusKey(id: String) = stringPreferencesKey("source_fetch_status_$id")
 
     companion object {
+        private const val MAX_ENCRYPTED_URL_CHARS = 8_192
         const val MAX_SOURCES = 50
         const val MAX_NAME_LENGTH = 120
         private val UUID_PATTERN = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
