@@ -26,7 +26,7 @@ class VerificationError(ValueError):
 
 
 def _verify_elf(path: str, data: bytes, abi: str) -> None:
-    if len(data) < 20 or data[:4] != b"\\x7fELF":
+    if len(data) < 20 or data[:4] != b"\x7fELF":
         raise VerificationError(f"{path} is not a valid ELF shared object")
     elf_class, elf_data = data[4], data[5]
     expected_class, expected_machine = EXPECTED_ABIS[abi]
