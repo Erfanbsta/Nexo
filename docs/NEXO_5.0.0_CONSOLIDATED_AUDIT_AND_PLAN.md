@@ -118,3 +118,19 @@
 - [ ] Confirm no release is published or triggered.
 - [ ] Update parity matrix, roadmap, changelog and audit with actual implemented scope.
 - [ ] Clearly document any remaining acceptance/device test not run.
+
+
+## Native Xray/TUN feasibility evidence (source review, 2026-12-22)
+
+The feasibility review found concrete implementation references rather than just the version probe:
+
+- The pinned runtime's upstream build guide states that the Android Maven AAR packages both `libxray.so` and `libtun2socks.so`, across `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`. It documents a custom tun2socks build that receives the Android TUN file descriptor over a Unix-domain socket, not a normal inherited process FD. Source: [flutter_vless Android Xray/Tun2socks build guide](https://github.com/XIIIFOX/flutter_vless/blob/main/packages/flutter_vless_android/android/XRAY_SETUP.md).
+- The upstream Android plugin contains a full `XrayVPNService` implementation and related Kotlin support classes for service lifecycle, TUN FD/socket transfer, Xray config preparation, process ownership, readiness/recovery, DNS and routing. The existing Nexo Native module currently consumes only the Xray runtime artifact and its version probe; it does not port this service integration. Source: [flutter_vless Android plugin service](https://github.com/XIIIFOX/flutter_vless/blob/main/packages/flutter_vless_android/android/src/main/kotlin/com/github/tfox/flutter_vless/xray/service/XrayVPNService.kt).
+- Xray upstream documents Android TUN FD integration via `XRAY_TUN_FD` / `xray.tun.fd`, but warns that the TUN inbound is network-layer routing, has proxy-like limitations, and can create routing loops if the engine's own upstream traffic is not bypassed correctly. Source: [Xray TUN README](https://github.com/XTLS/Xray-core/blob/main/proxy/tun/README.md).
+- v2rayNG and Happ are suitable architecture references for Android native service/core separation and profile/routing management, but should not be copied wholesale or used to assume Nexo's pinned Xray runtime API. Sources: [v2rayNG](https://github.com/2dust/v2rayNG), [Happ Android](https://github.com/Happ-proxy/happ-android).
+
+### Evidence-based implementation decision
+
+The next engineering increment should reuse the already pinned runtime and port the minimum required native service/runtime contract from the existing plugin architecture behind a Nexo-owned Kotlin interface, while keeping Flutter as the sole active owner during development. First prove the exact AAR's packaged libraries, JNI/process contract, Unix socket FD transfer, and Xray config API with an isolated Native debug-only prototype. Do not create a parallel production VPN service or switch ownership until the prototype is validated and the full lifecycle is integrated. Do not treat the upstream Xray direct TUN inbound as a drop-in replacement for the current tun2socks pipeline without routing/DNS/leak proof.
+
+This review raises confidence that a native implementation is feasible with the currently pinned runtime, but it does **not** establish that the Nexo Native APK already has a functioning VPN or that the existing AAR exposes a simple public Kotlin API.
