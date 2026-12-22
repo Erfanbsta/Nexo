@@ -39,6 +39,15 @@ class NativeVmessConfigConverterTest {
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":"1"}"""))
     }
 
+    @Test
+    fun acceptsStandardBase64AndRejectsInvalidPortsAndOversizedFields() {
+        val valid = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"tcp"}"""
+        assertEquals("vmess", JSONObject(NativeVmessConfigConverter.convert("vmess://" + Base64.getEncoder().encodeToString(valid.toByteArray())))
+            .getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+        assertRejected("vmess://" + encoded(valid.replace("\\"port\\":\\"443\\"", "\\"port\\":\\"70000\\"")))
+        assertRejected("vmess://" + encoded(valid.replace("\\"add\\":\\"node.example\\"", "\\"add\\":\\"${"x".repeat(254)}\\"")))
+    }
+
     private fun encoded(json: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
 
     private fun assertRejected(link: String) {
