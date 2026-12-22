@@ -23,6 +23,7 @@ class NativeProfileConfigValidationUseCase(
         return when (result) {
             NativeXrayConfigValidator.ValidationResult.Valid -> Outcome.ConfigAcceptedByEngine
             NativeXrayConfigValidator.ValidationResult.InvalidInput -> Outcome.InvalidConfig
+            NativeXrayConfigValidator.ValidationResult.UnsupportedFeature -> Outcome.UnsupportedFeature
             NativeXrayConfigValidator.ValidationResult.ConfigTooLarge -> Outcome.ConfigTooLarge
             NativeXrayConfigValidator.ValidationResult.RuntimeUnavailable -> Outcome.RuntimeUnavailable
             NativeXrayConfigValidator.ValidationResult.AssetsUnavailable -> Outcome.AssetsUnavailable
@@ -36,6 +37,7 @@ class NativeProfileConfigValidationUseCase(
         data object ConfigAcceptedByEngine : Outcome
         data object ProfileResolutionFailed : Outcome
         data object InvalidConfig : Outcome
+        data object UnsupportedFeature : Outcome
         data object ConfigTooLarge : Outcome
         data object RuntimeUnavailable : Outcome
         data object AssetsUnavailable : Outcome
