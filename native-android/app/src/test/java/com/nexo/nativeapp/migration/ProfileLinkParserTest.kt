@@ -15,6 +15,10 @@ class ProfileLinkParserTest {
         assertEquals(link, parsed.payload)
         assertEquals("example.com", parsed.serverHost)
         assertEquals(443, parsed.serverPort)
+        assertEquals("123e4567-e89b-12d3-a456-426614174000", parsed.userId)
+        assertEquals("tcp", parsed.network)
+        assertEquals("none", parsed.encryption)
+        assertEquals("none", parsed.security)
     }
 
     @Test
