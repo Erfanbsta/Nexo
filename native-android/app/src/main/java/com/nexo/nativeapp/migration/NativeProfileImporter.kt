@@ -4,6 +4,7 @@ import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.UUID
@@ -27,7 +28,8 @@ class NativeProfileImporter(
         return importValidatedPayload(parsed.payload, parsed.displayName)
     }
 
-    private suspend fun importValidatedPayload(payload: String, name: String): ProfileReference {
+    private suspend fun importValidatedPayload(payload: String, name: String): ProfileReference =
+        NativeProfileMutationLock.mutex.withLock {
         val existingProfiles = repository.observeProfiles().first()
 
         // Reject duplicates before writing. Decode strictly so corrupt UTF-8 cannot
@@ -72,6 +74,6 @@ class NativeProfileImporter(
             sortOrder = maxSortOrder + 1,
         )
         repository.save(profile)
-        return profile
+        profile
     }
 }
