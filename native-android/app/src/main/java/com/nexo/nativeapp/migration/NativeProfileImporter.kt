@@ -4,11 +4,14 @@ import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
 import kotlinx.coroutines.flow.first
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.util.UUID
 
 /**
- * Validates a VLESS share link, encrypts its full payload with the injected cipher, then persists
- * only the encrypted payload and display metadata. No connection/runtime side effects occur.
+ * Validates a Native profile payload, encrypts its full contents with the injected cipher,
+ * then persists only the encrypted payload and display metadata. No connection/runtime
+ * side effects occur.
  */
 class NativeProfileImporter(
     private val repository: ProfileRepository,
@@ -27,15 +30,31 @@ class NativeProfileImporter(
     private suspend fun importValidatedPayload(payload: String, name: String): ProfileReference {
         val existingProfiles = repository.observeProfiles().first()
 
-        // Reject duplicate links before writing; decrypt only encrypted payload envelopes.
+        // Reject duplicates before writing. Decode strictly so corrupt UTF-8 cannot
+        // be replacement-decoded into a different string and bypass duplicate checks.
         val existingPayloads = existingProfiles.map { existing ->
-            runCatching { cipher.decrypt(existing.secretKey).toString(Charsets.UTF_8) }
-                .getOrElse {
-                    error("An existing profile could not be decrypted safely; import was aborted.")
-                }
+            val decrypted = try {
+                cipher.decrypt(existing.secretKey)
+            } catch (failure: Exception) {
+                throw IllegalStateException(
+                    "An existing profile could not be decrypted safely; import was aborted.",
+                    failure,
+                )
+            }
+            try {
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(decrypted))
+                    .toString()
+            } catch (failure: Exception) {
+                throw IllegalStateException(
+                    "An existing profile payload is not valid UTF-8; import was aborted.",
+                    failure,
+                )
+            }
         }
-        val duplicate = payload in existingPayloads
-        require(!duplicate) { "This VLESS profile is already imported." }
+        require(payload !in existingPayloads) { "This profile is already imported." }
 
         val encryptedPayload = cipher.encrypt(payload.toByteArray(Charsets.UTF_8))
         val profile = ProfileReference(
