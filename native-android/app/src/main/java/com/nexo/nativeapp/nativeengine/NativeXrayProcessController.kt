@@ -1,6 +1,8 @@
 package com.nexo.nativeapp.nativeengine
 
 import java.io.File
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -80,11 +82,15 @@ class NativeXrayProcessController(
             }
             startMonitor(child, broker, onUnexpectedExit)
 
-            val ready = socksReadinessProbe.awaitReady(
-                sessionConfig.localSocksPort,
-                ownsGeneration = { ownsGeneration() && !stopRequested },
-                workerAlive = { NativeProcessCompat.isAlive(child) },
-            )
+            val ready = sessionConfig.withSocksCredentials { username, password ->
+                socksReadinessProbe.awaitReady(
+                    sessionConfig.localSocksPort,
+                    username,
+                    password,
+                    ownsGeneration = { ownsGeneration() && !stopRequested },
+                    workerAlive = { NativeProcessCompat.isAlive(child) },
+                )
+            }
             if (!ready || !ownsGeneration() || stopRequested || !NativeProcessCompat.isAlive(child)) {
                 stop()
                 return false
@@ -235,7 +241,7 @@ class NativeXrayProcessController(
     }
 
     fun interface SocksReadinessProbe {
-        fun awaitReady(port: Int, ownsGeneration: () -> Boolean, workerAlive: () -> Boolean): Boolean
+        fun awaitReady(port: Int, username: String, password: String, ownsGeneration: () -> Boolean, workerAlive: () -> Boolean): Boolean
     }
 
     private object AndroidProcessLauncher : ProcessLauncher {
@@ -253,14 +259,44 @@ class NativeXrayProcessController(
     }
 
     private object AndroidSocksReadinessProbe : SocksReadinessProbe {
-        override fun awaitReady(port: Int, ownsGeneration: () -> Boolean, workerAlive: () -> Boolean): Boolean {
+        override fun awaitReady(
+            port: Int,
+            username: String,
+            password: String,
+            ownsGeneration: () -> Boolean,
+            workerAlive: () -> Boolean,
+        ): Boolean {
             require(port in 1..65_535)
+            val userBytes = username.toByteArray(Charsets.UTF_8)
+            val passwordBytes = password.toByteArray(Charsets.UTF_8)
+            require(userBytes.size in 1..255 && passwordBytes.size in 1..255)
             val deadline = System.nanoTime() + READY_TIMEOUT_MILLIS * NANOS_PER_MILLI
             while (System.nanoTime() < deadline) {
                 if (!ownsGeneration() || !workerAlive()) return false
                 try {
                     Socket().use { socket ->
                         socket.connect(InetSocketAddress(LOOPBACK_ADDRESS, port), SOCKET_CONNECT_TIMEOUT_MILLIS)
+                        socket.soTimeout = SOCKS_HANDSHAKE_TIMEOUT_MILLIS
+                        val input = DataInputStream(socket.getInputStream())
+                        val output = DataOutputStream(socket.getOutputStream())
+                        output.write(byteArrayOf(SOCKS_VERSION.toByte(), SOCKS_METHOD_COUNT.toByte(), SOCKS_PASSWORD_METHOD.toByte()))
+                        output.flush()
+                        if (input.readUnsignedByte() != SOCKS_VERSION ||
+                            input.readUnsignedByte() != SOCKS_PASSWORD_METHOD
+                        ) {
+                            throw IOException("Local SOCKS listener did not negotiate password authentication.")
+                        }
+                        output.writeByte(SOCKS_AUTH_VERSION)
+                        output.writeByte(userBytes.size)
+                        output.write(userBytes)
+                        output.writeByte(passwordBytes.size)
+                        output.write(passwordBytes)
+                        output.flush()
+                        if (input.readUnsignedByte() != SOCKS_AUTH_VERSION ||
+                            input.readUnsignedByte() != SOCKS_AUTH_SUCCESS
+                        ) {
+                            throw IOException("Local SOCKS listener rejected the session credentials.")
+                        }
                     }
                     return ownsGeneration() && workerAlive()
                 } catch (_: IOException) {
@@ -283,6 +319,12 @@ class NativeXrayProcessController(
         const val READY_TIMEOUT_MILLIS = 5_000L
         const val READY_RETRY_DELAY_MILLIS = 100L
         const val SOCKET_CONNECT_TIMEOUT_MILLIS = 250
+        const val SOCKS_HANDSHAKE_TIMEOUT_MILLIS = 500
+        const val SOCKS_VERSION = 5
+        const val SOCKS_METHOD_COUNT = 1
+        const val SOCKS_PASSWORD_METHOD = 2
+        const val SOCKS_AUTH_VERSION = 1
+        const val SOCKS_AUTH_SUCCESS = 0
         const val GRACEFUL_STOP_TIMEOUT_MILLIS = 1_000L
         const val FORCED_STOP_TIMEOUT_MILLIS = 1_000L
         const val MONITOR_JOIN_TIMEOUT_MILLIS = 1_000L
