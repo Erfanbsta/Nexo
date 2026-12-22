@@ -15,6 +15,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.FileDescriptor
 import java.io.IOException
+import java.net.IDN
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -64,7 +65,16 @@ class NativeXraySocketProtector(
      * a non-empty set allows only address lookups for the named proxy endpoints.
      */
     fun allowPhysicalDnsForEndpointNames(names: Set<String>?) {
-        allowedPhysicalDnsNames = names?.map { it.removeSuffix(".").lowercase(Locale.ROOT) }?.toSet()
+        require(names == null || names.size <= MAX_ALLOWED_DNS_NAMES) {
+            "Too many proxy endpoint names were supplied for physical DNS."
+        }
+        allowedPhysicalDnsNames = names?.map { rawName ->
+            val name = rawName.removeSuffix(".")
+            require(name.isNotBlank() && name.length <= MAX_DNS_NAME_LENGTH && name.none { it.isWhitespace() }) {
+                "Proxy endpoint hostname is invalid."
+            }
+            IDN.toASCII(name, IDN.USE_STD3_ASCII_RULES).lowercase(Locale.ROOT)
+        }?.toSet()
     }
 
     /** Adds the exact environment key compiled into the pinned Xray runtime. */
@@ -80,7 +90,11 @@ class NativeXraySocketProtector(
         }
         val network = physicalNetworkProvider()
             ?: throw IllegalStateException("No physical network is available for endpoint bootstrap.")
-        return network.getAllByName(hostname)
+        val normalizedHostname = if (':' in hostname) hostname else IDN.toASCII(
+            hostname.removeSuffix("."),
+            IDN.USE_STD3_ASCII_RULES,
+        )
+        return network.getAllByName(normalizedHostname)
             .mapNotNull { it.hostAddress }
             .distinct()
             .take(MAX_BOOTSTRAP_ADDRESSES)
@@ -212,6 +226,7 @@ class NativeXraySocketProtector(
         private const val DNS_MAX_PACKET_BYTES = 4_096
         private const val MAX_DNS_NAME_LENGTH = 253
         private const val MAX_BOOTSTRAP_ADDRESSES = 16
+        private const val MAX_ALLOWED_DNS_NAMES = 64
 
         private const val COMMAND_HANDSHAKE = 'H'.code
         private const val COMMAND_PROTECT = 'P'.code
