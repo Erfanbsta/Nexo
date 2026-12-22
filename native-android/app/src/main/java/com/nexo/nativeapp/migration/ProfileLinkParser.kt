@@ -30,7 +30,8 @@ object ProfileLinkParser {
         }
         require(!uri.host.isNullOrBlank()) { "Profile link must include a server host." }
         require(uri.port in 1..65535) { "Profile link must include a valid server port." }
-        require(!uri.rawUserInfo.isNullOrBlank()) { "Profile link must include an ID in its authority." }\n        require(uri.rawUserInfo.length <= 256) { "Profile ID field is too large." }
+        require(!uri.rawUserInfo.isNullOrBlank()) { "Profile link must include an ID in its authority." }
+        require(uri.rawUserInfo.length <= 256) { "Profile ID field is too large." }
 
         val name = displayName?.trim()?.takeIf { it.isNotEmpty() }
             ?: uri.fragment?.let { decodeFragment(it) }?.takeIf { it.isNotBlank() }
