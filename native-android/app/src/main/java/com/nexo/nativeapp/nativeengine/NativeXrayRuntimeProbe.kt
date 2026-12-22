@@ -22,27 +22,38 @@ class NativeXrayRuntimeProbe(
             .redirectErrorStream(true)
             .apply { environment().remove("FLUTTER_VLESS_PROTECT_SOCKET") }
             .start()
+        val output = ByteArrayOutputStream()
+        val reader = Thread({
+            process.inputStream.use { input ->
+                val buffer = ByteArray(1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    synchronized(output) {
+                        if (output.size() + count > MAX_OUTPUT_BYTES) {
+                            process.destroyForcibly()
+                            error("The Xray version response exceeded its limit")
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+        }, "nexo-xray-version-output-reader").apply { isDaemon = true; start() }
         val waiter = Thread({ process.waitFor() }, "nexo-xray-version-probe")
             .apply { isDaemon = true; start() }
         waiter.join(PROCESS_TIMEOUT_MILLIS)
         if (waiter.isAlive) {
-            process.destroy()
+            process.destroyForcibly()
             waiter.join(PROCESS_REAP_TIMEOUT_MILLIS)
+            reader.join(PROCESS_REAP_TIMEOUT_MILLIS)
             error("The Xray version probe timed out")
         }
-        val output = ByteArrayOutputStream()
-        process.inputStream.use { input ->
-            val buffer = ByteArray(1024)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                check(output.size() + count <= MAX_OUTPUT_BYTES) { "The Xray version response exceeded its limit" }
-                output.write(buffer, 0, count)
-            }
-        }
+        reader.join(PROCESS_REAP_TIMEOUT_MILLIS)
+        check(!reader.isAlive) { "The Xray version output did not finish reading" }
+        val outputBytes = synchronized(output) { output.toByteArray() }
+        val outputText = String(outputBytes, Charsets.UTF_8)
         check(process.exitValue() == 0) { "The Xray version probe failed" }
-        val text = String(output.toByteArray(), Charsets.UTF_8)
-        val version = VERSION_PATTERN.find(text)?.groupValues?.get(1)
+        val version = VERSION_PATTERN.find(outputText)?.groupValues?.get(1)
             ?: error("The packaged Xray runtime returned an unrecognized version")
         return RuntimeInfo(version)
     }
