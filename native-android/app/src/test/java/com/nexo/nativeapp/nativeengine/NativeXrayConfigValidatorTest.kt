@@ -51,6 +51,22 @@ class NativeXrayConfigValidatorTest {
     }
 
     @Test
+    fun failedTemporaryConfigCleanupOverridesSuccessfulEngineValidation() {
+        val validator = validator { command, _, _, _ ->
+            val configPath = File(command.last())
+            assertTrue(configPath.delete())
+            assertTrue(configPath.mkdir())
+            File(configPath, "retained").writeText("sensitive config marker")
+            NativeXrayConfigValidator.CommandResult(0, false)
+        }
+
+        assertEquals(
+            NativeXrayConfigValidator.ValidationResult.StorageFailure,
+            validator.validate("{}"),
+        )
+    }
+
+    @Test
     fun nonzeroXrayExitReturnsRejectedWithoutExposingNativeOutput() {
         val validator = validator { _, _, _, _ ->
             NativeXrayConfigValidator.CommandResult(1, false)
