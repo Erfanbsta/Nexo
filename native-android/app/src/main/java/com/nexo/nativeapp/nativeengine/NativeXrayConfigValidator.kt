@@ -3,6 +3,7 @@ package com.nexo.nativeapp.nativeengine
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 
 /**
  * Runs Xray's config test mode against a user-supplied raw Xray JSON document.
@@ -14,6 +15,7 @@ class NativeXrayConfigValidator(
     private val nativeLibraryDir: File,
     private val privateDirectory: File,
     private val assetInstaller: NativeXrayAssetInstaller,
+    private val runtimeProbe: NativeXrayRuntimeProbe = NativeXrayRuntimeProbe(nativeLibraryDir, privateDirectory),
     private val commandRunner: CommandRunner = ProcessCommandRunner(),
 ) {
     fun validate(rawConfig: String): ValidationResult {
@@ -24,8 +26,16 @@ class NativeXrayConfigValidator(
         if (!privateDirectory.isDirectory && !privateDirectory.mkdirs()) {
             return ValidationResult.RuntimeUnavailable
         }
-        val executable = File(nativeLibraryDir, XRAY_EXECUTABLE)
-        if (!executable.isFile || !executable.canExecute()) {
+        try {
+            runtimeProbe.inspect()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw CancellationException("Native Xray runtime validation was interrupted.").apply {
+                initCause(interrupted)
+            }
+        } catch (_: Exception) {
             return ValidationResult.RuntimeUnavailable
         }
 
