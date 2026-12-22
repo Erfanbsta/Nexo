@@ -15,7 +15,7 @@ class NativeProfileShareIntentParserTest {
 
     @Test
     fun acceptsAllCurrentlySupportedNativeShareLinkSchemes() {
-        listOf("vmess://encoded", "trojan://pw@host:443", "ss://encoded@host:443", "socks5://host:1080")
+        listOf("vmess://encoded", "trojan://pw@host:443", "ss://encoded@host:443", "socks://host:1080", "socks5://host:1080")
             .forEach { link ->
                 assertEquals(link, NativeProfileShareIntentParser.parse(Intent.ACTION_SEND, "text/plain", link, null))
             }
