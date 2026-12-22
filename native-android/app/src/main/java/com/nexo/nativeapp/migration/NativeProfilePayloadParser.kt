@@ -64,7 +64,8 @@ object NativeProfilePayloadParser {
         require(value.length <= MAX_PAYLOAD_BYTES) { "Share link is too large." }
         val decodedVmess = if (scheme == "vmess") {
             val encoded = value.substringAfter("://").substringBefore('#').trim()
-            val normalized = encoded.replace('-', '+').replace('_', '/')
+            var normalized = encoded.replace('-', '+').replace('_', '/')
+            while (normalized.length % 4 != 0) normalized += "="
             val bytes = android.util.Base64.decode(normalized, android.util.Base64.DEFAULT)
             JSONObject(bytes.toString(Charsets.UTF_8)).also { json ->
                 require(json.optString("add").isNotBlank()) { "VMess link is missing its server address." }
@@ -72,18 +73,15 @@ object NativeProfilePayloadParser {
                 require(json.optString("id").isNotBlank()) { "VMess link is missing its user ID." }
             }
         } else null
-        if (scheme != "vmess") {
+        if (scheme == "ss") {
+            validateShadowsocks(value)
+        } else if (scheme != "vmess") {
             val uri = try { java.net.URI(value) } catch (failure: Exception) {
                 throw IllegalArgumentException("Share link is not a valid URI.", failure)
             }
             require(!uri.host.isNullOrBlank() && uri.port in 1..65535) { "Share link must include a host and valid port." }
             if (scheme in setOf("trojan", "hysteria2", "hy2")) {
                 require(!uri.rawUserInfo.isNullOrBlank()) { "Share link must include its password/credential." }
-            }
-            if (scheme == "ss") {
-                require(!uri.rawUserInfo.isNullOrBlank() || value.substringAfter("://").substringBefore('@').isNotBlank()) {
-                    "Shadowsocks link is missing its credential."
-                }
             }
         }
         val fragment = value.substringAfter('#', "").takeIf { it.isNotBlank() }
@@ -93,5 +91,26 @@ object NativeProfilePayloadParser {
             ?: "$scheme profile"
         require(name.length <= 120) { "Profile name must be 1–120 characters." }
         return ParsedNativeProfilePayload.GenericShareLink(name, value, scheme)
+    }
+
+    private fun validateShadowsocks(value: String) {
+        val authority = value.substringAfter("://").substringBefore('#').substringBefore('?')
+        val uri = runCatching { java.net.URI(value) }.getOrNull()
+        if (uri?.host != null && uri.port in 1..65535 && !uri.rawUserInfo.isNullOrBlank()) {
+            val credential = runCatching {
+                val normalized = uri.rawUserInfo.replace('-', '+').replace('_', '/')
+                android.util.Base64.decode(normalized, android.util.Base64.DEFAULT).toString(Charsets.UTF_8)
+            }.getOrDefault(uri.rawUserInfo)
+            require(credential.contains(':')) { "Shadowsocks link has an invalid method/password credential." }
+            return
+        }
+        val normalized = authority.replace('-', '+').replace('_', '/')
+        val decoded = runCatching { android.util.Base64.decode(normalized, android.util.Base64.DEFAULT).toString(Charsets.UTF_8) }
+            .getOrElse { throw IllegalArgumentException("Shadowsocks link is not valid Base64.") }
+        require(Regex("^[^:]+:.+@[^@]+:[0-9]{1,5}$").matches(decoded)) {
+            "Legacy Shadowsocks link must encode method:password@host:port."
+        }
+        val port = decoded.substringAfterLast(':').toIntOrNull()
+        require(port in 1..65535) { "Shadowsocks link has an invalid port." }
     }
 }
