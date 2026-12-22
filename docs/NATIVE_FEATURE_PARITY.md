@@ -49,3 +49,7 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 
 - Additional PR #188 progress: basic SOCKS5/SOCKS share-link conversion (server/port and optional user/password) is now supported in the Xray config resolver. Unsupported query/fragment options and invalid ports/credentials are rejected; tests cover auth and reject cases.
 - Config-converter scope currently includes VLESS, VMess, Trojan, SIP002 Shadowsocks and basic SOCKS5. These converters produce Xray JSON only; they do not prove the generated config passes the packaged engine's test mode or establishes traffic. Hysteria2, Clash/sing-box, WireGuard and full URI/options parity remain unsupported.
+
+- Native URI import and Android share/deep-link entry points now accept VLESS, VMess, Trojan, Shadowsocks, SOCKS and SOCKS5 formats. Config conversion is currently implemented only for VLESS, VMess, Trojan, Shadowsocks and basic SOCKS5. Hysteria2/Hy2 remain preservation/import-only; they cannot be converted into Xray config or connected in Native.
+- Raw Xray JSON now passes bounded protocol/outbound/routing checks before config resolution; the packaged Xray config-test and live runtime integration are still separate acceptance steps.
+- Kotlin 2.2 Native build has switched to the supported compilerOptions JVM 17 DSL; CI validation pending.
