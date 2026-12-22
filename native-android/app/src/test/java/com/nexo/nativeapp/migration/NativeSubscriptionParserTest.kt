@@ -24,14 +24,14 @@ class NativeSubscriptionParserTest {
     @Test
     fun acceptsValidatedMultiProtocolEntries() {
         val trojan = "trojan://secret@example.com:443#Trojan"
-        val parsed = NativeSubscriptionParser.parse("$first\\n$trojan")
+        val parsed = NativeSubscriptionParser.parse("$first\n$trojan")
         assertEquals(listOf(first, trojan), parsed.profiles.map { it.payload })
     }
 
     @Test
     fun decodesBase64WrappedMultiProtocolSubscription() {
         val trojan = "trojan://secret@example.com:443#Trojan"
-        val encoded = Base64.getEncoder().encodeToString("$first\\n$trojan".toByteArray())
+        val encoded = Base64.getEncoder().encodeToString("$first\n$trojan".toByteArray())
         assertEquals(2, NativeSubscriptionParser.parse(encoded).profiles.size)
     }
 
