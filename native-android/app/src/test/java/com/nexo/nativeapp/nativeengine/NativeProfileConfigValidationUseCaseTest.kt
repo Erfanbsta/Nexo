@@ -38,6 +38,22 @@ class NativeProfileConfigValidationUseCaseTest {
     }
 
     @Test
+    fun mapsEngineRejectedConfigToTypedOutcome() = runTest {
+        val root = createTempDir(prefix = "nexo-config-pipeline")
+        val nativeDir = File(root, "native").apply { mkdirs() }
+        File(nativeDir, "libxray.so").apply { writeText("test executable"); setExecutable(true) }
+        val validator = NativeXrayConfigValidator(nativeDir, File(root, "private")) { _, _, _, _ ->
+            NativeXrayConfigValidator.CommandResult(1, false)
+        }
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp"
+        val useCase = NativeProfileConfigValidationUseCase(NativeProfileConfigResolver(Repo(link), Cipher), validator)
+        assertEquals(
+            NativeProfileConfigValidationUseCase.Outcome.EngineRejectedConfig,
+            useCase.validate("p"),
+        )
+    }
+
+    @Test
     fun unsupportedProtocolReturnsSafeResolutionFailure() = runTest {
         val root = createTempDir(prefix = "nexo-config-pipeline")
         val nativeDir = File(root, "native").apply { mkdirs() }
