@@ -34,7 +34,7 @@ class NativeXraySocketProtector(
     private val service: VpnService,
     private val protectFd: (Int) -> Boolean = service::protect,
     private val physicalNetworkProvider: () -> Network? = { findPhysicalNetwork(service) },
-) : Closeable {
+) : NativeXraySocketProtectionBroker {
     val socketName: String = "nexo-xray-protect-${UUID.randomUUID()}"
     private val server = LocalServerSocket(socketName)
     private val verified = CountDownLatch(1)
@@ -58,7 +58,7 @@ class NativeXraySocketProtector(
     }
 
     /** Must complete before the TUN is installed or the session is reported ready. */
-    fun awaitVerified(): Boolean = verified.await(HANDSHAKE_TIMEOUT_SECONDS, TimeUnit.SECONDS) && !closed
+    override fun awaitVerified(): Boolean = verified.await(HANDSHAKE_TIMEOUT_SECONDS, TimeUnit.SECONDS) && !closed
 
     /**
      * Physical DNS is denied by default. null explicitly permits config-mode physical DNS;
@@ -79,7 +79,7 @@ class NativeXraySocketProtector(
     }
 
     /** Adds the exact environment key compiled into the pinned Xray runtime. */
-    fun configureXrayEnvironment(environment: MutableMap<String, String>) {
+    override fun configureXrayEnvironment(environment: MutableMap<String, String>) {
         check(!closed) { "Xray socket protector is closed." }
         environment[PROTECT_SOCKET_ENV] = socketName
     }
