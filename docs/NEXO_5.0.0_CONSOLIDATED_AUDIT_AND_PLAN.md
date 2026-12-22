@@ -182,3 +182,6 @@ This review raises confidence that a native implementation is feasible with the 
 - Native VPN session coordinator now enforces its 2 MiB config ceiling on UTF-8 bytes (not JVM character count), and has a regression test for multibyte payloads that exceed the byte cap while staying under the character cap.
 
 - Native coordinator disconnect now performs bounded engine-stop cleanup inside NonCancellable so caller cancellation cannot abandon tunnel shutdown halfway through. The timeout remains enforced; engine adapter still must implement reliable process/FD teardown.
+
+- CI run #205 reached a successful debug APK compile/package but failed unit-test Kotlin compilation because the VMess converter test referenced a private size-limit constant. Fixed by using the test's explicit expected boundary value; the subsequent head CI is running/pending. Keep the final PR-head run as the source of truth.
+- Hardened VMess, Trojan, Shadowsocks and SOCKS URI parsers: malformed URI handling now returns controlled validation errors; query options are bounded/allowlisted, conflicting Trojan network parameters rejected, VMess host/security/metadata validated. These are config conversion improvements, not a live VPN engine.
