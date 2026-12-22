@@ -35,7 +35,8 @@ object NativeVmessConfigConverter {
         require(cipher in setOf("auto", "aes-128-gcm", "chacha20-poly1305", "none")) {
             "Unsupported VMess security '$cipher'."
         }
-        val network = profile.optString("net", "tcp").lowercase()\n        require(profile.optString("tls", "").lowercase() in setOf("", "tls", "true", "1", "none", "false", "0")) { "Unsupported VMess security mode." }
+        val network = profile.optString("net", "tcp").lowercase()
+        require(profile.optString("tls", "").lowercase() in setOf("", "tls", "true", "1", "none", "false", "0")) { "Unsupported VMess security mode." }
         require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VMess transport '$network'." }
         val headerType = profile.optString("type", "none").lowercase()
         require(network != "tcp" || headerType in setOf("", "none")) { "Unsupported VMess TCP header obfuscation." }
@@ -43,7 +44,9 @@ object NativeVmessConfigConverter {
         require(tlsMode in setOf("", "tls", "true", "1", "none", "false", "0")) { "Unsupported VMess security mode." }
         val tlsEnabled = tlsMode in setOf("tls", "true", "1")
         require(profile.optString("allowInsecure", "false").lowercase() !in setOf("true", "1")) { "Insecure TLS bypass is unsupported." }
-        val stream = JSONObject().put("network", network).put("security", if (tlsEnabled) "tls" else "none")\n        profile.optString("host").takeIf { it.isNotBlank() }?.let { require(it.length <= 253 && it.none(Char::isWhitespace)) { "VMess transport host is invalid." } }\n        profile.optString("path").takeIf { it.isNotBlank() }?.let { require(it.length <= 2048) { "VMess transport path is too long." } }
+        val stream = JSONObject().put("network", network).put("security", if (tlsEnabled) "tls" else "none")
+        profile.optString("host").takeIf { it.isNotBlank() }?.let { require(it.length <= 253 && it.none(Char::isWhitespace)) { "VMess transport host is invalid." } }
+        profile.optString("path").takeIf { it.isNotBlank() }?.let { require(it.length <= 2048) { "VMess transport path is too long." } }
         if (network == "ws") {
             val ws = JSONObject()
             profile.optString("path").takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
