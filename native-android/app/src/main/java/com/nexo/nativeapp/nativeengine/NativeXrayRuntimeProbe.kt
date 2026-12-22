@@ -17,6 +17,10 @@ class NativeXrayRuntimeProbe(
         check(workingDirectory.isDirectory) { "Private runtime directory is unavailable" }
         val executable = File(nativeLibraryDir, XRAY_EXECUTABLE)
         check(executable.isFile && executable.canExecute()) { "The packaged Xray executable is unavailable" }
+        val tun2socks = File(nativeLibraryDir, TUN2SOCKS_EXECUTABLE)
+        check(tun2socks.isFile && tun2socks.canExecute()) {
+            "The packaged TUN forwarder is unavailable."
+        }
         val process = ProcessBuilder(executable.absolutePath, "version")
             .directory(workingDirectory)
             .redirectErrorStream(true)
@@ -63,6 +67,7 @@ class NativeXrayRuntimeProbe(
 
     private companion object {
         const val XRAY_EXECUTABLE = "libxray.so"
+        const val TUN2SOCKS_EXECUTABLE = "libtun2socks.so"
         const val EXPECTED_XRAY_VERSION = "26.11.9"
         const val PROCESS_TIMEOUT_MILLIS = 5_000L
         const val PROCESS_REAP_TIMEOUT_MILLIS = 1_000L
