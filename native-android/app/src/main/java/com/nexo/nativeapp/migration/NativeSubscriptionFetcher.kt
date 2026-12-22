@@ -26,7 +26,7 @@ class NativeSubscriptionFetcher(
     suspend fun fetch(source: String): String = withContext(Dispatchers.IO) {
         val url = validateSource(source)
         var connection: HttpURLConnection? = null
-        try {
+        val content = try {
             currentCoroutineContext().ensureActive()
             val activeConnection = try {
                 connectionFactory(url)
@@ -45,14 +45,19 @@ class NativeSubscriptionFetcher(
             activeConnection.setRequestProperty("User-Agent", "Nexo-Native-Subscription")
 
             val status = activeConnection.responseCode
-            require(status == HttpURLConnection.HTTP_OK) {
-                if (status in 300..399) "Subscription server redirected the request; redirects are not followed."
-                else "Subscription fetch failed with HTTP status $status."
+            if (status != HttpURLConnection.HTTP_OK) {
+                throw SafeFetchFailure(
+                    if (status in 300..399) {
+                        "Subscription server redirected the request; redirects are not followed."
+                    } else {
+                        "Subscription fetch failed with HTTP status $status."
+                    }
+                )
             }
 
             val declaredLength = activeConnection.contentLengthLong
-            require(declaredLength <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                "Subscription response is too large (maximum 1 MB)."
+            if (declaredLength > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
             }
 
             val output = ByteArrayOutputStream()
@@ -64,29 +69,27 @@ class NativeSubscriptionFetcher(
                     val count = input.read(buffer)
                     if (count < 0) break
                     total += count
-                    require(total <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                        "Subscription response is too large (maximum 1 MB)."
+                    if (total > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                        throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
                     }
                     output.write(buffer, 0, count)
                 }
             }
             val bytes = output.toByteArray()
-            require(bytes.isNotEmpty()) { "Subscription response is empty." }
-            val content = try {
+            if (bytes.isEmpty()) throw SafeFetchFailure("Subscription response is empty.")
+            try {
                 StandardCharsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
                     .decode(ByteBuffer.wrap(bytes))
                     .toString()
             } catch (failure: Exception) {
-                throw IllegalArgumentException("Subscription response is not valid UTF-8.", failure)
+                throw SafeFetchFailure("Subscription response is not valid UTF-8.", failure)
             }
-            NativeSubscriptionContentParser.parse(content)
-            content
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (invalidContent: IllegalArgumentException) {
-            throw invalidContent
+        } catch (safeFailure: SafeFetchFailure) {
+            throw safeFailure
         } catch (_: Exception) {
             // Platform/network exceptions may include the complete source URL, including
             // query tokens. Never expose or persist those exception messages.
@@ -94,7 +97,15 @@ class NativeSubscriptionFetcher(
         } finally {
             connection?.let { runCatching { it.disconnect() } }
         }
+
+        // Parser failures describe the content, not the transport URL. Keep them separate
+        // from network exceptions so transport details can never leak query credentials.
+        NativeSubscriptionContentParser.parse(content)
+        content
     }
+
+    private class SafeFetchFailure(message: String, cause: Throwable? = null) :
+        IllegalArgumentException(message, cause)
 
     companion object {
         const val CONNECT_TIMEOUT_MS = 10_000
