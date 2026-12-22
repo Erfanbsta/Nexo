@@ -2,7 +2,6 @@ package com.nexo.nativeapp.nativeengine
 
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.security.ProfilePayloadCipher
-import kotlinx.coroutines.flow.first
 import org.json.JSONObject
 
 /**
@@ -23,12 +22,14 @@ class NativeProfileConfigResolver(
         }
         val raw = payload.trim()
         require(raw.isNotBlank()) { "Native profile payload is empty." }
+        require(raw.length <= MAX_PROFILE_PAYLOAD_CHARS) { "Native profile payload exceeds the size limit." }
         return when {
             raw.startsWith("vless://", ignoreCase = true) -> NativeVlessConfigConverter.convert(raw)
             raw.startsWith("{") -> {
                 // Basic structural check here; full schema acceptance is delegated to Xray -test.
                 val json = JSONObject(raw)
-                val outboundCount = json.optJSONArray("outbounds")?.length() ?: 0\n                require(outboundCount in 1..128) {
+                val outboundCount = json.optJSONArray("outbounds")?.length() ?: 0
+                require(outboundCount in 1..128) {
                     "Stored Xray config must contain 1–128 outbounds."
                 }
                 raw
@@ -40,5 +41,9 @@ class NativeProfileConfigResolver(
     suspend fun resolveSelected(selectedProfileId: String?): String {
         require(!selectedProfileId.isNullOrBlank()) { "No Native profile is selected." }
         return resolve(selectedProfileId)
+    }
+
+    companion object {
+        const val MAX_PROFILE_PAYLOAD_CHARS = 2 * 1024 * 1024
     }
 }
