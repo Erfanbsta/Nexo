@@ -1,0 +1,99 @@
+package com.nexo.nativeapp.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
+import com.nexo.nativeapp.security.ProfilePayloadCipher
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.util.UUID
+
+private val Context.nativeSubscriptionSources by preferencesDataStore(name = "nexo_native_subscription_sources")
+
+/** Metadata for a saved subscription source. URL is never exposed in this model. */
+data class NativeSubscriptionSource(
+    val id: String,
+    val displayName: String,
+)
+
+/**
+ * Persists source identity/name separately from the encrypted URL. DataStore edit is atomic,
+ * and deleting a source removes its URL and index entry together. This does not refresh or
+ * reconcile profiles automatically; callers must fetch, review, then explicitly import.
+ */
+class NativeSubscriptionSourceRepository(
+    private val context: Context,
+    private val cipher: ProfilePayloadCipher,
+) {
+    private val idsKey = stringSetPreferencesKey("source_ids")
+
+    val sources: Flow<List<NativeSubscriptionSource>> =
+        context.nativeSubscriptionSources.data.map { prefs ->
+            prefs[idsKey].orEmpty().sorted().mapNotNull { id ->
+                val name = prefs[nameKey(id)] ?: return@mapNotNull null
+                NativeSubscriptionSource(id, name)
+            }
+        }
+
+    suspend fun add(sourceUrl: String, displayName: String): NativeSubscriptionSource {
+        val url = NativeSubscriptionFetcher.validateSource(sourceUrl).toExternalForm()
+        val name = displayName.trim()
+        require(name.isNotEmpty() && name.length <= MAX_NAME_LENGTH) {
+            "Subscription name must contain 1–120 characters."
+        }
+        val id = UUID.randomUUID().toString()
+        val encryptedUrl = cipher.encrypt(url.toByteArray(Charsets.UTF_8))
+        context.nativeSubscriptionSources.edit { prefs ->
+            val current = prefs[idsKey].orEmpty()
+            require(current.size < MAX_SOURCES) { "Maximum of 50 subscription sources reached." }
+            prefs[nameKey(id)] = name
+            prefs[urlKey(id)] = encryptedUrl
+            prefs[idsKey] = current + id
+        }
+        return NativeSubscriptionSource(id, name)
+    }
+
+    suspend fun getUrl(id: String): String {
+        require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
+        val prefs = context.nativeSubscriptionSources.data.map { it }.kotlinx.coroutines.flow.first()
+        require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
+        val encrypted = prefs[urlKey(id)] ?: error("Saved subscription URL is missing.")
+        val url = cipher.decrypt(encrypted).toString(Charsets.UTF_8)
+        NativeSubscriptionFetcher.validateSource(url)
+        return url
+    }
+
+    suspend fun rename(id: String, displayName: String) {
+        require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
+        val name = displayName.trim()
+        require(name.isNotEmpty() && name.length <= MAX_NAME_LENGTH) {
+            "Subscription name must contain 1–120 characters."
+        }
+        context.nativeSubscriptionSources.edit { prefs ->
+            require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
+            prefs[nameKey(id)] = name
+        }
+    }
+
+    suspend fun remove(id: String) {
+        require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
+        context.nativeSubscriptionSources.edit { prefs ->
+            require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
+            prefs[idsKey] = prefs[idsKey].orEmpty() - id
+            prefs.remove(nameKey(id))
+            prefs.remove(urlKey(id))
+        }
+    }
+
+    private fun nameKey(id: String) = stringPreferencesKey("source_name_$id")
+    private fun urlKey(id: String) = stringPreferencesKey("source_url_encrypted_$id")
+
+    companion object {
+        const val MAX_SOURCES = 50
+        const val MAX_NAME_LENGTH = 120
+        private val UUID_PATTERN = Regex("[0-9a-fA-F-]{36}")
+    }
+}
