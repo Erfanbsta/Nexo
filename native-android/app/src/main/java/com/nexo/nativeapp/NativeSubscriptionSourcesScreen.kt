@@ -43,6 +43,10 @@ fun NativeSubscriptionSourcesScreen(
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
+    var editTarget by remember { mutableStateOf<String?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editUrl by remember { mutableStateOf("") }
+    var editError by remember { mutableStateOf<String?>(null) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -89,6 +93,18 @@ fun NativeSubscriptionSourcesScreen(
                             } finally { busy = false }
                         }
                     }) { Text("Fetch") }
+                    TextButton(enabled = !busy, onClick = {
+                        busy = true
+                        scope.launch {
+                            try {
+                                editTarget = source.id
+                                editName = source.displayName
+                                editUrl = sources.getUrl(source.id)
+                                editError = null
+                            } catch (failure: Exception) { status = failure.message ?: "Could not open source details." }
+                            finally { busy = false }
+                        }
+                    }) { Text("Edit") }
                     TextButton(onClick = { pendingDelete = source.id }) { Text("Delete") }
                 }
             }
@@ -120,6 +136,31 @@ fun NativeSubscriptionSourcesScreen(
             status?.let { Text(it, color = if (it.contains("failed", true) || it.contains("Could not", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
             Button(onClick = onBack) { Text("Back") }
         }
+    }
+
+    editTarget?.let { id ->
+        AlertDialog(
+            onDismissRequest = { editTarget = null },
+            title = { Text("Edit subscription source") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextField(editName, { editName = it.take(120) }, label = { Text("Source name") }, singleLine = true)
+                TextField(editUrl, { editUrl = it.take(2048) }, label = { Text("HTTPS URL (encrypted at rest)") }, singleLine = true)
+                editError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            } },
+            confirmButton = { TextButton(enabled = !busy, onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        sources.rename(id, editName)
+                        sources.updateUrl(id, editUrl)
+                        status = "Subscription source updated."
+                        editTarget = null
+                    } catch (failure: Exception) { editError = failure.message ?: "Could not update source." }
+                    finally { busy = false }
+                }
+            }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { editTarget = null }) { Text("Cancel") } },
+        )
     }
 
     pendingDelete?.let { id ->
