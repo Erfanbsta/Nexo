@@ -27,6 +27,7 @@ object NativeTrojanConfigConverter {
         require(network == "ws" || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
             "Trojan WebSocket path/host options require the ws transport."
         }
+        require(query["mode"].isNullOrBlank() || query["mode"] == "multi") { "Unsupported Trojan gRPC mode." }
         require(network == "grpc" || (query["servicename"].isNullOrBlank() && query["mode"].isNullOrBlank())) {
             "Trojan gRPC serviceName/mode options require the grpc transport."
         }
