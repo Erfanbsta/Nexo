@@ -9,7 +9,7 @@ import org.junit.Test
 class NativeXrayConfigValidatorTest {
     @Test
     fun blankConfigIsRejectedBeforeRuntimeLaunch() {
-        val validator = validator { error("Runtime must not be invoked") }
+        val validator = validator { _, _, _, _ -> error("Runtime must not be invoked") }
         assertEquals(NativeXrayConfigValidator.ValidationResult.InvalidInput, validator.validate("  "))
     }
 
@@ -37,7 +37,7 @@ class NativeXrayConfigValidatorTest {
 
     @Test
     fun nonzeroXrayExitReturnsRejectedWithoutExposingNativeOutput() {
-        val validator = validator {
+        val validator = validator { _, _, _, _ ->
             NativeXrayConfigValidator.CommandResult(1, false)
         }
         assertEquals(NativeXrayConfigValidator.ValidationResult.Rejected, validator.validate("{}"))
@@ -45,7 +45,7 @@ class NativeXrayConfigValidatorTest {
 
     @Test
     fun timeoutIsReportedExplicitly() {
-        val validator = validator {
+        val validator = validator { _, _, _, _ ->
             NativeXrayConfigValidator.CommandResult(-1, true)
         }
         assertEquals(NativeXrayConfigValidator.ValidationResult.TimedOut, validator.validate("{}"))
