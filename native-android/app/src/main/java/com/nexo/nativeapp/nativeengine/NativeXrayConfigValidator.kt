@@ -30,7 +30,7 @@ class NativeXrayConfigValidator(
         }
 
         val runtimeEnvironment = try {
-            mutableMapOf<String, String>().also(assetInstaller::configureEnvironment)
+            mutableMapOf<String, String>().also { assetInstaller.configureEnvironment(it) }
         } catch (_: Exception) {
             return ValidationResult.AssetsUnavailable
         }
