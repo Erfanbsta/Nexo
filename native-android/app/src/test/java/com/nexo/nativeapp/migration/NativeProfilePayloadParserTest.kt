@@ -45,6 +45,11 @@ class NativeProfilePayloadParserTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsHysteriaShareLinkWithoutNativeConverter() {
+        NativeProfilePayloadParser.parse("hysteria2://password@example.com:443")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsTrojanLinkWithoutCredential() {
         NativeProfilePayloadParser.parse("trojan://example.com:443#edge")
     }
