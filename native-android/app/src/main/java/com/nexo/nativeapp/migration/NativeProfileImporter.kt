@@ -28,11 +28,13 @@ class NativeProfileImporter(
         val existingProfiles = repository.observeProfiles().first()
 
         // Reject duplicate links before writing; decrypt only encrypted payload envelopes.
-        val duplicate = existingProfiles.any { existing ->
-            runCatching {
-                cipher.decrypt(existing.secretKey).toString(Charsets.UTF_8) == payload
-            }.getOrDefault(false)
+        val existingPayloads = existingProfiles.map { existing ->
+            runCatching { cipher.decrypt(existing.secretKey).toString(Charsets.UTF_8) }
+                .getOrElse {
+                    error("An existing profile could not be decrypted safely; import was aborted.")
+                }
         }
+        val duplicate = payload in existingPayloads
         require(!duplicate) { "This VLESS profile is already imported." }
 
         val encryptedPayload = cipher.encrypt(payload.toByteArray(Charsets.UTF_8))
