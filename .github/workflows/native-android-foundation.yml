@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   native-foundation:
-    name: Compile, test, and package native Kotlin + Compose app
+    name: Compile and test native Kotlin + Compose app
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -29,10 +29,5 @@ jobs:
       - name: Run native unit tests
         working-directory: native-android
         run: gradle :app:testDebugUnitTest --no-daemon
-      - name: Upload test-only APK artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: nexo-native-debug-test-only
-          path: native-android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 3
+      # Keep the APK on the ephemeral runner only. Artifact storage is quota-limited;
+      # this workflow is a validation check, not a distribution channel.
