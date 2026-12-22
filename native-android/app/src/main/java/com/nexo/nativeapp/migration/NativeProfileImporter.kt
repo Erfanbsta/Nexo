@@ -33,6 +33,9 @@ class NativeProfileImporter(
         // Reject duplicates before writing. Decode strictly so corrupt UTF-8 cannot
         // be replacement-decoded into a different string and bypass duplicate checks.
         val existingPayloads = existingProfiles.map { existing ->
+            if (existing.secretKey.length > NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
+                throw IllegalStateException("An existing encrypted profile exceeds the size limit; import was aborted.")
+            }
             val decrypted = try {
                 cipher.decrypt(existing.secretKey)
             } catch (failure: Exception) {
@@ -40,6 +43,9 @@ class NativeProfileImporter(
                     "An existing profile could not be decrypted safely; import was aborted.",
                     failure,
                 )
+            }
+            if (decrypted.size > NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                throw IllegalStateException("An existing profile payload exceeds the size limit; import was aborted.")
             }
             try {
                 Charsets.UTF_8.newDecoder()
