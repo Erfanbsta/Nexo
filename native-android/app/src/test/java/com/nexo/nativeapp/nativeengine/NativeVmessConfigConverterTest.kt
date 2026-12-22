@@ -24,6 +24,13 @@ class NativeVmessConfigConverterTest {
     }
 
     @Test
+    fun rejectsMalformedBase64AndOversizedEncodedProfiles() {
+        assertRejected("vmess://%%%")
+        assertRejected("vmess://" + "A".repeat(NativeVmessConfigConverter.MAX_LINK_LENGTH))
+        assertRejected("vmess://" + encoded("x".repeat(NativeVmessConfigConverter.MAX_DECODED_JSON_BYTES + 1)))
+    }
+
+    @Test
     fun rejectsUnsupportedNetworkMalformedUuidAndInsecureTls() {
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"bad","net":"kcp"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp"}"""))
