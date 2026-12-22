@@ -69,6 +69,16 @@ class NativeProfilePayloadParserTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsVmessImportWithNonCanonicalBase64TrailingBits() {
+        NativeProfilePayloadParser.parse("vmess://YR")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsVmessImportWithNonCanonicalThreeCharacterBase64Tail() {
+        NativeProfilePayloadParser.parse("vmess://YWJ")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsVmessImportWithDecodedPayloadOverLimit() {
         val bytes = ByteArray(12 * 1024 + 1) { 0x41 }
         val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
