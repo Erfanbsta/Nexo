@@ -327,7 +327,7 @@ private fun NativeProfileImportScreen(
             Text("Import VLESS profile", style = MaterialTheme.typography.headlineLarge)
             Text("The link is validated and encrypted before Native metadata is saved. Import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
             TextField(value = displayName, onValueChange = { displayName = it }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            TextField(value = link, onValueChange = { link = it; error = null }, label = { Text("VLESS share link") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            TextField(value = link, onValueChange = { link = it.take(16 * 1024); error = null }, label = { Text("VLESS share link") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(enabled = !importing && link.isNotBlank(), onClick = {
                 importing = true
