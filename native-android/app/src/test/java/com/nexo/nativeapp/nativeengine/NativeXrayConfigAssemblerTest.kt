@@ -56,6 +56,29 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
+    fun canonicalizesCaseInsensitiveTopLevelAndSessionFields() {
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 30_002 }).assemble(
+            """{"OUTBOUNDS":[{"TAG":"proxy","PROTOCOL":"vless"}],"INBOUNDS":[],"ROUTING":{"RULES":[]}}"""
+        )
+        val config = JSONObject(assembled.json)
+        assertTrue(config.has("outbounds"))
+        assertTrue(config.has("inbounds"))
+        assertTrue(config.has("routing"))
+        assertFalse(config.has("OUTBOUNDS"))
+        assertEquals("proxy", config.getJSONArray("outbounds").getJSONObject(0).getString("tag"))
+        assertEquals(1, config.getJSONArray("inbounds").length())
+    }
+
+    @Test
+    fun rejectsConflictingCaseInsensitiveFieldAliases() {
+        assertTrue(runCatching {
+            NativeXrayConfigAssembler(portAllocator = { 30_003 }).assemble(
+                """{"outbounds":[{"tag":"proxy","TAG":"other","protocol":"vless"}]}"""
+            )
+        }.isFailure)
+    }
+
+    @Test
     fun addsUniqueTagToUntaggedDefaultOutbound() {
         val assembled = NativeXrayConfigAssembler(portAllocator = { 30_001 }).assemble(
             """{"outbounds":[{"protocol":"freedom"}]}"""
