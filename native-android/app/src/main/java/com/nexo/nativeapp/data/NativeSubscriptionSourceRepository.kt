@@ -84,8 +84,13 @@ class NativeSubscriptionSourceRepository(
         }
     }
 
-    suspend fun updateUrl(id: String, sourceUrl: String) {
+    /** Atomically validates and updates a source's name and encrypted URL as one DataStore edit. */
+    suspend fun update(id: String, displayName: String, sourceUrl: String) {
         require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
+        val name = displayName.trim()
+        require(name.isNotEmpty() && name.length <= MAX_NAME_LENGTH) {
+            "Subscription name must contain 1–120 characters."
+        }
         val url = NativeSubscriptionFetcher.validateSource(sourceUrl).toExternalForm()
         val encryptedUrl = cipher.encrypt(url.toByteArray(Charsets.UTF_8))
         context.nativeSubscriptionSources.edit { prefs ->
@@ -96,20 +101,20 @@ class NativeSubscriptionSourceRepository(
                 val otherUrl = runCatching { cipher.decrypt(otherEncrypted).toString(Charsets.UTF_8) }.getOrNull()
                 require(otherUrl != url) { "This subscription URL is already saved." }
             }
+            prefs[nameKey(id)] = name
             prefs[urlKey(id)] = encryptedUrl
         }
     }
 
+    suspend fun updateUrl(id: String, sourceUrl: String) {
+        val currentName = sources.first().firstOrNull { it.id == id }?.displayName
+            ?: error("Subscription source was not found.")
+        update(id, currentName, sourceUrl)
+    }
+
     suspend fun rename(id: String, displayName: String) {
-        require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
-        val name = displayName.trim()
-        require(name.isNotEmpty() && name.length <= MAX_NAME_LENGTH) {
-            "Subscription name must contain 1–120 characters."
-        }
-        context.nativeSubscriptionSources.edit { prefs ->
-            require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
-            prefs[nameKey(id)] = name
-        }
+        val currentUrl = getUrl(id)
+        update(id, displayName, currentUrl)
     }
 
     suspend fun remove(id: String) {
