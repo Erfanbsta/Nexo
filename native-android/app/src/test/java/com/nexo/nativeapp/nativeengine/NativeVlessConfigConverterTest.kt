@@ -1,0 +1,61 @@
+package com.nexo.nativeapp.nativeengine
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NativeVlessConfigConverterTest {
+    @Test
+    fun convertsTlsWebSocketVlessIntoXrayOutbound() {
+        val config = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?encryption=none&type=ws&security=tls&sni=cdn.example.com&path=%2Fedge&host=cdn.example.com#Demo"
+        ))
+        val outbound = config.getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("vless", outbound.getString("protocol"))
+        val user = outbound.getJSONObject("settings").getJSONArray("vnext")
+            .getJSONObject(0).getJSONArray("users").getJSONObject(0)
+        assertEquals("123e4567-e89b-12d3-a456-426614174000", user.getString("id"))
+        val stream = outbound.getJSONObject("streamSettings")
+        assertEquals("ws", stream.getString("network"))
+        assertEquals("tls", stream.getString("security"))
+        assertEquals("/edge", stream.getJSONObject("wsSettings").getString("path"))
+        assertEquals("cdn.example.com", stream.getJSONObject("tlsSettings").getString("serverName"))
+        assertTrue(config.getJSONArray("outbounds").length() == 2)
+    }
+
+    @Test
+    fun convertsRealityGrpcAndRequiresPublicKey() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=grpc&serviceName=proxy&security=reality&sni=front.example&fp=chrome&pbk=public-key&sid=abcd"
+        val config = JSONObject(NativeVlessConfigConverter.convert(link))
+        val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("grpc", stream.getString("network"))
+        assertEquals("proxy", stream.getJSONObject("grpcSettings").getString("serviceName"))
+        assertEquals("public-key", stream.getJSONObject("realitySettings").getString("publicKey"))
+    }
+
+    @Test
+    fun rejectsUnsupportedTransportAndInsecureTls() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        try {
+            NativeVlessConfigConverter.convert(base + "type=kcp&security=none")
+            throw AssertionError("Unsupported transport must be rejected")
+        } catch (_: IllegalArgumentException) { }
+        try {
+            NativeVlessConfigConverter.convert(base + "type=tcp&security=tls&allowInsecure=1")
+            throw AssertionError("Insecure TLS must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun rejectsNonVlessAndMalformedUuid() {
+        try {
+            NativeVlessConfigConverter.convert("trojan://password@example.com:443")
+            throw AssertionError("Non-VLESS URI must be rejected")
+        } catch (_: IllegalArgumentException) { }
+        try {
+            NativeVlessConfigConverter.convert("vless://not-a-uuid@example.com:443?type=tcp")
+            throw AssertionError("Malformed UUID must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+}
