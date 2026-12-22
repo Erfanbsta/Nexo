@@ -172,3 +172,5 @@ This review raises confidence that a native implementation is feasible with the 
 - Removed the Kotlin 2.2 `kotlinOptions.jvmTarget` deprecation warning in Native Gradle configuration by switching to the compilerOptions DSL with JVM 17 explicitly retained; CI must verify this Gradle/Kotlin DSL change.
 
 - Native Foundation CI now also has a 20-minute job timeout in addition to PR-head concurrency cancellation, so stale runs are cancelled on newer commits and genuinely hung jobs cannot consume runners indefinitely. Workflow validation is pending.
+
+- Native profile export now checks encrypted storage size before decrypting and caps decrypted UTF-8 payload bytes before parsing/returning the original share link. Added round-trip and oversized-before-decrypt tests to avoid an import/export path being less bounded than the engine resolver.
