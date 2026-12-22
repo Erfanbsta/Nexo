@@ -185,3 +185,5 @@ This review raises confidence that a native implementation is feasible with the 
 
 - CI run #205 reached a successful debug APK compile/package but failed unit-test Kotlin compilation because the VMess converter test referenced a private size-limit constant. Fixed by using the test's explicit expected boundary value; the subsequent head CI is running/pending. Keep the final PR-head run as the source of truth.
 - Hardened VMess, Trojan, Shadowsocks and SOCKS URI parsers: malformed URI handling now returns controlled validation errors; query options are bounded/allowlisted, conflicting Trojan network parameters rejected, VMess host/security/metadata validated. These are config conversion improvements, not a live VPN engine.
+
+- Run #211 failed at Native Kotlin compilation (APK packaging had progressed): accidental literal escaped newline sequences were inserted into the Shadowsocks, Trojan and VMess converter source while adding validation statements. Corrected all three files by restoring actual line breaks in commit series ending at 141a1bd; latest head requires a fresh CI run.
