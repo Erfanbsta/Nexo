@@ -6,8 +6,8 @@ interface NativeXrayProcessRuntime {
     fun start(
         sessionConfig: NativeXraySessionConfig,
         broker: NativeXraySocketProtectionBroker,
-        ownsGeneration: () -> Boolean,
-        onUnexpectedExit: (Int) -> Unit,
+        ownsGeneration: () -> Boolean = { true },
+        onUnexpectedExit: (Int) -> Unit = {},
     ): Boolean
     fun stop(): Boolean
 }
@@ -54,15 +54,16 @@ class NativeXrayEngineRuntime(
                 ownsGeneration,
             ) { exitCode ->
                 val forwarderStopped = runCatching { tun2socks.stop() }.getOrDefault(false)
+                if (forwarderStopped) active = false
                 runCatching { onUnexpectedExit(Component.XRAY, exitCode, forwarderStopped) }
             }
             if (!xrayStarted) {
-                stopAfterFailedStart()
+                if (!stopAfterFailedStart()) throw IllegalStateException("A failed Xray start left native processes active.")
                 return@synchronized false
             }
 
             if (!ownsGeneration()) {
-                stopAfterFailedStart()
+                if (!stopAfterFailedStart()) throw IllegalStateException("A cancelled Xray start left native processes active.")
                 return@synchronized false
             }
 
@@ -72,10 +73,11 @@ class NativeXrayEngineRuntime(
                 ownsGeneration,
             ) { exitCode ->
                 val xrayStopped = runCatching { xray.stop() }.getOrDefault(false)
+                if (xrayStopped) active = false
                 runCatching { onUnexpectedExit(Component.TUN2SOCKS, exitCode, xrayStopped) }
             }
             if (!forwarderStarted) {
-                stopAfterFailedStart()
+                if (!stopAfterFailedStart()) throw IllegalStateException("A failed tun2socks start left native processes active.")
                 return@synchronized false
             }
 
@@ -100,9 +102,13 @@ class NativeXrayEngineRuntime(
 
     private fun stopAfterFailedStart(): Boolean {
         val forwarderStopped = runCatching { tun2socks.stop() }.getOrDefault(false)
+        if (!forwarderStopped) {
+            active = true
+            return false
+        }
         val xrayStopped = runCatching { xray.stop() }.getOrDefault(false)
-        active = false
-        return forwarderStopped && xrayStopped
+        active = !xrayStopped
+        return xrayStopped
     }
 
     enum class Component {
