@@ -180,3 +180,5 @@ This review raises confidence that a native implementation is feasible with the 
 - Config-test orchestration runs the blocking Xray process on Dispatchers.IO to avoid freezing UI callers. It remains a test/validation use case, not connected to a production connect button or VpnService.
 
 - Native VPN session coordinator now enforces its 2 MiB config ceiling on UTF-8 bytes (not JVM character count), and has a regression test for multibyte payloads that exceed the byte cap while staying under the character cap.
+
+- Native coordinator disconnect now performs bounded engine-stop cleanup inside NonCancellable so caller cancellation cannot abandon tunnel shutdown halfway through. The timeout remains enforced; engine adapter still must implement reliable process/FD teardown.
