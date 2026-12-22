@@ -22,6 +22,12 @@ object NativeSubscriptionParser {
         require(entries.isNotEmpty()) { "Subscription contains no profile links." }
         require(entries.size <= MAX_PROFILE_COUNT) { "Subscription contains too many profiles." }
 
+        entries.forEach { entry ->
+            require(SUPPORTED_SCHEMES.any { entry.startsWith("$it://", ignoreCase = true) } ||
+                entry.startsWith("{")) {
+                "Subscription contains an unsupported profile entry."
+            }
+        }
         val parsed = entries.map { NativeProfilePayloadParser.parse(it) }
         require(parsed.distinctBy { it.payload }.size == parsed.size) {
             "Subscription contains duplicate profile links."
