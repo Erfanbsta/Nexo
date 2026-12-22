@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onImportProfile = { navController.navigate("import-profile") },
                                 onImportSubscription = { navController.navigate("import-subscription") },
+                                onImportLegacySnapshot = { navController.navigate("legacy-migration") },
                                 onManageSubscriptionSources = { navController.navigate("subscription-sources") },
                                 onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
                                 onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
@@ -119,6 +120,13 @@ class MainActivity : ComponentActivity() {
                             NativeProfileImportScreen(
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
                                 initialLink = pendingSharedProfileLink.orEmpty(),
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("legacy-migration") {
+                            NativeLegacyMigrationScreen(
+                                repository = container.profileRepository,
+                                cipher = container.profileSecretStore,
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -182,6 +190,7 @@ private fun NativeProfilesScreen(
     onSelectProfile: suspend (String) -> Unit,
     onImportProfile: () -> Unit,
     onImportSubscription: () -> Unit,
+    onImportLegacySnapshot: () -> Unit,
     onManageSubscriptionSources: () -> Unit,
     onExportProfile: suspend (String) -> String,
     onMoveProfile: suspend (String, Int) -> Unit,
@@ -213,6 +222,7 @@ private fun NativeProfilesScreen(
             Button(onClick = onImportProfile) { Text("Import VLESS link") }
             Button(onClick = onImportSubscription) { Text("Import subscription content") }
             Button(onClick = onManageSubscriptionSources) { Text("Manage HTTPS subscription sources") }
+            Button(onClick = onImportLegacySnapshot) { Text("Migrate Flutter profile snapshot") }
             if (profileList.isEmpty()) {
                 Text("No profiles have been imported into Native storage.")
             } else {
