@@ -20,6 +20,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -39,6 +41,7 @@ import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.migration.NativeProfileImporter
+import com.nexo.nativeapp.migration.NativeProfileExporter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -67,6 +70,7 @@ class MainActivity : ComponentActivity() {
                                 selectedProfileId = container.preferencesRepository.selectedProfileId,
                                 onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
                                 onImportProfile = { navController.navigate("import-profile") },
+                                onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
                                 onDeleteProfile = { id ->
                                     container.profileRepository.remove(id)
                                     if (container.preferencesRepository.selectedProfileId.first() == id) {
@@ -133,6 +137,8 @@ private fun NativeProfilesScreen(
     val selectedId by selectedProfileId.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     var pendingDelete by remember { mutableStateOf<ProfileReference?>(null) }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+    val clipboard = LocalClipboardManager.current
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -163,6 +169,7 @@ private fun NativeProfilesScreen(
                             TextButton(onClick = { scope.launch { onSelectProfile(profile.id) } }) {
                                 Text(if (selectedId == profile.id) "Selected" else "Select")
                             }
+                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Share link copied. Anyone with this link may use your VPN profile." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export link") }
                             TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
                         }
                     }
@@ -177,6 +184,14 @@ private fun NativeProfilesScreen(
         }
     }
 
+    exportMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { exportMessage = null },
+            title = { Text("Profile export") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { exportMessage = null }) { Text("OK") } },
+        )
+    }
     pendingDelete?.let { profile ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
