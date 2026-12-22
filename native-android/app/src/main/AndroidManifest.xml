@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
     <application android:name=".NexoNativeApplication" android:allowBackup="false"
         android:label="Nexo" android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
