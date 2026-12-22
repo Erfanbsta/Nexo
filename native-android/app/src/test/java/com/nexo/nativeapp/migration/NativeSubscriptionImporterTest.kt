@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import java.util.Base64
 import org.junit.Assert.assertEquals
@@ -54,8 +55,8 @@ class NativeSubscriptionImporterTest {
         val second = NativeSubscriptionImporter(repository, cipher)
 
         val outcomes = listOf(
-            async { runCatching { first.importContent(content) } },
-            async { runCatching { second.importContent(content) } },
+            async(Dispatchers.Default) { runCatching { first.importContent(content) } },
+            async(Dispatchers.Default) { runCatching { second.importContent(content) } },
         ).map { it.await() }
 
         assertEquals(1, outcomes.count { it.isSuccess })
