@@ -28,6 +28,13 @@ object NativeVlessConfigConverter {
         val query = parseQuery(uri.rawQuery.orEmpty())
         val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
         require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VLESS transport '$network'." }
+        require(network == "ws" || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
+            "VLESS WebSocket path/host options require the ws transport."
+        }
+        require(network == "grpc" || (query["servicename"].isNullOrBlank() && query["mode"].isNullOrBlank())) {
+            "VLESS gRPC serviceName/mode options require the grpc transport."
+        }
+        require(securityOptionsAllowed(query)) { "VLESS TLS options require TLS or Reality security." }
         require(query["headertype"].isNullOrBlank() || query["headertype"] == "none") { "Unsupported TCP header obfuscation." }
         require(query["flow"].isNullOrBlank() || query["flow"] == "xtls-rprx-vision") { "Unsupported VLESS flow." }
         require(query["allowinsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
@@ -103,6 +110,12 @@ object NativeVlessConfigConverter {
         // display-name/URI assumptions stay aligned with import validation.
         require(parsed.payload.isNotBlank())
         return config.toString()
+    }
+
+    private fun securityOptionsAllowed(query: Map<String, String>): Boolean {
+        val security = query["security"]?.lowercase() ?: "none"
+        return security in setOf("tls", "reality") ||
+            listOf("sni", "fp", "alpn", "pbk", "sid", "spx").all { query[it].isNullOrBlank() }
     }
 
     private val SUPPORTED_QUERY_KEYS = setOf(
