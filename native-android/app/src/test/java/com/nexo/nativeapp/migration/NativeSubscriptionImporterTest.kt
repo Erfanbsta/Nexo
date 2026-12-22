@@ -59,6 +59,7 @@ class NativeSubscriptionImporterTest {
             require(profiles.map { it.id }.distinct().size == profiles.size)
             profiles.forEach { rows[it.id] = it }
         }
+        override suspend fun move(id: String, direction: Int) { throw UnsupportedOperationException() }
         override suspend fun remove(id: String) { rows.remove(id) }
         override suspend fun clear() { rows.clear() }
         override suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity) {
