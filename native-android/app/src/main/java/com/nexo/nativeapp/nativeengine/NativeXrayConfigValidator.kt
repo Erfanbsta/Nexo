@@ -29,36 +29,46 @@ class NativeXrayConfigValidator(
         }
 
         var configFile: File? = null
+        var result: ValidationResult = ValidationResult.Rejected
+        var cleanupSucceeded = true
         try {
             val tempConfig = File.createTempFile("nexo-xray-validate-", ".json", privateDirectory)
             configFile = tempConfig
-            if (!tempConfig.setReadable(false, false) ||
-                !tempConfig.setWritable(false, false) ||
-                !tempConfig.setReadable(true, true) ||
-                !tempConfig.setWritable(true, true)
-            ) return ValidationResult.StorageFailure
-
-            tempConfig.writeText(rawConfig, Charsets.UTF_8)
-            val result = commandRunner.run(
-                command = listOf(executable.absolutePath, "run", "-test", "-config", tempConfig.absolutePath),
-                workingDirectory = privateDirectory,
-                timeoutMillis = PROCESS_TIMEOUT_MILLIS,
-                maxOutputBytes = MAX_OUTPUT_BYTES,
-            )
-            return when {
-                result.timedOut -> ValidationResult.TimedOut
-                result.exitCode == 0 -> ValidationResult.Valid
-                else -> ValidationResult.Rejected
+            val permissionsRestricted =
+                tempConfig.setReadable(false, false) &&
+                    tempConfig.setWritable(false, false) &&
+                    tempConfig.setReadable(true, true) &&
+                    tempConfig.setWritable(true, true)
+            if (!permissionsRestricted) {
+                result = ValidationResult.StorageFailure
+            } else {
+                tempConfig.writeText(rawConfig, Charsets.UTF_8)
+                val commandResult = commandRunner.run(
+                    command = listOf(executable.absolutePath, "run", "-test", "-config", tempConfig.absolutePath),
+                    workingDirectory = privateDirectory,
+                    timeoutMillis = PROCESS_TIMEOUT_MILLIS,
+                    maxOutputBytes = MAX_OUTPUT_BYTES,
+                )
+                result = when {
+                    commandResult.timedOut -> ValidationResult.TimedOut
+                    commandResult.exitCode == 0 -> ValidationResult.Valid
+                    else -> ValidationResult.Rejected
+                }
             }
         } catch (_: IOException) {
-            return ValidationResult.StorageFailure
+            result = ValidationResult.StorageFailure
         } catch (_: SecurityException) {
-            return ValidationResult.RuntimeUnavailable
+            result = ValidationResult.RuntimeUnavailable
         } catch (_: Exception) {
-            return ValidationResult.Rejected
+            result = ValidationResult.Rejected
         } finally {
-            configFile?.delete()
+            // Config files contain credentials. Never report successful validation if
+            // the private temporary file could not be removed.
+            cleanupSucceeded = runCatching {
+                configFile?.let { file -> !file.exists() || file.delete() } ?: true
+            }.getOrDefault(false)
         }
+        return if (cleanupSucceeded) result else ValidationResult.StorageFailure
     }
 
     sealed interface ValidationResult {
