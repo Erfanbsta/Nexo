@@ -19,8 +19,10 @@ object NativeTrojanConfigConverter {
         val password = uri.rawUserInfo?.takeIf { it.isNotBlank() }?.let(::decode)
             ?: error("Trojan link has no password.")
         require(password.length <= 1024) { "Trojan password is too large." }
-        val query = parseQuery(uri.rawQuery.orEmpty())\n        require(query.keys.all { it in setOf("type", "network", "security", "allowInsecure", "path", "host", "serviceName", "mode", "sni", "fp", "alpn", "remarks", "peer") }) { "Unknown Trojan query options are unsupported." }
-        val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()\n        require(query["type"].isNullOrBlank() || query["network"].isNullOrBlank() || query["type"] == query["network"]) { "Conflicting Trojan network options." }
+        val query = parseQuery(uri.rawQuery.orEmpty())
+        require(query.keys.all { it in setOf("type", "network", "security", "allowInsecure", "path", "host", "serviceName", "mode", "sni", "fp", "alpn", "remarks", "peer") }) { "Unknown Trojan query options are unsupported." }
+        val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
+        require(query["type"].isNullOrBlank() || query["network"].isNullOrBlank() || query["type"] == query["network"]) { "Conflicting Trojan network options." }
         require(network in setOf("tcp", "ws", "grpc")) { "Unsupported Trojan transport '$network'." }
         require(query["allowInsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
         val security = (query["security"] ?: "tls").lowercase()
