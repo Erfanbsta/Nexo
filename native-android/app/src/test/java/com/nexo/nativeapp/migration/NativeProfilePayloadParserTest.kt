@@ -69,6 +69,13 @@ class NativeProfilePayloadParserTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsVmessImportWithDecodedPayloadOverLimit() {
+        val bytes = ByteArray(12 * 1024 + 1) { 0x41 }
+        val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+        NativeProfilePayloadParser.parse("vmess://$encoded")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsVmessPayloadWithMalformedUtf8() {
         val bytes = byteArrayOf(0x7b, 0x22, 0x61, 0x64, 0x64, 0x22, 0x3a, 0x22, 0xc3.toByte(), 0x28, 0x22, 0x7d)
         val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
