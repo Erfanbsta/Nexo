@@ -160,16 +160,10 @@ class NativeXrayConfigValidatorTest {
 
     private fun installFakeRuntime(nativeDir: File, version: String = "26.11.9") {
         File(nativeDir, "libxray.so").apply {
-            writeText(
-                """
+            writeText("""
                 #!/bin/sh
-                if [ "$1" = "version" ]; then
-                  echo "Xray $version"
-                elif [ "$1" = "native-services" ]; then
-                  echo '{"stage":"capabilities","code":0,"managed_service_lifetimes":1}'
-                fi
-                """.trimIndent()
-            )
+                echo "Xray $version"
+            """.trimIndent())
             check(setExecutable(true))
         }
         File(nativeDir, "libtun2socks.so").apply {
@@ -177,7 +171,6 @@ class NativeXrayConfigValidatorTest {
             check(setExecutable(true))
         }
     }
-
     private fun assetInstaller(directory: File) = NativeXrayAssetInstaller(
         directory,
         NativeXrayAssetInstaller.AssetSource { name ->
