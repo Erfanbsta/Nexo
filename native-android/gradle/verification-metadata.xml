@@ -6,7 +6,7 @@
     <verify-metadata>true</verify-metadata>
     <verify-signatures>false</verify-signatures>
     <trusted-artifacts>
-      <trust group="^(?!dev\.tfox\.fluttervless$).*" regex="true" reason="Outside the native Xray runtime verification scope"/>
+      <trust group="^(?!dev\\.tfox\\.fluttervless$).*" regex="true" reason="Outside the native Xray runtime verification scope"/>
     </trusted-artifacts>
   </configuration>
   <components>
@@ -22,6 +22,7 @@
       </artifact>
       <artifact name="xray-android-26.11.9-protect1-javadoc.jar">
         <sha256 value="c6deada2fac53b8ea6523dbda77597b128006674616f140f04df23264c6d1aa3" origin="Upstream signed Maven publication; empty javadoc archive"/>
-      </component>
-    </components>
+      </artifact>
+    </component>
+  </components>
 </verification-metadata>
