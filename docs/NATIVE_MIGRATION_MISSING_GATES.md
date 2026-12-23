@@ -72,3 +72,9 @@ These items existed as scattered risks or assumptions, but were not represented 
 - No profile/storage schema changes or migration execution.
 - No app version or signing changes.
 - No release publishing.
+
+
+### Latest continuation update (2026-12-23 — selected-profile preparation and secret-buffer cleanup)
+- Added `NativeVpnSessionPreparationUseCase` and registered it in `NexoAppContainer`. It reads the selected Native profile ID from DataStore, resolves/decrypts the stored profile, assembles the Xray/tun2socks session configuration using one bounded MTU, and runs the pinned Xray config-test validator. It returns the assembled session only when engine validation succeeds; all other outcomes are typed failures. This is preparation only and does not start a VPN service or claim packet readiness.
+- Hardened `NativeProfileConfigResolver`: decrypted profile byte buffers are now zeroed after strict UTF-8 decoding, on malformed UTF-8, and before rejecting oversized decrypted payloads. Added JVM regression tests for all three cleanup paths.
+- No actual service startup was enabled. Consent/foreground lifecycle, rollback, TUN establishment, child launch, authenticated packet-path readiness and connection UI remain outstanding.
