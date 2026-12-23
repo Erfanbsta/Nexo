@@ -73,6 +73,21 @@ class NativeProfileConfigResolverTest {
     }
 
     @Test
+    fun clearsOversizedDecryptedPlaintextBeforeRejecting() = runTest {
+        val plaintext = ByteArray(NativeProfileConfigResolver.MAX_PROFILE_PAYLOAD_BYTES + 1) { 1 }
+        val resolver = NativeProfileConfigResolver(FakeRepository("encrypted"), object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = error("Not used")
+            override fun decrypt(encoded: String): ByteArray = plaintext
+        })
+        try {
+            resolver.resolve("profile-1")
+            fail("Oversized plaintext must be rejected")
+        } catch (_: IllegalArgumentException) { }
+
+        assertEquals(0, plaintext.count { it != 0.toByte() })
+    }
+
+    @Test
     fun clearsDecryptedPlaintextBufferAfterSuccessfulResolution() = runTest {
         val plaintext = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp&security=tls&sni=front.example"
             .toByteArray()
