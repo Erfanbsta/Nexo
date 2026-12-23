@@ -1,6 +1,10 @@
 package com.nexo.nativeapp.nativeengine
 
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -110,6 +114,24 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
+    fun callerCancellationDuringStartRunsNonCancellableCleanup() = runTest {
+        val engine = BlockingEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        val connectJob = launch { coordinator.connect("{}") }
+
+        runCurrent()
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Connecting, coordinator.state.value)
+        connectJob.cancelAndJoin()
+
+        assertEquals(1, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation was cancelled."),
+            coordinator.state.value,
+        )
+    }
+
+    @Test
     fun oversizedConfigRejectedBeforeEngineStarts() = runTest {
         val engine = FakeEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
@@ -142,6 +164,20 @@ class NativeVpnSessionCoordinatorTest {
         } catch (_: IllegalArgumentException) { }
         assertEquals(0, engine.starts)
         assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    private class BlockingEngine : NativeVpnEngine {
+        var starts = 0
+        var stops = 0
+
+        override suspend fun start(configJson: String) {
+            starts++
+            awaitCancellation()
+        }
+
+        override suspend fun stop() {
+            stops++
+        }
     }
 
     private class FakeEngine(
