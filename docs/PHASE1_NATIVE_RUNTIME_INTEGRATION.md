@@ -95,3 +95,6 @@ The assembler also adds the source-matched virtual system-DNS routing contract: 
 
 
 - Corrected the Native VpnService manifest exposure: the service is exported so Android's system process can bind it through the required android.permission.BIND_VPN_SERVICE permission. The signature-level binding permission remains mandatory, so unrelated applications cannot bind the VPN service. This follows the Android VpnService manifest contract; runtime/device validation is still pending.
+
+
+- Added an Android instrumentation contract test for the Native VpnService declaration: the service must be exported for system binding and must retain android.permission.BIND_VPN_SERVICE protection. The test is added but not executed; no device/emulator test has been run.
