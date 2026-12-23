@@ -105,3 +105,9 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Reverse teardown is now: tun2socks child/socket, Xray child, TUN descriptor, private config files, then protected broker/resolver. Added unit coverage for this ordering and for rejecting moves of foreign/closed resources.
 - Hardened tun2socks forwarder close so private socket unlink is attempted even if child shutdown fails; if both operations fail, the second failure is retained as suppressed.
 - These changes do not activate the service or claim packet readiness. CI remains deferred until the implementation batch is complete.
+
+
+### Latest continuation update (2026-12-23 — startup/teardown commit gate)
+- Linearized the final Native transport-startup success decision with service stop/revoke/destroy. Startup still runs off the main thread; a short synchronized commit gate now verifies consent, foreground state, active session identity, accepting resource ownership, and live owned Xray/tun2socks processes before returning the FD-handoff-pending result.
+- This closes the window where teardown could complete during the final FD handoff and the startup caller could nevertheless receive a stale success result. The result still does not mean Connected; authenticated packet-path readiness remains mandatory.
+- Tests have not been run; CI remains deferred until the implementation batch is complete.
