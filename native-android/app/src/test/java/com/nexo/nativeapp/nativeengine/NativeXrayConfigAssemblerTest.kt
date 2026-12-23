@@ -18,7 +18,7 @@ class NativeXrayConfigAssemblerTest {
             )
 
         assertEquals(1420, assembled.mtu)
-        assertTrue(assembled.tun2SocksYaml().contains("mtu: 1420\\n"))
+        assertTrue(assembled.tun2SocksYaml().contains("mtu: 1420\n"))
     }
 
     @Test
