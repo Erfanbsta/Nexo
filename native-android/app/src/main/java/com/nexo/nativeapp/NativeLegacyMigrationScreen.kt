@@ -70,6 +70,8 @@ fun NativeLegacyMigrationScreen(
                             ?: error("Could not create the recovery JSON file.")
                     }
                     preview = "Encrypted migration backup was verified and exported. The original encrypted backup remains in Native storage."
+                } catch (failure: CancellationException) {
+                    throw failure
                 } catch (failure: Exception) {
                     error = failure.message ?: "Could not export the recovery backup."
                 } finally {
@@ -263,6 +265,8 @@ fun NativeLegacyMigrationScreen(
                                     }
                                     recoveryBytes = bytes
                                     saveRecovery.launch("nexo-recovery-${hash.take(12)}.json")
+                                } catch (failure: CancellationException) {
+                                    throw failure
                                 } catch (failure: Exception) {
                                     error = failure.message ?: "Could not verify the migration backup."
                                 } finally {
