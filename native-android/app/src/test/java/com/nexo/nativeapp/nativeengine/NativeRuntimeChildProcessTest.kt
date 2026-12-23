@@ -15,7 +15,7 @@ class NativeRuntimeChildProcessTest {
     fun startsAndStopsPackagedChildWithoutExposingItsOutput() {
         val nativeDir = temporaryFolder.newFolder("native")
         val privateDir = temporaryFolder.newFolder("private")
-        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\necho secret-config-token >&2\nsleep 30\n")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\necho secret-config-token >&2\nexec sleep 30\n")
         val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 50)
         val process = supervisor.start("libxray.so", emptyList())
 
@@ -55,7 +55,7 @@ class NativeRuntimeChildProcessTest {
         val nativeDir = temporaryFolder.newFolder("native")
         val privateDir = temporaryFolder.newFolder("private")
         val outside = temporaryFolder.newFile("outside.sh")
-        outside.writeText("#/bin/sh\nexec sleep 10\n")
+        outside.writeText("#!/bin/sh\nexec sleep 10\n")
         assertTrue(outside.setExecutable(true))
 
         val failure = runCatching {
@@ -82,7 +82,7 @@ class NativeRuntimeChildProcessTest {
     fun concurrentBoundedWaitsShareOneProcessReaper() {
         val nativeDir = temporaryFolder.newFolder("reaper-native")
         val privateDir = temporaryFolder.newFolder("reaper-private")
-        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nsleep 10\n")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nexec sleep 10\n")
         val process = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 10)
             .start("libxray.so", emptyList())
         try {
@@ -98,7 +98,7 @@ class NativeRuntimeChildProcessTest {
     fun rejectsCommandArgumentsWithNulOrExcessiveLength() {
         val nativeDir = temporaryFolder.newFolder("invalid-native")
         val privateDir = temporaryFolder.newFolder("invalid-private")
-        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nsleep 10\n")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nexec sleep 10\n")
         val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir)
 
         assertTrue(runCatching { supervisor.start("libxray.so", listOf("bad\u0000arg")) }.isFailure)
