@@ -89,3 +89,6 @@ The assembler also adds the source-matched virtual system-DNS routing contract: 
 
 
 - The final transport-startup commit gate now also checks that the session-owned TUN's actual FileDescriptor is still valid. Group membership alone is not sufficient if a descriptor has been independently closed; the service will not return the FD-handoff-pending startup result for an invalid TUN descriptor.
+
+
+- Native child-process environments are now rebuilt from an empty map. Only a small Android runtime/ELF-loader allowlist (PATH, LD_LIBRARY_PATH, ANDROID_ROOT, ANDROID_DATA, ANDROID_RUNTIME_ROOT, and ANDROID_TZDATA_ROOT) is inherited; arbitrary parent variables, legacy TUN-FD variables, and inherited protection-socket values are not. Explicit Xray geodata/protection overrides are applied afterward through the existing allowlist. A JVM test injects a synthetic parent environment and verifies that the loader variables survive while unrelated/legacy values do not. Tests are added but have not run.
