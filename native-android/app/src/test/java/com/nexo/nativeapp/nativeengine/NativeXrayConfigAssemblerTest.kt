@@ -36,6 +36,29 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
+    fun sessionRoutePrecedesCatchAllRulesAndPreservesTheirOrder() {
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_322 }).assemble(
+            """{
+                "inbounds":[{"tag":"existing","protocol":"socks","port":1080}],
+                "outbounds":[{"tag":"proxy","protocol":"vless"},{"tag":"direct","protocol":"freedom"}],
+                "routing":{"rules":[
+                    {"type":"field","outboundTag":"direct"},
+                    {"type":"field","domain":["blocked.example"],"outboundTag":"block"}
+                ]}
+            }"""
+        )
+        val config = JSONObject(assembled.json)
+        val rules = config.getJSONObject("routing").getJSONArray("rules")
+        val sessionRule = rules.getJSONObject(0)
+        val sessionTag = config.getJSONArray("inbounds").getJSONObject(1).getString("tag")
+
+        assertEquals(sessionTag, sessionRule.getJSONArray("inboundTag").getString(0))
+        assertEquals("proxy", sessionRule.getString("outboundTag"))
+        assertEquals("direct", rules.getJSONObject(1).getString("outboundTag"))
+        assertEquals("blocked.example", rules.getJSONObject(2).getJSONArray("domain").getString(0))
+    }
+
+    @Test
     fun preservesExistingInboundAndRoutingRulesAndAvoidsOccupiedPortRanges() {
         val ports = listOf(20_005, 20_011).iterator()
         val assembled = NativeXrayConfigAssembler(portAllocator = { ports.next() }).assemble(
@@ -52,7 +75,7 @@ class NativeXrayConfigAssemblerTest {
         assertEquals("existing", config.getJSONArray("inbounds").getJSONObject(0).getString("tag"))
         assertEquals(2, config.getJSONObject("routing").getJSONArray("rules").length())
         assertEquals("example.com", config.getJSONObject("routing").getJSONArray("rules")
-            .getJSONObject(0).getJSONArray("domain").getString(0))
+            .getJSONObject(1).getJSONArray("domain").getString(0))
     }
 
     @Test
@@ -100,7 +123,7 @@ class NativeXrayConfigAssemblerTest {
             JSONObject(first.json).getJSONArray("inbounds").getJSONObject(0)
                 .getJSONObject("settings").getJSONArray("accounts").getJSONObject(0).getString("pass"),
             JSONObject(second.json).getJSONArray("inbounds").getJSONObject(0)
-                .getJSONObject("settings").getJSONArray("accounts").getJSONObject(0).getString("pass"),
+                .getJSONObject("settings").getJSONArray(0).getJSONObject(0).getString("pass"),
         )
     }
 
