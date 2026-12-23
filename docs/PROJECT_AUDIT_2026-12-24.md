@@ -21,7 +21,7 @@ The repository default branch is `main`; the baseline had no open pull requests.
 - `NativeXrayVpnService.onStartCommand(ACTION_START)` intentionally fails closed and stops; its internal transport helpers are not a connected production service adapter.
 - The Native session coordinator requires authenticated packet-path readiness before reporting Connected. Process startup, protection handshake and FD handoff alone are insufficient.
 - Do not add a second active VPN service/TUN owner. Do not remove Flutter, `flutter_vless`, legacy storage or migration source data before all parity, recovery and device gates are accepted.
-- No release is part of merge or CI. Device/network acceptance remains a later user-run gate.
+- Both Android workflows are manually dispatched. The release workflow defaults `publish_release=false`; publishing is isolated behind an explicit opt-in input, so merge does not release. Device/network acceptance remains a later user-run gate.
 
 ## Confirmed remaining blockers
 
@@ -36,7 +36,7 @@ The repository default branch is `main`; the baseline had no open pull requests.
 
 - The Flutter Home screen and Native `MainActivity` are large orchestration files; future parity work should keep new business logic in repositories/use cases rather than expanding those entry points.
 - Native service/process/resource ownership has explicit boundaries and extensive JVM tests, but code-level contracts must not be mistaken for Android lifecycle or real-network proof.
-- Room schema export is configured; committed schema snapshots and migration-level integration validation should be checked as part of the database hardening gate.
+- Room schema export is configured, but `native-android/app/schemas` is absent on the reviewed baseline; add and review exported schema snapshots before relying on future Room migrations. Migration-level integration validation is also still needed.
 - The Native app currently has a lower version identity than the existing production Flutter app. App ID/signing/update compatibility must be explicitly reconciled before any shipping-path switch.
 
 ## Changes started from this audit
