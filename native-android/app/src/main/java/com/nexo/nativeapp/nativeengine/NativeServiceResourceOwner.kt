@@ -48,11 +48,11 @@ internal class NativeServiceResourceOwner {
             }
         }
         val succeeded = owned?.let { runCatching { it.close() }.isSuccess } ?: true
-        synchronized(lock) {
+        return synchronized(lock) {
             ownedClosePending = false
             if (!succeeded) cleanupFailed = true
             cleanupSucceededLocked()
-        }.let { return it }
+        }
     }
 
     private fun closeCandidate(candidate: Closeable) {
