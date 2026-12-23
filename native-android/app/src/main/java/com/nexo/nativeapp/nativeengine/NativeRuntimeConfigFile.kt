@@ -47,8 +47,9 @@ internal class NativeRuntimeConfigFile(
             }
             return target
         } catch (failure: Throwable) {
+            // Do not delete target here: it may be a previously valid session config
+            // if the atomic rename failed. Only our unique temporary file is ours.
             temporary.delete()
-            target.delete()
             throw failure
         } finally {
             bytes.fill(0)
