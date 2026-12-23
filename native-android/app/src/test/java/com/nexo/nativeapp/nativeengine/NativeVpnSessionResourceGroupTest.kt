@@ -122,4 +122,36 @@ class NativeVpnSessionResourceGroupTest {
         }
     }
 
+
+    @Test
+    fun movingXrayAfterTunMakesXrayStopBeforeTun() {
+        val group = NativeVpnSessionResourceGroup()
+        val closed = mutableListOf<String>()
+        val broker = Closeable { closed += "broker" }
+        val xray = Closeable { closed += "xray" }
+        val tun = Closeable { closed += "tun" }
+        val forwarder = Closeable { closed += "forwarder" }
+
+        assertTrue(group.add(broker))
+        assertTrue(group.add(xray))
+        assertTrue(group.add(tun))
+        assertTrue(group.moveToEnd(xray))
+        assertTrue(group.add(forwarder))
+
+        group.close()
+
+        assertEquals(listOf("forwarder", "xray", "tun", "broker"), closed)
+    }
+
+    @Test
+    fun moveToEndRejectsUnownedOrClosedResources() {
+        val group = NativeVpnSessionResourceGroup()
+        val owned = Closeable { }
+        val foreign = Closeable { }
+        assertTrue(group.add(owned))
+        assertFalse(group.moveToEnd(foreign))
+        group.close()
+        assertFalse(group.moveToEnd(owned))
+    }
+
 }
