@@ -21,6 +21,7 @@ import com.nexo.nativeapp.MainActivity
  */
 class NativeXrayVpnService : VpnService() {
     private val resourceOwner = NativeServiceResourceOwner()
+    @Volatile private var sessionResourceGroup: NativeVpnSessionResourceGroup? = null
     @Volatile private var resourceCleanupSucceeded = true
 
     override fun onCreate() {
@@ -62,28 +63,42 @@ class NativeXrayVpnService : VpnService() {
      * A prepare/establish race is handled fail-closed: a revoked or unprepared
      * service receives null from establish(), and no runtime child is launched.
      */
+    @Synchronized
+    internal fun beginSessionResourceGroup(): Boolean {
+        check(sessionResourceGroup == null) { "Native VPN session resources were already initialized." }
+        val group = NativeVpnSessionResourceGroup()
+        if (!resourceOwner.install(group)) return false
+        sessionResourceGroup = group
+        return true
+    }
+
+    /** Add a broker, process supervisor or other resource to the active session owner. */
+    internal fun addSessionResource(resource: java.io.Closeable): Boolean {
+        val group = sessionResourceGroup
+        if (group == null) {
+            runCatching { resource.close() }
+            return false
+        }
+        return group.add(resource)
+    }
+
     internal fun establishAndOwnTun(
         configuration: NativeTunInterfaceConfiguration,
     ): NativeTunInterfaceResource {
+        val group = checkNotNull(sessionResourceGroup) {
+            "Native VPN session resource group must be installed before TUN establishment."
+        }
         check(VpnService.prepare(this) == null) {
             "Native VPN consent is missing or was revoked."
         }
         val descriptor = createTunBuilder(configuration).establish()
             ?: error("Android did not establish the Native TUN interface.")
         val resource = NativeTunInterfaceResource(descriptor)
-        check(resourceOwner.install(resource)) {
-            "Native VPN service already owns a session resource or is stopping."
+        check(group.add(resource)) {
+            "Native VPN session is stopping; the new TUN descriptor was closed."
         }
         return resource
     }
-
-    /**
-     * Future adapter hook: install exactly one service-session resource owner.
-     * The service does not create this group until VPN consent and TUN ownership
-     * are implemented. A late install after revoke/destroy is immediately closed.
-     */
-    internal fun installProtectedResources(resources: java.io.Closeable): Boolean =
-        resourceOwner.install(resources)
 
     override fun onRevoke() {
         closeProtectedResources()
