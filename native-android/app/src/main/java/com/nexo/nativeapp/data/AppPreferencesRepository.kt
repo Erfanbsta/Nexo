@@ -2,6 +2,7 @@ package com.nexo.nativeapp.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -14,6 +15,14 @@ class AppPreferencesRepository(private val context: Context) {
     private val hapticsKey = booleanPreferencesKey("haptics_enabled")
     private val selectedProfileKey = stringPreferencesKey("selected_native_profile_id")
     private val blockedApplicationsKey = stringSetPreferencesKey("native_blocked_applications")
+    private val legacyDnsModeKey = stringPreferencesKey("legacy_dns_mode")
+    private val legacyRoutingRulesKey = stringPreferencesKey("legacy_routing_rules")
+    private val legacySubscriptionUserAgentKey = stringPreferencesKey("legacy_subscription_user_agent")
+    private val legacyCustomDnsEndpointKey = stringPreferencesKey("legacy_custom_dns_endpoint")
+    private val legacyCustomDnsBootstrapKey = stringPreferencesKey("legacy_custom_dns_bootstrap")
+    private val legacyEngineOptionsJsonKey = stringPreferencesKey("legacy_engine_options_json")
+    private val reduceMotionKey = booleanPreferencesKey("reduce_motion_enabled")
+    private val textScaleKey = floatPreferencesKey("text_scale_factor")
     /** Native metadata selection only; this does not start or change the active VPN tunnel. */
     val selectedProfileId: Flow<String?> = context.nexoPreferences.data.map { it[selectedProfileKey] }
     val theme: Flow<ThemePreference> = context.nexoPreferences.data.map { values ->
@@ -25,6 +34,16 @@ class AppPreferencesRepository(private val context: Context) {
     val blockedApplications: Flow<List<String>> = context.nexoPreferences.data.map { values ->
         values[blockedApplicationsKey].orEmpty().sorted()
     }
+    val migratedDnsMode: Flow<String?> = context.nexoPreferences.data.map { it[legacyDnsModeKey] }
+    val migratedRoutingRules: Flow<String?> = context.nexoPreferences.data.map { it[legacyRoutingRulesKey] }
+    val migratedSubscriptionUserAgent: Flow<String?> = context.nexoPreferences.data.map { it[legacySubscriptionUserAgentKey] }
+    val migratedCustomDns: Flow<Pair<String, String>> = context.nexoPreferences.data.map { values ->
+        (values[legacyCustomDnsEndpointKey].orEmpty() to values[legacyCustomDnsBootstrapKey].orEmpty())
+    }
+    /** Retained verbatim for a reviewed future Native engine-options mapping; never blindly applied to Xray. */
+    val legacyEngineOptionsJson: Flow<String?> = context.nexoPreferences.data.map { it[legacyEngineOptionsJsonKey] }
+    val reduceMotionEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[reduceMotionKey] ?: false }
+    val textScaleFactor: Flow<Float> = context.nexoPreferences.data.map { it[textScaleKey] ?: 1f }
     suspend fun setTheme(theme: ThemePreference) {
         context.nexoPreferences.edit { it[themeKey] = theme.name }
     }
@@ -35,6 +54,24 @@ class AppPreferencesRepository(private val context: Context) {
         val validated = validateBlockedApplications(packageNames)
         context.nexoPreferences.edit { values -> values[blockedApplicationsKey] = validated.toSet() }
     }
+    /** Applies the reviewed, portable subset of Flutter preferences in one DataStore transaction. */
+    suspend fun applyLegacySettings(settings: LegacyAppSettings) {
+        val blocked = validateBlockedApplications(settings.blockedApplications)
+        context.nexoPreferences.edit { values ->
+            settings.theme?.let { values[themeKey] = it.uppercase() }
+            settings.hapticsEnabled?.let { values[hapticsKey] = it }
+            settings.reduceMotion?.let { values[reduceMotionKey] = it }
+            settings.textScale?.let { values[textScaleKey] = it }
+            settings.dnsMode?.let { values[legacyDnsModeKey] = it }
+            settings.routingRules?.let { values[legacyRoutingRulesKey] = it }
+            values[blockedApplicationsKey] = blocked.toSet()
+            settings.subscriptionUserAgent?.let { values[legacySubscriptionUserAgentKey] = it }
+            settings.customDnsEndpoint?.let { values[legacyCustomDnsEndpointKey] = it }
+            settings.customDnsBootstrap?.let { values[legacyCustomDnsBootstrapKey] = it }
+            settings.engineOptionsJson?.let { values[legacyEngineOptionsJsonKey] = it }
+        }
+    }
+
     suspend fun selectNativeProfile(profileId: String?) {
         context.nexoPreferences.edit { values ->
             if (profileId.isNullOrBlank()) values.remove(selectedProfileKey)
