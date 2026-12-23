@@ -89,6 +89,23 @@ internal class NativeVpnSessionResourceGroup : Closeable {
     val isAccepting: Boolean
         get() = synchronized(lock) { !closed && !closing }
 
+    /**
+     * Moves an already-owned resource to the end of registration order.
+     * Use only when a dependency becomes known after startup (for example, Xray
+     * must pass its protection handshake before TUN establishment, but must still
+     * stop before the TUN is released). Close order remains reverse registration.
+     */
+    fun moveToEnd(resource: Closeable): Boolean = synchronized(lock) {
+        if (closed || closing) return@synchronized false
+        val index = resources.indexOfFirst { it === resource }
+        if (index < 0) return@synchronized false
+        if (index != resources.lastIndex) {
+            resources.removeAt(index)
+            resources.add(resource)
+        }
+        true
+    }
+
     /** Check identity ownership without exposing the mutable resource collection. */
     fun owns(resource: Closeable): Boolean = synchronized(lock) {
         !closed && !closing && resources.any { it === resource }
