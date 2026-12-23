@@ -6,6 +6,22 @@ import org.junit.Test
 
 class NativeTunInterfaceConfigurationTest {
     @Test
+    fun xrayFullTunnelFactoryUsesReviewedDualStackAndVirtualDnsPolicy() {
+        val config = NativeTunInterfaceConfiguration.forXrayFullTunnel("Nexo Native", mtu = 1420)
+
+        assertEquals(1420, config.mtu)
+        assertEquals(
+            listOf("26.26.26.1/30", "fd26:26:26::1/126"),
+            config.addresses.map { "${it.address}/${it.prefixLength}" },
+        )
+        assertEquals(
+            listOf("0.0.0.0/0", "::/0"),
+            config.routes.map { "${it.address}/${it.prefixLength}" },
+        )
+        assertEquals(listOf("10.0.85.53"), config.dnsServers)
+    }
+
+    @Test
     fun acceptsExplicitDualStackRoutesAndDns() {
         val config = NativeTunInterfaceConfiguration(
             sessionName = "Nexo Native",
