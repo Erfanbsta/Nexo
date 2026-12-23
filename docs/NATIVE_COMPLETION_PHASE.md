@@ -178,3 +178,6 @@ Batch implementation on this branch and submit one final comprehensive PR for re
 
 
 - Fixed another JVM-test portability defect in Shadowsocks import validation: SIP002 and legacy credentials no longer use Android `Base64.decode()` from local unit-test code. They now share the bounded pure-Kotlin strict decoder used by VMess, and malformed UTF-8 test fixtures use the JVM Base64 encoder. Added valid SIP002 and legacy Shadowsocks parser cases.
+
+
+- Final migration-boundary review found that legacy preflight limits (IDs/names/groups) were wider than the Native Room `ProfileReference` contract. Aligned them to the actual persistence limits (ID 128 chars, display/group names 120 chars), and made `LegacyProfileMigrationExecutor` re-run side-effect-free preflight validation at the persistence boundary before writes. Added tests for oversized group names and plans that bypass preflight. This still does not enable or perform automatic migration; explicit consent and verified encrypted backup remain mandatory.
