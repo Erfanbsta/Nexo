@@ -122,9 +122,9 @@ fun NativeLegacyMigrationScreen(
             Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Import Flutter profile snapshot", style = MaterialTheme.typography.headlineLarge)
+            Text("Import Flutter data and settings", style = MaterialTheme.typography.headlineLarge)
             Text(
-                "Choose a JSON file exported by Nexo's Flutter migration exporter. The snapshot is validated without writing; an encrypted, hash-verified backup is created before an atomic Room import. This does not migrate global settings or separate subscription sources, activate VPN, or remove Flutter data. Per-profile subscription metadata remains inside each encrypted legacy profile.",
+                "Choose a JSON file exported by Nexo. Version 2 includes profiles, DNS, routing, split-tunnel exclusions, appearance preferences and legacy engine options. Settings are preserved in Native storage; engine-specific options are archived for reviewed mapping and are not blindly applied to Xray. The import creates a verified encrypted backup before the atomic profile commit. Flutter data and the active VPN remain untouched.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(enabled = !busy, onClick = {
