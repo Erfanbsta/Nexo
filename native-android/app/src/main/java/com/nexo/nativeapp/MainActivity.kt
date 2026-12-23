@@ -107,7 +107,9 @@ class MainActivity : ComponentActivity() {
                             if (committed) {
                                 withContext(Dispatchers.IO) {
                                     container.preferencesRepository.selectNativeProfile(pending.selectedProfileId)
-                                    pending.settings?.let(container.preferencesRepository::applyLegacySettings)
+                                    pending.settings?.let { settings ->
+                                        container.preferencesRepository.applyLegacySettings(settings)
+                                    }
                                     container.preferencesRepository.clearPendingLegacyMigration()
                                 }
                             } else {
