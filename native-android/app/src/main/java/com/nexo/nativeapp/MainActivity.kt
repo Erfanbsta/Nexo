@@ -176,7 +176,12 @@ class MainActivity : ComponentActivity() {
                             NativeLegacyMigrationScreen(
                                 repository = container.profileRepository,
                                 cipher = container.profileSecretStore,
-                                onMigrationComplete = { selectedId -> container.preferencesRepository.selectNativeProfile(selectedId) },
+                                onMigrationComplete = { selectedId, legacySettings ->
+                                    container.preferencesRepository.selectNativeProfile(selectedId)
+                                    if (legacySettings != null) {
+                                        container.preferencesRepository.applyLegacySettings(legacySettings)
+                                    }
+                                },
                                 onBack = { navController.popBackStack() },
                             )
                         }
