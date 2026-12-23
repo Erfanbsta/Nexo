@@ -44,7 +44,7 @@ The upstream Kotlin handler's request framing is now source-confirmed: one comma
 
 1. Obtain the exact AAR source/provenance and inspect the patch that emits each broker request.
 2. Document command bytes, descriptor count, message framing, response byte, timeout and reconnect behavior for every request type.
-3. Implement a single service-owned broker with UID check, descriptor duplication/close discipline, bounded workers and shutdown behavior.
+3. Implement a single service-owned broker with UID check, descriptor duplication/close discipline, bounded workers and shutdown behavior. Nexo now has pure Kotlin wire constants and bounded DNS frame helpers with JVM tests; these are protocol primitives only, not a socket listener or descriptor broker.
 4. Unit/instrumentation-test valid, malformed, wrong-UID, missing/multiple FD, protect-false, timeout, broker-close, DNS denial and descriptor leak cases.
 5. Start tun2socks only after broker admission is ready; establish TUN only as part of a lifecycle that can atomically stop both workers and close the FD on failure.
 6. Do not report Connected until actual authenticated local path and routed packet checks pass.
