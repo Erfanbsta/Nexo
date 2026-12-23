@@ -9,7 +9,9 @@ import java.io.IOException
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 /**
@@ -26,9 +28,15 @@ internal class AndroidPhysicalNetworkDnsResolver(
     private val networkProvider: () -> Network? = ::selectPhysicalNetwork,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
 ) : NativePhysicalNetworkDnsResolver, java.io.Closeable {
-    private val workers = Executors.newFixedThreadPool(2) { task ->
-        Thread(task, "nexo-physical-dns").apply { isDaemon = true }
-    }
+    private val workers = ThreadPoolExecutor(
+        DNS_WORKER_COUNT,
+        DNS_WORKER_COUNT,
+        0L,
+        TimeUnit.MILLISECONDS,
+        ArrayBlockingQueue(DNS_QUEUE_CAPACITY),
+        { task -> Thread(task, "nexo-physical-dns").apply { isDaemon = true } },
+        ThreadPoolExecutor.AbortPolicy(),
+    )
 
     init {
         require(timeoutMillis in 1..MAX_TIMEOUT_MILLIS)
@@ -39,12 +47,16 @@ internal class AndroidPhysicalNetworkDnsResolver(
         val question = parseQuestion(query)
         val network = networkProvider()
             ?: throw IOException("No eligible physical Internet Network is available.")
-        val future = workers.submit<ByteArray> {
-            val records = when (question.type) {
-                TYPE_A, TYPE_AAAA -> network.getAllByName(question.hostname)
-                else -> emptyArray()
+        val future = try {
+            workers.submit<ByteArray> {
+                val records = when (question.type) {
+                    TYPE_A, TYPE_AAAA -> network.getAllByName(question.hostname)
+                    else -> emptyArray()
+                }
+                buildResponse(query, question, records)
             }
-            buildResponse(query, question, records)
+        } catch (_: RejectedExecutionException) {
+            throw IOException("Physical Network DNS resolver is at capacity.")
         }
         return try {
             future.get(timeoutMillis, TimeUnit.MILLISECONDS)
@@ -120,6 +132,8 @@ internal class AndroidPhysicalNetworkDnsResolver(
     companion object {
         private const val TYPE_A = 1
         private const val TYPE_AAAA = 28
+        private const val DNS_WORKER_COUNT = 2
+        private const val DNS_QUEUE_CAPACITY = 4
         private const val MAX_ANSWERS = 32
         private const val RECORD_TTL_SECONDS = 60
         private const val DEFAULT_TIMEOUT_MILLIS = 8_000L
