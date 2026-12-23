@@ -63,7 +63,7 @@ val debugRuntimeClasspath = configurations.named("debugRuntimeClasspath")
 val releaseRuntimeClasspath = configurations.named("releaseRuntimeClasspath")
 
 /**
- * Fail the debug build if the pinned Xray runtime AAR is missing a required
+ * Fail every Android variant build if the pinned Xray runtime AAR is missing a required
  * executable or geodata asset for any supported device/emulator ABI.
  *
  * Gradle dependency verification separately checks the exact AAR/POM hashes.
@@ -72,7 +72,7 @@ val releaseRuntimeClasspath = configurations.named("releaseRuntimeClasspath")
  */
 tasks.register("verifyNativeXrayRuntimeArtifact") {
     group = "verification"
-    description = "Verify the pinned Xray AAR contains all required native binaries and geodata."
+    description = "Verify the pinned Xray AAR in debug and release classpaths contains all required native binaries and geodata."
     inputs.files(debugRuntimeClasspath, releaseRuntimeClasspath)
 
     doLast {
