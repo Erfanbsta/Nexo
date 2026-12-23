@@ -66,17 +66,12 @@ internal class NativeRuntimeChildProcess(
             // Start from an empty map and copy only Android loader/runtime variables
             // needed to execute packaged ELF binaries. Never leak unrelated app
             // environment entries into Xray or tun2socks.
-            environment().clear()
-            parentEnvironment.forEach { (key, value) ->
-                if (key in INHERITED_ENVIRONMENT_KEYS &&
-                    value.isNotBlank() &&
-                    value.length <= MAX_INHERITED_ENVIRONMENT_VALUE_LENGTH &&
-                    '\u0000' !in value
-                ) {
-                    environment()[key] = value
-                }
-            }
-            environment().putAll(environmentOverrides)
+            NativeRuntimeEnvironment.apply(
+                environment = environment(),
+                parentEnvironment = parentEnvironment,
+                overrides = environmentOverrides,
+                allowedOverrideKeys = ALLOWED_ENVIRONMENT_KEYS,
+            )
         }.start()
 
         try {
@@ -153,15 +148,6 @@ internal class NativeRuntimeChildProcess(
         private const val MAX_ARGUMENT_LENGTH = 4_096
         private const val MAX_ENVIRONMENT_ENTRIES = 4
         private const val MAX_ENVIRONMENT_VALUE_LENGTH = 4_096
-        private const val MAX_INHERITED_ENVIRONMENT_VALUE_LENGTH = 8_192
-        private val INHERITED_ENVIRONMENT_KEYS = setOf(
-            "PATH",
-            "LD_LIBRARY_PATH",
-            "ANDROID_ROOT",
-            "ANDROID_DATA",
-            "ANDROID_RUNTIME_ROOT",
-            "ANDROID_TZDATA_ROOT",
-        )
         private val ALLOWED_ENVIRONMENT_KEYS = setOf(
             NativeXrayAssetInstaller.XRAY_ASSET_ENV,
             NativeXrayAssetInstaller.XRAY_ASSET_ENV_ALIAS,
