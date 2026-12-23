@@ -6,11 +6,18 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.nexo.nativeapp.security.ProfilePayloadCipher
+import com.nexo.nativeapp.security.ProfileSecretStore
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 private val Context.nexoPreferences by preferencesDataStore(name = "nexo_native_preferences")
 enum class ThemePreference { SYSTEM, LIGHT, DARK }
-class AppPreferencesRepository(private val context: Context) {
+class AppPreferencesRepository(
+    private val context: Context,
+    private val cipher: ProfilePayloadCipher = ProfileSecretStore(),
+) {
     private val themeKey = stringPreferencesKey("theme_preference")
     private val hapticsKey = booleanPreferencesKey("haptics_enabled")
     private val selectedProfileKey = stringPreferencesKey("selected_native_profile_id")
@@ -36,12 +43,16 @@ class AppPreferencesRepository(private val context: Context) {
     }
     val migratedDnsMode: Flow<String?> = context.nexoPreferences.data.map { it[legacyDnsModeKey] }
     val migratedRoutingRules: Flow<String?> = context.nexoPreferences.data.map { it[legacyRoutingRulesKey] }
-    val migratedSubscriptionUserAgent: Flow<String?> = context.nexoPreferences.data.map { it[legacySubscriptionUserAgentKey] }
+    val migratedSubscriptionUserAgent: Flow<String?> = context.nexoPreferences.data.map {
+        decryptSetting(it[legacySubscriptionUserAgentKey])
+    }
     val migratedCustomDns: Flow<Pair<String, String>> = context.nexoPreferences.data.map { values ->
         (values[legacyCustomDnsEndpointKey].orEmpty() to values[legacyCustomDnsBootstrapKey].orEmpty())
     }
     /** Retained verbatim for a reviewed future Native engine-options mapping; never blindly applied to Xray. */
-    val legacyEngineOptionsJson: Flow<String?> = context.nexoPreferences.data.map { it[legacyEngineOptionsJsonKey] }
+    val legacyEngineOptionsJson: Flow<String?> = context.nexoPreferences.data.map {
+        decryptSetting(it[legacyEngineOptionsJsonKey])
+    }
     val reduceMotionEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[reduceMotionKey] ?: false }
     val textScaleFactor: Flow<Float> = context.nexoPreferences.data.map { it[textScaleKey] ?: 1f }
     suspend fun setTheme(theme: ThemePreference) {
@@ -65,10 +76,14 @@ class AppPreferencesRepository(private val context: Context) {
             settings.dnsMode?.let { values[legacyDnsModeKey] = it }
             settings.routingRules?.let { values[legacyRoutingRulesKey] = it }
             values[blockedApplicationsKey] = blocked.toSet()
-            settings.subscriptionUserAgent?.let { values[legacySubscriptionUserAgentKey] = it }
+            settings.subscriptionUserAgent?.let {
+                values[legacySubscriptionUserAgentKey] = encryptSetting(it)
+            }
             settings.customDnsEndpoint?.let { values[legacyCustomDnsEndpointKey] = it }
             settings.customDnsBootstrap?.let { values[legacyCustomDnsBootstrapKey] = it }
-            settings.engineOptionsJson?.let { values[legacyEngineOptionsJsonKey] = it }
+            settings.engineOptionsJson?.let {
+                values[legacyEngineOptionsJsonKey] = encryptSetting(it)
+            }
         }
     }
 
@@ -76,6 +91,35 @@ class AppPreferencesRepository(private val context: Context) {
         context.nexoPreferences.edit { values ->
             if (profileId.isNullOrBlank()) values.remove(selectedProfileKey)
             else values[selectedProfileKey] = profileId
+        }
+    }
+
+    private fun encryptSetting(value: String): String {
+        val plaintext = value.toByteArray(Charsets.UTF_8)
+        return try {
+            cipher.encrypt(plaintext)
+        } finally {
+            plaintext.fill(0)
+        }
+    }
+
+    private fun decryptSetting(encoded: String?): String? {
+        if (encoded == null) return null
+        val plaintext = try {
+            cipher.decrypt(encoded)
+        } catch (_: Exception) {
+            return null
+        }
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(plaintext))
+                .toString()
+        } catch (_: Exception) {
+            null
+        } finally {
+            plaintext.fill(0)
         }
     }
 
