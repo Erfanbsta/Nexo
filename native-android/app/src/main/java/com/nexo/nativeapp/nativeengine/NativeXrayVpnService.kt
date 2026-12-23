@@ -46,6 +46,15 @@ class NativeXrayVpnService : VpnService() {
     }
 
     /**
+     * Builds (but deliberately does not establish) a fully explicit TUN request.
+     * Consent, protected-resource startup and rollback must be orchestrated by the
+     * future adapter before calling establish() on this builder.
+     */
+    internal fun createTunBuilder(
+        configuration: NativeTunInterfaceConfiguration,
+    ): VpnService.Builder = configuration.applyTo(VpnService.Builder())
+
+    /**
      * Future adapter hook: install exactly one service-session resource owner.
      * The service does not create this group until VPN consent and TUN ownership
      * are implemented. A late install after revoke/destroy is immediately closed.
