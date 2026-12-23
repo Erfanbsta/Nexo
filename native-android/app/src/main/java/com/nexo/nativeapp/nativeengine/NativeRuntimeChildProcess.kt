@@ -46,24 +46,26 @@ internal class NativeRuntimeChildProcess(
             environment().remove("xray.tun.fd")
         }.start()
 
-        // Drain both pipes but never retain or forward output: it may include server
-        // endpoint details, profile metadata or credential-bearing data.
-        drainAndDiscard(process.inputStream, "nexo-native-runtime-stdout")
-        drainAndDiscard(process.errorStream, "nexo-native-runtime-stderr")
-
         try {
+            // Drain both pipes but never retain or forward output: it may include server
+            // endpoint details, profile metadata or credential-bearing data.
+            drainAndDiscard(process.inputStream, "nexo-native-runtime-stdout")
+            drainAndDiscard(process.errorStream, "nexo-native-runtime-stderr")
+
             if (startupGraceMillis > 0) Thread.sleep(startupGraceMillis)
-        } catch (interrupted: InterruptedException) {
+            if (!NativeProcessCompat.isAlive(process)) {
+                NativeProcessCompat.awaitExit(process, stopTimeoutMillis)
+                error("Native runtime child exited during startup.")
+            }
+            return process
+        } catch (failure: Throwable) {
+            // Once ProcessBuilder.start() succeeds, every subsequent failure must
+            // still reap the child; otherwise a failed adapter startup can orphan it.
             NativeProcessCompat.destroyForcibly(process)
             NativeProcessCompat.awaitExit(process, stopTimeoutMillis)
-            Thread.currentThread().interrupt()
-            throw interrupted
+            if (failure is InterruptedException) Thread.currentThread().interrupt()
+            throw failure
         }
-        if (!NativeProcessCompat.isAlive(process)) {
-            NativeProcessCompat.awaitExit(process, stopTimeoutMillis)
-            error("Native runtime child exited during startup.")
-        }
-        return process
     }
 
     fun stop(process: Process) {
