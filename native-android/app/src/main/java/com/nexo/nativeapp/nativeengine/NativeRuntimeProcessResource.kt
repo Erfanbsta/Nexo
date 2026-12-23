@@ -1,7 +1,6 @@
 package com.nexo.nativeapp.nativeengine
 
 import java.io.Closeable
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Closeable ownership wrapper for one Xray/tun2socks child process.
@@ -14,25 +13,26 @@ internal class NativeRuntimeProcessResource(
     private val supervisor: NativeRuntimeChildProcess,
     private val process: Process,
 ) : Closeable {
-    private val closed = AtomicBoolean(false)
+    private val closeOnce = NativeCloseOnce()
 
     val isClosed: Boolean
-        get() = closed.get()
+        get() = closeOnce.isClosed
 
     val isAlive: Boolean
-        get() = !closed.get() && NativeProcessCompat.isAlive(process)
+        get() = !closeOnce.isClosed && NativeProcessCompat.isAlive(process)
 
     override fun close() {
-        if (!closed.compareAndSet(false, true)) return
-        try {
-            supervisor.stop(process)
-        } catch (failure: Throwable) {
-            // Keep the wrapper terminal: the resource group must retain the failure
-            // rather than retrying a potentially partially terminated child forever.
-            throw IllegalStateException(
-                "Native runtime child cleanup failed; the process may still be alive.",
-                failure,
-            )
+        closeOnce.close {
+            try {
+                supervisor.stop(process)
+            } catch (failure: Throwable) {
+                // Keep the wrapper terminal: the resource group must retain the failure
+                // rather than retrying a potentially partially terminated child forever.
+                throw IllegalStateException(
+                    "Native runtime child cleanup failed; the process may still be alive.",
+                    failure,
+                )
+            }
         }
     }
 
