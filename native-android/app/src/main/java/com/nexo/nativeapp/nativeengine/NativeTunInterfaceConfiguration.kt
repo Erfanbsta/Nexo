@@ -17,6 +17,8 @@ internal data class NativeTunInterfaceConfiguration(
     val addresses: List<InterfaceAddress>,
     val routes: List<IpPrefix>,
     val dnsServers: List<String>,
+    /** User-selected apps excluded from the VPN (the legacy blocked-apps preference). */
+    val disallowedApplications: List<String> = emptyList(),
 ) {
     data class InterfaceAddress(val address: String, val prefixLength: Int)
     data class IpPrefix(val address: String, val prefixLength: Int)
@@ -29,8 +31,19 @@ internal data class NativeTunInterfaceConfiguration(
         require(addresses.isNotEmpty()) { "At least one TUN interface address is required." }
         require(routes.isNotEmpty()) { "At least one explicit TUN route is required." }
         require(dnsServers.isNotEmpty()) { "At least one explicit VPN DNS server is required." }
-        require(addresses.size <= MAX_ADDRESSES && routes.size <= MAX_ROUTES && dnsServers.size <= MAX_DNS_SERVERS) {
+        require(
+            addresses.size <= MAX_ADDRESSES &&
+                routes.size <= MAX_ROUTES &&
+                dnsServers.size <= MAX_DNS_SERVERS &&
+                disallowedApplications.size <= MAX_DISALLOWED_APPLICATIONS
+        ) {
             "VPN interface configuration contains too many entries."
+        }
+        require(disallowedApplications.all(::isValidDisallowedApplication)) {
+            "A split-tunnelling package name is invalid or refers to the Nexo VPN app."
+        }
+        require(disallowedApplications.distinct().size == disallowedApplications.size) {
+            "Duplicate split-tunnelling package names are not allowed."
         }
 
         val parsedAddresses = addresses.map {
@@ -84,6 +97,7 @@ internal data class NativeTunInterfaceConfiguration(
         addresses.forEach { builder.addAddress(it.address, it.prefixLength) }
         routes.forEach { builder.addRoute(it.address, it.prefixLength) }
         dnsServers.forEach(builder::addDnsServer)
+        disallowedApplications.forEach(builder::addDisallowedApplication)
         return builder
     }
 
@@ -108,6 +122,9 @@ internal data class NativeTunInterfaceConfiguration(
         const val MAX_ADDRESSES = 8
         const val MAX_ROUTES = 128
         const val MAX_DNS_SERVERS = 8
+        const val MAX_DISALLOWED_APPLICATIONS = 256
+        private const val NEXO_APPLICATION_ID = "com.nexo.nexo_vpn"
+        private val PACKAGE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+")
 
         /**
          * Source-matched initial full-tunnel policy from the existing Android runtime.
@@ -117,6 +134,7 @@ internal data class NativeTunInterfaceConfiguration(
         fun forXrayFullTunnel(
             sessionName: String,
             mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU,
+            disallowedApplications: List<String> = emptyList(),
         ): NativeTunInterfaceConfiguration = NativeTunInterfaceConfiguration(
             sessionName = sessionName,
             mtu = mtu,
@@ -129,7 +147,13 @@ internal data class NativeTunInterfaceConfiguration(
                 IpPrefix("::", 0),
             ),
             dnsServers = listOf("10.0.85.53"),
+            disallowedApplications = disallowedApplications,
         ).validate()
+
+        private fun isValidDisallowedApplication(packageName: String): Boolean =
+            packageName.length <= 255 &&
+                PACKAGE_NAME.matches(packageName) &&
+                packageName != NEXO_APPLICATION_ID
 
         /** Accept numeric IPv4/IPv6 literals only; never perform hostname resolution here. */
         private fun parseNumericAddress(value: String): InetAddress {
