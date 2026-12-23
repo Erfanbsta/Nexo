@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.nativeengine
 
 import java.io.Closeable
+import java.util.concurrent.CountDownLatch
 
 /**
  * One-shot owner for resources belonging to one Android VPN service instance.
@@ -19,6 +20,7 @@ internal class NativeServiceResourceOwner {
     private var cleanupFailed = false
     private var ownedClosePending = false
     private var pendingRejectedCloses = 0
+    private val ownedCloseCompleted = CountDownLatch(1)
 
     fun install(candidate: Closeable): Boolean {
         val accepted = synchronized(lock) {
@@ -40,19 +42,41 @@ internal class NativeServiceResourceOwner {
      */
     fun close(): Boolean {
         val owned = synchronized(lock) {
-            if (closed) return cleanupSucceededLocked()
-            closed = true
-            resource.also {
-                resource = null
-                ownedClosePending = it != null
+            if (closed) null
+            else {
+                closed = true
+                resource.also {
+                    resource = null
+                    ownedClosePending = it != null
+                }
             }
         }
-        val succeeded = owned?.let { runCatching { it.close() }.isSuccess } ?: true
-        return synchronized(lock) {
+        if (owned == null) {
+            // Repeated/concurrent close must observe the final owned-resource result.
+            awaitOwnedClose()
+            return synchronized(lock) { cleanupSucceededLocked() }
+        }
+
+        val succeeded = runCatching { owned.close() }.isSuccess
+        synchronized(lock) {
             ownedClosePending = false
             if (!succeeded) cleanupFailed = true
-            cleanupSucceededLocked()
         }
+        ownedCloseCompleted.countDown()
+        return synchronized(lock) { cleanupSucceededLocked() }
+    }
+
+    private fun awaitOwnedClose() {
+        var interrupted = false
+        while (true) {
+            try {
+                ownedCloseCompleted.await()
+                break
+            } catch (_: InterruptedException) {
+                interrupted = true
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt()
     }
 
     private fun closeCandidate(candidate: Closeable) {
