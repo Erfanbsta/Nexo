@@ -3,9 +3,9 @@ package com.nexo.nativeapp.nativeengine
 import java.io.IOException
 
 /**
- * Strict DNS wire checks before a future physical-Network resolver sees broker bytes.
+ * Strict DNS wire checks at the broker/resolver boundary.
  * This validates a single uncompressed question and response correlation only; it
- * deliberately does not resolve names or authorize returning answers.
+ * deliberately does not resolve names or authorize returning answers by itself.
  */
 internal object NativeDnsWire {
     fun validateQuery(message: ByteArray) {
