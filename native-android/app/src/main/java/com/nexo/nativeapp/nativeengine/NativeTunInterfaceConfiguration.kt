@@ -109,6 +109,28 @@ internal data class NativeTunInterfaceConfiguration(
         const val MAX_ROUTES = 128
         const val MAX_DNS_SERVERS = 8
 
+        /**
+         * Source-matched initial full-tunnel policy from the existing Android runtime.
+         * This is deliberately opt-in and is not wired into service startup: profile
+         * exclusions/split routes and the Native DNS path must be integrated first.
+         */
+        fun forXrayFullTunnel(
+            sessionName: String,
+            mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU,
+        ): NativeTunInterfaceConfiguration = NativeTunInterfaceConfiguration(
+            sessionName = sessionName,
+            mtu = mtu,
+            addresses = listOf(
+                InterfaceAddress("26.26.26.1", 30),
+                InterfaceAddress("fd26:26:26::1", 126),
+            ),
+            routes = listOf(
+                IpPrefix("0.0.0.0", 0),
+                IpPrefix("::", 0),
+            ),
+            dnsServers = listOf("10.0.85.53"),
+        ).validate()
+
         /** Accept numeric IPv4/IPv6 literals only; never perform hostname resolution here. */
         private fun parseNumericAddress(value: String): InetAddress {
             require(value.isNotBlank() && value.length <= 64 && '%' !in value) {
