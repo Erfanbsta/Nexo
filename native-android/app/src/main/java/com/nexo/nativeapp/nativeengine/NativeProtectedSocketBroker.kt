@@ -101,7 +101,7 @@ internal class NativeProtectedSocketBroker(
                 when (NativeProtectedSocketProtocol.decodeCommand(command)) {
                     NativeProtectedSocketProtocol.Command.HANDSHAKE,
                     NativeProtectedSocketProtocol.Command.PROTECT -> {
-                        if (descriptors.size != 1) {
+                        if (!NativeProtectedSocketProtocol.acceptsDescriptorCount(\n                                NativeProtectedSocketProtocol.decodeCommand(command), descriptors.size,\n                            )) {
                             writeAck(socket, NativeProtectedSocketProtocol.ACK_REJECTED)
                             return
                         }
@@ -123,7 +123,7 @@ internal class NativeProtectedSocketBroker(
                         // The protocol parser is bounded, but resolution is not enabled
                         // without an explicit physical Network resolver/policy. Reject
                         // descriptor-bearing D and do not return cleartext DNS answers.
-                        if (descriptors.isEmpty()) {
+                        if (NativeProtectedSocketProtocol.acceptsDescriptorCount(\n                            NativeProtectedSocketProtocol.Command.DNS, descriptors.size,\n                        )) {
                             runCatching {
                                 NativeProtectedSocketProtocol.readDnsPayload(
                                     java.io.DataInputStream(socket.inputStream),
