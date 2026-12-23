@@ -59,18 +59,21 @@ fun NativeLegacyMigrationScreen(
                     snapshotBytes = context.contentResolver.openInputStream(uri)?.use { input ->
                         val out = java.io.ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= LegacyProfileSnapshotCodec.MAX_SNAPSHOT_BYTES) {
-                                "Snapshot exceeds 16 MB."
+                        try {
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= LegacyProfileSnapshotCodec.MAX_SNAPSHOT_BYTES) {
+                                    "Snapshot exceeds 16 MB."
+                                }
+                                out.write(buffer, 0, count)
                             }
-                            out.write(buffer, 0, count)
+                            out.toByteArray()
+                        } finally {
+                            buffer.fill(0)
                         }
-                        buffer.fill(0)
-                        out.toByteArray()
                     } ?: error("Could not read migration snapshot.")
                     val fileBytes = checkNotNull(snapshotBytes)
                     val decoded = LegacyProfileSnapshotCodec.decode(fileBytes)
