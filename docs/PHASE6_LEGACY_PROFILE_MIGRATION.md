@@ -24,3 +24,15 @@ This PR provides export and guarded native import APIs, but does not expose a pr
 - Device testing is not included; this slice cannot certify native VPN traffic or release readiness.
 
 No public release is created.
+
+
+## Follow-up hardening — 2026-12-24 (working branch; CI pending)
+
+- The Native snapshot codec now accepts the original file bytes and performs strict UTF-8 decoding. Malformed and empty byte sequences are rejected before JSON parsing.
+- The migration file picker hashes the original bytes, bounds reads, clears its reusable read buffer and clears the owned snapshot byte array after validation.
+- Migration coroutine cancellation is rethrown rather than presented as an ordinary validation/import failure.
+- Idempotent retry now reapplies the selected-profile value recorded by the completed Room migration marker. A null selected ID is also applied, clearing any stale Native selection.
+- Added JVM regression cases for malformed UTF-8 and empty snapshots.
+- The migration still transfers profiles only. Settings and independent subscription-source metadata, durable restart recovery UX, rollback guidance and real Flutter-export fixture round-trip remain open.
+- The Room batch and completion marker are atomic. The DataStore selected-profile update is a separate write; retry can reapply it, but automatic startup recovery after process death is not yet implemented.
+- These changes are implementation-only until the Native Foundation workflow passes on the working branch. Flutter data and the active Flutter VPN remain untouched.
