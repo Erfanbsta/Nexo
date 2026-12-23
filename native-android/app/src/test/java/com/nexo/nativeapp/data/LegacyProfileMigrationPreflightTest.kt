@@ -33,6 +33,61 @@ class LegacyProfileMigrationPreflightTest {
         assertEquals("p-2", plan.selectedProfileId)
     }
 
+    @Test fun acceptsSchemaV2WithValidatedSettings() {
+        val settings = LegacyAppSettings(
+            dnsMode = "cloudflare",
+            routingRules = "domain:example.com => direct",
+            blockedApplications = listOf("com.example.chat"),
+            subscriptionUserAgent = "Nexo/4.1.1",
+            customDnsEndpoint = "https://dns.example/dns-query",
+            customDnsBootstrap = "1.1.1.1",
+            engineOptionsJson = """{"reconnect":{"enabled":true}}""",
+            theme = "dark",
+            hapticsEnabled = false,
+            reduceMotion = true,
+            textScale = 1.1f,
+        )
+        val plan = LegacyProfileMigrationPreflight.prepare(
+            LegacyProfileExportSnapshot(2, "p-1", listOf(record()), settings),
+        )
+        assertEquals(2, plan.schemaVersion)
+        assertEquals(settings, plan.settings)
+    }
+
+    @Test fun rejectsSchemaV2WithoutSettings() {
+        assertThrows(IllegalArgumentException::class.java) {
+            LegacyProfileMigrationPreflight.prepare(
+                LegacyProfileExportSnapshot(2, null, listOf(record())),
+            )
+        }
+    }
+
+    @Test fun rejectsUnsafeMigratedSplitTunnelPackages() {
+        for (packageName in listOf("not a package", "com.nexo.nexo_vpn", "x".repeat(256))) {
+            assertThrows(IllegalArgumentException::class.java) {
+                LegacyProfileMigrationPreflight.prepare(
+                    LegacyProfileExportSnapshot(
+                        2, null, listOf(record()),
+                        LegacyAppSettings(blockedApplications = listOf(packageName)),
+                    ),
+                )
+            }
+        }
+    }
+
+    @Test fun rejectsInvalidLegacyAppearanceAndUserAgentValues() {
+        assertThrows(IllegalArgumentException::class.java) {
+            LegacyProfileMigrationPreflight.prepare(
+                LegacyProfileExportSnapshot(2, null, listOf(record()), LegacyAppSettings(theme = "neon")),
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            LegacyProfileMigrationPreflight.prepare(
+                LegacyProfileExportSnapshot(2, null, listOf(record()), LegacyAppSettings(subscriptionUserAgent = "bad\nagent")),
+            )
+        }
+    }
+
     @Test fun rejectsUnsupportedSchema() { assertThrows(IllegalArgumentException::class.java) {
         LegacyProfileMigrationPreflight.prepare(LegacyProfileExportSnapshot(99, null, listOf(record())))
     } }
