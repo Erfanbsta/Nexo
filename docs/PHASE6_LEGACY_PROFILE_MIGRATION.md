@@ -36,3 +36,13 @@ No public release is created.
 - The migration still transfers profiles only. Settings and independent subscription-source metadata, durable restart recovery UX, rollback guidance and real Flutter-export fixture round-trip remain open.
 - The Room batch and completion marker are atomic. The DataStore selected-profile update is a separate write; retry can reapply it, but automatic startup recovery after process death is not yet implemented.
 - These changes are implementation-only until the Native Foundation workflow passes on the working branch. Flutter data and the active Flutter VPN remain untouched.
+
+
+## Critical functional migration correction — 2026-12-24 (working branch; CI pending)
+
+- Review of the actual Flutter `ServerModel.toJson()` and Native `NativeProfileConfigResolver` found a functional incompatibility: the migration importer had encrypted the complete ServerModel JSON, while the Native resolver expected a share link or raw Xray JSON. Profiles could therefore appear imported but fail when preparing an Xray config.
+- Added a strict legacy payload-envelope codec. Preflight now checks the exported identity/name/group fields against the outer record and validates each actual connection URI using the Native supported-protocol parser before consent/backup/import.
+- The complete legacy ServerModel envelope remains encrypted, preserving provider/custom names, original URI/raw input, subscription URL/User-Agent, favorite/security flags, creation metadata and grouping. Only the extracted URI is passed to the Native Xray converter.
+- Native config resolution now unwraps migrated profiles and verifies their identity metadata. Native export returns the original connection URI; profile editing updates URI/protocol while retaining all other encrypted legacy metadata; duplicate detection compares the actual URI across migrated and native profiles.
+- Added regression tests for migrated-profile config resolution, export, edit metadata preservation, duplicate detection, unsupported protocols and mismatched envelope identity.
+- This closes the discovered data-shape mismatch in source code; integrated CI and an actual end-to-end Flutter export fixture/device acceptance are still required before calling migration complete.
