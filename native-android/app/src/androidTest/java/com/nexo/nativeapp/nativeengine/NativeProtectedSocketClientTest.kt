@@ -1,8 +1,6 @@
 package com.nexo.nativeapp.nativeengine
 
 import android.net.LocalServerSocket
-import android.net.LocalSocket
-import android.net.LocalSocketAddress
 import android.os.ParcelFileDescriptor
 import android.system.Os
 import androidx.test.ext.junit.runners.AndroidJUnit4
