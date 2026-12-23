@@ -2,11 +2,9 @@ package com.nexo.nativeapp.nativeengine
 
 import java.io.File
 import java.io.InputStream
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Starts and owns one packaged Native runtime child without retaining its stdout/stderr.
- *
  * This is process-lifecycle infrastructure only: it does not create a VPN/TUN, pass a
  * TUN descriptor, implement the protected-socket broker, or prove tunnel readiness.
  * Callers must run it off the main thread and must not report a connected VPN merely
@@ -40,10 +38,16 @@ internal class NativeRuntimeChildProcess(
         val process = ProcessBuilder(buildList {
             add(executable.absolutePath)
             addAll(arguments)
-        }).directory(privateDir).start()
+        }).directory(privateDir).apply {
+            // Runtime FD values must be assigned explicitly by the future
+            // broker-backed adapter, never inherited from a legacy wrapper.
+            environment().remove("FLUTTER_VLESS_PROTECT_SOCKET")
+            environment().remove("XRAY_TUN_FD")
+            environment().remove("xray.tun.fd")
+        }.start()
 
-        // Drain both pipes but never retain or forward process output: Xray output may
-        // include remote endpoint details, profile metadata or credential-bearing data.
+        // Drain both pipes but never retain or forward output: it may include server
+        // endpoint details, profile metadata or credential-bearing data.
         drainAndDiscard(process.inputStream, "nexo-native-runtime-stdout")
         drainAndDiscard(process.errorStream, "nexo-native-runtime-stderr")
 
