@@ -25,9 +25,11 @@ import java.util.concurrent.TimeUnit
  */
 internal class AndroidPhysicalNetworkDnsResolver(
     private val connectivity: ConnectivityManager,
-    private val networkProvider: () -> Network? = { selectPhysicalNetwork() },
+    networkProvider: (() -> Network?)? = null,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
 ) : NativePhysicalNetworkDnsResolver, java.io.Closeable {
+    private val resolveNetwork: () -> Network? = networkProvider ?: ::selectPhysicalNetwork
+
     private val workers = ThreadPoolExecutor(
         DNS_WORKER_COUNT,
         DNS_WORKER_COUNT,
@@ -44,7 +46,7 @@ internal class AndroidPhysicalNetworkDnsResolver(
 
     override fun resolve(query: ByteArray): ByteArray {
         val question = NativeDnsWire.parseQuestion(query)
-        val network = networkProvider()
+        val network = resolveNetwork()
             ?: throw IOException("No eligible physical Internet Network is available.")
         val future = try {
             workers.submit<ByteArray> {
