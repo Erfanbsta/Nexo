@@ -113,6 +113,6 @@ class NativeVpnSessionCoordinatorTest {
             if (startDelayMillis > 0) delay(startDelayMillis)
             if (failStart) error("simulated start failure with private endpoint details")
         }
-        override suspend fun stop() { stops++ }
+        override suspend fun stop() {\n            stops++\n            if (failStop) error("simulated stop failure with private endpoint details")\n        }
     }
 }
