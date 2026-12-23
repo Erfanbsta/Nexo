@@ -15,11 +15,12 @@ internal class NativeTunInterfaceResource(
     private val parcelFileDescriptor: ParcelFileDescriptor,
 ) : Closeable {
     private val lock = Any()
+    private val closeOnce = NativeCloseOnce()
     private var closed = false
 
     val fileDescriptor: FileDescriptor
         get() = synchronized(lock) {
-            check(!closed && parcelFileDescriptor.fileDescriptor.valid()) {
+            check(!closed && !closeOnce.isClosed && parcelFileDescriptor.fileDescriptor.valid()) {
                 "Native TUN descriptor is no longer available."
             }
             parcelFileDescriptor.fileDescriptor
@@ -27,20 +28,21 @@ internal class NativeTunInterfaceResource(
 
     /** Hold descriptor ownership stable across a bounded SCM_RIGHTS transfer. */
     fun <T> withFileDescriptor(block: (FileDescriptor) -> T): T = synchronized(lock) {
-        check(!closed && parcelFileDescriptor.fileDescriptor.valid()) {
+        check(!closed && !closeOnce.isClosed && parcelFileDescriptor.fileDescriptor.valid()) {
             "Native TUN descriptor is no longer available."
         }
         block(parcelFileDescriptor.fileDescriptor)
     }
 
     val isClosed: Boolean
-        get() = synchronized(lock) { closed }
+        get() = closeOnce.isClosed
 
     override fun close() {
-        synchronized(lock) {
-            if (closed) return
-            closed = true
-            parcelFileDescriptor.close()
+        closeOnce.close {
+            synchronized(lock) {
+                closed = true
+                parcelFileDescriptor.close()
+            }
         }
     }
 }
