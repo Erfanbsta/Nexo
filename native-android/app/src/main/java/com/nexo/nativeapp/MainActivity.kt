@@ -62,6 +62,7 @@ import com.nexo.nativeapp.migration.NativeProfileShareIntentParser
 import com.nexo.nativeapp.migration.NativeSubscriptionContentParser
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -89,6 +90,38 @@ class MainActivity : ComponentActivity() {
             NexoNativeTheme(theme, textScale) {
                 val navController = rememberNavController()
                 nativeNavController = navController
+                var migrationRecoveryMessage by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(Unit) {
+                    try {
+                        val pending = withContext(Dispatchers.IO) {
+                            container.preferencesRepository.readPendingLegacyMigration()
+                        }
+                        if (pending != null) {
+                            val marker = withContext(Dispatchers.IO) {
+                                container.profileRepository.getMigrationRecord(pending.migrationId)
+                            }
+                            val committed = marker != null &&
+                                marker.snapshotSha256.equals(pending.snapshotSha256, ignoreCase = true) &&
+                                marker.importedCount == pending.profileCount &&
+                                marker.selectedProfileId == pending.selectedProfileId
+                            if (committed) {
+                                withContext(Dispatchers.IO) {
+                                    container.preferencesRepository.selectNativeProfile(pending.selectedProfileId)
+                                    pending.settings?.let(container.preferencesRepository::applyLegacySettings)
+                                    container.preferencesRepository.clearPendingLegacyMigration()
+                                }
+                            } else {
+                                migrationRecoveryMessage =
+                                    "An interrupted migration was found before its profile batch was committed. Flutter data and the active VPN remain unchanged. Reopen Manage native profiles → Migrate Flutter data and settings, select the same JSON file and retry. You can export the retained encrypted backup from the Recovery section."
+                            }
+                        }
+                    } catch (failure: CancellationException) {
+                        throw failure
+                    } catch (_: Exception) {
+                        migrationRecoveryMessage =
+                            "A pending migration journal could not be verified. Flutter data and the active VPN remain unchanged; do not delete the original snapshot or recovery backup."
+                    }
+                }
                 Scaffold { padding ->
                     NavHost(navController, startDestination = if (pendingSharedProfileLink != null) "import-profile" else "home", modifier = Modifier.padding(padding)) {
                         composable("home") {
@@ -96,6 +129,7 @@ class MainActivity : ComponentActivity() {
                                 profiles = container.profileRepository.observeProfiles(),
                                 onManageProfiles = { navController.navigate("profiles") },
                                 onOpenSettings = { navController.navigate("settings") },
+                                migrationRecoveryMessage = migrationRecoveryMessage,
                             )
                         }
                         composable("profiles") {
@@ -181,6 +215,7 @@ class MainActivity : ComponentActivity() {
                                 repository = container.profileRepository,
                                 cipher = container.profileSecretStore,
                                 onMigrationStarting = { pending ->
+                                    migrationRecoveryMessage = null
                                     container.preferencesRepository.savePendingLegacyMigration(pending)
                                 },
                                 onMigrationComplete = { selectedId, legacySettings ->
@@ -189,6 +224,7 @@ class MainActivity : ComponentActivity() {
                                         container.preferencesRepository.applyLegacySettings(legacySettings)
                                     }
                                     container.preferencesRepository.clearPendingLegacyMigration()
+                                    migrationRecoveryMessage = null
                                 },
                                 onBack = { navController.popBackStack() },
                             )
@@ -225,6 +261,7 @@ private fun HomeScreen(
     profiles: Flow<List<ProfileReference>>,
     onManageProfiles: () -> Unit,
     onOpenSettings: () -> Unit,
+    migrationRecoveryMessage: String?,
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -235,6 +272,9 @@ private fun HomeScreen(
             Text("Nexo", style = MaterialTheme.typography.headlineLarge)
             Text("Native Android migration", style = MaterialTheme.typography.titleMedium)
             Text("Saved native profiles: ${profileList.size}", style = MaterialTheme.typography.titleMedium)
+            migrationRecoveryMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
             Text(
                 "Native profile management is available, but Native VPN connection is not ready yet. " +
                     "Your existing Flutter VPN remains the active connection owner until Native tunnel acceptance.",
