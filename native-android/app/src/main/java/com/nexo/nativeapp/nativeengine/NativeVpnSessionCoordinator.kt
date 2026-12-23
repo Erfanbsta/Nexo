@@ -94,7 +94,7 @@ class NativeVpnSessionCoordinator(
             mutableState.value = SessionState.Disconnected
         } catch (failure: Throwable) {
             clearActiveConfigFingerprint()
-            mutableState.value = SessionState.Failed(failure.safeStateMessage())
+            mutableState.value = SessionState.Failed("Native VPN engine cleanup failed.")
             throw failure
         }
     }
@@ -108,7 +108,7 @@ class NativeVpnSessionCoordinator(
             mutableState.value = SessionState.Disconnected
         } catch (failure: Throwable) {
             clearActiveConfigFingerprint()
-            mutableState.value = SessionState.Failed(failure.safeStateMessage())
+            mutableState.value = SessionState.Failed("Native VPN engine cleanup failed.")
             throw failure
         }
     }
@@ -116,7 +116,13 @@ class NativeVpnSessionCoordinator(
     private suspend fun cleanupBeforeRetry() {
         // A caller cancelling a retry must not interrupt cleanup of the previous
         // failed runtime. The replacement is still forbidden until stop succeeds.
-        withContext(NonCancellable) { withTimeout(stopTimeoutMillis) { engine.stop() } }
+        try {
+            withContext(NonCancellable) { withTimeout(stopTimeoutMillis) { engine.stop() } }
+        } catch (failure: Throwable) {
+            clearActiveConfigFingerprint()
+            mutableState.value = SessionState.Failed("Native VPN engine cleanup failed.")
+            throw failure
+        }
         clearActiveConfigFingerprint()
         mutableState.value = SessionState.Disconnected
     }
