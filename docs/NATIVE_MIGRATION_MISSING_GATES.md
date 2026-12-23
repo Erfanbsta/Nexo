@@ -122,3 +122,8 @@ These items existed as scattered risks or assumptions, but were not represented 
 ### Latest continuation update (2026-12-23 — session resource ownership regression coverage)
 - Added JVM regression coverage that moving an already-last resource does not duplicate its ownership/close, and that a rejected late resource whose close fails permanently marks session cleanup unsuccessful.
 - This supplements the dependency-order tests and protects the fail-closed cleanup contract. Tests remain unexecuted pending the planned consolidated CI pass.
+
+
+### Latest continuation update (2026-12-23 — idempotent session resource registration)
+- Made registration identity-idempotent: accidentally adding the exact same resource instance twice no longer creates duplicate ownership entries or double-closes it. A duplicate registration is accepted as the existing ownership rather than closing a still-owned resource.
+- Added a JVM regression test verifying the resource remains open while owned and is closed exactly once at session teardown. Tests remain unexecuted pending consolidated CI.
