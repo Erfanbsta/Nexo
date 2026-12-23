@@ -16,10 +16,11 @@ import com.nexo.nativeapp.MainActivity
 /**
  * Native VPN lifecycle entry point reserved for the future protected Xray adapter.
  *
- * This deliberately does not call Builder.establish() or launch the runtime yet:
- * although the protected broker/resolver components now exist, service-owned
- * lifecycle wiring, VPN consent and TUN FD handoff are not complete. Starting an
- * unserviced TUN would create an orphan tunnel. Flutter remains the active owner.
+ * This deliberately does not call Builder.establish() or launch the runtime from
+ * onStartCommand yet. Internal consent/foreground, resource ownership and SCM_RIGHTS
+ * TUN handoff hooks exist, but the profile-derived DNS/TUN policy, Xray launch,
+ * runtime readiness and rollback orchestration are not complete. Flutter remains
+ * the active tunnel owner until Native packet-path acceptance.
  */
 class NativeXrayVpnService : VpnService() {
     private val resourceOwner = NativeServiceResourceOwner()
