@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -71,9 +72,10 @@ fun NativeLegacyMigrationScreen(
                         buffer.fill(0)
                         out.toByteArray()
                     } ?: error("Could not read migration snapshot.")
-                    val decoded = LegacyProfileSnapshotCodec.decode(snapshotBytes)
-                    val loaded = strictUtf8(snapshotBytes)
-                    val hash = sha256(snapshotBytes)
+                    val fileBytes = checkNotNull(snapshotBytes)
+                    val decoded = LegacyProfileSnapshotCodec.decode(fileBytes)
+                    val loaded = strictUtf8(fileBytes)
+                    val hash = sha256(fileBytes)
                     val stableMigrationId = UUID.nameUUIDFromBytes(hash.toByteArray(Charsets.UTF_8)).toString()
                     val prior = repository.getMigrationRecord(stableMigrationId)
                     val plan = if (prior == null) {
