@@ -187,7 +187,7 @@ class NativeVpnSessionCoordinatorTest {
             coordinator.state.value,
         )
 
-        val retry = launch { coordinator.connect("{\\"outbounds\\":[1]}") }
+        val retry = launch { coordinator.connect("{\"outbounds\":[1]}") }
         runCurrent()
         assertEquals(2, engine.stops)
         assertEquals(1, engine.starts)
