@@ -150,6 +150,12 @@ class NativeXrayVpnService : VpnService() {
         check(VpnService.prepare(this) == null) {
             "Native VPN consent is missing or was revoked."
         }
+        val protection = checkNotNull(protectedRuntimeResources) {
+            "Protected Xray broker must be installed before TUN establishment."
+        }
+        check(group.owns(protection) && protection.awaitProtectionHandshake()) {
+            "Xray must positively complete the protected-socket handshake before TUN establishment."
+        }
         val descriptor = createTunBuilder(configuration).establish()
             ?: error("Android did not establish the Native TUN interface.")
         val resource = NativeTunInterfaceResource(descriptor)
