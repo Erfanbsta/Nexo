@@ -9,7 +9,10 @@ class LegacyProfileMigrationExecutor(
     suspend fun import(plan: LegacyProfileImportPlan, migrationId: String, snapshotSha256: String,
         userConsent: Boolean, backupId: String): LegacyProfileMigrationResult {
         require(userConsent) { "Explicit user consent is required before profile migration." }
-        require(migrationId.isNotBlank() && snapshotSha256.matches(Regex("[a-fA-F0-9]{64}"))) { "Migration identity or hash is invalid." }
+        require(migrationId.isNotBlank() && migrationId.length <= MAX_MIGRATION_ID_LENGTH &&
+            migrationId.none(Char::isISOControl) && snapshotSha256.matches(SHA256_PATTERN)) {
+            "Migration identity or hash is invalid."
+        }
         require(backupVerifier.isVerifiedAndRestorable(backupId, snapshotSha256)) { "Verified restorable encrypted backup required." }
         repository.getMigrationRecord(migrationId)?.let { previous ->
             require(previous.snapshotSha256.equals(snapshotSha256, ignoreCase = true)) { "Migration ID reused for different snapshot." }
@@ -26,6 +29,11 @@ class LegacyProfileMigrationExecutor(
         repository.importBatch(refs, MigrationRecordEntity(migrationId, snapshotSha256.lowercase(),
             refs.size, plan.selectedProfileId, clock()))
         return LegacyProfileMigrationResult(refs.map { it.id }, plan.selectedProfileId, false)
+    }
+
+    private companion object {
+        const val MAX_MIGRATION_ID_LENGTH = 128
+        val SHA256_PATTERN = Regex("[a-fA-F0-9]{64}")
     }
 }
 fun interface MigrationBackupVerifier {
