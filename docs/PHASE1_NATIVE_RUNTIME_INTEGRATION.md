@@ -74,7 +74,7 @@ The assembler also adds the source-matched virtual system-DNS routing contract: 
 ## Additional hardening — 2026-12-23
 - FakeDNS pools are pairwise checked for CIDR overlap as well as collision with Native-reserved IPv4, IPv6 and IPv4-mapped ranges. Pool sizes must be exact integral values and remain strictly below the address capacity represented by the pool prefix.
 - Per-session config writes are single-owner: existing Xray/tun2socks config targets are not overwritten, and writes from separate store instances in the app process are serialized. This prevents a second startup attempt from mutating a live child's config or allowing an older resource owner to delete a newer session's file.
-- DNS broker queries must contain exactly one uncompressed IN question, no answer/authority/additional records, and no trailing bytes. Unsupported DNS resource sections are rejected rather than silently ignored.
+- DNS broker queries must contain exactly one uncompressed IN question, no answer/authority records, and no trailing bytes. One well-formed EDNS0 OPT record is accepted with bounded option parsing; other additional records, malformed OPT data and unsupported trailing bytes are rejected.
 - Regression tests were added for each case. They have not yet been executed; hosted CI remains deferred until the implementation batch is complete.
 
 - Split-tunnelling app exclusions now have an explicit Native policy field. The existing encrypted `blockedApps` preference maps to Android `VpnService.Builder.addDisallowedApplication()`; package names are bounded, syntax-checked, deduplicated, and the Nexo app itself is rejected. This is a configuration capability only: the consent/startup adapter still does not load the saved preference or establish the Native TUN.
