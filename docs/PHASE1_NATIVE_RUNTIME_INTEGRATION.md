@@ -1,0 +1,53 @@
+# Phase 1 — Native Xray Runtime and VPN/TUN Integration Contract
+
+**Baseline:** Native Kotlin/Compose foundation after PR #193.  
+**Current production VPN owner:** Flutter `flutter_vless` Android service.  
+**Phase status:** In progress; this contract is the initial runtime integration slice, not a working Native VPN.
+
+## Source-backed runtime facts
+
+The pinned Maven AAR is `dev.tfox.fluttervless:xray-android:26.11.9-protect1`. Upstream runtime build documentation describes it as a package containing executable native files (`libxray.so`, `libtun2socks.so`) and geodata, not a Kotlin-facing engine API. It supports `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`, and documents 16 KiB page alignment.
+
+The Xray/TUN integration uses a Unix-domain socket and SCM_RIGHTS FD transfer. The protected runtime expects the matching socket broker integration; its transport sockets must be passed through Android `VpnService.protect()` and acknowledged only after protection succeeds. It also uses the physical Network's DNS behavior and explicitly rejects certain DNS transports that bypass protection. A bare `ProcessBuilder(libxray.so, ...)` or starting tun2socks without the broker is not a valid VPN implementation.
+
+Sources:
+- Upstream runtime build and protected socket contract: [XRAY_SETUP.md](https://github.com/XIIIFOX/flutter_vless/blob/main/packages/flutter_vless_android/android/XRAY_SETUP.md)
+- Xray upstream Android TUN FD guide: [Xray TUN README](https://github.com/XTLS/Xray-core/blob/main/proxy/tun/README.md)
+- Nexo pins the exact AAR/POM hashes in `native-android/gradle/verification-metadata.xml`; strict Gradle dependency verification must remain enabled.
+
+## Phase 1 design invariants
+
+1. There is one Native-owned `VpnService`/TUN owner in the Native app, and no parallel service is introduced in the currently shipping Flutter app.
+2. The existing Flutter service remains the production connection owner until Native runtime readiness, live traffic, DNS/routing, stop/revoke, and no-leak acceptance are demonstrated.
+3. Native `VpnService` must own consent, foreground notification, established TUN descriptor, revoke callback, service restart/stop and cleanup. The runtime adapter owns Xray/tun2socks child processes, protected socket broker, config files, FD handoff and readiness.
+4. `NativeVpnSessionCoordinator` may report Connected only after the adapter proves the tunnel is ready and live traffic has passed a readiness probe. Process launch or Xray config-test success alone is not readiness.
+5. Xray config, generated SOCKS credentials, tun2socks YAML and server secrets stay in app-private no-backup storage. Never log raw config, command arguments containing credentials, broker payloads or process output without redaction.
+6. Any startup failure or timeout must stop both children, close socket endpoints, close the TUN descriptor and remove transient config files. Cleanup failure leaves a safe failed/disconnecting state; it must not permit another tunnel owner.
+7. TUN routes, DNS, MTU, IPv4/IPv6, app exclusions and socket protection are explicit config decisions. No silent cleartext DNS fallback, host UID bypass, or permissive “connected” state.
+8. Preserve existing application ID and signing/update path; Native version metadata must be aligned in the release-readiness phase, not by an unreviewed change now.
+
+## Implementation order
+
+- **1A — Runtime contract/provenance:** validate exact AAR layout, native process entry points, ABI set, runtime version, geodata, source/license notices and protected-socket contract. Keep checksum verification strict.
+- **1B — Process supervisor:** bounded start/stop, output handling without secrets, child reaping, cancellation and deterministic cleanup. Unit-test failure and timeout paths.
+- **1C — Android VPN service owner:** consent, notification channel/foreground lifecycle, TUN builder/routes/DNS, revoke and descriptor ownership; no UI claims readiness until runtime adapter completes.
+- **1D — Protected socket broker + Xray/tun2socks:** source-compatible SCM_RIGHTS broker, socket protection, process args/config files and readiness probe; verify exact upstream protocol before implementation.
+- **1E — End-to-end smoke and coordinator wiring:** one profile from encrypted store through config assembly, service consent, runtime start, local packet readiness, routed traffic and safe disconnect. Keep manual device acceptance outstanding.
+
+## Phase 1 exit criteria
+
+- Strictly verified pinned runtime and documented source/license/provenance.
+- Native service is the sole TUN owner in Native app; no Flutter service invocation/bridge in its connection path.
+- All child processes and FD endpoints have bounded and tested lifecycle/cleanup.
+- Real VPN consent, foreground behavior, revoke, reconnect and stop semantics work.
+- Successful live packet and DNS tests through Xray/tun2socks, plus initial IPv4/IPv6/routing/split-tunnel checks.
+- CI proves compilation, unit/integration tests, packaged ABI/geodata verification and config safety. CI alone does not replace real-device acceptance.
+- Flutter remains in the shipping app until Phase 2/3 parity, migration, recovery and device acceptance are complete.
+
+## Explicitly not done by this initial contract
+
+- No Android `VpnService` is registered yet.
+- No TUN FD is currently passed to Xray/tun2socks.
+- No protected socket broker or live packet path is implemented.
+- No Native connect/disconnect control is enabled in the UI.
+- No device, network, DNS leak or endurance test has been run.
