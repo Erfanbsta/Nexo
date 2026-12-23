@@ -51,6 +51,17 @@ internal object NativeProtectedSocketProtocol {
         return byteArrayOf((length ushr 8).toByte(), length.toByte())
     }
 
+    /**
+     * Builds the exact upstream D response frame only after validating that the
+     * resolver answer belongs to the request. The caller still owns resolver policy,
+     * physical-Network selection, deadlines and socket writes.
+     */
+    fun encodeDnsResponse(query: ByteArray, response: ByteArray): ByteArray {
+        NativeDnsWire.validateResponse(query, response)
+        val length = encodeDnsLength(response.size)
+        return length + response
+    }
+
     fun acceptsDescriptorCount(command: Command, count: Int): Boolean = when (command) {
         Command.HANDSHAKE, Command.PROTECT -> count == 1
         Command.DNS -> count == 0
