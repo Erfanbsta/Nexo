@@ -7,6 +7,8 @@
 - The dual-stack TUN and Xray/tun2socks MTU policy now rejects values below 1280 bytes when IPv6 is enabled, consistent with RFC 8200. IPv4-only TUN policies may still use the IPv4 minimum.
 - Private config publication now removes a target if post-rename verification fails, avoiding orphaned credential-bearing JSON/YAML. Geodata publication similarly removes a newly created dangling symlink when its target verification fails; a regression test covers that failure.
 - The pinned AAR content check now covers both debug and release runtime classpaths and is attached to the common Android `preBuild` task.
+- Protected broker/DNS worker shutdown now waits for bounded termination before the session resource group can report success; child-process stop uses one total deadline rather than a full graceful timeout plus a second full forced-stop timeout. The TUN-FD handoff retry budget was shortened so its descriptor critical section cannot hold service teardown for the previous 12+ second worst case.
+- The Xray launcher now relies on the config validator's pinned-runtime probe instead of starting a duplicate version-probe subprocess immediately before config-test.
 - Tests have been added but not executed. The consolidated CI pass remains deferred until the review batch is complete; no device testing, merge or release is claimed.
 
 ### Coordinator cancellation after successful stop
