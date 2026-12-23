@@ -166,7 +166,7 @@ class NativeXrayConfigAssemblerTest {
             {"tag":"direct","protocol":"freedom"}
         ]}"""
         val assembled = NativeXrayConfigAssembler(portAllocator = { 31_008 }).assemble(explicit)
-        val rule = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules").getJSONObject(0)
+        val rule = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules").getJSONObject(1)
         assertEquals("proxy", rule.getString("outboundTag"))
     }
 
