@@ -264,6 +264,26 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
+    fun callerCancellationDuringProfileReplacementLeavesStoppedStateAndSkipsReplacement() = runTest {
+        val engine = GatedStopEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        coordinator.connect("{\\"outbounds\\":[1]}")
+
+        val replacement = launch { coordinator.connect("{\\"outbounds\\":[2]}") }
+        runCurrent()
+        assertEquals(1, engine.stops)
+
+        replacement.cancel()
+        runCurrent()
+        engine.allowStop.complete(Unit)
+        replacement.join()
+
+        assertEquals(1, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    @Test
     fun disconnectWaitsForInFlightStartThenStopsTheSameSession() = runTest {
         val engine = GatedEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
