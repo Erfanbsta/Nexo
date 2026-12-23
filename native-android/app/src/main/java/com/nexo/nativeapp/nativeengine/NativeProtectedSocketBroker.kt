@@ -182,8 +182,11 @@ internal class NativeProtectedSocketBroker(
     fun awaitClosed(timeoutMillis: Long = DEFAULT_CLOSE_TIMEOUT_MILLIS): Boolean {
         require(timeoutMillis in 0..MAX_CLOSE_TIMEOUT_MILLIS)
         if (!closed) return false
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
         if (!requests.awaitTermination(timeoutMillis, TimeUnit.MILLISECONDS)) return false
-        acceptThread.join(timeoutMillis)
+        val remainingNanos = (deadline - System.nanoTime()).coerceAtLeast(0L)
+        val remainingMillis = TimeUnit.NANOSECONDS.toMillis(remainingNanos)
+        acceptThread.join(remainingMillis)
         return !acceptThread.isAlive && synchronized(admission) { clients.isEmpty() }
     }
 
