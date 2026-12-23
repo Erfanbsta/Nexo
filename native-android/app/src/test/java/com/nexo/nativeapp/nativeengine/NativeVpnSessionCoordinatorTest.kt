@@ -78,6 +78,24 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
+    fun failedStartupRollbackIsVisibleInRedactedSessionState() = runTest {
+        val engine = FakeEngine(failStart = true).apply { failStop = true }
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        try {
+            coordinator.connect("{}")
+            fail("Expected engine startup failure")
+        } catch (_: IllegalStateException) { }
+
+        assertEquals(1, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine cleanup failed."),
+            coordinator.state.value,
+        )
+    }
+
+    @Test
     fun startTimeoutTriggersCleanupAndRedactedTimeoutState() = runTest {
         val engine = FakeEngine(startDelayMillis = 100)
         val coordinator = NativeVpnSessionCoordinator(engine, startTimeoutMillis = 10)
