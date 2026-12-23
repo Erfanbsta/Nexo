@@ -45,6 +45,22 @@ class NativeProtectedSocketBrokerTest {
     }
 
     @Test
+    fun dnsFailsClosedWhenNoPhysicalNetworkResolverIsInstalled() {
+        val broker = NativeProtectedSocketBroker(
+            protectFd = { true },
+            socketTimeoutMillis = 500,
+        )
+        try {
+            val client = NativeProtectedSocketClient(broker.socketName, timeoutMillis = 500)
+            val failure = runCatching { client.resolve(dnsQuery()) }.exceptionOrNull()
+            assertTrue("DNS without an owned resolver must not return an answer", failure is java.io.IOException)
+        } finally {
+            broker.close()
+        }
+        assertTrue(broker.awaitClosed(3_000))
+    }
+
+    @Test
     fun rejectsMissingAndMultipleDescriptorsWithoutCallingProtector() {
         val protectCalls = AtomicInteger()
         val broker = NativeProtectedSocketBroker(
