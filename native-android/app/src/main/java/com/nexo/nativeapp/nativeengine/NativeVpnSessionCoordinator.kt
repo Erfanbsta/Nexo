@@ -88,13 +88,21 @@ class NativeVpnSessionCoordinator(
 
     private suspend fun stopConnectedSession() {
         mutableState.value = SessionState.Disconnecting
+        var stopCompleted = false
         try {
-            withContext(NonCancellable) { withTimeout(stopTimeoutMillis) { engine.stop() } }
+            withContext(NonCancellable) {
+                withTimeout(stopTimeoutMillis) { engine.stop() }
+                stopCompleted = true
+            }
             clearActiveConfigFingerprint()
             mutableState.value = SessionState.Disconnected
         } catch (failure: Throwable) {
             clearActiveConfigFingerprint()
-            mutableState.value = SessionState.Failed("Native VPN engine cleanup failed.")
+            mutableState.value = if (failure is kotlinx.coroutines.CancellationException && stopCompleted) {
+                SessionState.Disconnected
+            } else {
+                SessionState.Failed("Native VPN engine cleanup failed.")
+            }
             throw failure
         }
     }
@@ -102,13 +110,21 @@ class NativeVpnSessionCoordinator(
     suspend fun disconnect() = transitionLock.withLock {
         if (mutableState.value == SessionState.Disconnected) return@withLock
         mutableState.value = SessionState.Disconnecting
+        var stopCompleted = false
         try {
-            withContext(NonCancellable) { withTimeout(stopTimeoutMillis) { engine.stop() } }
+            withContext(NonCancellable) {
+                withTimeout(stopTimeoutMillis) { engine.stop() }
+                stopCompleted = true
+            }
             clearActiveConfigFingerprint()
             mutableState.value = SessionState.Disconnected
         } catch (failure: Throwable) {
             clearActiveConfigFingerprint()
-            mutableState.value = SessionState.Failed("Native VPN engine cleanup failed.")
+            mutableState.value = if (failure is kotlinx.coroutines.CancellationException && stopCompleted) {
+                SessionState.Disconnected
+            } else {
+                SessionState.Failed("Native VPN engine cleanup failed.")
+            }
             throw failure
         }
     }
@@ -116,11 +132,19 @@ class NativeVpnSessionCoordinator(
     private suspend fun cleanupBeforeRetry() {
         // A caller cancelling a retry must not interrupt cleanup of the previous
         // failed runtime. The replacement is still forbidden until stop succeeds.
+        var stopCompleted = false
         try {
-            withContext(NonCancellable) { withTimeout(stopTimeoutMillis) { engine.stop() } }
+            withContext(NonCancellable) {
+                withTimeout(stopTimeoutMillis) { engine.stop() }
+                stopCompleted = true
+            }
         } catch (failure: Throwable) {
             clearActiveConfigFingerprint()
-            mutableState.value = SessionState.Failed("Native VPN engine cleanup failed.")
+            mutableState.value = if (failure is kotlinx.coroutines.CancellationException && stopCompleted) {
+                SessionState.Disconnected
+            } else {
+                SessionState.Failed("Native VPN engine cleanup failed.")
+            }
             throw failure
         }
         clearActiveConfigFingerprint()
