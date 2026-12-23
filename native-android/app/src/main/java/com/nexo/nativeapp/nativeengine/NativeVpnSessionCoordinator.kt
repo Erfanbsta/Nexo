@@ -1,6 +1,8 @@
 package com.nexo.nativeapp.nativeengine
 
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -60,6 +62,9 @@ class NativeVpnSessionCoordinator(
                     is SessionState.Failed -> cleanupBeforeRetry()
                     SessionState.Disconnected -> Unit
                 }
+                // A cancellation requested while a previous session was being
+                // stopped must not start a replacement after cleanup completes.
+                currentCoroutineContext().ensureActive()
                 mutableState.value = SessionState.Connecting
                 try {
                     val startResult = withTimeout(startTimeoutMillis) { engine.start(configJson) }
