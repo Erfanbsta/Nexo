@@ -26,7 +26,7 @@ internal class NativeProtectedRuntimeResources private constructor(
 
     /** Runtime startup must not proceed until the broker positively protects H's FD. */
     fun awaitProtectionHandshake(timeoutMillis: Long = DEFAULT_HANDSHAKE_TIMEOUT_MILLIS): Boolean =
-        !closed.get() && broker.awaitVerified(timeoutMillis)
+        !closeOnce.isClosed && broker.awaitVerified(timeoutMillis)
 
     /**
      * Closes broker admission/sockets before stopping physical DNS workers, then
