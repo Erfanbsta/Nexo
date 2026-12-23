@@ -58,7 +58,7 @@ class NativeRuntimeChildProcessTest {
         createExecutable(
             nativeDir,
             "libxray.so",
-            "#!/bin/sh\\nprintf '%s|%s|%s' \"\\$FLUTTER_VLESS_PROTECT_SOCKET\" \"\\$XRAY_LOCATION_ASSET\" \"\\$xray.location.asset\" > \"\\$1\"\\nexec sleep 30\\n",
+            "#!/bin/sh\\nenv > \"\\$1\"\\nexec sleep 30\\n",
         )
         val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 50)
         val resource = supervisor.startOwned(
@@ -73,8 +73,11 @@ class NativeRuntimeChildProcessTest {
         try {
             assertTrue(markerFile.isFile)
             assertEquals(
-                "nexo-protect-test|${privateDir.absolutePath}|${privateDir.absolutePath}",
-                markerFile.readText(),
+                true,
+                markerFile.readText().contains("FLUTTER_VLESS_PROTECT_SOCKET=nexo-protect-test") &&
+                    markerFile.readText().contains("XRAY_LOCATION_ASSET=${privateDir.absolutePath}") &&
+                    markerFile.readText().contains("xray.location.asset=${privateDir.absolutePath}") &&
+                    !markerFile.readText().contains("XRAY_TUN_FD="),
             )
             assertTrue(resource.isAlive)
         } finally {
