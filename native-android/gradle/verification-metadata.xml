@@ -6,7 +6,7 @@
     <verify-metadata>true</verify-metadata>
     <verify-signatures>false</verify-signatures>
     <trusted-artifacts>
-      <trust group="^(?!dev\\.tfox\\.fluttervless$).*" regex="true" reason="Outside the native Xray runtime verification scope"/>
+      <trust group="^(?!dev\.tfox\.fluttervless$).*" regex="true" reason="Outside the native Xray runtime verification scope"/>
     </trusted-artifacts>
   </configuration>
   <components>
