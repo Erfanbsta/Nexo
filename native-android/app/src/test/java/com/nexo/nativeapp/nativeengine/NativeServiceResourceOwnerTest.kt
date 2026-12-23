@@ -80,6 +80,38 @@ class NativeServiceResourceOwnerTest {
         }
     }
 
+
+    @Test
+    fun concurrentInstallersCannotBothBecomeServiceOwner() {
+        val owner = NativeServiceResourceOwner()
+        val gate = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        val first = CountingResource()
+        val second = CountingResource()
+        try {
+            val firstResult = pool.submit<Boolean> {
+                gate.await()
+                owner.install(first)
+            }
+            val secondResult = pool.submit<Boolean> {
+                gate.await()
+                owner.install(second)
+            }
+            gate.countDown()
+            val accepted = listOf(
+                firstResult.get(2, TimeUnit.SECONDS),
+                secondResult.get(2, TimeUnit.SECONDS),
+            ).count { it }
+            assertEquals(1, accepted)
+            owner.close()
+            assertEquals(1, first.closes.get() + second.closes.get() - 1)
+            assertEquals(2, first.closes.get() + second.closes.get())
+        } finally {
+            owner.close()
+            pool.shutdownNow()
+        }
+    }
+
     private class CountingResource(private val fail: Boolean = false) : Closeable {
         val closes = AtomicInteger()
         override fun close() {
