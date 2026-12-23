@@ -369,12 +369,26 @@ class NativeXrayVpnService : VpnService() {
         super.onDestroy()
     }
 
+    /**
+     * Serializes stop/revoke/destroy cleanup with foreground/session initialization.
+     * The service owner is intentionally one-shot, so clearing these references
+     * cannot accidentally make a stopped service instance reusable.
+     */
+    @Synchronized
     private fun closeProtectedResources(): Boolean {
-        resourceCleanupSucceeded = resourceOwner.close() && resourceCleanupSucceeded
-        if (foregroundStarted) {
-            stopForeground(true)
-            foregroundStarted = false
+        val ownerClosed = runCatching { resourceOwner.close() }.getOrDefault(false)
+        sessionResourceGroup = null
+        protectedRuntimeResources = null
+
+        val foregroundStopped = if (foregroundStarted) {
+            runCatching { stopForeground(true) }.isSuccess
+        } else {
+            true
         }
+        foregroundStarted = false
+
+        resourceCleanupSucceeded =
+            ownerClosed && foregroundStopped && resourceCleanupSucceeded
         return resourceCleanupSucceeded
     }
 
