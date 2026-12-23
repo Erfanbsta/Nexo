@@ -63,7 +63,16 @@ internal class NativeProtectedSocketBroker(
     )
     private val acceptThread = Thread({ acceptLoop() }, "nexo-native-protect-accept").apply {
         isDaemon = true
-        start()
+        try {
+            start()
+        } catch (failure: Throwable) {
+            // The LocalServerSocket is already bound at this point. If the
+            // accept thread cannot start, release that endpoint immediately;
+            // otherwise constructor failure would strand an abstract socket.
+            runCatching { server.close() }
+            requests.shutdownNow()
+            throw failure
+        }
     }
 
     /** Xray must not start until its H/FD protection handshake has positively completed. */
