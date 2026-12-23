@@ -3,7 +3,19 @@
     <application android:name=".NexoNativeApplication" android:allowBackup="false"
         android:label="Nexo" android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <service\n            android:name=".nativeengine.NativeXrayVpnService"\n            android:permission="android.permission.BIND_VPN_SERVICE"\n            android:exported="false"\n            android:foregroundServiceType="specialUse">\n            <intent-filter>\n                <action android:name="android.net.VpnService" />\n            </intent-filter>\n            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Native VPN runtime integration (not enabled until protected TUN broker is implemented)" />\n        </service>\n        <activity android:name=".MainActivity" android:exported="true">
+        <service
+            android:name=".nativeengine.NativeXrayVpnService"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Native VPN runtime integration (not enabled until protected TUN broker is implemented)" />
+        </service>
+        <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
