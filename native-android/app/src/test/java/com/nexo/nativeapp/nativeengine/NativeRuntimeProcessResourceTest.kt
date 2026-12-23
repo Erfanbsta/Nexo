@@ -44,7 +44,10 @@ class NativeRuntimeProcessResourceTest {
             .startOwned("libxray.so", emptyList())
         var dependencyClosed = false
         val group = NativeVpnSessionResourceGroup()
-        group.add(java.io.Closeable { dependencyClosed = true })
+        group.add(java.io.Closeable {
+            assertFalse("child must stop before its dependencies are released", resource.isAliveForTest())
+            dependencyClosed = true
+        })
         group.add(resource)
 
         group.close()
