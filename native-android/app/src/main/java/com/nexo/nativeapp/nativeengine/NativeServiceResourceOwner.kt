@@ -16,11 +16,13 @@ internal class NativeServiceResourceOwner {
     private val lock = Any()
     private var resource: Closeable? = null
     private var closed = false
-    private var cleanupSucceeded = true
+    private var cleanupFailed = false
+    private var pendingRejectedCloses = 0
 
     fun install(candidate: Closeable): Boolean {
         val accepted = synchronized(lock) {
             if (closed || resource != null) {
+                pendingRejectedCloses++
                 false
             } else {
                 resource = candidate
@@ -37,25 +39,28 @@ internal class NativeServiceResourceOwner {
      */
     fun close(): Boolean {
         val owned = synchronized(lock) {
-            if (closed) return cleanupSucceeded
+            if (closed) return cleanupSucceededLocked()
             closed = true
             resource.also { resource = null }
         }
         val succeeded = owned?.let { runCatching { it.close() }.isSuccess } ?: true
-        if (!succeeded) {
-            synchronized(lock) { cleanupSucceeded = false }
-        }
-        return synchronized(lock) { cleanupSucceeded }
+        if (!succeeded) synchronized(lock) { cleanupFailed = true }
+        return synchronized(lock) { cleanupSucceededLocked() }
     }
 
     private fun closeCandidate(candidate: Closeable) {
-        if (runCatching { candidate.close() }.isFailure) {
-            synchronized(lock) { cleanupSucceeded = false }
+        val succeeded = runCatching { candidate.close() }.isSuccess
+        synchronized(lock) {
+            if (!succeeded) cleanupFailed = true
+            pendingRejectedCloses--
         }
     }
+
+    private fun cleanupSucceededLocked(): Boolean =
+        !cleanupFailed && pendingRejectedCloses == 0
 
     internal fun isClosedForTest(): Boolean = synchronized(lock) { closed }
 
     internal fun cleanupSucceededForTest(): Boolean =
-        synchronized(lock) { cleanupSucceeded }
+        synchronized(lock) { cleanupSucceededLocked() }
 }
