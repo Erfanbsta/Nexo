@@ -60,6 +60,11 @@ internal data class NativeTunInterfaceConfiguration(
                 "Every configured TUN address family must have an explicit route."
             }
         }
+        parsedRoutes.forEach { route ->
+            require(parsedAddresses.any { it.address.size == route.address.size }) {
+                "A TUN route cannot enable an address family without a configured interface address."
+            }
+        }
 
         val parsedDns = dnsServers.map(::parseNumericAddress)
         require(parsedDns.map { it.hostAddress }.distinct().size == parsedDns.size) {
