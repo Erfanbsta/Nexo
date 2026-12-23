@@ -41,7 +41,10 @@ class NativeProfileVault(
             "Encrypted profile payload exceeds the supported size."
         }
         val payload = cipher.decrypt(reference.secretKey)
-        require(payload.size <= MAX_PROFILE_PAYLOAD_BYTES) { "Decrypted profile payload exceeds the supported size." }
+        if (payload.size > MAX_PROFILE_PAYLOAD_BYTES) {
+            payload.fill(0)
+            throw IllegalArgumentException("Decrypted profile payload exceeds the supported size.")
+        }
         return payload
     }
 
