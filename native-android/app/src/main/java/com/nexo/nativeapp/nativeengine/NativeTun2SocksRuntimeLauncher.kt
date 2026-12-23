@@ -3,11 +3,28 @@ package com.nexo.nativeapp.nativeengine
 import java.io.File
 import java.util.UUID
 
-/** A started forwarder whose process resource is already registered in the session. */
-internal data class NativeTun2SocksForwarder(
+/**
+ * Owns the tun2socks child and its filesystem control socket path. The socket is
+ * removed only after the child has stopped, so a live worker never loses its
+ * startup/FD-receive endpoint during cleanup.
+ */
+internal class NativeTun2SocksForwarderResource(
     val socketPath: File,
     val process: NativeRuntimeProcessResource,
-)
+) : java.io.Closeable {
+    private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    val isAlive: Boolean
+        get() = !closed.get() && process.isAlive
+
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        process.close()
+        if (socketPath.exists()) {
+            check(socketPath.delete()) { "Could not remove the private tun2socks FD socket." }
+        }
+    }
+}
 
 /**
  * Starts the pinned tun2socks binary with the exact private socket/config arguments.
@@ -27,7 +44,7 @@ internal class NativeTun2SocksRuntimeLauncher(
         configResource: NativeRuntimeConfigFileResource,
         xrayProcess: NativeRuntimeProcessResource,
         sessionResources: NativeVpnSessionResourceGroup,
-    ): NativeTun2SocksForwarder {
+    ): NativeTun2SocksForwarderResource {
         check(sessionResources.isAccepting &&
             sessionResources.owns(configResource) &&
             sessionResources.owns(xrayProcess) &&
@@ -47,10 +64,11 @@ internal class NativeTun2SocksRuntimeLauncher(
             executableName = TUN2SOCKS_EXECUTABLE,
             arguments = listOf("-sock-path", socketPath.absolutePath, "-config", config.absolutePath),
         )
-        if (!sessionResources.add(child)) {
+        val forwarder = NativeTun2SocksForwarderResource(socketPath, child)
+        if (!sessionResources.add(forwarder)) {
             error("Native VPN session stopped before tun2socks ownership was accepted.")
         }
-        return NativeTun2SocksForwarder(socketPath, child)
+        return forwarder
     }
 
     companion object {
