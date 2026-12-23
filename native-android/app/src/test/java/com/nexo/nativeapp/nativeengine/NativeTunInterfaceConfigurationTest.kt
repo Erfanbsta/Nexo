@@ -23,6 +23,20 @@ class NativeTunInterfaceConfigurationTest {
     }
 
     @Test
+    fun rejectsDualStackTunBelowTheIpv6MinimumMtu() {
+        assertTrue(
+            runCatching {
+                NativeTunInterfaceConfiguration.forXrayFullTunnel("Nexo Native", mtu = 1279)
+            }.isFailure,
+        )
+        // IPv4-only configurations may still use the IPv4 minimum.
+        assertEquals(
+            576,
+            validConfig().copy(mtu = 576).validate().mtu,
+        )
+    }
+
+    @Test
     fun acceptsExplicitDualStackRoutesAndDns() {
         val config = NativeTunInterfaceConfiguration(
             sessionName = "Nexo Native",
