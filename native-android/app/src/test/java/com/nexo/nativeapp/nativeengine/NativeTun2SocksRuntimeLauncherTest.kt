@@ -20,7 +20,7 @@ class NativeTun2SocksRuntimeLauncherTest {
         createExecutable(
             nativeDir,
             "libtun2socks.so",
-            "#!/bin/sh\nprintf '%s\\n' \"\\$@\" > '${argsFile.absolutePath}'\nexec sleep 30\n",
+            "#!/bin/sh\nprintf '%s\\n' \"\$@\" > '${argsFile.absolutePath}'\nexec sleep 30\n",
         )
         val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 20)
         val group = NativeVpnSessionResourceGroup()
