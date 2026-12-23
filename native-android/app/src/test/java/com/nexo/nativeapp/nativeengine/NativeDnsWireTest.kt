@@ -26,6 +26,37 @@ class NativeDnsWireTest {
     }
 
     @Test
+    fun extractsAbsoluteAsciiHostnamesForAAndAaaaQueries() {
+        val a = NativeDnsWire.parseQuestion(query())
+        assertEquals("www.example.com.", a.hostname)
+        assertEquals(1, a.type)
+
+        val aaaaQuery = query().also {
+            it[it.size - 4] = 0
+            it[it.size - 3] = 28
+        }
+        val aaaa = NativeDnsWire.parseQuestion(aaaaQuery)
+        assertEquals("www.example.com.", aaaa.hostname)
+        assertEquals(28, aaaa.type)
+    }
+
+    @Test
+    fun leavesUnsupportedRecordTypesUnresolvedAndRejectsUnsafeHostLabels() {
+        val unsupported = query().also {
+            it[it.size - 4] = 0
+            it[it.size - 3] = 65
+        }
+        val parsed = NativeDnsWire.parseQuestion(unsupported)
+        assertEquals("", parsed.hostname)
+        assertEquals(65, parsed.type)
+
+        val underscore = query().also { it[13] = '_'.code.toByte() }
+        val leadingHyphen = query().also { it[13] = '-'.code.toByte() }
+        assertTrue(runCatching { NativeDnsWire.parseQuestion(underscore) }.exceptionOrNull() is IOException)
+        assertTrue(runCatching { NativeDnsWire.parseQuestion(leadingHyphen) }.exceptionOrNull() is IOException)
+    }
+
+    @Test
     fun rejectsResponseOpcodeAndMultipleQuestions() {
         val response = query().also { it[2] = 0x81.toByte() }
         val multiple = query().also { it[5] = 2 }
