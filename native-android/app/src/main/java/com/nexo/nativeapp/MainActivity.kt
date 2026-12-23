@@ -217,15 +217,18 @@ class MainActivity : ComponentActivity() {
                                 repository = container.profileRepository,
                                 cipher = container.profileSecretStore,
                                 onMigrationStarting = { pending ->
-                                    migrationRecoveryMessage = null
-                                    container.preferencesRepository.savePendingLegacyMigration(pending)
+                                    withContext(Dispatchers.IO) {
+                                        container.preferencesRepository.savePendingLegacyMigration(pending)
+                                    }
                                 },
                                 onMigrationComplete = { selectedId, legacySettings ->
-                                    container.preferencesRepository.selectNativeProfile(selectedId)
-                                    if (legacySettings != null) {
-                                        container.preferencesRepository.applyLegacySettings(legacySettings)
+                                    withContext(Dispatchers.IO) {
+                                        container.preferencesRepository.selectNativeProfile(selectedId)
+                                        if (legacySettings != null) {
+                                            container.preferencesRepository.applyLegacySettings(legacySettings)
+                                        }
+                                        container.preferencesRepository.clearPendingLegacyMigration()
                                     }
-                                    container.preferencesRepository.clearPendingLegacyMigration()
                                     migrationRecoveryMessage = null
                                 },
                                 onBack = { navController.popBackStack() },
