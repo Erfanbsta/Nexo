@@ -92,6 +92,7 @@ class LegacyProfileMigrationExporter {
           uri.userInfo.isNotEmpty ||
           uri.hasQuery ||
           uri.hasFragment ||
+          bootstrap.contains('%') ||
           InternetAddress.tryParse(bootstrap) == null) {
         throw StateError('Custom DNS must use a credential-free HTTPS URL and numeric bootstrap IP.');
       }
