@@ -25,11 +25,13 @@ class NativeXraySessionRoutingTest {
         val rules = root.getJSONObject("routing").getJSONArray("rules")
         val generatedInboundTag = root.getJSONArray("inbounds").getJSONObject(1).getString("tag")
 
-        assertEquals(generatedInboundTag, rules.getJSONObject(0).getJSONArray("inboundTag").getString(0))
-        assertEquals("proxy", rules.getJSONObject(0).getString("outboundTag"))
-        assertEquals("direct", rules.getJSONObject(1).getString("outboundTag"))
-        assertEquals("blocked.example", rules.getJSONObject(2).getJSONArray("domain").getString(0))
-        assertEquals("block", rules.getJSONObject(2).getString("outboundTag"))
+        assertTrue(rules.getJSONObject(0).getString("outboundTag").startsWith("nexo-system-dns-"))
+        assertEquals("direct", rules.getJSONObject(2).getString("outboundTag"))
+        assertEquals("blocked.example", rules.getJSONObject(3).getJSONArray("domain").getString(0))
+        assertEquals("block", rules.getJSONObject(3).getString("outboundTag"))
+        val fallback = rules.getJSONObject(rules.length() - 1)
+        assertEquals(generatedInboundTag, fallback.getJSONArray("inboundTag").getString(0))
+        assertEquals("proxy", fallback.getString("outboundTag"))
     }
 
     @Test
@@ -46,7 +48,7 @@ class NativeXraySessionRoutingTest {
         )
         val rules = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules")
 
-        assertEquals(4, rules.length())
+        assertEquals(5, rules.length())
         assertEquals("one.example", rules.getJSONObject(1).getJSONArray("domain").getString(0))
         assertEquals("two.example", rules.getJSONObject(2).getJSONArray("domain").getString(0))
         assertEquals("1.1.1.1", rules.getJSONObject(3).getJSONArray("ip").getString(0))
@@ -65,7 +67,7 @@ class NativeXraySessionRoutingTest {
         )
         val rules = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules")
 
-        assertEquals("secure-proxy", rules.getJSONObject(0).getString("outboundTag"))
+        assertEquals("secure-proxy", rules.getJSONObject(rules.length() - 1).getString("outboundTag"))
     }
 
 }
