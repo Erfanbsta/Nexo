@@ -16,7 +16,7 @@
             </intent-filter>
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Native VPN runtime integration (not enabled until protected TUN broker is implemented)" />
+                android:value="Native VPN runtime integration (not enabled until service lifecycle and TUN handoff are implemented)" />
         </service>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
