@@ -322,6 +322,34 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
+    fun callerCancellationDuringFailedSessionRetryPreservesSuccessfulCleanup() = runTest {
+        val engine = RetryGatedStopEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        try {
+            coordinator.connect("{}")
+            fail("Expected initial startup failure")
+        } catch (_: IllegalStateException) { }
+
+        assertEquals(1, engine.starts)
+        assertEquals(1, engine.stops)
+
+        val retry = launch { coordinator.connect("{\\"outbounds\\":[1]}") }
+        runCurrent()
+        assertEquals(2, engine.stops)
+        assertEquals(1, engine.starts)
+
+        retry.cancel()
+        runCurrent()
+        engine.allowRetryStop.complete(Unit)
+        retry.join()
+
+        assertEquals(1, engine.starts)
+        assertEquals(2, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    @Test
     fun cancellationDuringFailedSessionCleanupDoesNotInterruptEngineStop() = runTest {
         val engine = RetryCleanupEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
@@ -389,6 +417,23 @@ class NativeVpnSessionCoordinatorTest {
         } catch (_: IllegalArgumentException) { }
         assertEquals(0, engine.starts)
         assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    private class RetryGatedStopEngine : NativeVpnEngine {
+        val allowRetryStop = CompletableDeferred<Unit>()
+        var starts = 0
+        var stops = 0
+
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult {
+            starts++
+            if (starts == 1) error("simulated initial startup failure")
+            return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+        }
+
+        override suspend fun stop() {
+            stops++
+            if (stops == 2) allowRetryStop.await()
+        }
     }
 
     private class RetryCleanupEngine : NativeVpnEngine {
