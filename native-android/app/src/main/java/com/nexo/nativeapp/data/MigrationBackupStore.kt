@@ -28,10 +28,14 @@ class MigrationBackupStore(context: Context, private val cipher: ProfilePayloadC
             check(temporary.createNewFile()) { "Could not create temporary migration backup." }
             Os.chmod(temporary.absolutePath, PRIVATE_FILE_MODE)
             val encrypted = cipher.encrypt(snapshotBytes).toByteArray(Charsets.UTF_8)
-            MigrationBackupLimits.requireEncryptedBackupSize(encrypted.size.toLong())
-            FileOutputStream(temporary, false).use { output ->
-                output.write(encrypted)
-                output.fd.sync()
+            try {
+                MigrationBackupLimits.requireEncryptedBackupSize(encrypted.size.toLong())
+                FileOutputStream(temporary, false).use { output ->
+                    output.write(encrypted)
+                    output.fd.sync()
+                }
+            } finally {
+                encrypted.fill(0)
             }
             check(!target.exists() && temporary.renameTo(target)) {
                 "Could not atomically publish encrypted migration backup."
@@ -53,8 +57,12 @@ class MigrationBackupStore(context: Context, private val cipher: ProfilePayloadC
             val file = backupFile(backupId)
             MigrationBackupLimits.requireEncryptedBackupSize(file.length())
             val restored = cipher.decrypt(file.readText(Charsets.UTF_8))
-            MigrationBackupLimits.requireSnapshotSize(restored.size)
-            sha256Hex(restored).equals(snapshotSha256, ignoreCase = true)
+            try {
+                MigrationBackupLimits.requireSnapshotSize(restored.size)
+                sha256Hex(restored).equals(snapshotSha256, ignoreCase = true)
+            } finally {
+                restored.fill(0)
+            }
         }.getOrDefault(false)
 
     suspend fun restore(backupId: String, expectedSha256: String): ByteArray {
