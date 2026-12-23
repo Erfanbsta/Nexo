@@ -108,6 +108,16 @@ class AppPreferencesRepository(
             pending.schemaVersion in LegacyProfileMigrationPreflight.LEGACY_SCHEMA_VERSION..LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION) {
             "Pending migration journal is invalid."
         }
+        pending.settings?.let { settings ->
+            LegacyProfileMigrationPreflight.prepare(
+                LegacyProfileExportSnapshot(
+                    LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION,
+                    null,
+                    emptyList(),
+                    settings,
+                ),
+            )
+        }
         val settingsJson = pending.settings?.let(::encodeLegacySettings)
         require(pending.schemaVersion != LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION || settingsJson != null) {
             "Version 2 pending migration journal requires settings."
