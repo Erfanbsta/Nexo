@@ -105,8 +105,8 @@ object LegacyProfileMigrationPreflight {
             "Selected profile id is missing from the legacy export."
         }
 
-        // No data is written here. Future migration must verify an encrypted
-        // backup, obtain user consent, and commit via a Room transaction.
+        // No data is written here. The caller must obtain explicit consent, verify
+        // an encrypted backup, and commit through the transactional importer.
         return LegacyProfileImportPlan(snapshot.profiles.toList(), selectedId, snapshot.settings, snapshot.schemaVersion)
     }
 
