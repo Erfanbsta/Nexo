@@ -41,6 +41,7 @@ internal class NativeProtectedRuntimeResources private constructor(
 
     /** Test/service cleanup hook; true only after broker threads and clients are gone. */
     fun awaitClosed(timeoutMillis: Long = DEFAULT_CLOSE_TIMEOUT_MILLIS): Boolean {
+        require(timeoutMillis in 0..MAX_CLOSE_TIMEOUT_MILLIS)
         if (!closed.get()) return false
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
         if (!broker.awaitClosed(timeoutMillis)) return false
@@ -52,6 +53,7 @@ internal class NativeProtectedRuntimeResources private constructor(
     companion object {
         private const val DEFAULT_HANDSHAKE_TIMEOUT_MILLIS = 3_000L
         private const val DEFAULT_CLOSE_TIMEOUT_MILLIS = 3_000L
+        private const val MAX_CLOSE_TIMEOUT_MILLIS = 3_000L
 
         /**
          * Build the pair atomically. If the broker cannot bind its local socket,
