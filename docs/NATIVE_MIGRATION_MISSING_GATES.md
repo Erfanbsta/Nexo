@@ -1,0 +1,73 @@
+# Native Migration — Missing Gates and Pre-Phase-1 Audit
+
+**Baseline:** main after PR #193, commit `0af2e49a50f5c413749efec0b6732ef0847553be`  
+**Purpose:** Close planning gaps found while re-reading the repository and existing migration roadmap before implementing the native runtime.  
+**Status:** Planning and source-tree audit only; no live Android VPN or device acceptance is claimed.
+
+## Newly explicit migration gates
+
+These items existed as scattered risks or assumptions, but were not represented clearly enough as hard exit criteria in the compact four-phase roadmap. They must be completed and evidenced before Flutter removal or a production Native release.
+
+### 1. Xray runtime provenance, API and redistribution gate
+
+- Identify the exact Android AAR and all bundled executable/shared-library artifacts, including Xray and tun2socks, by version, ABI, SHA-256, upstream source/build commit and reproducible or source-bound build evidence.
+- Inspect the exact artifact contents, exported JNI/native APIs, process launch contract, Unix socket/SCM_RIGHTS TUN-FD handoff, socket-protect callback, DNS behavior, logging and shutdown behavior. Do not assume an AAR coordinate or README statement proves the Kotlin integration API.
+- Verify MPL-2.0 obligations for Xray and licenses/notices for every bundled component and modified build artifact. Preserve source offers, notices and corresponding source/build instructions where required.
+- Decide and document whether to retain the current `dev.tfox.fluttervless:xray-android:26.11.9-protect1` artifact or build/maintain a clean Native-owned runtime package. Do not make that choice based only on package naming.
+- Acceptance evidence: artifact inventory, hash verification, API/ABI integration test, license/notice review and a checked-in decision record.
+
+### 2. App identity, upgrade and data compatibility gate
+
+- Keep production application ID `com.nexo.nexo_vpn`, signing identity and update path compatible.
+- Reconcile Native version metadata with the current Flutter app (`pubspec.yaml` currently reports `4.1.1+30`; Native foundation currently reports `versionCode 29` / `versionName 4.0.0`). Version alignment must be deliberate before a Native candidate is distributed.
+- Define and test profile IDs, selected profile, groups, subscription sources, app settings, DNS/routing/split-tunnel preferences and encrypted-storage format migration.
+- Provide user-visible consent, a verified encrypted backup, resumable migration state, idempotent retry, transaction/rollback behavior and a documented recovery path. Never delete or overwrite legacy data before Native reads and backup verification succeed.
+- Acceptance evidence: migration fixtures, interruption/failure injection, rollback and upgrade/install compatibility checks.
+
+### 3. Security, privacy and supply-chain gate
+
+- Run a complete lockfile-based OSV/CVE review and generate an SBOM for Native app dependencies and packaged runtime artifacts; record unresolved findings and disposition.
+- Audit logs, crash reports, exported components, intent/deep-link parsing, profile secrets, backup/export behavior, file permissions, temporary files and child-process handling.
+- Confirm the Android VPN service declaration/foreground behavior and permission flow are least-privilege and comply with current target SDK requirements.
+- Document repository license status and third-party notices; Nexo currently has no repository-level LICENSE, which is a project-owner decision and must not be confused with dependency licenses.
+- Acceptance evidence: dated dependency/SBOM report, security checklist, license review and no credential-bearing diagnostic output.
+
+### 4. Real tunnel and traffic acceptance gate
+
+- CI compilation, unit tests, config validation, packaged binary checks and process-start tests are not proof of a functioning VPN.
+- Prove exactly one owner of Android VPN consent and TUN descriptor; the Native implementation must not coexist with or compete against the legacy Flutter VPN service.
+- Verify live traffic through Xray↔TUN/tun2socks, DNS, routes, MTU, IPv4/IPv6, app exclusions, direct/proxy/block rules, reconnect/revoke/stop failure handling and no-leak behavior.
+- Acceptance must include real devices and networks: Wi-Fi/mobile handoff, screen-off/doze, app background/foreground, Always-on/lockdown, repeated connect/disconnect, permission denial, process death, upgrade and rollback.
+- Acceptance evidence: reproducible test matrix with device/Android/network context, expected/actual outcomes and safe redacted logs. No production migration before this gate.
+
+### 5. Flutter-removal and clean-build gate
+
+- Inventory all Flutter/Dart/plugin references, generated Android project assumptions, build scripts, CI workflows, docs, assets, tests, release signing and artifact validation.
+- Replace the Flutter build/release path with a Native-only reproducible build and verify APK/AAB contents, ABI coverage, runtime packaging, app ID, signing/update compatibility and notices.
+- Remove Flutter/Dart, `flutter_vless`, Flutter-generated project setup and obsolete bridge patches only after Native parity and recovery are accepted.
+- Prove from a clean checkout that the final app builds, tests, packages and installs without Flutter/Dart tooling or artifacts. Keep release publishing opt-in and separate from merge/integration CI.
+
+## Baseline observations to keep visible
+
+- Native module is currently a Kotlin/Compose foundation, not a production VPN client.
+- Native manifest currently declares INTERNET and MainActivity only; the real `VpnService`, user consent, foreground notification, revoke and TUN lifecycle are not implemented.
+- Native runtime/session abstractions and config tests do not establish a live packet path.
+- Native app version metadata trails the current Flutter app version.
+- Current README still describes Flutter and `flutter_vless` as the production framework/runtime integration; that description should only be replaced during the final cutover, after the old path is actually removed.
+- No project-level Nexo LICENSE is present. Third-party notices are not a substitute for a project license decision.
+- Physical-device testing was previously deferred during development, but it remains mandatory for final acceptance.
+
+## Roadmap mapping
+
+- **Phase 1 — Native Xray runtime + real VPN service/TUN:** satisfy runtime provenance/API prerequisites first; implement one Native service owner and real FD/traffic path, with Flutter still the production owner until proven.
+- **Phase 2 — Feature parity + migration:** include identity/version compatibility, encrypted backup, consent, durable migration, interruption recovery and rollback.
+- **Phase 3 — Security/stability/final acceptance:** include full SBOM/CVE/license review and device/network no-leak/endurance matrix.
+- **Phase 4 — Flutter/Dart/bridge removal:** include clean-checkout Native-only build, APK/AAB and signing/update compatibility verification, docs/workflow cleanup, and explicit release opt-in.
+
+## Explicit non-goals of this audit PR
+
+- No VPN service or runtime behavior changes.
+- No Xray dependency replacement or version bump.
+- No profile/storage schema changes or migration execution.
+- No app version or signing changes.
+- No release publishing.
