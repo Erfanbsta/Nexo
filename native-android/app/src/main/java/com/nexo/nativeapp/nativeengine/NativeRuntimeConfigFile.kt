@@ -47,20 +47,27 @@ internal class NativeRuntimeConfigFile(
         // in this process and refuse to overwrite an existing session file.
         check(!target.exists()) { "A Native runtime config already exists for this session." }
         val temporary = createPrivateTemporaryFile()
+        var published = false
         try {
             FileOutputStream(temporary, false).use { output ->
                 output.write(bytes)
                 output.fd.sync()
             }
             check(temporary.renameTo(target)) { "Could not atomically publish Native runtime config." }
+            published = true
             check(target.isFile && target.length() == bytes.size.toLong()) {
                 "Native runtime config was not written completely."
             }
             target
         } catch (failure: Throwable) {
-            // Do not delete target here: it may be a successfully published file
-            // if a post-rename verification failed. Only our unique temp is ours.
-            temporary.delete()
+            // If publication succeeded but post-rename verification failed, no
+            // resource owner will be returned to delete the credential-bearing
+            // target. Remove our just-published target rather than leave plaintext
+            // session material behind. Before publication, only the unique temp is ours.
+            val ownedFile = if (published) target else temporary
+            if (ownedFile.exists() && !ownedFile.delete()) {
+                failure.addSuppressed(IOException("Could not remove incomplete Native runtime config."))
+            }
             throw failure
         } finally {
             bytes.fill(0)
