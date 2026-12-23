@@ -30,8 +30,8 @@ Sources:
 
 - **1A — Runtime contract/provenance:** validate exact AAR layout, native process entry points, ABI set, runtime version, geodata, source/license notices and protected-socket contract. Keep checksum verification strict.
 - **1B — Process supervisor:** bounded start/stop, output handling without secrets, child reaping, cancellation and deterministic cleanup. Unit-test failure and timeout paths.
-- **1C — Android VPN service owner:** consent, notification channel/foreground lifecycle, TUN builder/routes/DNS, revoke and descriptor ownership; no UI claims readiness until runtime adapter completes.
-- **1D — Protected socket broker + Xray/tun2socks:** source-compatible SCM_RIGHTS broker, socket protection, process args/config files and readiness probe; verify exact upstream protocol before implementation.
+- **1C — Android VPN service owner:** guarded manifest/service scaffold is committed; consent result flow, foreground lifecycle, TUN builder/routes/DNS, revoke and descriptor ownership remain to implement. No UI claims readiness until runtime adapter completes.
+- **1D — Protected socket broker + Xray/tun2socks:** source-matched SCM_RIGHTS broker, socket protection, process args/config files and readiness probe. Source audit notes now live in `docs/NATIVE_PROTECTED_SOCKET_BROKER_PROTOCOL.md`; exact Xray-side command/ack behavior still requires pinned source inspection.
 - **1E — End-to-end smoke and coordinator wiring:** one profile from encrypted store through config assembly, service consent, runtime start, local packet readiness, routed traffic and safe disconnect. Keep manual device acceptance outstanding.
 
 ## Phase 1 exit criteria
@@ -46,7 +46,7 @@ Sources:
 
 ## Explicitly not done by this initial contract
 
-- No Android `VpnService` is registered yet.
+- A guarded `NativeXrayVpnService` entry point is registered in the Native manifest, but it intentionally stops unsupported start requests; it does not establish TUN or launch workers yet.
 - No TUN FD is currently passed to Xray/tun2socks.
 - No protected socket broker or live packet path is implemented.
 - No Native connect/disconnect control is enabled in the UI.
