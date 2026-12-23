@@ -8,6 +8,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeXrayConfigAssemblerTest {
+
+    @Test
+    fun tun2SocksYamlUsesTheSameValidatedMtuAsTheSessionPolicy() {
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_324 })
+            .assemble(
+                """{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+                mtu = 1420,
+            )
+
+        assertEquals(1420, assembled.mtu)
+        assertTrue(assembled.tun2SocksYaml().contains("mtu: 1420\\n"))
+    }
+
+    @Test
+    fun rejectsMtuOutsideTheSupportedAndroidTunRange() {
+        val assembler = NativeXrayConfigAssembler(portAllocator = { 24_325 })
+        val config = """{"outbounds":[{"tag":"proxy","protocol":"vless"}]}"""
+
+        assertTrue(runCatching { assembler.assemble(config, mtu = 575) }.isFailure)
+        assertTrue(runCatching { assembler.assemble(config, mtu = 9001) }.isFailure)
+    }
+
     @Test
     fun addsAuthenticatedLoopbackSocksInboundAndRoutesItToDefaultOutbound() {
         val assembled = NativeXrayConfigAssembler(portAllocator = { 24_321 }).assemble(
