@@ -26,10 +26,18 @@ internal class NativeRuntimeChildProcess(
      * Register this resource last in NativeVpnSessionResourceGroup so it is
      * stopped before the TUN and protected broker are released.
      */
-    fun startOwned(executableName: String, arguments: List<String>): NativeRuntimeProcessResource =
-        NativeRuntimeProcessResource(this, start(executableName, arguments))
+    fun startOwned(
+        executableName: String,
+        arguments: List<String>,
+        environmentOverrides: Map<String, String> = emptyMap(),
+    ): NativeRuntimeProcessResource =
+        NativeRuntimeProcessResource(this, start(executableName, arguments, environmentOverrides))
 
-    fun start(executableName: String, arguments: List<String>): Process {
+    fun start(
+        executableName: String,
+        arguments: List<String>,
+        environmentOverrides: Map<String, String> = emptyMap(),
+    ): Process {
         require(EXECUTABLE_NAME.matches(executableName)) { "Native runtime executable name is invalid." }
         require(arguments.size <= MAX_ARGUMENT_COUNT) { "Native runtime command has too many arguments." }
         require(arguments.all { it.length <= MAX_ARGUMENT_LENGTH && '\u0000' !in it }) {
@@ -52,6 +60,7 @@ internal class NativeRuntimeChildProcess(
             environment().remove("FLUTTER_VLESS_PROTECT_SOCKET")
             environment().remove("XRAY_TUN_FD")
             environment().remove("xray.tun.fd")
+            environment().putAll(environmentOverrides)
         }.start()
 
         try {
@@ -126,6 +135,13 @@ internal class NativeRuntimeChildProcess(
         private const val MAX_OPERATION_TIMEOUT_MILLIS = 30_000L
         private const val MAX_ARGUMENT_COUNT = 64
         private const val MAX_ARGUMENT_LENGTH = 4_096
+        private const val MAX_ENVIRONMENT_ENTRIES = 4
+        private const val MAX_ENVIRONMENT_VALUE_LENGTH = 4_096
+        private val ALLOWED_ENVIRONMENT_KEYS = setOf(
+            NativeXrayAssetInstaller.XRAY_ASSET_ENV,
+            NativeXrayAssetInstaller.XRAY_ASSET_ENV_ALIAS,
+            "FLUTTER_VLESS_PROTECT_SOCKET",
+        )
         private val EXECUTABLE_NAME = Regex("[A-Za-z0-9._-]{1,128}")
     }
 }
