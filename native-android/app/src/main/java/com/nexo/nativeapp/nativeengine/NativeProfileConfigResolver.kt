@@ -38,6 +38,10 @@ class NativeProfileConfigResolver(
                 .toString()
         } catch (failure: Exception) {
             throw IllegalStateException("Native profile payload is not valid UTF-8.", failure)
+        } finally {
+            // The cipher-owned plaintext buffer is no longer needed after decoding.
+            // Clear it on both success and malformed-input failure.
+            decrypted.fill(0)
         }
         val raw = payload.trim()
         require(raw.isNotBlank()) { "Native profile payload is empty." }
