@@ -4,7 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.InetAddress
 import java.util.Locale
-import kotlin.math.log2
 
 /**
  * Keeps imported Xray FakeDNS pools away from address ranges reserved by the
@@ -24,20 +23,40 @@ internal object NativeXrayAddressPoolPolicy {
             }
             else -> throw IllegalArgumentException("Invalid Xray FakeDNS engine.")
         }
-        pools.forEach { pool ->
+        val networks = pools.map { pool ->
             val cidr = field(pool, "ippool") as? String
                 ?: throw IllegalArgumentException("Xray FakeDNS pool CIDR is missing.")
             val network = parseNetwork(cidr)
-            val size = (field(pool, "poolsize") as? Number)?.toString()?.toLongOrNull()
+            val size = (field(pool, "poolsize") as? Number)?.toLongExactOrNull()
                 ?: throw IllegalArgumentException("Xray FakeDNS pool size is invalid.")
             val hostBits = network.address.size * 8 - network.prefix
-            require(size > 0 && log2(size.toDouble()) < hostBits) {
+            // Xray needs at least one address unavailable for allocation (network /
+            // broadcast semantics for IPv4); reject a pool that consumes the CIDR.
+            val capacityExclusive = if (hostBits < Long.SIZE_BITS - 1) {
+                1L shl hostBits
+            } else {
+                null
+            }
+            require(size > 0 && (capacityExclusive == null || size < capacityExclusive)) {
                 "Xray FakeDNS pool size exceeds its address capacity."
             }
             require(RESERVED_NETWORKS.none(network::overlaps)) {
                 "Xray FakeDNS pool overlaps a Native VPN reserved address range."
             }
+            network
         }
+        for (left in networks.indices) {
+            for (right in left + 1 until networks.size) {
+                require(!networks[left].overlaps(networks[right])) {
+                    "Xray FakeDNS pools must not overlap each other."
+                }
+            }
+        }
+    }
+
+    private fun Number.toLongExactOrNull(): Long? {
+        val asLong = toLong()
+        return asLong.takeIf { toDouble().isFinite() && toDouble() == it.toDouble() }
     }
 
     private fun field(value: JSONObject, name: String): Any? {
