@@ -52,6 +52,23 @@ class NativeRuntimeChildProcessTest {
     }
 
     @Test
+    fun concurrentBoundedWaitsShareOneProcessReaper() {
+        val nativeDir = temporaryFolder.newFolder("reaper-native")
+        val privateDir = temporaryFolder.newFolder("reaper-private")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\\nsleep 10\\n")
+        val process = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 10)
+            .start("libxray.so", emptyList())
+        try {
+            assertFalse(NativeProcessCompat.awaitExit(process, 10))
+            assertFalse(NativeProcessCompat.awaitExit(process, 10))
+            assertTrue(NativeProcessCompat.reaperCountForTest() <= 1)
+        } finally {
+            NativeProcessCompat.destroyForcibly(process)
+            assertTrue(NativeProcessCompat.awaitExit(process, 3_000))
+        }
+    }
+
+    @Test
     fun rejectsCommandArgumentsWithNulOrExcessiveLength() {
         val nativeDir = temporaryFolder.newFolder("invalid-native")
         val privateDir = temporaryFolder.newFolder("invalid-private")
