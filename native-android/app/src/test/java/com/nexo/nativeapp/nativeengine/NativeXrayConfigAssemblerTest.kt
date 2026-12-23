@@ -126,7 +126,7 @@ class NativeXrayConfigAssemblerTest {
     @Test
     fun addsUniqueTagToUntaggedDefaultOutbound() {
         val assembled = NativeXrayConfigAssembler(portAllocator = { 30_001 }).assemble(
-            """{"outbounds":[{"protocol":"freedom"}]}"""
+            """{"outbounds":[{"protocol":"vless"}]}"""
         )
         val config = JSONObject(assembled.json)
         val outboundTag = config.getJSONArray("outbounds").getJSONObject(0).getString("tag")
@@ -134,6 +134,19 @@ class NativeXrayConfigAssemblerTest {
             .getJSONObject(0).getString("outboundTag")
         assertTrue(outboundTag.startsWith("nexo-default-"))
         assertEquals(outboundTag, routeTag)
+    }
+
+    @Test
+    fun rejectsProfilesWithoutAProxyCapableOutboundInsteadOfRoutingDirect() {
+        val directOnly = """{"outbounds":[{"tag":"direct","protocol":"freedom"}]}"""
+        val blockOnly = """{"outbounds":[{"tag":"block","protocol":"blackhole"}]}"""
+
+        assertTrue(runCatching {
+            NativeXrayConfigAssembler(portAllocator = { 31_005 }).assemble(directOnly)
+        }.isFailure)
+        assertTrue(runCatching {
+            NativeXrayConfigAssembler(portAllocator = { 31_006 }).assemble(blockOnly)
+        }.isFailure)
     }
 
     @Test
