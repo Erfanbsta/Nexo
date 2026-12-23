@@ -54,7 +54,8 @@ class AppPreferencesRepository(
         decryptSetting(it[legacySubscriptionUserAgentKey])
     }
     val migratedCustomDns: Flow<Pair<String, String>> = context.nexoPreferences.data.map { values ->
-        (values[legacyCustomDnsEndpointKey].orEmpty() to values[legacyCustomDnsBootstrapKey].orEmpty())
+        (decryptSetting(values[legacyCustomDnsEndpointKey]).orEmpty() to
+            values[legacyCustomDnsBootstrapKey].orEmpty())
     }
     /** Retained verbatim for a reviewed future Native engine-options mapping; never blindly applied to Xray. */
     val legacyEngineOptionsJson: Flow<String?> = context.nexoPreferences.data.map {
@@ -77,6 +78,7 @@ class AppPreferencesRepository(
         val blocked = validateBlockedApplications(settings.blockedApplications)
         val encryptedRoutingRules = settings.routingRules?.let(::encryptSetting)
         val encryptedUserAgent = settings.subscriptionUserAgent?.let(::encryptSetting)
+        val encryptedCustomDnsEndpoint = settings.customDnsEndpoint?.let(::encryptSetting)
         val encryptedEngineOptions = settings.engineOptionsJson?.let(::encryptSetting)
         context.nexoPreferences.edit { values ->
             settings.theme?.let { values[themeKey] = it.uppercase() }
@@ -87,7 +89,7 @@ class AppPreferencesRepository(
             encryptedRoutingRules?.let { values[legacyRoutingRulesKey] = it }
             values[blockedApplicationsKey] = blocked.toSet()
             encryptedUserAgent?.let { values[legacySubscriptionUserAgentKey] = it }
-            settings.customDnsEndpoint?.let { values[legacyCustomDnsEndpointKey] = it }
+            encryptedCustomDnsEndpoint?.let { values[legacyCustomDnsEndpointKey] = it }
             settings.customDnsBootstrap?.let { values[legacyCustomDnsBootstrapKey] = it }
             encryptedEngineOptions?.let { values[legacyEngineOptionsJsonKey] = it }
         }
