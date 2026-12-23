@@ -39,6 +39,7 @@ data class LegacyProfileImportPlan(
     val profiles: List<LegacyProfileImportRecord>,
     val selectedProfileId: String?,
     val settings: LegacyAppSettings? = null,
+    val schemaVersion: Int = LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION,
 )
 
 /** Side-effect-free validation before any future migration writes. */
@@ -106,7 +107,7 @@ object LegacyProfileMigrationPreflight {
 
         // No data is written here. Future migration must verify an encrypted
         // backup, obtain user consent, and commit via a Room transaction.
-        return LegacyProfileImportPlan(snapshot.profiles.toList(), selectedId, snapshot.settings)
+        return LegacyProfileImportPlan(snapshot.profiles.toList(), selectedId, snapshot.settings, snapshot.schemaVersion)
     }
 
     private fun validateSettings(settings: LegacyAppSettings) {
