@@ -48,7 +48,7 @@ internal class NativeProtectedSocketBroker(
 
     private val requests = ThreadPoolExecutor(
         0,
-        maxWorkers,
+        validatedMaxWorkers,
         10,
         TimeUnit.SECONDS,
         SynchronousQueue(),
@@ -57,11 +57,6 @@ internal class NativeProtectedSocketBroker(
     private val acceptThread = Thread({ acceptLoop() }, "nexo-native-protect-accept").apply {
         isDaemon = true
         start()
-    }
-
-    init {
-        require(maxWorkers in 1..MAX_WORKERS)
-        require(socketTimeoutMillis in 1..MAX_SOCKET_TIMEOUT_MILLIS)
     }
 
     /** Xray must not start until its H/FD protection handshake has positively completed. */
