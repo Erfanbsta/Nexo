@@ -6,13 +6,13 @@ import org.junit.Test
 
 class LegacyProfileSnapshotCodecTest {
     @Test fun decodesFlutterExporterSchemaAndNullableGroupAndSelection() {
-        val json = """{"schemaVersion":1,"selectedProfileId":"p1","profiles":[{"id":"p1","displayName":"Node One","groupName":null,"payloadJson":"{\\"protocol\\":\\"vless\\"}"}]}"""
-        val snapshot = LegacyProfileSnapshotCodec.decode(json)
-        assertEquals(1, snapshot.schemaVersion)
-        assertEquals("p1", snapshot.selectedProfileId)
-        assertEquals(1, snapshot.profiles.size)
-        assertEquals("Node One", snapshot.profiles.single().displayName)
-        assertNull(snapshot.profiles.single().groupName)
+        val json = """{"schemaVersion":1,"selectedProfileId":"p1","profiles":[{"id":"p1","displayName":"Node One","groupName":null,"payloadJson":"{\"protocol\":\"vless\"}"}]}"""
+        val decoded = LegacyProfileSnapshotCodec.decode(json)
+        assertEquals(1, decoded.schemaVersion)
+        assertEquals("p1", decoded.selectedProfileId)
+        assertEquals(1, decoded.profiles.size)
+        assertEquals("Node One", decoded.profiles.single().displayName)
+        assertNull(decoded.profiles.single().groupName)
     }
 
     @Test(expected = IllegalArgumentException::class)
