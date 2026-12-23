@@ -51,4 +51,21 @@ class NativeXraySessionRoutingTest {
         assertEquals("two.example", rules.getJSONObject(2).getJSONArray("domain").getString(0))
         assertEquals("1.1.1.1", rules.getJSONObject(3).getJSONArray("ip").getString(0))
     }
+    @Test
+    fun generatedSessionIngressUsesProxyOutboundWhenDirectIsListedFirst() {
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_401 }).assemble(
+            """{
+                "outbounds":[
+                    {"tag":"direct","protocol":"freedom"},
+                    {"tag":"secure-proxy","protocol":"vless"},
+                    {"tag":"block","protocol":"blackhole"}
+                ],
+                "routing":{"rules":[]}
+            }"""
+        )
+        val rules = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules")
+
+        assertEquals("secure-proxy", rules.getJSONObject(0).getString("outboundTag"))
+    }
+
 }
