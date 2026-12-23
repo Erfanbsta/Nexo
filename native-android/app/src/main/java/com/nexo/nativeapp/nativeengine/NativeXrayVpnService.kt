@@ -158,6 +158,38 @@ class NativeXrayVpnService : VpnService() {
         return resource
     }
 
+    /**
+     * Transfers the service-owned TUN FD to an already-started, session-owned
+     * tun2socks child. The descriptor lock prevents revoke/teardown from closing
+     * the PFD during SCM_RIGHTS send. A successful send is not a readiness signal;
+     * the caller must still run the authenticated packet-path probe.
+     */
+    internal fun handoffTunToTun2Socks(
+        tunResource: NativeTunInterfaceResource,
+        socketPath: java.io.File,
+        forwarder: NativeRuntimeProcessResource,
+    ): Boolean {
+        check(foregroundStarted) { "Native VPN service must remain foreground during TUN handoff." }
+        check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
+        val group = checkNotNull(sessionResourceGroup) {
+            "Native VPN session owner is unavailable during TUN handoff."
+        }
+        check(group.owns(tunResource) && group.owns(forwarder)) {
+            "TUN and tun2socks must both be owned by the active Native VPN session."
+        }
+        val handoff = NativeTun2SocksFdHandoff(noBackupFilesDir, socketPath)
+        return tunResource.withFileDescriptor { descriptor ->
+            handoff.send(
+                descriptor = descriptor,
+                ownsSession = {
+                    foregroundStarted && sessionResourceGroup === group && group.isAccepting &&
+                        group.owns(tunResource) && group.owns(forwarder)
+                },
+                workerAlive = forwarder::isAlive,
+            )
+        }
+    }
+
     override fun onRevoke() {
         closeProtectedResources()
         stopSelf()
