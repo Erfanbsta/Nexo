@@ -133,3 +133,10 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Tightened the `NativeVpnEngine` contract so startup returns an explicit result. The coordinator accepts `Connected` only for `AuthenticatedPacketPathReady`; `AwaitingPacketPathProbe` is treated as a startup failure and triggers bounded cleanup.
 - Added a regression test proving that a successful process/TUN-FD handoff without authenticated packet-path verification cannot leave the coordinator in `Connected`.
 - This is a fail-closed contract, not an implementation of the authenticated probe. No production adapter currently supplies that proof, so service startup remains disabled and Flutter remains the production tunnel owner.
+
+
+### Latest continuation update (2026-12-23 — startup rollback observability)
+- The coordinator now distinguishes a failed startup from a failed rollback in its redacted session state. If engine startup fails and the bounded NonCancellable stop attempt also fails/times out, state reports `Native VPN engine cleanup failed.` rather than implying ordinary startup failure.
+- Added a JVM regression test verifying the stop attempt occurs and the state exposes only the generic cleanup failure, not process/endpoint exception details.
+- This improves failure observability; it does not claim that cleanup succeeded. The session remains Failed and a subsequent retry must complete another bounded stop before replacement startup.
+- Tests remain unexecuted pending the consolidated CI pass.
