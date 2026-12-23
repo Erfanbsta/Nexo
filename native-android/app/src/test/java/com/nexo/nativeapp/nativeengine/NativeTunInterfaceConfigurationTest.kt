@@ -41,6 +41,7 @@ class NativeTunInterfaceConfigurationTest {
         assertInvalid(base.copy(routes = listOf(NativeTunInterfaceConfiguration.IpPrefix("10.0.0.0", 33))))
         assertInvalid(base.copy(addresses = listOf(NativeTunInterfaceConfiguration.InterfaceAddress("fe80::1%wlan0", 64))))
         assertInvalid(base.copy(addresses = listOf(NativeTunInterfaceConfiguration.InterfaceAddress("999.1.1.1", 24))))
+        assertInvalid(base.copy(addresses = listOf(NativeTunInterfaceConfiguration.InterfaceAddress("010.1.1.1", 24))))
     }
 
     @Test
