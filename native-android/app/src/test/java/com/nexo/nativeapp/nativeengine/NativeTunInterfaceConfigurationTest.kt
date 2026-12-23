@@ -28,6 +28,7 @@ class NativeTunInterfaceConfigurationTest {
         val base = validConfig()
         assertInvalid(base.copy(routes = emptyList()))
         assertInvalid(base.copy(dnsServers = emptyList()))
+        assertInvalid(base.copy(routes = base.routes + NativeTunInterfaceConfiguration.IpPrefix("::", 0)))
         assertInvalid(base.copy(routes = listOf(NativeTunInterfaceConfiguration.IpPrefix("10.0.0.0", 8))))
         assertInvalid(base.copy(dnsServers = listOf("192.0.2.53")))
     }
