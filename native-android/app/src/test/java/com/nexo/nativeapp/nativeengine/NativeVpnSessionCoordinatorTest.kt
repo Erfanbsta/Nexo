@@ -146,10 +146,10 @@ class NativeVpnSessionCoordinatorTest {
     fun stopTimeoutPreventsReplacementAndReportsCleanupFailure() = runTest {
         val engine = FakeEngine(stopDelayMillis = 100)
         val coordinator = NativeVpnSessionCoordinator(engine, stopTimeoutMillis = 10)
-        coordinator.connect("{\\"outbounds\\":[1]}")
+        coordinator.connect("{\"outbounds\":[1]}")
 
         try {
-            coordinator.connect("{\\"outbounds\\":[2]}")
+            coordinator.connect("{\"outbounds\":[2]}")
             fail("A replacement must not start when previous-session stop times out")
         } catch (_: TimeoutCancellationException) { }
 
@@ -267,9 +267,9 @@ class NativeVpnSessionCoordinatorTest {
     fun callerCancellationDuringProfileReplacementLeavesStoppedStateAndSkipsReplacement() = runTest {
         val engine = GatedStopEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
-        coordinator.connect("{\\"outbounds\\":[1]}")
+        coordinator.connect("{\"outbounds\":[1]}")
 
-        val replacement = launch { coordinator.connect("{\\"outbounds\\":[2]}") }
+        val replacement = launch { coordinator.connect("{\"outbounds\":[2]}") }
         runCurrent()
         assertEquals(1, engine.stops)
 
@@ -334,7 +334,7 @@ class NativeVpnSessionCoordinatorTest {
         assertEquals(1, engine.starts)
         assertEquals(1, engine.stops)
 
-        val retry = launch { coordinator.connect("{\\"outbounds\\":[1]}") }
+        val retry = launch { coordinator.connect("{\"outbounds\":[1]}") }
         runCurrent()
         assertEquals(2, engine.stops)
         assertEquals(1, engine.starts)
