@@ -121,6 +121,7 @@ class NativeXrayVpnService : VpnService() {
     }
 
     /** Add a broker, process supervisor or other resource to the active session owner. */
+    @Synchronized
     internal fun addSessionResource(resource: java.io.Closeable): Boolean {
         val group = sessionResourceGroup
         if (group == null) {
