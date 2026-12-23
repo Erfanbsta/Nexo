@@ -1,3 +1,7 @@
+### Coordinator cancellation after successful stop
+
+- Hardened the coordinator's stop, profile-replacement and failed-session retry paths against caller cancellation arriving while a bounded `NonCancellable` stop is in progress. If the engine actually stops successfully before cancellation is re-delivered, the coordinator now preserves `Disconnected` and does not start a replacement; a stop timeout or stop failure remains a cleanup failure. Added virtual-time regressions for explicit disconnect and profile replacement cancellation. Tests are added but remain unexecuted pending the consolidated CI pass.
+
 ### Coordinator bounded-stop timeout regressions
 
 - Added virtual-time JVM regressions for a timed-out stop during profile replacement and during explicit disconnect. Both assert that the coordinator exposes the generic cleanup-failure state, and replacement startup is blocked when the previous engine cannot be stopped within its configured deadline. These tests are added but remain unexecuted until the consolidated CI pass.
