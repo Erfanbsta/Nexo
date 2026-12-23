@@ -67,6 +67,15 @@ class NativeDnsWireTest {
     }
 
     @Test
+    fun rejectsAdditionalRecordsAndTrailingBytesInQueries() {
+        val additionalRecord = query().also { it[11] = 1 }
+        val trailingData = query() + byteArrayOf(0, 0, 0, 0)
+
+        assertInvalid(additionalRecord)
+        assertInvalid(trailingData)
+    }
+
+    @Test
     fun rejectsCompressedAndTruncatedQuestionNames() {
         val compressed = query().also { it[12] = 0xc0.toByte(); it[13] = 12 }
         val truncated = query().copyOf(14)
