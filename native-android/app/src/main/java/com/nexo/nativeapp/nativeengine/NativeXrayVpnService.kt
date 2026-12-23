@@ -16,11 +16,11 @@ import com.nexo.nativeapp.MainActivity
 /**
  * Native VPN lifecycle entry point reserved for the future protected Xray adapter.
  *
- * This deliberately does not call Builder.establish() or launch the runtime from
- * onStartCommand yet. Internal consent/foreground, resource ownership and SCM_RIGHTS
- * TUN handoff hooks exist, but the profile-derived DNS/TUN policy, Xray launch,
- * runtime readiness and rollback orchestration are not complete. Flutter remains
- * the active tunnel owner until Native packet-path acceptance.
+ * The service contains an internal, fail-closed transport startup transaction, but
+ * onStartCommand deliberately does not invoke it yet. Foreground/consent orchestration,
+ * coordinator/UI wiring and authenticated end-to-end packet-path readiness remain
+ * blocking gates. Flutter remains the active tunnel owner until Native traffic is
+ * verified and an explicit cutover is accepted.
  */
 class NativeXrayVpnService : VpnService() {
     private val resourceOwner = NativeServiceResourceOwner()
@@ -74,9 +74,9 @@ class NativeXrayVpnService : VpnService() {
     }
 
     /**
-     * Builds (but deliberately does not establish) a fully explicit TUN request.
-     * Consent, protected-resource startup and rollback must be orchestrated by the
-     * future adapter before calling establish() on this builder.
+     * Builds (but does not establish) a fully explicit TUN request. The internal
+     * transport transaction invokes establish() only after consent, foreground
+     * eligibility, session ownership and the Xray protection handshake are proven.
      */
     internal fun createTunBuilder(
         configuration: NativeTunInterfaceConfiguration,
@@ -106,12 +106,8 @@ class NativeXrayVpnService : VpnService() {
     )
 
     /**
-     * Establishes one validated TUN and immediately transfers descriptor ownership
-     * to this service instance. Call only after the user consent flow has completed
-     * and the service has entered its foreground lifecycle.
-     *
-     * A prepare/establish race is handled fail-closed: a revoked or unprepared
-     * service receives null from establish(), and no runtime child is launched.
+     * Installs the sole resource group before any runtime resource is created.
+     * Must be called after VPN consent and foreground eligibility are established.
      */
     @Synchronized
     internal fun beginSessionResourceGroup(): Boolean {
@@ -163,6 +159,11 @@ class NativeXrayVpnService : VpnService() {
         return resources
     }
 
+    /**
+     * Establishes one validated TUN from the same prepared profile/MTU/app-exclusion
+     * snapshot used to assemble Xray and tun2socks configs, then immediately registers
+     * the descriptor with this service's sole session resource owner.
+     */
     internal fun establishAndOwnTun(
         sessionName: String,
         sessionConfig: NativeXraySessionConfig,
