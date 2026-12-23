@@ -8,12 +8,10 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.VpnService
-import com.nexo.nativeapp.data.AppPreferencesRepository
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.nexo.nativeapp.MainActivity
-import kotlinx.coroutines.flow.first
 
 /**
  * Native VPN lifecycle entry point reserved for the future protected Xray adapter.
@@ -85,32 +83,26 @@ class NativeXrayVpnService : VpnService() {
     ): VpnService.Builder = configuration.applyTo(VpnService.Builder())
 
     /**
-     * Resolves the persisted split-tunnel exclusions at session-preparation time.
-     * The caller must invoke this from its background startup coroutine before
-     * establish(); DataStore errors and unknown installed package names fail closed.
-     * This helper is intentionally not called by onStartCommand until the complete
-     * Native startup/rollback state machine is ready.
+     * Builds TUN policy from the exact prepared session snapshot. The same MTU
+     * emitted into tun2socks YAML is used here, and split-tunnel exclusions come
+     * from the same DataStore snapshot that was returned with the prepared config.
      */
-    internal suspend fun createTunConfigurationFromPreferences(
+    internal fun createTunConfiguration(
         sessionName: String,
-        mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU,
-    ): NativeTunInterfaceConfiguration {
-        val excludedApplications = AppPreferencesRepository(applicationContext)
-            .blockedApplications
-            .first()
-        return NativeTunInterfaceConfiguration.forXrayFullTunnel(
-            sessionName = sessionName,
-            mtu = mtu,
-            disallowedApplications = excludedApplications,
-        )
-    }
+        sessionConfig: NativeXraySessionConfig,
+        disallowedApplications: List<String>,
+    ): NativeTunInterfaceConfiguration = NativeTunInterfaceConfiguration.forXrayFullTunnel(
+        sessionName = sessionName,
+        mtu = sessionConfig.mtu,
+        disallowedApplications = disallowedApplications,
+    )
 
-    /** Convenience adapter for the future background startup coordinator. */
-    internal suspend fun createTunBuilderFromPreferences(
+    internal fun createTunBuilder(
         sessionName: String,
-        mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU,
+        sessionConfig: NativeXraySessionConfig,
+        disallowedApplications: List<String>,
     ): VpnService.Builder = createTunBuilder(
-        createTunConfigurationFromPreferences(sessionName, mtu),
+        createTunConfiguration(sessionName, sessionConfig, disallowedApplications),
     )
 
     /**
