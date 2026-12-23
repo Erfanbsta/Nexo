@@ -1,0 +1,52 @@
+# Repository-wide Native Migration Audit — 2026-12-24
+
+**Reviewed baseline:** `main` at `476e63621f9f85c43845d37ae1d2cc99a6603266` (PR #206 merge).
+**Working branch:** `feat/native-completion-main-batch`, created from that exact baseline.
+**Review type:** Repository inventory and static architecture/security review. This is not a claim that every source line, transitive dependency, native binary, or physical-device behavior has been exhaustively verified.
+
+## Repository map
+
+The baseline contains 335 tracked tree entries across:
+
+- Flutter/Dart production application: screens, widgets, models, services, persistence, routing/DNS/split-tunnel settings, subscription reconciliation, tests and package lock.
+- Native Android Kotlin application: Compose entry/navigation, profile and subscription UI, Room/DataStore/Keystore persistence, import/export/migration, Xray config conversion, child-process controls, protected-socket broker, TUN/tun2socks handoff, VPN lifecycle scaffolding and JVM/instrumentation tests.
+- Android/Gradle build and GitHub Actions workflows, verification scripts, pinned runtime dependency metadata, documentation and third-party notices.
+
+The repository default branch is `main`; the baseline had no open pull requests. Existing branches named for earlier Native completion work are stale ancestors of the current main and were not reused.
+
+## Confirmed architecture and safety boundaries
+
+- Flutter remains the production UI, profile source of truth and active VPN service/TUN owner.
+- Native Android is a parallel implementation/foundation, not yet a production cutover.
+- `NativeXrayVpnService.onStartCommand(ACTION_START)` intentionally fails closed and stops; its internal transport helpers are not a connected production service adapter.
+- The Native session coordinator requires authenticated packet-path readiness before reporting Connected. Process startup, protection handshake and FD handoff alone are insufficient.
+- Do not add a second active VPN service/TUN owner. Do not remove Flutter, `flutter_vless`, legacy storage or migration source data before all parity, recovery and device gates are accepted.
+- No release is part of merge or CI. Device/network acceptance remains a later user-run gate.
+
+## Confirmed remaining blockers
+
+1. **Native runtime/service integration:** the pinned AAR packaging checks and process/controller code do not prove a complete, running VPN. The service start action remains deliberately disabled; authenticated end-to-end TUN packet flow, DNS, IPv4/IPv6 routing, split tunneling, network handover and leak behavior remain unaccepted.
+2. **Migration completeness:** the current Flutter export schema migrates profiles and selected-profile metadata only. User-facing file selection, preview, explicit consent, encrypted/hash-verified backup and transactional Room import exist, but settings migration, subscription-source migration, restart recovery/rollback UX and real Flutter-produced fixture round-trip remain incomplete.
+3. **Selection recovery:** the profile batch and migration marker commit in Room, while selected-profile preference is applied separately in DataStore. A crash between those writes requires an idempotent retry/recovery path; startup recovery is not yet implemented.
+4. **Feature parity:** the Native feature matrix remains partial for connection dashboard, QR scanning, settings (DNS/routing/split tunnel), subscription reconciliation/refresh, diagnostics and protocol/options coverage.
+5. **Supply chain and acceptance:** Xray/tun2socks source provenance, reproducible artifact build, complete SBOM/CVE/license review and physical-device traffic/no-leak acceptance remain release gates. No project-level Nexo LICENSE is currently present.
+6. **CI coverage:** the Native Foundation workflow compiles the debug APK, verifies packaged Xray/tun2socks assets and runs JVM unit tests. It does not currently run Android instrumentation/Compose UI tests or the complete Flutter analyze/test/build matrix. The Flutter Android workflow remains separate.
+
+## Maintainability observations
+
+- The Flutter Home screen and Native `MainActivity` are large orchestration files; future parity work should keep new business logic in repositories/use cases rather than expanding those entry points.
+- Native service/process/resource ownership has explicit boundaries and extensive JVM tests, but code-level contracts must not be mistaken for Android lifecycle or real-network proof.
+- Room schema export is configured; committed schema snapshots and migration-level integration validation should be checked as part of the database hardening gate.
+- The Native app currently has a lower version identity than the existing production Flutter app. App ID/signing/update compatibility must be explicitly reconciled before any shipping-path switch.
+
+## Changes started from this audit
+
+On `feat/native-completion-main-batch`:
+
+- Legacy migration snapshot files are now decoded with strict UTF-8 validation; malformed byte sequences are rejected instead of silently replaced.
+- Snapshot file read buffers and temporary encoded snapshot byte arrays are cleared on exit paths where owned by the migration UI/codec.
+- Migration UI re-applies the recorded selection for an idempotent retry and applies a null selection too, preventing stale Native selection from surviving an import with no selected profile.
+- Migration coroutine cancellation is propagated instead of being converted into a normal user-facing import error.
+- Regression tests cover malformed UTF-8 and empty snapshot bytes.
+
+**Validation status:** source changes are committed on the working branch; CI has not yet been run for this branch. The user should review the resulting PR and manually dispatch the Native Foundation workflow at the agreed batch checkpoint. No merge or release was performed.
