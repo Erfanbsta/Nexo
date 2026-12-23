@@ -78,6 +78,14 @@ internal data class NativeTunInterfaceConfiguration(
                 "A TUN route cannot enable an address family without a configured interface address."
             }
         }
+        // RFC 8200 requires every IPv6 link to support an MTU of at least 1280.
+        // Keep smaller IPv4-only configurations possible, but never create an
+        // IPv6-capable TUN whose MTU guarantees black-holed/invalid IPv6 packets.
+        if (parsedAddresses.any { it.address.size == 16 }) {
+            require(mtu >= MIN_IPV6_MTU) {
+                "An IPv6-capable TUN requires an MTU of at least 1280 bytes."
+            }
+        }
 
         val parsedDns = dnsServers.map(::parseNumericAddress)
         require(parsedDns.map { it.hostAddress }.distinct().size == parsedDns.size) {
@@ -117,6 +125,7 @@ internal data class NativeTunInterfaceConfiguration(
 
     companion object {
         const val MIN_MTU = 576
+        private const val MIN_IPV6_MTU = 1280
         const val MAX_MTU = 9000
         const val MAX_SESSION_NAME_LENGTH = 80
         const val MAX_ADDRESSES = 8
