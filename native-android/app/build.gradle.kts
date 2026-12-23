@@ -100,6 +100,6 @@ tasks.register("verifyNativeXrayRuntimeArtifact") {
     }
 }
 
-tasks.named("preDebugBuild").configure {
+tasks.matching { it.name == "preDebugBuild" }.configureEach {
     dependsOn("verifyNativeXrayRuntimeArtifact")
 }
