@@ -76,7 +76,8 @@ class NativeXrayVpnService : VpnService() {
     internal fun addSessionResource(resource: java.io.Closeable): Boolean {
         val group = sessionResourceGroup
         if (group == null) {
-            runCatching { resource.close() }
+            val closed = runCatching { resource.close() }.isSuccess
+            check(closed) { "Native VPN resource could not be closed because no session owner exists." }
             return false
         }
         return group.add(resource)
