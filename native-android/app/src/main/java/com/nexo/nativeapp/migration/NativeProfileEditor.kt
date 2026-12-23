@@ -8,49 +8,100 @@ import kotlinx.coroutines.sync.withLock
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 
-/** Edits a saved encrypted payload without changing its profile ID/order/group or selecting it. */
+/** Edits a saved encrypted payload without changing its profile ID/order/group or selection. */
 class NativeProfileEditor(
     private val repository: ProfileRepository,
     private val cipher: ProfilePayloadCipher,
 ) {
     suspend fun updatePayload(profileId: String, editedPayload: String): ProfileReference =
         NativeProfileMutationLock.mutex.withLock {
-        require(profileId.isNotBlank()) { "Profile ID is required." }
-        val existing = repository.findById(profileId) ?: error("Profile was not found.")
-        val parsed = NativeProfilePayloadParser.parse(editedPayload, existing.displayName)
-        val profiles = repository.observeProfiles().first()
-        val duplicate = profiles.filterNot { it.id == profileId }.any { other ->
-            if (other.secretKey.length > NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
-                throw IllegalStateException("An existing encrypted profile exceeds the size limit; profile edit was aborted.")
+            require(profileId.isNotBlank()) { "Profile ID is required." }
+            val existing = repository.findById(profileId) ?: error("Profile was not found.")
+            val parsed = NativeProfilePayloadParser.parse(editedPayload, existing.displayName)
+            val profiles = repository.observeProfiles().first()
+            val duplicate = profiles.filterNot { it.id == profileId }.any { other ->
+                if (other.secretKey.length > NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
+                    throw IllegalStateException(
+                        "An existing encrypted profile exceeds the size limit; profile edit was aborted.",
+                    )
+                }
+                val decrypted = try {
+                    cipher.decrypt(other.secretKey)
+                } catch (failure: Exception) {
+                    throw IllegalStateException(
+                        "An existing profile could not be decrypted safely; profile edit was aborted.",
+                        failure,
+                    )
+                }
+                if (decrypted.size > NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                    decrypted.fill(0)
+                    throw IllegalStateException(
+                        "An existing profile payload exceeds the size limit; profile edit was aborted.",
+                    )
+                }
+                val otherPayload = try {
+                    decodeUtf8(decrypted)
+                } catch (failure: Exception) {
+                    throw IllegalStateException(
+                        "An existing profile payload is not valid UTF-8; profile edit was aborted.",
+                        failure,
+                    )
+                } finally {
+                    decrypted.fill(0)
+                }
+                val comparablePayload = NativeLegacyProfilePayloadCodec.decodeOrNull(otherPayload)?.uri
+                    ?: otherPayload
+                comparablePayload == parsed.payload
             }
-            val decrypted = try {
-                cipher.decrypt(other.secretKey)
+            require(!duplicate) { "This profile payload is already saved in another profile." }
+
+            require(existing.secretKey.length <= NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
+                "Stored encrypted profile exceeds the size limit; profile edit was aborted."
+            }
+            val currentBytes = try {
+                cipher.decrypt(existing.secretKey)
             } catch (failure: Exception) {
-                throw IllegalStateException(
-                    "An existing profile could not be decrypted safely; profile edit was aborted.",
-                    failure,
-                )
+                throw IllegalStateException("Stored profile could not be decrypted safely; profile edit was aborted.", failure)
             }
-            if (decrypted.size > NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
-                throw IllegalStateException("An existing profile payload exceeds the size limit; profile edit was aborted.")
+            if (currentBytes.size > NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                currentBytes.fill(0)
+                throw IllegalStateException("Stored profile payload exceeds the size limit; profile edit was aborted.")
             }
-            val otherPayload = try {
-                Charsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(decrypted))
-                    .toString()
-            } catch (failure: Exception) {
-                throw IllegalStateException(
-                    "An existing profile payload is not valid UTF-8; profile edit was aborted.",
-                    failure,
-                )
+            val currentPayload = try {
+                decodeUtf8(currentBytes)
+            } finally {
+                currentBytes.fill(0)
             }
-            otherPayload == parsed.payload
+            val legacy = NativeLegacyProfilePayloadCodec.decodeOrNull(currentPayload)
+            if (legacy != null) {
+                require(
+                    legacy.id == existing.id &&
+                        legacy.displayName == existing.displayName &&
+                        legacy.groupName == existing.groupName
+                ) { "Stored legacy profile metadata does not match its Native profile record." }
+            }
+            // Preserve the complete Flutter ServerModel envelope when editing a migrated
+            // profile; only the connection URI/protocol are user-editable in this screen.
+            val persistedPayload = if (legacy != null) {
+                NativeLegacyProfilePayloadCodec.replaceUri(currentPayload, parsed.payload)
+            } else {
+                parsed.payload
+            }
+            val plaintext = persistedPayload.toByteArray(Charsets.UTF_8)
+            val encrypted = try {
+                cipher.encrypt(plaintext)
+            } finally {
+                plaintext.fill(0)
+            }
+            val updated = existing.copy(secretKey = encrypted)
+            repository.save(updated)
+            updated
         }
-        require(!duplicate) { "This profile payload is already saved in another profile." }
-        val updated = existing.copy(secretKey = cipher.encrypt(parsed.payload.toByteArray(Charsets.UTF_8)))
-        repository.save(updated)
-        updated
-    }
+
+    private fun decodeUtf8(bytes: ByteArray): String =
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes))
+            .toString()
 }
