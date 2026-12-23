@@ -38,6 +38,7 @@ class SettingsScreen extends StatefulWidget {
   final Future<void> Function(List<String>) onSaveBlockedApps;
   final String subscriptionUserAgent;
   final Future<void> Function(String) onSaveSubscriptionUserAgent;
+  final Future<void> Function()? onExportMigrationSnapshot;
   final NexoThemePreference themePreference;
   final bool hapticsEnabled;
   final bool reduceMotion;
@@ -67,6 +68,7 @@ class SettingsScreen extends StatefulWidget {
     required this.onSaveBlockedApps,
     required this.subscriptionUserAgent,
     required this.onSaveSubscriptionUserAgent,
+    this.onExportMigrationSnapshot,
     this.themePreference = NexoThemePreference.system,
     this.hapticsEnabled = true,
     this.reduceMotion = false,
@@ -298,6 +300,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
 
+  Future<void> _exportMigrationSnapshot() async {
+    final export = widget.onExportMigrationSnapshot;
+    if (export == null) return;
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: const Text('Export migration snapshot?'),
+        content: const Text(
+          'The JSON file contains saved server links, credentials and subscription URLs. '
+          'Anyone with the file may be able to use those connections. Save it somewhere secure, '
+          'transfer it only to your own Native Nexo installation, and delete the file after migration. '
+          'Your existing Flutter profiles will not be changed.',
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Export JSON'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    try {
+      await export();
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Could not export the migration snapshot. Check saved profiles and recovery data.');
+      }
+    }
+  }
+
   Widget _section(IosSection section) => SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverToBoxAdapter(child: section),
@@ -351,6 +389,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
+        if (widget.onExportMigrationSnapshot != null)
+          _section(
+            IosSection(
+              header: 'Data & migration',
+              footer: 'Export a one-time JSON snapshot for Native Nexo. The file contains sensitive connection data.',
+              children: [
+                IosTile(
+                  icon: CupertinoIcons.archivebox,
+                  iconColor: context.nexoColors.warning,
+                  title: 'Export migration snapshot',
+                  subtitle: 'Save profiles and subscription metadata to a JSON file.',
+                  onTap: _exportMigrationSnapshot,
+                ),
+              ],
+            ),
+          ),
         _section(
           IosSection(
             header: 'Connection',
