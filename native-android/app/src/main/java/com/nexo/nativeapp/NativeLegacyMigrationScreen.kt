@@ -242,6 +242,9 @@ fun NativeLegacyMigrationScreen(
                         } catch (failure: CancellationException) {
                             throw failure
                         } catch (failure: Exception) {
+                            backupIds = runCatching {
+                                withContext(Dispatchers.IO) { backupStore.listBackupIds() }
+                            }.getOrDefault(backupIds)
                             error = failure.message ?: "Migration failed; source snapshot was not deleted."
                         } finally {
                             busy = false
