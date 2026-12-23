@@ -93,6 +93,10 @@ fun NativeLegacyMigrationScreen(
                         require(prior.snapshotSha256.equals(hash, ignoreCase = true)) {
                             "Migration ID hash mismatch."
                         }
+                        require(
+                            prior.importedCount == decoded.profiles.size &&
+                                prior.selectedProfileId == decoded.selectedProfileId
+                        ) { "The saved migration record does not match this snapshot." }
                         "This exact snapshot was already imported successfully. Hash: $hash"
                     }
                     consent = false
@@ -141,6 +145,11 @@ fun NativeLegacyMigrationScreen(
                                 require(prior.snapshotSha256.equals(snapshotHash, ignoreCase = true)) {
                                     "Migration ID hash mismatch."
                                 }
+                                val decoded = LegacyProfileSnapshotCodec.decode(snapshotText)
+                                require(
+                                    prior.importedCount == decoded.profiles.size &&
+                                        prior.selectedProfileId == decoded.selectedProfileId
+                                ) { "The saved migration record does not match this snapshot." }
                                 onMigrationComplete(prior.selectedProfileId)
                                 preview = "This exact snapshot was already imported; no duplicate profiles were written."
                                 snapshotText = ""
