@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.data
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
+import com.nexo.nativeapp.migration.NativeLegacyProfilePayloadCodec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -12,6 +13,11 @@ class LegacyProfileMigrationExecutorTest {
         val repo = FakeRepository(); val result = executor(repo).import(plan(), "migration-1", HASH, true, "backup-1")
         assertEquals(listOf("a","b"), result.importedProfileIds); assertEquals("b", result.selectedProfileId)
         assertEquals(listOf("a","b"), repo.items.value.map { it.id }); assertTrue(repo.items.value.all { it.secretKey.startsWith("enc:") })
+        val storedEnvelope = IdentityCipher.decrypt(repo.items.value.first().secretKey).toString(Charsets.UTF_8)
+        val decodedLegacy = requireNotNull(NativeLegacyProfilePayloadCodec.decodeOrNull(storedEnvelope))
+        assertEquals("a", decodedLegacy.id)
+        assertEquals("Alpha", decodedLegacy.displayName)
+        assertEquals("Group", decodedLegacy.groupName)
         assertEquals(HASH, repo.records["migration-1"]?.snapshotSha256); assertEquals(2, repo.records["migration-1"]?.importedCount)
     }
     @Test fun refusesWithoutConsentOrVerifiedBackup() = runTest {
