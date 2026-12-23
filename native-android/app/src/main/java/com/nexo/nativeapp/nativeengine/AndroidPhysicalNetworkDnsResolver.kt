@@ -44,7 +44,7 @@ internal class AndroidPhysicalNetworkDnsResolver(
 
     override fun resolve(query: ByteArray): ByteArray {
         NativeDnsWire.validateQuery(query)
-        val question = parseQuestion(query)
+        val question = NativeDnsWire.parseQuestion(query)
         val network = networkProvider()
             ?: throw IOException("No eligible physical Internet Network is available.")
         val future = try {
@@ -113,31 +113,6 @@ internal class AndroidPhysicalNetworkDnsResolver(
         return response
     }
 
-    private fun parseQuestion(query: ByteArray): Question {
-        var cursor = 12
-        val labels = ArrayList<String>()
-        while (true) {
-            val size = query[cursor++].toInt() and 0xff
-            if (size == 0) break
-            val label = String(query, cursor, size, Charsets.US_ASCII)
-            cursor += size
-            labels += label
-        }
-        val type = u16(query, cursor)
-        val hostname = if (type == TYPE_A || type == TYPE_AAAA) {
-            if (labels.isEmpty() || labels.any { !HOST_LABEL.matches(it) }) {
-                throw IOException("DNS hostname cannot be represented safely by Android's resolver.")
-            }
-            // Force an absolute DNS name so Android search domains cannot rewrite it.
-            labels.joinToString(".", postfix = ".")
-        } else {
-            ""
-        }
-        return Question(hostname, type, cursor + 4)
-    }
-
-    private data class Question(val hostname: String, val type: Int, val end: Int)
-
     override fun close() {
         workers.shutdownNow()
     }
@@ -152,7 +127,6 @@ internal class AndroidPhysicalNetworkDnsResolver(
         ((bytes[offset].toInt() and 0xff) shl 8) or (bytes[offset + 1].toInt() and 0xff)
 
     companion object {
-        private val HOST_LABEL = Regex("[A-Za-z0-9_-]{1,63}")
         private const val TYPE_A = 1
         private const val TYPE_AAAA = 28
         private const val DNS_WORKER_COUNT = 2
