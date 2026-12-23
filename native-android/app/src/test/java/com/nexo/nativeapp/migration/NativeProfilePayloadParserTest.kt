@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.migration
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeProfilePayloadParserTest {
@@ -102,24 +103,31 @@ class NativeProfilePayloadParserTest {
         NativeProfilePayloadParser.parse("vmess://YWJ")
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun rejectsVmessImportWithDecodedPayloadOverLimit() {
+    @Test
+    fun rejectsVmessImportBeyondConverterEncodedSizeLimit() {
+        // 12 KiB + 1 bytes encodes beyond the converter's 16 KiB full-link cap.
         val bytes = ByteArray(12 * 1024 + 1) { 0x41 }
-        val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-        NativeProfilePayloadParser.parse("vmess://$encoded")
+        val encoded = java.util.Base64.getEncoder().withoutPadding().encodeToString(bytes)
+        val failure = runCatching { NativeProfilePayloadParser.parse("vmess://$encoded") }.exceptionOrNull()
+        assertTrue("Oversized VMess payload must be an import-validation error, got $failure", failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("oversized encoded payload"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun rejectsVmessPayloadWithMalformedJsonAsImportValidationError() {
-        val encoded = android.util.Base64.encodeToString("{broken".toByteArray(), android.util.Base64.NO_WRAP)
-        NativeProfilePayloadParser.parse("vmess://$encoded")
+        val encoded = java.util.Base64.getEncoder().withoutPadding().encodeToString("{broken".toByteArray())
+        val failure = runCatching { NativeProfilePayloadParser.parse("vmess://$encoded") }.exceptionOrNull()
+        assertTrue("Malformed VMess JSON must be an import-validation error, got $failure", failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("not valid JSON"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun rejectsVmessPayloadWithMalformedUtf8() {
         val bytes = byteArrayOf(0x7b, 0x22, 0x61, 0x64, 0x64, 0x22, 0x3a, 0x22, 0xc3.toByte(), 0x28, 0x22, 0x7d)
-        val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-        NativeProfilePayloadParser.parse("vmess://$encoded")
+        val encoded = java.util.Base64.getEncoder().withoutPadding().encodeToString(bytes)
+        val failure = runCatching { NativeProfilePayloadParser.parse("vmess://$encoded") }.exceptionOrNull()
+        assertTrue("Malformed VMess UTF-8 must be an import-validation error, got $failure", failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("not valid UTF-8"))
     }
 
     @Test(expected = IllegalArgumentException::class)
