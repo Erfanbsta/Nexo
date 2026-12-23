@@ -87,6 +87,41 @@ class NativeRuntimeChildProcessTest {
     }
 
     @Test
+    fun inheritsOnlyRequiredAndroidRuntimeEnvironmentKeys() {
+        val nativeDir = temporaryFolder.newFolder("filtered-environment-native")
+        val privateDir = temporaryFolder.newFolder("filtered-environment-private")
+        val markerFile = File(privateDir, "filtered-environment.txt")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nenv > \"\$1\"\nexec sleep 30\n")
+        val supervisor = NativeRuntimeChildProcess(
+            nativeDir,
+            privateDir,
+            startupGraceMillis = 50,
+            parentEnvironment = mapOf(
+                "PATH" to "/system/bin",
+                "LD_LIBRARY_PATH" to "/system/lib64:/data/app/lib",
+                "ANDROID_ROOT" to "/system",
+                "ANDROID_DATA" to "/data",
+                "UNTRUSTED_APP_SECRET" to "must-not-leak",
+                "FLUTTER_VLESS_PROTECT_SOCKET" to "legacy-parent-socket",
+                "XRAY_TUN_FD" to "99",
+            ),
+        )
+        val process = supervisor.start("libxray.so", listOf(markerFile.absolutePath))
+        try {
+            val environment = markerFile.readText()
+            assertTrue(environment.contains("PATH=/system/bin"))
+            assertTrue(environment.contains("LD_LIBRARY_PATH=/system/lib64:/data/app/lib"))
+            assertTrue(environment.contains("ANDROID_ROOT=/system"))
+            assertTrue(environment.contains("ANDROID_DATA=/data"))
+            assertFalse(environment.contains("UNTRUSTED_APP_SECRET"))
+            assertFalse(environment.contains("FLUTTER_VLESS_PROTECT_SOCKET"))
+            assertFalse(environment.contains("XRAY_TUN_FD"))
+        } finally {
+            supervisor.stop(process)
+        }
+    }
+
+    @Test
     fun rejectsLegacyTunFdAndUnknownEnvironmentOverrides() {
         val nativeDir = temporaryFolder.newFolder("environment-reject-native")
         val privateDir = temporaryFolder.newFolder("environment-reject-private")
