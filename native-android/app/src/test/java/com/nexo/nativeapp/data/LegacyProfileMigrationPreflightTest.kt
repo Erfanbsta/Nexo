@@ -75,6 +75,33 @@ class LegacyProfileMigrationPreflightTest {
         }
     }
 
+    @Test fun rejectsCredentialBearingCustomDnsAndNonNumericBootstrap() {
+        val invalidSettings = listOf(
+            LegacyAppSettings(
+                dnsMode = "custom",
+                customDnsEndpoint = "https://user:password@dns.example/dns-query",
+                customDnsBootstrap = "1.1.1.1",
+            ),
+            LegacyAppSettings(
+                dnsMode = "custom",
+                customDnsEndpoint = "https://dns.example/dns-query",
+                customDnsBootstrap = "bootstrap.example",
+            ),
+            LegacyAppSettings(
+                dnsMode = "custom",
+                customDnsEndpoint = "https://dns.example/dns-query",
+                customDnsBootstrap = "1.1.1.1",
+            ).copy(customDnsBootstrap = ""),
+        )
+        invalidSettings.forEach { settings ->
+            assertThrows(IllegalArgumentException::class.java) {
+                LegacyProfileMigrationPreflight.prepare(
+                    LegacyProfileExportSnapshot(2, null, listOf(record()), settings),
+                )
+            }
+        }
+    }
+
     @Test fun rejectsInvalidLegacyAppearanceAndUserAgentValues() {
         assertThrows(IllegalArgumentException::class.java) {
             LegacyProfileMigrationPreflight.prepare(
