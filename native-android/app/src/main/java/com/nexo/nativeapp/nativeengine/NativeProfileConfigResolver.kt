@@ -3,6 +3,7 @@ package com.nexo.nativeapp.nativeengine
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.security.ProfilePayloadCipher
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
+import com.nexo.nativeapp.migration.NativeLegacyProfilePayloadCodec
 import com.nexo.nativeapp.migration.ParsedNativeProfilePayload
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
@@ -48,20 +49,30 @@ class NativeProfileConfigResolver(
         }
         val raw = payload.trim()
         require(raw.isNotBlank()) { "Native profile payload is empty." }
+        val legacyPayload = NativeLegacyProfilePayloadCodec.decodeOrNull(raw)
+        if (legacyPayload != null) {
+            require(
+                legacyPayload.id == profile.id &&
+                    legacyPayload.displayName == profile.displayName &&
+                    legacyPayload.groupName == profile.groupName
+            ) { "Stored legacy profile metadata does not match its Native profile record." }
+        }
+        val connectionPayload = legacyPayload?.uri?.trim() ?: raw
+        require(connectionPayload.isNotBlank()) { "Native profile connection URI is empty." }
         return when {
-            raw.startsWith("vless://", ignoreCase = true) -> NativeVlessConfigConverter.convert(raw)
-            raw.startsWith("trojan://", ignoreCase = true) -> NativeTrojanConfigConverter.convert(raw)
-            raw.startsWith("vmess://", ignoreCase = true) -> NativeVmessConfigConverter.convert(raw)
-            raw.startsWith("ss://", ignoreCase = true) -> NativeShadowsocksConfigConverter.convert(raw)
-            raw.startsWith("socks://", ignoreCase = true) || raw.startsWith("socks5://", ignoreCase = true) -> NativeSocksConfigConverter.convert(raw)
-            raw.startsWith("{") -> {
+            connectionPayload.startsWith("vless://", ignoreCase = true) -> NativeVlessConfigConverter.convert(connectionPayload)
+            connectionPayload.startsWith("trojan://", ignoreCase = true) -> NativeTrojanConfigConverter.convert(connectionPayload)
+            connectionPayload.startsWith("vmess://", ignoreCase = true) -> NativeVmessConfigConverter.convert(connectionPayload)
+            connectionPayload.startsWith("ss://", ignoreCase = true) -> NativeShadowsocksConfigConverter.convert(connectionPayload)
+            connectionPayload.startsWith("socks://", ignoreCase = true) || connectionPayload.startsWith("socks5://", ignoreCase = true) -> NativeSocksConfigConverter.convert(connectionPayload)
+            connectionPayload.startsWith("{") -> {
                 // Apply the same bounded import/schema checks to stored raw configs;
                 // full engine-specific schema acceptance still requires Xray -test.
-                val parsed = NativeProfilePayloadParser.parse(raw)
+                val parsed = NativeProfilePayloadParser.parse(connectionPayload)
                 require(parsed is ParsedNativeProfilePayload.XrayJson) {
                     "Stored Xray config could not be validated."
                 }
-                raw
+                connectionPayload
             }
             else -> error("This Native profile protocol does not yet have an Xray config converter.")
         }
