@@ -179,4 +179,35 @@ class NativeServiceResourceOwnerTest {
             if (fail) error("simulated close failure")
         }
     }
+    @Test
+    fun concurrentCloseWaitsForOwnedResourceCleanup() {
+        val owner = NativeServiceResourceOwner()
+        val closeEntered = CountDownLatch(1)
+        val releaseClose = CountDownLatch(1)
+        val secondStarted = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            assertTrue(owner.install(Closeable {
+                closeEntered.countDown()
+                releaseClose.await()
+            }))
+            val first = pool.submit<Boolean> { owner.close() }
+            assertTrue(closeEntered.await(2, TimeUnit.SECONDS))
+
+            val second = pool.submit<Boolean> {
+                secondStarted.countDown()
+                owner.close()
+            }
+            assertTrue(secondStarted.await(2, TimeUnit.SECONDS))
+            assertFalse("second close returned before owned cleanup finished", second.isDone)
+
+            releaseClose.countDown()
+            assertTrue(first.get(2, TimeUnit.SECONDS))
+            assertTrue(second.get(2, TimeUnit.SECONDS))
+        } finally {
+            releaseClose.countDown()
+            pool.shutdownNow()
+        }
+    }
+
 }
