@@ -129,8 +129,8 @@ internal data class NativeTunInterfaceConfiguration(
         /**
          * Source-matched initial full-tunnel policy from the existing Android runtime.
          * This is deliberately opt-in and is not wired into service startup. App
-         * exclusions are modeled here, but the saved preference and any split-route
-         * policy must be supplied by the future consent/startup adapter.
+         * exclusions may be supplied by the service's suspending preference adapter;
+         * any more advanced per-app split-route policy remains a separate future gate.
          */
         fun forXrayFullTunnel(
             sessionName: String,
