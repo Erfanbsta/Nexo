@@ -5,8 +5,9 @@ import java.io.Closeable
 /**
  * Aggregates every resource belonging to one VPN session.
  *
- * Resources are closed in reverse registration order so child processes and
- * protected sockets can stop before the TUN descriptor is finally released.
+ * Resources are closed in reverse registration order. Register foundational
+ * resources first (broker, then TUN), and dependent processes last, so children
+ * stop before the TUN is released and the broker/resolver closes last.
  * Closing is terminal; late resources are immediately closed and never revive
  * a stopped/revoked session.
  */
