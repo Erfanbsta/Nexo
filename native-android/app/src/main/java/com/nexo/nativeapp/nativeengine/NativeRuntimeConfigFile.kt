@@ -22,6 +22,12 @@ internal class NativeRuntimeConfigFile(
         require(root.isDirectory) { "Private Native runtime directory is unavailable." }
     }
 
+    /** Writes the config and returns a closeable owner for session teardown. */
+    fun writeOwned(configJson: String): NativeRuntimeConfigFileResource {
+        val file = write(configJson)
+        return NativeRuntimeConfigFileResource(this, file)
+    }
+
     fun write(configJson: String): File {
         require(configJson.isNotBlank()) { "Xray config is empty." }
         // UTF-8 byte length is never smaller than Kotlin's UTF-16 code-unit
