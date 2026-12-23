@@ -24,7 +24,8 @@ class NativeXrayConfigAssembler(
             "Xray config exceeds the session assembly size limit."
         }
         val config = JSONObject(rawConfig)
-        canonicalize(config, setOf("inbounds", "outbounds", "routing"))
+        canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns"))
+        NativeXrayAddressPoolPolicy.validate(config)
         config.optJSONArray("inbounds")?.let { inbounds ->
             for (index in 0 until inbounds.length()) {
                 inbounds.optJSONObject(index)?.let { canonicalize(it, setOf("tag", "protocol", "listen", "port", "settings")) }
