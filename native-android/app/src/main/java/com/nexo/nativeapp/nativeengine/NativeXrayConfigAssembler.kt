@@ -125,11 +125,14 @@ class NativeXrayConfigAssembler(
             config.opt("routing") is JSONObject -> config.getJSONObject("routing")
             else -> throw IllegalArgumentException("Xray routing section is invalid.")
         }
-        val rules = when {
-            !routing.has("rules") -> JSONArray().also { routing.put("rules", it) }
+        val existingRules = when {
+            !routing.has("rules") -> JSONArray()
             routing.opt("rules") is JSONArray -> routing.getJSONArray("rules")
             else -> throw IllegalArgumentException("Xray routing rules are invalid.")
         }
+        // JSONArray.put(index, value) replaces an existing element on Android;
+        // build a fresh array so the session rules never erase imported policy.
+        val rules = JSONArray()
         // Xray evaluates routing rules in order. The DNS exception must precede
         // the general private SOCKS ingress route; both must precede broad imported
         // rules so DNS and proxied VPN traffic cannot be stolen by catch-all rules.
@@ -156,6 +159,11 @@ class NativeXrayConfigAssembler(
                 .put("inboundTag", JSONArray().put(inboundTag))
                 .put("outboundTag", outboundTag),
         )
+        for (index in 0 until existingRules.length()) {
+            rules.put(existingRules.get(index))
+        }
+        routing.put("rules", rules)
+
         outbounds.put(
             JSONObject()
                 .put("tag", dnsOutboundTag)
