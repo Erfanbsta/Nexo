@@ -106,7 +106,9 @@ class NativeVpnSessionCoordinator(
     }
 
     private suspend fun cleanupBeforeRetry() {
-        withTimeout(stopTimeoutMillis) { engine.stop() }
+        // A caller cancelling a retry must not interrupt cleanup of the previous
+        // failed runtime. The replacement is still forbidden until stop succeeds.
+        withContext(NonCancellable) { withTimeout(stopTimeoutMillis) { engine.stop() } }
         clearActiveConfigFingerprint()
         mutableState.value = SessionState.Disconnected
     }
