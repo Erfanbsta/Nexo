@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_vless/flutter_vless.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/repositories/profile_repository.dart';
 import '../domain/repositories/app_settings_repository.dart';
@@ -330,6 +331,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
     try {
       final appSettings = await _settingsRepository.load();
       final engineSettings = await widget.vpnEngineOptionsRepository.load();
+      final appearance = await SharedPreferences.getInstance();
       if (appSettings.readFailed || engineSettings.readFailed) {
         throw StateError('Some saved settings could not be read safely.');
       }
@@ -342,10 +344,10 @@ class _NexoHomePageState extends State<NexoHomePage> {
           'customDnsEndpoint': appSettings.customDnsEndpoint,
           'customDnsBootstrap': appSettings.customDnsBootstrap,
           'engineOptions': engineSettings.options.toMap(),
-          'theme': widget.themePreference.name,
-          'hapticsEnabled': widget.hapticsEnabled,
-          'reduceMotion': widget.reduceMotion,
-          'textScale': widget.textScale,
+          'theme': appearance.getString('nexo_theme_preference') ?? widget.themePreference.name,
+          'hapticsEnabled': appearance.getBool('nexo_haptics_enabled') ?? widget.hapticsEnabled,
+          'reduceMotion': appearance.getBool('nexo_reduce_motion') ?? widget.reduceMotion,
+          'textScale': appearance.getDouble('nexo_text_scale') ?? widget.textScale,
         },
       );
       bytes = Uint8List.fromList(utf8.encode(json));
