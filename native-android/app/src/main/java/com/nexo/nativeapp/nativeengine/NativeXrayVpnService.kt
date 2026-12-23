@@ -164,9 +164,16 @@ class NativeXrayVpnService : VpnService() {
     }
 
     internal fun establishAndOwnTun(
-        configuration: NativeTunInterfaceConfiguration,
+        sessionName: String,
+        sessionConfig: NativeXraySessionConfig,
+        disallowedApplications: List<String>,
     ): NativeTunInterfaceResource {
         check(foregroundStarted) { "Native VPN service must be foreground before TUN establishment." }
+        val configuration = createTunConfiguration(
+            sessionName = sessionName,
+            sessionConfig = sessionConfig,
+            disallowedApplications = disallowedApplications,
+        )
         val group = checkNotNull(sessionResourceGroup) {
             "Native VPN session resource group must be installed before TUN establishment."
         }
