@@ -85,3 +85,11 @@ These items existed as scattered risks or assumptions, but were not represented 
 - A successful preparation outcome now carries both the validated `NativeXraySessionConfig` and the exact disallowed-application snapshot. The service TUN-policy factory consumes that same snapshot and takes MTU directly from the prepared session config, preventing a profile/preference race or Xray-vs-tun2socks-vs-TUN MTU drift.
 - Added JVM tests for no profile selected, DataStore read failure, malformed persisted split-tunnel policy, and cancellation propagation. These tests are added but have not been executed.
 - Startup remains intentionally unwired from `onStartCommand`; no Native tunnel is activated.
+
+
+### Latest continuation update (2026-12-23 — Native transport startup transaction)
+- Added a single background-thread service transaction that consumes only a successful `NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime` snapshot. It initializes the one session resource owner, starts the protected broker, writes both private configs, launches Xray and waits for the positive H protection handshake, establishes TUN using the same prepared MTU and blocked-app snapshot, starts tun2socks and transfers the TUN FD.
+- Any exception during this transaction closes the service-owned resource group before propagating the failure. The service does not create a second VPN service or alter the Flutter-owned production tunnel.
+- The transaction returns the deliberately explicit `FdHandoffCompleteAwaitingPacketProbe` state. This is not Connected: an authenticated end-to-end packet-path probe and service/coordinator integration are still blocking gates.
+- Added a successful preparation regression test asserting that the engine-validated session config and exact split-tunnel exclusions survive together, including the chosen MTU. The new tests are not yet executed.
+- No service startup was enabled from `onStartCommand`; this transaction is an internal integration boundary pending packet-path readiness and lifecycle/consent wiring.
