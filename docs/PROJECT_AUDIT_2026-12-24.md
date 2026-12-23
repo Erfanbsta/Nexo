@@ -47,6 +47,8 @@ On `feat/native-completion-main-batch`:
 - Snapshot file read buffers and temporary encoded snapshot byte arrays are cleared on exit paths where owned by the migration UI/codec.
 - Migration UI re-applies the recorded selection for an idempotent retry and applies a null selection too, preventing stale Native selection from surviving an import with no selected profile.
 - Migration coroutine cancellation is propagated instead of being converted into a normal user-facing import error.
+- Native subscription fetch/import/save/edit/delete operations now propagate coroutine cancellation rather than converting it into a normal operation failure; cleanup failures do not replace the original fetch error.
+- Migration backup encryption and verification clear temporary ciphertext/plaintext byte arrays after their bounded file/hash operations.
 - Regression tests cover malformed UTF-8 and empty snapshot bytes.
 
 **Validation status:** source changes are committed on the working branch; CI has not yet been run for this branch. The user should review the resulting PR and manually dispatch the Native Foundation workflow at the agreed batch checkpoint. No merge or release was performed.
