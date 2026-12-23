@@ -1,0 +1,132 @@
+package com.nexo.nativeapp.nativeengine
+
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
+
+/**
+ * Explicit, validated inputs for one Android TUN interface.
+ *
+ * This deliberately has no implicit addresses, routes, DNS servers or default route.
+ * The profile/runtime adapter must choose these values from a reviewed packet-path
+ * contract before it can ask the service to establish an interface.
+ */
+internal data class NativeTunInterfaceConfiguration(
+    val sessionName: String,
+    val mtu: Int,
+    val addresses: List<InterfaceAddress>,
+    val routes: List<IpPrefix>,
+    val dnsServers: List<String>,
+) {
+    data class InterfaceAddress(val address: String, val prefixLength: Int)
+    data class IpPrefix(val address: String, val prefixLength: Int)
+
+    fun validate(): NativeTunInterfaceConfiguration {
+        require(sessionName.isNotBlank() && sessionName.length <= MAX_SESSION_NAME_LENGTH) {
+            "VPN session name is invalid."
+        }
+        require(mtu in MIN_MTU..MAX_MTU) { "VPN MTU is outside the supported safe range." }
+        require(addresses.isNotEmpty()) { "At least one TUN interface address is required." }
+        require(routes.isNotEmpty()) { "At least one explicit TUN route is required." }
+        require(dnsServers.isNotEmpty()) { "At least one explicit VPN DNS server is required." }
+        require(addresses.size <= MAX_ADDRESSES && routes.size <= MAX_ROUTES && dnsServers.size <= MAX_DNS_SERVERS) {
+            "VPN interface configuration contains too many entries."
+        }
+
+        val parsedAddresses = addresses.map {
+            val parsed = parseNumericAddress(it.address)
+            require(it.prefixLength in 1..parsed.address.size * 8) {
+                "TUN interface address prefix length is invalid."
+            }
+            parsed
+        }
+        require(parsedAddresses.map { it.hostAddress }.distinct().size == parsedAddresses.size) {
+            "Duplicate TUN interface addresses are not allowed."
+        }
+
+        val parsedRoutes = routes.map {
+            val parsed = parseNumericAddress(it.address)
+            require(it.prefixLength in 0..parsed.address.size * 8) {
+                "TUN route prefix length is invalid."
+            }
+            ParsedPrefix(parsed.address, it.prefixLength)
+        }
+        require(routes.map { "${it.address}/${it.prefixLength}" }.distinct().size == routes.size) {
+            "Duplicate TUN routes are not allowed."
+        }
+
+        parsedAddresses.forEach { address ->
+            require(parsedRoutes.any { it.address.size == address.address.size }) {
+                "Every configured TUN address family must have an explicit route."
+            }
+        }
+
+        val parsedDns = dnsServers.map(::parseNumericAddress)
+        require(parsedDns.map { it.hostAddress }.distinct().size == parsedDns.size) {
+            "Duplicate VPN DNS servers are not allowed."
+        }
+        parsedDns.forEach { dns ->
+            require(parsedRoutes.any { route -> route.contains(dns.address) }) {
+                "Every VPN DNS server must be reachable through an explicit TUN route."
+            }
+        }
+        return this
+    }
+
+    internal fun applyTo(builder: android.net.VpnService.Builder): android.net.VpnService.Builder {
+        validate()
+        builder.setSession(sessionName).setMtu(mtu)
+        addresses.forEach { builder.addAddress(it.address, it.prefixLength) }
+        routes.forEach { builder.addRoute(it.address, it.prefixLength) }
+        dnsServers.forEach(builder::addDnsServer)
+        return builder
+    }
+
+    private data class ParsedPrefix(val address: ByteArray, val prefixLength: Int) {
+        fun contains(candidate: ByteArray): Boolean {
+            if (address.size != candidate.size) return false
+            val fullBytes = prefixLength / 8
+            val remainingBits = prefixLength % 8
+            for (index in 0 until fullBytes) {
+                if (address[index] != candidate[index]) return false
+            }
+            if (remainingBits == 0) return true
+            val mask = (0xff shl (8 - remainingBits)) and 0xff
+            return (address[fullBytes].toInt() and mask) == (candidate[fullBytes].toInt() and mask)
+        }
+    }
+
+    companion object {
+        const val MIN_MTU = 576
+        const val MAX_MTU = 9000
+        const val MAX_SESSION_NAME_LENGTH = 80
+        const val MAX_ADDRESSES = 8
+        const val MAX_ROUTES = 128
+        const val MAX_DNS_SERVERS = 8
+
+        /** Accept numeric IPv4/IPv6 literals only; never perform hostname resolution here. */
+        private fun parseNumericAddress(value: String): InetAddress {
+            require(value.isNotBlank() && value.length <= 64 && '%' !in value) {
+                "VPN interface address is invalid."
+            }
+            val address = if (':' in value) {
+                require(value.matches(Regex("[0-9A-Fa-f:.]+"))) { "VPN IPv6 address is invalid." }
+                InetAddress.getByName(value).also {
+                    require(it is Inet6Address && it.address.size == 16) { "VPN IPv6 address is invalid." }
+                }
+            } else {
+                require(value.matches(Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}"))) {
+                    "VPN IPv4 address is invalid."
+                }
+                val octets = value.split('.').map { it.toIntOrNull() }
+                require(octets.size == 4 && octets.all { it != null && it in 0..255 }) {
+                    "VPN IPv4 address is invalid."
+                }
+                InetAddress.getByAddress(octets.map { it!!.toByte() }.toByteArray()).also {
+                    require(it is Inet4Address) { "VPN IPv4 address is invalid." }
+                }
+            }
+            return address
+        }
+    }
+}
