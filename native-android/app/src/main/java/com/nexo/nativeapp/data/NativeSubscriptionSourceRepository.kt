@@ -50,7 +50,12 @@ class NativeSubscriptionSourceRepository(
             "Subscription name must contain 1–120 characters."
         }
         val id = UUID.randomUUID().toString()
-        val encryptedUrl = cipher.encrypt(url.toByteArray(Charsets.UTF_8))
+        val plaintextUrl = url.toByteArray(Charsets.UTF_8)
+        val encryptedUrl = try {
+            cipher.encrypt(plaintextUrl)
+        } finally {
+            plaintextUrl.fill(0)
+        }
         context.nativeSubscriptionSources.edit { prefs ->
             val current = prefs[idsKey].orEmpty()
             current.filter { it != id }.forEach { existingId ->
@@ -97,7 +102,12 @@ class NativeSubscriptionSourceRepository(
             "Subscription name must contain 1–120 characters."
         }
         val url = NativeSubscriptionFetcher.validateSource(sourceUrl).toExternalForm()
-        val encryptedUrl = cipher.encrypt(url.toByteArray(Charsets.UTF_8))
+        val plaintextUrl = url.toByteArray(Charsets.UTF_8)
+        val encryptedUrl = try {
+            cipher.encrypt(plaintextUrl)
+        } finally {
+            plaintextUrl.fill(0)
+        }
         context.nativeSubscriptionSources.edit { prefs ->
             val current = prefs[idsKey].orEmpty()
             require(id in current) { "Subscription source was not found." }
@@ -152,6 +162,8 @@ class NativeSubscriptionSourceRepository(
                 .toString()
         } catch (failure: Exception) {
             throw IllegalStateException("Saved subscription URL is not valid UTF-8; repair or remove that source first.", failure)
+        } finally {
+            bytes.fill(0)
         }
     }
 
