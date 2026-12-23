@@ -38,6 +38,7 @@ class NativeXrayAddressPoolPolicyTest {
             """{"ipPool":"198.18.0.0/33","poolSize":16}""",
             """{"ipPool":"198.18.0.0/15","poolSize":16,"POOLSIZE":32}""",
             """{"ipPool":"198.18.0.0/15","poolSize":16.5}""",
+            """{"ipPool":"198.18.0.0/15","poolSize":2147483648}""",
         )
         invalidPools.forEach { pool ->
             assertTrue("Expected malformed FakeDNS pool to be rejected: $pool", runCatching {
