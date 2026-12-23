@@ -1,12 +1,12 @@
 package com.nexo.nativeapp
 
+import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -20,7 +20,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import com.nexo.nativeapp.data.LegacyProfileMigrationExecutor
 import com.nexo.nativeapp.data.LegacyProfileMigrationPreflight
@@ -28,6 +27,8 @@ import com.nexo.nativeapp.data.MigrationBackupStore
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.migration.LegacyProfileSnapshotCodec
 import com.nexo.nativeapp.security.ProfilePayloadCipher
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.launch
@@ -52,8 +53,9 @@ fun NativeLegacyMigrationScreen(
     val openSnapshot = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
+                var snapshotBytes: ByteArray? = null
                 try {
-                    val loaded = context.contentResolver.openInputStream(uri)?.use { input ->
+                    snapshotBytes = context.contentResolver.openInputStream(uri)?.use { input ->
                         val out = java.io.ByteArrayOutputStream()
                         val buffer = ByteArray(8192)
                         var total = 0
@@ -61,23 +63,31 @@ fun NativeLegacyMigrationScreen(
                             val count = input.read(buffer)
                             if (count < 0) break
                             total += count
-                            require(total <= LegacyProfileSnapshotCodec.MAX_SNAPSHOT_BYTES) { "Snapshot exceeds 16 MB." }
+                            require(total <= LegacyProfileSnapshotCodec.MAX_SNAPSHOT_BYTES) {
+                                "Snapshot exceeds 16 MB."
+                            }
                             out.write(buffer, 0, count)
                         }
-                        out.toByteArray().toString(Charsets.UTF_8)
+                        buffer.fill(0)
+                        out.toByteArray()
                     } ?: error("Could not read migration snapshot.")
-                    val decoded = LegacyProfileSnapshotCodec.decode(loaded)
-                    val hash = sha256(loaded.toByteArray(Charsets.UTF_8))
+                    val decoded = LegacyProfileSnapshotCodec.decode(snapshotBytes)
+                    val loaded = strictUtf8(snapshotBytes)
+                    val hash = sha256(snapshotBytes)
                     val stableMigrationId = UUID.nameUUIDFromBytes(hash.toByteArray(Charsets.UTF_8)).toString()
                     val prior = repository.getMigrationRecord(stableMigrationId)
-                    val plan = if (prior == null) LegacyProfileMigrationPreflight.prepare(decoded, repository.existingProfileIds()) else null
+                    val plan = if (prior == null) {
+                        LegacyProfileMigrationPreflight.prepare(decoded, repository.existingProfileIds())
+                    } else null
                     snapshotText = loaded
                     snapshotHash = hash
                     migrationId = stableMigrationId
                     preview = if (prior == null) {
                         "Schema ${decoded.schemaVersion}; ${plan!!.profiles.size} profiles; selected profile: ${plan.selectedProfileId ?: "none"}. Hash: $hash"
                     } else {
-                        require(prior.snapshotSha256.equals(hash, ignoreCase = true)) { "Migration ID hash mismatch." }
+                        require(prior.snapshotSha256.equals(hash, ignoreCase = true)) {
+                            "Migration ID hash mismatch."
+                        }
                         "This exact snapshot was already imported successfully. Hash: $hash"
                     }
                     consent = false
@@ -86,21 +96,34 @@ fun NativeLegacyMigrationScreen(
                     snapshotText = ""
                     snapshotHash = null
                     preview = null
+                    consent = false
                     error = failure.message ?: "Snapshot validation failed."
+                } finally {
+                    snapshotBytes?.fill(0)
                 }
             }
         }
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text("Import Flutter profile snapshot", style = MaterialTheme.typography.headlineLarge)
-            Text("Choose a JSON file exported by Nexo's Flutter migration exporter. The snapshot is validated without writing; an encrypted, hash-verified backup is created before an atomic Room import. This does not migrate settings or subscriptions, activate VPN, or remove Flutter data.", style = MaterialTheme.typography.bodyMedium)
-            Button(enabled = !busy, onClick = { openSnapshot.launch(arrayOf("application/json", "text/*", "application/octet-stream")) }) { Text("Choose migration JSON") }
+            Text(
+                "Choose a JSON file exported by Nexo's Flutter migration exporter. The snapshot is validated without writing; an encrypted, hash-verified backup is created before an atomic Room import. This does not migrate settings or subscriptions, activate VPN, or remove Flutter data.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(enabled = !busy, onClick = {
+                openSnapshot.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
+            }) { Text("Choose migration JSON") }
             preview?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (snapshotText.isNotBlank()) {
                 RowConsent(consent = consent, onChange = { consent = it })
-                Text("I understand Native profiles will be imported after a verified encrypted backup, and the existing Flutter profile data will remain untouched.")
+                Text(
+                    "I understand Native profiles will be imported after a verified encrypted backup, and the existing Flutter profile data will remain untouched.",
+                )
                 Button(enabled = !busy && consent && snapshotHash != null, onClick = {
                     busy = true
                     error = null
@@ -108,42 +131,67 @@ fun NativeLegacyMigrationScreen(
                         try {
                             val prior = repository.getMigrationRecord(migrationId)
                             if (prior != null) {
-                                require(prior.snapshotSha256.equals(snapshotHash, ignoreCase = true)) { "Migration ID hash mismatch." }
+                                require(prior.snapshotSha256.equals(snapshotHash, ignoreCase = true)) {
+                                    "Migration ID hash mismatch."
+                                }
+                                onMigrationComplete(prior.selectedProfileId)
                                 preview = "This exact snapshot was already imported; no duplicate profiles were written."
                                 snapshotText = ""
+                                snapshotHash = null
                                 consent = false
                                 return@launch
                             }
                             val decoded = LegacyProfileSnapshotCodec.decode(snapshotText)
-                            val plan = LegacyProfileMigrationPreflight.prepare(decoded, repository.existingProfileIds())
+                            val plan = LegacyProfileMigrationPreflight.prepare(
+                                decoded,
+                                repository.existingProfileIds(),
+                            )
                             val bytes = snapshotText.toByteArray(Charsets.UTF_8)
-                            val backupStore = MigrationBackupStore(context, cipher)
-                            val backupId = backupStore.createVerifiedBackup(bytes, snapshotHash!!)
-                            val result = LegacyProfileMigrationExecutor(repository, cipher, backupStore)
-                                .import(plan, migrationId, snapshotHash!!, userConsent = true, backupId = backupId)
-                            result.selectedProfileId?.let { onMigrationComplete(it) }
-                            preview = "Migration committed: ${result.importedProfileIds.size} profiles. Verified backup ID: $backupId. Flutter source remains intact."
+                            val result = try {
+                                val backupStore = MigrationBackupStore(context, cipher)
+                                val backupId = backupStore.createVerifiedBackup(bytes, snapshotHash!!)
+                                LegacyProfileMigrationExecutor(repository, cipher, backupStore)
+                                    .import(plan, migrationId, snapshotHash!!, userConsent = true, backupId = backupId)
+                                    .also {
+                                        preview = "Migration committed: ${it.importedProfileIds.size} profiles. Verified backup ID: $backupId. Flutter source remains intact."
+                                    }
+                            } finally {
+                                bytes.fill(0)
+                            }
+                            // Apply null as well as non-null selection so stale native selection
+                            // cannot survive an import whose source had no selected profile.
+                            onMigrationComplete(result.selectedProfileId)
                             snapshotText = ""
+                            snapshotHash = null
                             consent = false
                         } catch (failure: Exception) {
                             error = failure.message ?: "Migration failed; source snapshot was not deleted."
-                        } finally { busy = false }
+                        } finally {
+                            busy = false
+                        }
                     }
                 }) { Text(if (busy) "Backing up and importing…" else "Create verified backup and import") }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(onClick = onBack) { Text("Back") }
+            Button(enabled = !busy, onClick = onBack) { Text("Back") }
         }
     }
 }
 
 @Composable
 private fun RowConsent(consent: Boolean, onChange: (Boolean) -> Unit) {
-    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Checkbox(checked = consent, onCheckedChange = onChange)
         Text("I explicitly authorize importing this snapshot.")
     }
 }
+
+private fun strictUtf8(bytes: ByteArray): String =
+    Charsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+        .decode(ByteBuffer.wrap(bytes))
+        .toString()
 
 private fun sha256(bytes: ByteArray): String =
     MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
