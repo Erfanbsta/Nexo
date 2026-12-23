@@ -43,7 +43,8 @@ class NexoAppContainer(context: Context) {
         nativeXrayConfigValidator,
     )
     val nativeVpnSessionPreparation = NativeVpnSessionPreparationUseCase(
-        preferences = preferencesRepository,
+        selectedProfileId = preferencesRepository.selectedProfileId,
+        blockedApplications = preferencesRepository.blockedApplications,
         resolver = nativeProfileConfigResolver,
         assembler = nativeXrayConfigAssembler,
         validator = nativeXrayConfigValidator,
