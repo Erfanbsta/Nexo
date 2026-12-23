@@ -27,6 +27,19 @@ class LegacyProfileMigrationExecutorTest {
         assertEquals(2, repo.items.value.size)
         try { ex.import(plan(), "migration-1", "a".repeat(64), true, "backup-1"); fail("Changed snapshot rejected") } catch (_: IllegalArgumentException) {}
     }
+    @Test fun retryWithDifferentSelectedProfileIsRejected() = runTest {
+        val repo = FakeRepository(); val ex = executor(repo)
+        ex.import(plan(), "migration-1", HASH, true, "backup-1")
+        val changedPlan = LegacyProfileMigrationPreflight.prepare(
+            LegacyProfileExportSnapshot(1, null, plan().profiles),
+        )
+        try {
+            ex.import(changedPlan, "migration-1", HASH, true, "backup-1")
+            fail("Changed import plan must be rejected")
+        } catch (_: IllegalArgumentException) {}
+        assertEquals(2, repo.items.value.size)
+    }
+
     @Test fun batchFailureLeavesNoPartialRowsOrMarker() = runTest {
         val repo = FakeRepository(failBatch = true)
         try { executor(repo).import(plan(), "migration-1", HASH, true, "backup-1"); fail("Expected failure") } catch (_: IllegalStateException) {}
