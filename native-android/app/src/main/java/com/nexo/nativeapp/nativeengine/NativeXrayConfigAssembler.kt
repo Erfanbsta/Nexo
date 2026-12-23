@@ -59,7 +59,13 @@ class NativeXrayConfigAssembler(
         val username = randomHex(CREDENTIAL_BYTES)
         val password = randomHex(CREDENTIAL_BYTES)
 
-        val defaultOutbound = outbounds.optJSONObject(0)
+        // A profile may place a direct/freedom outbound first. The tunnel ingress
+        // must target a proxy outbound when one exists, or its traffic can bypass
+        // the configured proxy despite the VPN interface being active.
+        val defaultOutbound = (0 until outbounds.length())
+            .map { outbounds.optJSONObject(it) ?: throw IllegalArgumentException("Xray outbound at index $it is invalid.") }
+            .firstOrNull { it.optString("protocol").lowercase() !in NON_PROXY_OUTBOUND_PROTOCOLS }
+            ?: outbounds.optJSONObject(0)
             ?: throw IllegalArgumentException("The first Xray outbound is invalid.")
         val outboundTag = (defaultOutbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
             ?: generateOutboundTag(outbounds).also { defaultOutbound.put("tag", it) }
@@ -170,6 +176,7 @@ class NativeXrayConfigAssembler(
         private const val MAX_INPUT_CONFIG_BYTES = 2 * 1024 * 1024
         private const val MAX_PORT_ATTEMPTS = 16
         private const val MAX_TAG_ATTEMPTS = 16
+        private val NON_PROXY_OUTBOUND_PROTOCOLS = setOf("freedom", "blackhole", "dns", "loopback")
         private const val HEX = "0123456789abcdef"
 
         private fun allocateLoopbackPort(): Int =
