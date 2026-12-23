@@ -170,6 +170,10 @@ class NativeXrayVpnService : VpnService() {
 
     private fun closeProtectedResources(): Boolean {
         resourceCleanupSucceeded = resourceOwner.close() && resourceCleanupSucceeded
+        if (foregroundStarted) {
+            stopForeground(true)
+            foregroundStarted = false
+        }
         return resourceCleanupSucceeded
     }
 
