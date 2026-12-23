@@ -82,9 +82,9 @@ class NativeXrayAssetInstaller(
                     // if validation fails. Unlink only while it still resolves to
                     // our unique staged file; never remove a competing publisher's target.
                     val stillOurLink = runCatching {
-                        target.canonicalFile == staged.canonicalFile
+                        Os.readlink(target.absolutePath) == staged.name
                     }.getOrDefault(false)
-                    if (stillOurLink && target.exists() && !target.delete()) {
+                    if (stillOurLink && !target.delete()) {
                         failure.addSuppressed(IOException("Could not remove invalid published Xray asset link."))
                     }
                     throw failure
