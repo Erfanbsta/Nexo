@@ -6,6 +6,9 @@ import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.NexoDatabase
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.data.RoomProfileRepository
+import com.nexo.nativeapp.nativeengine.NativeRuntimeChildProcess
+import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeLauncher
+import com.nexo.nativeapp.nativeengine.NativeTun2SocksRuntimeLauncher
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigResolver
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
 import com.nexo.nativeapp.nativeengine.NativeXrayAssetInstaller
