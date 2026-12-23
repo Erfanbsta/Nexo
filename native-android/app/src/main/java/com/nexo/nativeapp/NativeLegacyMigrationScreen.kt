@@ -193,7 +193,9 @@ fun NativeLegacyMigrationScreen(
                                     prior.importedCount == decoded.profiles.size &&
                                         prior.selectedProfileId == decoded.selectedProfileId
                                 ) { "The saved migration record does not match this snapshot." }
-                                onMigrationComplete(prior.selectedProfileId, decoded.settings)
+                                withContext(Dispatchers.IO) {
+                                    onMigrationComplete(prior.selectedProfileId, decoded.settings)
+                                }
                                 preview = if (decoded.settings == null) {
                                     "This exact snapshot was already imported; no duplicate profiles were written."
                                 } else {
@@ -230,7 +232,9 @@ fun NativeLegacyMigrationScreen(
                             }
                             // Apply null as well as non-null selection so stale native selection
                             // cannot survive an import whose source had no selected profile.
-                            onMigrationComplete(result.selectedProfileId, plan.settings)
+                            withContext(Dispatchers.IO) {
+                                onMigrationComplete(result.selectedProfileId, plan.settings)
+                            }
                             backupIds = withContext(Dispatchers.IO) { backupStore.listBackupIds() }
                             snapshotText = ""
                             snapshotHash = null
