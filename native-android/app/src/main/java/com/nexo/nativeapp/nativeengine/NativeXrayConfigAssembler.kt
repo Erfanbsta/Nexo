@@ -72,14 +72,14 @@ class NativeXrayConfigAssembler(
         val username = randomHex(CREDENTIAL_BYTES)
         val password = randomHex(CREDENTIAL_BYTES)
 
-        // A profile may place a direct/freedom outbound first. The tunnel ingress
-        // must target a proxy outbound when one exists, or its traffic can bypass
-        // the configured proxy despite the VPN interface being active.
+        // A profile may place a direct/freedom outbound first. The VPN ingress
+        // must never silently fall back to a direct or block outbound: doing so can
+        // bypass the selected proxy while Android still reports an active VPN.
+        // If there is no proxy-capable outbound, reject this profile fail-closed.
         val defaultOutbound = (0 until outbounds.length())
             .map { outbounds.optJSONObject(it) ?: throw IllegalArgumentException("Xray outbound at index $it is invalid.") }
             .firstOrNull { it.optString("protocol").lowercase() !in NON_PROXY_OUTBOUND_PROTOCOLS }
-            ?: outbounds.optJSONObject(0)
-            ?: throw IllegalArgumentException("The first Xray outbound is invalid.")
+            ?: throw IllegalArgumentException("Xray config has no proxy-capable outbound for the Native VPN ingress.")
         val outboundTag = (defaultOutbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
             ?: generateOutboundTag(outbounds).also { defaultOutbound.put("tag", it) }
 
