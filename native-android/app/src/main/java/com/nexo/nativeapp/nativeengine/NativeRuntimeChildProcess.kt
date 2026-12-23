@@ -118,10 +118,13 @@ internal class NativeRuntimeChildProcess(
         if (NativeProcessCompat.awaitExit(process, gracefulWaitMillis)) return
 
         val remainingNanos = deadlineNanos - System.nanoTime()
+        if (remainingNanos <= 0L) {
+            error("Native runtime child could not be stopped within its total deadline.")
+        }
+        // Round a positive sub-millisecond remainder up to one bounded wait unit.
         val remainingMillis = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(remainingNanos)
-        if (remainingMillis <= 0L ||
-            !NativeProcessCompat.terminateAndReap(process, remainingMillis)
-        ) {
+            .coerceAtLeast(1L)
+        if (!NativeProcessCompat.terminateAndReap(process, remainingMillis)) {
             error("Native runtime child could not be stopped and reaped within its total deadline.")
         }
     }
