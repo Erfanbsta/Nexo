@@ -46,12 +46,12 @@ The pinned overlay `xray-protect/apply.py` and `protect.go` were also inspected 
 - `NativeProtectedSocketProtocol` provides bounded DNS framing and validates response correlation before encoding or accepting a frame.
 - `NativeProtectedSocketBroker` enforces same-app UID, exact H/P descriptor cardinality, descriptor duplication/cleanup, `VpnService.protect(fd)`-gated ACKs, bounded workers/timeouts, shutdown behavior and a positive H verification latch. For D it rejects descriptor-bearing requests, reads and validates the bounded query, invokes only the explicitly injected resolver, validates the answer again and writes the exact length-prefixed response. A missing resolver or any error returns no DNS answer.
 - `AndroidPhysicalNetworkDnsResolver` selects a non-VPN Network with both INTERNET and VALIDATED capabilities, calls that Network's `getAllByName()` API (not process-global DNS), answers A/AAAA only, applies a finite timeout and uses a fixed worker pool with a bounded queue. Unsupported record types receive an empty NOERROR answer. The implementation still needs real-device verification of network selection and Android Private DNS behavior.
-- The resolver is not yet instantiated or owned by `NativeXrayVpnService`; therefore the production broker path remains fail-closed for D until service lifecycle wiring is implemented.
+- `NativeProtectedRuntimeResources` now constructs the resolver/Broker pair atomically, owns both, exposes the positive H-handshake gate and closes broker admission before resolver workers. Its bounded close check waits for both groups. The resource owner is not yet instantiated by `NativeXrayVpnService`; therefore the production service path remains disabled until consent, TUN ownership and runtime startup are implemented.
 
 ## Remaining integration and test gates
 
 1. Obtain exact AAR source/provenance and prove the pinned artifact contains the expected protect patch.
-2. Wire one resolver and one broker into the Native service lifecycle, with explicit ownership and deterministic teardown. Do not start Xray before the H handshake succeeds.
+2. Wire `NativeProtectedRuntimeResources` into the Native service lifecycle after consent and at the correct TUN ownership boundary. Do not start Xray before the H handshake succeeds.
 3. Complete VPN consent, TUN establishment, SCM_RIGHTS TUN handoff, Xray/tun2socks startup and readiness.
 4. Add Android instrumentation tests for LocalSocket/SCM_RIGHTS, wrong UID, missing/multiple descriptors, protect-false, timeout, broker close and descriptor leaks.
 5. Test DNS with real Android Private DNS, Wi-Fi/mobile transitions, A/AAAA, unsupported types, malformed requests and network loss.
