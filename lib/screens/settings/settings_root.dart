@@ -308,7 +308,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (dialogContext) => CupertinoAlertDialog(
         title: const Text('Export migration snapshot?'),
         content: const Text(
-          'The JSON file contains saved server links, credentials and subscription URLs. '
+          'The JSON file contains saved server links, credentials and per-profile subscription URLs. '
           'Anyone with the file may be able to use those connections. Save it somewhere secure, '
           'transfer it only to your own Native Nexo installation, and delete the file after migration. '
           'Your existing Flutter profiles will not be changed.',
@@ -393,13 +393,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _section(
             IosSection(
               header: 'Data & migration',
-              footer: 'Export a one-time JSON snapshot for Native Nexo. The file contains sensitive connection data.',
+              footer: 'Export profiles and per-profile subscription metadata. Global DNS, routing, split-tunnel and appearance settings are not included yet.',
               children: [
                 IosTile(
                   icon: CupertinoIcons.archivebox,
                   iconColor: context.nexoColors.warning,
                   title: 'Export migration snapshot',
-                  subtitle: 'Save profiles and subscription metadata to a JSON file.',
+                  subtitle: 'Save profiles and per-profile subscription metadata to JSON. Global settings are not included yet.',
                   onTap: _exportMigrationSnapshot,
                 ),
               ],
