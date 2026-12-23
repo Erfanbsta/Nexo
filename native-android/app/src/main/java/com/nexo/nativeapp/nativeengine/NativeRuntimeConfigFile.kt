@@ -24,6 +24,9 @@ internal class NativeRuntimeConfigFile(
 
     fun write(configJson: String): File {
         require(configJson.isNotBlank()) { "Xray config is empty." }
+        // UTF-8 byte length is never smaller than Kotlin's UTF-16 code-unit
+        // count, so reject obviously oversized input before allocating a copy.
+        require(configJson.length <= maxConfigBytes) { "Xray config exceeds the Native engine limit." }
         val bytes = configJson.toByteArray(Charset.forName("UTF-8"))
         require(bytes.size <= maxConfigBytes) { "Xray config exceeds the Native engine limit." }
         val target = File(root, CONFIG_FILE_NAME).canonicalFile
