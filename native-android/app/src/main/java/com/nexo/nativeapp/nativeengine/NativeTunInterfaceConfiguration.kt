@@ -123,8 +123,13 @@ internal data class NativeTunInterfaceConfiguration(
                 require(value.matches(Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}"))) {
                     "VPN IPv4 address is invalid."
                 }
-                val octets = value.split('.').map { it.toIntOrNull() }
-                require(octets.size == 4 && octets.all { it != null && it in 0..255 }) {
+                val parts = value.split('.')
+                val octets = parts.map { it.toIntOrNull() }
+                require(
+                    octets.size == 4 &&
+                        octets.all { it != null && it in 0..255 } &&
+                        parts.indices.all { parts[it] == octets[it].toString() },
+                ) {
                     "VPN IPv4 address is invalid."
                 }
                 InetAddress.getByAddress(octets.map { it!!.toByte() }.toByteArray()).also {
