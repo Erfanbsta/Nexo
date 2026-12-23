@@ -86,3 +86,6 @@ The assembler also adds the source-matched virtual system-DNS routing contract: 
 
 
 - Service-owner cleanup now retains a verifier for its installed session resource group. If an in-flight startup operation registers a resource after teardown has started, the group closes that rejected resource; a later close call on the one-shot service owner re-checks the group's cleanup result rather than returning a stale cached success. The direct service resource-registration helper is also serialized with foreground/session teardown. A JVM regression test covers a late rejected resource whose close fails after the first owner close completed. Tests are added but not executed.
+
+
+- The final transport-startup commit gate now also checks that the session-owned TUN's actual FileDescriptor is still valid. Group membership alone is not sufficient if a descriptor has been independently closed; the service will not return the FD-handoff-pending startup result for an invalid TUN descriptor.
