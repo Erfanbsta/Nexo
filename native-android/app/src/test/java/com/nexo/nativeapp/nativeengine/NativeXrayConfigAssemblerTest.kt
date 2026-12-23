@@ -101,6 +101,32 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
+    fun rejectsMalformedOrDuplicateExistingInboundsBeforeAllocatingSessionPort() {
+        val invalidDocuments = listOf(
+            """{"inbounds":[null],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            """{"inbounds":[{"protocol":"socks"},{"protocol":"http"}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            """{"inbounds":[{"tag":"same","protocol":"socks","port":1080},{"tag":"same","protocol":"http","port":8080}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            """{"inbounds":[{"protocol":"socks","port":"1080-"}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            """{"inbounds":[{"protocol":"socks","port":"0-1080"}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            """{"inbounds":[{"protocol":"socks","port":70000}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+        )
+        invalidDocuments.forEach { raw ->
+            assertTrue("Expected invalid inbound document: $raw", runCatching {
+                NativeXrayConfigAssembler(portAllocator = { 24_326 }).assemble(raw)
+            }.isFailure)
+        }
+    }
+
+    @Test
+    fun skipsValidExistingPortRangesAndRejectsMalformedRanges() {
+        val ports = listOf(10_005, 10_011).iterator()
+        val assembled = NativeXrayConfigAssembler(portAllocator = { ports.next() }).assemble(
+            """{"inbounds":[{"protocol":"socks","port":"10000-10010"}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}"""
+        )
+        assertEquals(10_011, assembled.localSocksPort)
+    }
+
+    @Test
     fun canonicalizesCaseInsensitiveTopLevelAndSessionFields() {
         val assembled = NativeXrayConfigAssembler(portAllocator = { 30_002 }).assemble(
             """{"OUTBOUNDS":[{"TAG":"proxy","PROTOCOL":"vless"}],"INBOUNDS":[],"ROUTING":{"RULES":[]}}"""
