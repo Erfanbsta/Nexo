@@ -1,0 +1,68 @@
+package com.nexo.nativeapp.nativeengine
+
+import java.io.ByteArrayInputStream
+import java.io.DataInputStream
+import java.io.IOException
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NativeProtectedSocketProtocolTest {
+    @Test
+    fun decodesOnlyTheThreeSourceMatchedCommands() {
+        assertEquals(
+            NativeProtectedSocketProtocol.Command.HANDSHAKE,
+            NativeProtectedSocketProtocol.decodeCommand('H'.code),
+        )
+        assertEquals(
+            NativeProtectedSocketProtocol.Command.PROTECT,
+            NativeProtectedSocketProtocol.decodeCommand('P'.code),
+        )
+        assertEquals(
+            NativeProtectedSocketProtocol.Command.DNS,
+            NativeProtectedSocketProtocol.decodeCommand('D'.code),
+        )
+        assertTrue(runCatching { NativeProtectedSocketProtocol.decodeCommand('S'.code) }.isFailure)
+        assertTrue(runCatching { NativeProtectedSocketProtocol.decodeCommand(0) }.isFailure)
+    }
+
+    @Test
+    fun acceptsDnsPayloadWithinUnsignedBigEndianBounds() {
+        val payload = ByteArray(12) { it.toByte() }
+        val framed = byteArrayOf(0, payload.size.toByte()) + payload
+
+        assertArrayEquals(
+            payload,
+            NativeProtectedSocketProtocol.readDnsPayload(DataInputStream(ByteArrayInputStream(framed))),
+        )
+        assertArrayEquals(byteArrayOf(0, 12), NativeProtectedSocketProtocol.encodeDnsLength(12))
+        assertArrayEquals(byteArrayOf(16, 0), NativeProtectedSocketProtocol.encodeDnsLength(4_096))
+    }
+
+    @Test
+    fun rejectsTooShortAndTooLongDnsFramesBeforePayloadRead() {
+        for (length in listOf(0, 11, 4_097, 65_535)) {
+            val frame = byteArrayOf((length ushr 8).toByte(), length.toByte())
+            assertTrue(
+                "length $length must be rejected",
+                runCatching {
+                    NativeProtectedSocketProtocol.readDnsPayload(
+                        DataInputStream(ByteArrayInputStream(frame)),
+                    )
+                }.exceptionOrNull() is IOException,
+            )
+        }
+        assertTrue(runCatching { NativeProtectedSocketProtocol.encodeDnsLength(11) }.isFailure)
+        assertTrue(runCatching { NativeProtectedSocketProtocol.encodeDnsLength(4_097) }.isFailure)
+    }
+
+    @Test
+    fun onlyExplicitPositiveAckCountsAsProtected() {
+        assertTrue(NativeProtectedSocketProtocol.isPositiveProtectionAck('1'.code))
+        assertFalse(NativeProtectedSocketProtocol.isPositiveProtectionAck('0'.code))
+        assertFalse(NativeProtectedSocketProtocol.isPositiveProtectionAck(-1))
+        assertFalse(NativeProtectedSocketProtocol.isPositiveProtectionAck('Y'.code))
+    }
+}
