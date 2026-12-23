@@ -92,3 +92,6 @@ The assembler also adds the source-matched virtual system-DNS routing contract: 
 
 
 - Native child-process environments are now rebuilt from an empty map. Only a small Android runtime/ELF-loader allowlist (PATH, LD_LIBRARY_PATH, ANDROID_ROOT, ANDROID_DATA, ANDROID_RUNTIME_ROOT, and ANDROID_TZDATA_ROOT) is inherited; arbitrary parent variables, legacy TUN-FD variables, and inherited protection-socket values are not. Explicit Xray geodata/protection overrides are applied afterward through the existing allowlist. A JVM test injects a synthetic parent environment and verifies that the loader variables survive while unrelated/legacy values do not. Tests are added but have not run.
+
+
+- Corrected the Native VpnService manifest exposure: the service is exported so Android's system process can bind it through the required android.permission.BIND_VPN_SERVICE permission. The signature-level binding permission remains mandatory, so unrelated applications cannot bind the VPN service. This follows the Android VpnService manifest contract; runtime/device validation is still pending.
