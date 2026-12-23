@@ -64,7 +64,7 @@ class NativeProcessCompatTest {
 
     private fun sleepingProcess(): Process {
         val script = File(temporaryFolder.root, "sleep.sh")
-        script.writeText("#/bin/sh\nexec sleep 10\n")
+        script.writeText("#!/bin/sh\nexec sleep 10\n")
         assertTrue(script.setExecutable(true))
         return ProcessBuilder(script.absolutePath).start()
     }
