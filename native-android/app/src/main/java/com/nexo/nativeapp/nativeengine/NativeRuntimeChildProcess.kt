@@ -163,7 +163,6 @@ internal class NativeRuntimeChildProcess(
         private val ALLOWED_ENVIRONMENT_KEYS = setOf(
             NativeXrayAssetInstaller.XRAY_ASSET_ENV,
             NativeXrayAssetInstaller.XRAY_ASSET_ENV_ALIAS,
-            "FLUTTER_VLESS_PROTECT_SOCKET",
         )
         private val EXECUTABLE_NAME = Regex("[A-Za-z0-9._-]{1,128}")
     }
