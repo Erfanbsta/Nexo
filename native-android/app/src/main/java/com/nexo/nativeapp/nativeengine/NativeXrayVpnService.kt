@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.nexo.nativeapp.MainActivity
+import java.io.Closeable
 
 /**
  * Native VPN lifecycle entry point reserved for the future protected Xray adapter.
@@ -20,16 +21,65 @@ import com.nexo.nativeapp.MainActivity
  * unserviced TUN would create an orphan tunnel. Flutter remains the active owner.
  */
 class NativeXrayVpnService : VpnService() {
+    private val resourceLock = Any()
+    private var protectedResources: Closeable? = null
+    @Volatile private var destroyed = false
+
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Until the broker/runtime adapter lands, reject requests rather than
-        // starting an empty VPN or taking ownership away from the current client.
-        stopSelf(startId)
+        when (intent?.action) {
+            ACTION_STOP -> {
+                closeProtectedResources()
+                stopSelf(startId)
+            }
+            ACTION_START -> {
+                // Fail closed until consent, TUN ownership and the runtime adapter
+                // are implemented together. Never create a partial/orphan tunnel.
+                closeProtectedResources()
+                stopSelf(startId)
+            }
+            else -> stopSelf(startId)
+        }
         return START_NOT_STICKY
+    }
+
+    /**
+     * Future adapter hook: install exactly one service-session resource owner.
+     * The service does not create this group until VPN consent and TUN ownership
+     * are implemented. A late install after revoke/destroy is immediately closed.
+     */
+    internal fun installProtectedResources(resources: Closeable): Boolean {
+        synchronized(resourceLock) {
+            if (destroyed || protectedResources != null) {
+                resources.close()
+                return false
+            }
+            protectedResources = resources
+            return true
+        }
+    }
+
+    override fun onRevoke() {
+        closeProtectedResources()
+        stopSelf()
+        super.onRevoke()
+    }
+
+    override fun onDestroy() {
+        synchronized(resourceLock) { destroyed = true }
+        closeProtectedResources()
+        super.onDestroy()
+    }
+
+    private fun closeProtectedResources() {
+        val resources = synchronized(resourceLock) {
+            protectedResources.also { protectedResources = null }
+        }
+        runCatching { resources?.close() }
     }
 
     override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
