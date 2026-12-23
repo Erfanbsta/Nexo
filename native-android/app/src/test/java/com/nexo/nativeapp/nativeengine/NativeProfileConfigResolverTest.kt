@@ -73,6 +73,35 @@ class NativeProfileConfigResolverTest {
     }
 
     @Test
+    fun clearsDecryptedPlaintextBufferAfterSuccessfulResolution() = runTest {
+        val plaintext = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp&security=tls&sni=front.example"
+            .toByteArray()
+        val resolver = NativeProfileConfigResolver(FakeRepository("encrypted"), object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = error("Not used")
+            override fun decrypt(encoded: String): ByteArray = plaintext
+        })
+
+        resolver.resolve("profile-1")
+
+        assertEquals(0, plaintext.count { it != 0.toByte() })
+    }
+
+    @Test
+    fun clearsDecryptedPlaintextBufferWhenUtf8IsMalformed() = runTest {
+        val plaintext = byteArrayOf(0xC3.toByte(), 0x28)
+        val resolver = NativeProfileConfigResolver(FakeRepository("encrypted"), object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = error("Not used")
+            override fun decrypt(encoded: String): ByteArray = plaintext
+        })
+        try {
+            resolver.resolve("profile-1")
+            fail("Malformed UTF-8 must be rejected")
+        } catch (_: IllegalStateException) { }
+
+        assertEquals(0, plaintext.count { it != 0.toByte() })
+    }
+
+    @Test
     fun rejectsMalformedUtf8AfterDecryption() = runTest {
         val resolver = NativeProfileConfigResolver(FakeRepository("invalid-utf8"), object : ProfilePayloadCipher {
             override fun encrypt(plaintext: ByteArray): String = error("Not used")
