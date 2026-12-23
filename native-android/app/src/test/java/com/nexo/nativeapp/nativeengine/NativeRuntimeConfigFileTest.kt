@@ -34,6 +34,8 @@ class NativeRuntimeConfigFileTest {
 
         assertTrue(runCatching { store.write(" ") }.isFailure)
         assertTrue(runCatching { store.write("x".repeat(17)) }.isFailure)
+        // UTF-16 length is below 16, but UTF-8 encoding exceeds the byte limit.
+        assertTrue(runCatching { store.write("😀".repeat(5)) }.isFailure)
         assertEquals(0, privateDir.listFiles()?.size ?: 0)
     }
 
