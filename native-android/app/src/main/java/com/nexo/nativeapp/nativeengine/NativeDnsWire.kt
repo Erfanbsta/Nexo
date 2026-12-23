@@ -49,12 +49,17 @@ internal object NativeDnsWire {
             throw IOException("DNS query recursion/reserved flags are invalid.")
         }
         if (u16(message, 4) != 1 || u16(message, 6) != 0 ||
-            u16(message, 8) != 0 || u16(message, 10) != 0
+            u16(message, 8) != 0 || u16(message, 10) !in 0..1
         ) {
-            throw IOException("DNS query must contain exactly one question and no resource records.")
+            throw IOException("DNS query must contain one question, no answers/authority and at most one EDNS record.")
         }
-        if (questionEnd(message) != message.size) {
-            throw IOException("DNS query contains unsupported trailing resource data.")
+        val endOfQuestion = questionEnd(message)
+        if (u16(message, 10) == 0) {
+            if (endOfQuestion != message.size) {
+                throw IOException("DNS query contains unsupported trailing resource data.")
+            }
+        } else {
+            validateEdnsOptRecord(message, endOfQuestion)
         }
     }
 
@@ -74,6 +79,41 @@ internal object NativeDnsWire {
         if (queryEnd - 12 != responseEnd - 12 ||
             !query.copyOfRange(12, queryEnd).contentEquals(response.copyOfRange(12, responseEnd))) {
             throw IOException("DNS response question does not match the original query.")
+        }
+    }
+
+    /**
+     * Accept one well-formed EDNS0 OPT record. Android's resolver does not need
+     * client EDNS options, so they are bounded and validated but never forwarded.
+     * Other additional records and non-root/compressed OPT owners are rejected.
+     */
+    private fun validateEdnsOptRecord(message: ByteArray, start: Int) {
+        var cursor = start
+        if (cursor >= message.size || message[cursor++].toInt() != 0) {
+            throw IOException("DNS additional section must contain a root-owned EDNS OPT record.")
+        }
+        if (cursor + 10 > message.size || u16(message, cursor) != TYPE_OPT) {
+            throw IOException("DNS additional record is not a valid EDNS OPT record.")
+        }
+        val udpPayloadSize = u16(message, cursor + 2)
+        val version = message[cursor + 5].toInt() and 0xff
+        val flags = u16(message, cursor + 6)
+        val dataLength = u16(message, cursor + 8)
+        if (udpPayloadSize < MIN_EDNS_UDP_PAYLOAD || version != 0 || (flags and 0x7fff) != 0) {
+            throw IOException("DNS EDNS version, flags or UDP payload size are unsupported.")
+        }
+        cursor += 10
+        val end = cursor + dataLength
+        if (end != message.size) throw IOException("DNS EDNS option length is invalid.")
+        var optionCount = 0
+        while (cursor < end) {
+            if (cursor + 4 > end) throw IOException("DNS EDNS option header is truncated.")
+            val optionLength = u16(message, cursor + 2)
+            cursor += 4
+            if (cursor + optionLength > end) throw IOException("DNS EDNS option data is truncated.")
+            cursor += optionLength
+            optionCount++
+            if (optionCount > MAX_EDNS_OPTIONS) throw IOException("DNS query contains too many EDNS options.")
         }
     }
 
@@ -112,6 +152,9 @@ internal object NativeDnsWire {
     private val HOST_LABEL = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
     private const val TYPE_A = 1
     private const val TYPE_AAAA = 28
+    private const val TYPE_OPT = 41
+    private const val MIN_EDNS_UDP_PAYLOAD = 512
+    private const val MAX_EDNS_OPTIONS = 16
 
     private fun u16(bytes: ByteArray, offset: Int): Int =
         ((bytes[offset].toInt() and 0xff) shl 8) or (bytes[offset + 1].toInt() and 0xff)
