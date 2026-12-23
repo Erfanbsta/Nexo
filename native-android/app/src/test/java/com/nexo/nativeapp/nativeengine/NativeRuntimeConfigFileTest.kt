@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.nativeengine
 
 import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,6 +45,19 @@ class NativeRuntimeConfigFileTest {
 
         assertTrue(runCatching { store.delete(outside) }.isFailure)
         assertTrue(outside.exists())
+    }
+
+    @Test
+    fun refusesSessionConfigTargetThatResolvesThroughSymlink() {
+        val privateDir = temporaryFolder.newFolder("symlink-runtime")
+        val unrelated = temporaryFolder.newFile("unrelated-session-data")
+        unrelated.writeText("must-not-be-overwritten")
+        val target = File(privateDir, "xray-session.json")
+        Files.createSymbolicLink(target.toPath(), unrelated.toPath())
+        val store = NativeRuntimeConfigFile(privateDir)
+
+        assertTrue(runCatching { store.write("""{"outbounds":[]}""") }.isFailure)
+        assertEquals("must-not-be-overwritten", unrelated.readText())
     }
 
     @Test
