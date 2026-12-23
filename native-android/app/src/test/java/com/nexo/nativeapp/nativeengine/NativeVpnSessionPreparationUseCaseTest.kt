@@ -4,6 +4,7 @@ import com.nexo.nativeapp.data.MigrationRecordEntity
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeVpnSessionPreparationUseCaseTest {
@@ -55,35 +57,78 @@ class NativeVpnSessionPreparationUseCaseTest {
         }
     }
 
+    @Test
+    fun successfulPreparationReturnsValidatedConfigAndExactSplitTunnelSnapshot() = runTest {
+        val exclusions = listOf("com.example.chat", "org.example.browser")
+        val useCase = useCase(
+            selected = flowOf("profile-1"),
+            exclusions = flowOf(exclusions),
+            profilePayload = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp",
+        )
+
+        val result = useCase.prepare(mtu = 1400)
+
+        assertTrue(result is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime)
+        result as NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime
+        assertEquals(exclusions, result.disallowedApplications)
+        assertEquals(1400, result.sessionConfig.mtu)
+        assertTrue(result.sessionConfig.json.contains("server.example"))
+    }
+
     private fun useCase(
         selected: Flow<String?>,
         exclusions: Flow<List<String>>,
+        profilePayload: String? = null,
     ): NativeVpnSessionPreparationUseCase {
         val root = createTempDir(prefix = "nexo-native-session-preparation")
+        val nativeDir = File(root, "native").apply { mkdirs() }
+        File(nativeDir, "libxray.so").apply {
+            writeText("#!/bin/sh\\nif [ \\"\\$1\\" = \\"version\\" ]; then echo \\"Xray 26.11.9\\"; fi\\nexit 0\\n")
+            check(setExecutable(true))
+        }
+        File(nativeDir, "libtun2socks.so").apply {
+            writeText("#!/bin/sh\\nexit 0\\n")
+            check(setExecutable(true))
+        }
         val privateDir = File(root, "private").apply { mkdirs() }
-        val installer = NativeXrayAssetInstaller(
-            privateDir,
-            NativeXrayAssetInstaller.AssetSource { throw IOException("Assets are not needed in these early-exit tests") },
+        val assetDir = File(root, "assets").apply { mkdirs() }
+        val assets = NativeXrayAssetInstaller(
+            assetDir,
+            NativeXrayAssetInstaller.AssetSource { name ->
+                ByteArrayInputStream(
+                    when (name) {
+                        NativeXrayAssetInstaller.GEOIP_ASSET -> "geoip".toByteArray()
+                        NativeXrayAssetInstaller.GEOSITE_ASSET -> "geosite".toByteArray()
+                        else -> throw IOException("Unexpected asset name")
+                    },
+                )
+            },
+            NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
         )
         val validator = NativeXrayConfigValidator(
-            nativeLibraryDir = File(root, "native"),
+            nativeLibraryDir = nativeDir,
             privateDirectory = privateDir,
-            assetInstaller = installer,
+            assetInstaller = assets,
+            commandRunner = NativeXrayConfigValidator.CommandRunner { _, _, _, _, _ ->
+                NativeXrayConfigValidator.CommandResult(0, false)
+            },
         )
         val repository = object : ProfileRepository {
-            override fun observeProfiles(): Flow<List<ProfileReference>> = flowOf(emptyList())
+            private val profile = profilePayload?.let { ProfileReference("profile-1", "Test", it, 0) }
+            override fun observeProfiles(): Flow<List<ProfileReference>> = flowOf(listOfNotNull(profile))
             override suspend fun save(profile: ProfileReference) = Unit
             override suspend fun remove(id: String) = Unit
             override suspend fun clear() = Unit
             override suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity) = Unit
             override suspend fun getMigrationRecord(migrationId: String): MigrationRecordEntity? = null
-            override suspend fun existingProfileIds(): Set<String> = emptySet()
+            override suspend fun existingProfileIds(): Set<String> = setOfNotNull(profile?.id)
             override suspend fun findById(id: String): ProfileReference? =
-                throw AssertionError("Profile lookup must not occur for early preference failures")
+                profile?.takeIf { it.id == id }
+                    ?: throw AssertionError("Unexpected profile lookup for preference early-exit test")
         }
         val cipher = object : ProfilePayloadCipher {
-            override fun encrypt(plaintext: ByteArray): String = error("Not used")
-            override fun decrypt(encoded: String): ByteArray = error("Not used")
+            override fun encrypt(plaintext: ByteArray): String = plaintext.decodeToString()
+            override fun decrypt(encoded: String): ByteArray = encoded.toByteArray()
         }
         return NativeVpnSessionPreparationUseCase(
             selectedProfileId = selected,
