@@ -21,6 +21,7 @@ import com.nexo.nativeapp.MainActivity
  */
 class NativeXrayVpnService : VpnService() {
     private val resourceOwner = NativeServiceResourceOwner()
+    @Volatile private var resourceCleanupSucceeded = true
 
     override fun onCreate() {
         super.onCreate()
@@ -63,7 +64,13 @@ class NativeXrayVpnService : VpnService() {
         super.onDestroy()
     }
 
-    private fun closeProtectedResources() = resourceOwner.close()
+    private fun closeProtectedResources(): Boolean {
+        resourceCleanupSucceeded = resourceOwner.close() && resourceCleanupSucceeded
+        return resourceCleanupSucceeded
+    }
+
+    /** False when service-owned cleanup failed or a rejected late resource is still closing. */
+    internal fun resourceCleanupSucceededForTest(): Boolean = resourceCleanupSucceeded
 
     override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
 
