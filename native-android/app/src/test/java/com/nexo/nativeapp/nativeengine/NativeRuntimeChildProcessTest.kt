@@ -56,7 +56,7 @@ class NativeRuntimeChildProcessTest {
     fun concurrentBoundedWaitsShareOneProcessReaper() {
         val nativeDir = temporaryFolder.newFolder("reaper-native")
         val privateDir = temporaryFolder.newFolder("reaper-private")
-        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\\nsleep 10\\n")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nsleep 10\n")
         val process = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 10)
             .start("libxray.so", emptyList())
         try {
