@@ -1,8 +1,8 @@
 package com.nexo.nativeapp.nativeengine
 
-import com.nexo.nativeapp.data.AppPreferencesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
@@ -15,23 +15,32 @@ import kotlinx.coroutines.withContext
  * readiness. Callers must still own consent, foreground, rollback and packet probes.
  */
 class NativeVpnSessionPreparationUseCase(
-    private val preferences: AppPreferencesRepository,
+    private val selectedProfileId: Flow<String?>,
+    private val blockedApplications: Flow<List<String>>,
     private val resolver: NativeProfileConfigResolver,
     private val assembler: NativeXrayConfigAssembler,
     private val validator: NativeXrayConfigValidator,
 ) {
     suspend fun prepare(mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU): Outcome {
-        val selectedProfileId = try {
-            preferences.selectedProfileId.first()
+        val selection = try {
+            selectedProfileId.first()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             return Outcome.PreferenceReadFailed
         }
-        if (selectedProfileId.isNullOrBlank()) return Outcome.NoProfileSelected
+        if (selection.isNullOrBlank()) return Outcome.NoProfileSelected
+
+        val excludedApplications = try {
+            blockedApplications.first()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return Outcome.PreferenceReadFailed
+        }
 
         val rawConfig = try {
-            resolver.resolveSelected(selectedProfileId)
+            resolver.resolveSelected(selection)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -56,7 +65,7 @@ class NativeVpnSessionPreparationUseCase(
             return Outcome.EngineValidationFailed
         }
         return when (validation) {
-            NativeXrayConfigValidator.ValidationResult.Valid -> Outcome.ReadyForRuntime(sessionConfig)
+            NativeXrayConfigValidator.ValidationResult.Valid -> Outcome.ReadyForRuntime(sessionConfig, excludedApplications)
             NativeXrayConfigValidator.ValidationResult.InvalidInput,
             NativeXrayConfigValidator.ValidationResult.ConfigTooLarge,
             NativeXrayConfigValidator.ValidationResult.UnsupportedFeature -> Outcome.InvalidProfileConfig
@@ -69,7 +78,10 @@ class NativeVpnSessionPreparationUseCase(
     }
 
     sealed interface Outcome {
-        data class ReadyForRuntime(val sessionConfig: NativeXraySessionConfig) : Outcome
+        data class ReadyForRuntime(
+            val sessionConfig: NativeXraySessionConfig,
+            val disallowedApplications: List<String>,
+        ) : Outcome
         data object PreferenceReadFailed : Outcome
         data object NoProfileSelected : Outcome
         data object ProfileResolutionFailed : Outcome
