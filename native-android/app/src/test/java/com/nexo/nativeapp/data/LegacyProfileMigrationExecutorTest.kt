@@ -42,7 +42,7 @@ class LegacyProfileMigrationExecutorTest {
 
     @Test fun rejectsOversizedOrControlCharacterMigrationIds() = runTest {
         val repo = FakeRepository()
-        for (invalidId in listOf("x".repeat(129), "migration\\n1")) {
+        for (invalidId in listOf("x".repeat(129), "migration\n1")) {
             try {
                 executor(repo).import(plan(), invalidId, HASH, true, "backup-1")
                 fail("Invalid migration id must be rejected")
