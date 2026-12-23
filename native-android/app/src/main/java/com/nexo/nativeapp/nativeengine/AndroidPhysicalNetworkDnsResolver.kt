@@ -59,6 +59,7 @@ internal class AndroidPhysicalNetworkDnsResolver(
             val caps = connectivity.getNetworkCapabilities(network)
             caps != null &&
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
                 !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
         }
 
