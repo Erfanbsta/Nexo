@@ -91,6 +91,7 @@ fun NativeLegacyMigrationScreen(
     val openSnapshot = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
+                busy = true
                 var snapshotBytes: ByteArray? = null
                 try {
                     snapshotBytes = withContext(Dispatchers.IO) {
@@ -152,6 +153,7 @@ fun NativeLegacyMigrationScreen(
                     error = failure.message ?: "Snapshot validation failed."
                 } finally {
                     snapshotBytes?.fill(0)
+                    busy = false
                 }
             }
         }
