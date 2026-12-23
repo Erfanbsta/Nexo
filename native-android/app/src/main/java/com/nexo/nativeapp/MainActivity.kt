@@ -180,11 +180,15 @@ class MainActivity : ComponentActivity() {
                             NativeLegacyMigrationScreen(
                                 repository = container.profileRepository,
                                 cipher = container.profileSecretStore,
+                                onMigrationStarting = { pending ->
+                                    container.preferencesRepository.savePendingLegacyMigration(pending)
+                                },
                                 onMigrationComplete = { selectedId, legacySettings ->
                                     container.preferencesRepository.selectNativeProfile(selectedId)
                                     if (legacySettings != null) {
                                         container.preferencesRepository.applyLegacySettings(legacySettings)
                                     }
+                                    container.preferencesRepository.clearPendingLegacyMigration()
                                 },
                                 onBack = { navController.popBackStack() },
                             )
