@@ -51,6 +51,54 @@ class NativeRuntimeChildProcessTest {
     }
 
     @Test
+    fun appliesOnlyExplicitlyAllowlistedRuntimeEnvironment() {
+        val nativeDir = temporaryFolder.newFolder("environment-native")
+        val privateDir = temporaryFolder.newFolder("environment-private")
+        val markerFile = File(privateDir, "environment.txt")
+        createExecutable(
+            nativeDir,
+            "libxray.so",
+            "#!/bin/sh\\nprintf '%s|%s|%s' \"\\$FLUTTER_VLESS_PROTECT_SOCKET\" \"\\$XRAY_LOCATION_ASSET\" \"\\$xray.location.asset\" > \"\\$1\"\\nexec sleep 30\\n",
+        )
+        val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 50)
+        val resource = supervisor.startOwned(
+            "libxray.so",
+            listOf(markerFile.absolutePath),
+            mapOf(
+                "FLUTTER_VLESS_PROTECT_SOCKET" to "nexo-protect-test",
+                NativeXrayAssetInstaller.XRAY_ASSET_ENV_ALIAS to privateDir.absolutePath,
+                NativeXrayAssetInstaller.XRAY_ASSET_ENV to privateDir.absolutePath,
+            ),
+        )
+        try {
+            assertTrue(markerFile.isFile)
+            assertEquals(
+                "nexo-protect-test|${privateDir.absolutePath}|${privateDir.absolutePath}",
+                markerFile.readText(),
+            )
+            assertTrue(resource.isAlive)
+        } finally {
+            resource.close()
+        }
+        assertFalse(resource.isAlive)
+    }
+
+    @Test
+    fun rejectsLegacyTunFdAndUnknownEnvironmentOverrides() {
+        val nativeDir = temporaryFolder.newFolder("environment-reject-native")
+        val privateDir = temporaryFolder.newFolder("environment-reject-private")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\\nexec sleep 10\\n")
+        val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir)
+
+        assertTrue(runCatching {
+            supervisor.start("libxray.so", emptyList(), mapOf("XRAY_TUN_FD" to "3"))
+        }.isFailure)
+        assertTrue(runCatching {
+            supervisor.start("libxray.so", emptyList(), mapOf("UNTRUSTED_ENV" to "value"))
+        }.isFailure)
+    }
+
+    @Test
     fun rejectsExecutableOutsidePackagedRuntimeDirectory() {
         val nativeDir = temporaryFolder.newFolder("native")
         val privateDir = temporaryFolder.newFolder("private")
