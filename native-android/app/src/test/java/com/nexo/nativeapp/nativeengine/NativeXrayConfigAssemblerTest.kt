@@ -41,7 +41,7 @@ class NativeXrayConfigAssemblerTest {
         val account = settings.getJSONArray("accounts").getJSONObject(0)
         val username = account.getString("user")
         val password = account.getString("pass")
-        val rule = config.getJSONObject("routing").getJSONArray("rules").getJSONObject(0)
+        val rule = config.getJSONObject("routing").getJSONArray("rules").getJSONObject(1)
 
         assertEquals("127.0.0.1", inbound.getString("listen"))
         assertEquals(24_321, inbound.getInt("port"))
@@ -71,13 +71,13 @@ class NativeXrayConfigAssemblerTest {
         )
         val config = JSONObject(assembled.json)
         val rules = config.getJSONObject("routing").getJSONArray("rules")
-        val sessionRule = rules.getJSONObject(0)
+        val sessionRule = rules.getJSONObject(1)
         val sessionTag = config.getJSONArray("inbounds").getJSONObject(1).getString("tag")
 
         assertEquals(sessionTag, sessionRule.getJSONArray("inboundTag").getString(0))
         assertEquals("proxy", sessionRule.getString("outboundTag"))
-        assertEquals("direct", rules.getJSONObject(1).getString("outboundTag"))
-        assertEquals("blocked.example", rules.getJSONObject(2).getJSONArray("domain").getString(0))
+        assertEquals("direct", rules.getJSONObject(2).getString("outboundTag"))
+        assertEquals("blocked.example", rules.getJSONObject(3).getJSONArray("domain").getString(0))
     }
 
     @Test
@@ -95,9 +95,9 @@ class NativeXrayConfigAssemblerTest {
         assertEquals(20_011, assembled.localSocksPort)
         assertEquals(2, config.getJSONArray("inbounds").length())
         assertEquals("existing", config.getJSONArray("inbounds").getJSONObject(0).getString("tag"))
-        assertEquals(2, config.getJSONObject("routing").getJSONArray("rules").length())
+        assertEquals(3, config.getJSONObject("routing").getJSONArray("rules").length())
         assertEquals("example.com", config.getJSONObject("routing").getJSONArray("rules")
-            .getJSONObject(1).getJSONArray("domain").getString(0))
+            .getJSONObject(2).getJSONArray("domain").getString(0))
     }
 
     @Test
@@ -168,6 +168,34 @@ class NativeXrayConfigAssemblerTest {
         val assembled = NativeXrayConfigAssembler(portAllocator = { 31_008 }).assemble(explicit)
         val rule = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules").getJSONObject(0)
         assertEquals("proxy", rule.getString("outboundTag"))
+    }
+
+    @Test
+    fun routesVirtualSystemDnsThroughRootResolverAndRefusesOtherRecordTypes() {
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_329 }).assemble(
+            """{"dns":{"servers":["9.9.9.9"],"queryStrategy":"UseIP"},"outbounds":[{"tag":"proxy","protocol":"vless"}]}"""
+        )
+        val config = JSONObject(assembled.json)
+        val rules = config.getJSONObject("routing").getJSONArray("rules")
+        val dnsRule = rules.getJSONObject(0)
+        val socksRule = rules.getJSONObject(1)
+        val dnsTag = dnsRule.getString("outboundTag")
+        val dnsOutbound = (0 until config.getJSONArray("outbounds").length())
+            .map { config.getJSONArray("outbounds").getJSONObject(it) }
+            .single { it.optString("tag") == dnsTag }
+        val dnsRules = dnsOutbound.getJSONObject("settings").getJSONArray("rules")
+
+        assertEquals("10.0.85.53/32", dnsRule.getJSONArray("ip").getString(0))
+        assertEquals("53", dnsRule.getString("port"))
+        assertEquals("tcp,udp", dnsRule.getString("network"))
+        assertEquals("proxy", socksRule.getString("outboundTag"))
+        assertEquals("dns", dnsOutbound.getString("protocol"))
+        assertEquals("28", dnsRules.getJSONObject(0).getString("qType"))
+        assertEquals("hijack", dnsRules.getJSONObject(0).getString("action"))
+        assertEquals("1", dnsRules.getJSONObject(1).getString("qType"))
+        assertEquals("hijack", dnsRules.getJSONObject(1).getString("action"))
+        assertEquals(5, dnsRules.getJSONObject(2).getInt("rCode"))
+        assertEquals("9.9.9.9", config.getJSONObject("dns").getJSONArray("servers").getString(0))
     }
 
     @Test
