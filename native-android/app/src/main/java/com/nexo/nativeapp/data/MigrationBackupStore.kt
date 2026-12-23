@@ -23,6 +23,7 @@ class MigrationBackupStore(context: Context, private val cipher: ProfilePayloadC
         val id = UUID.randomUUID().toString()
         val target = backupFile(id)
         val temporary = File(directory, "$id.tmp")
+        var published = false
         try {
             check(temporary.createNewFile()) { "Could not create temporary migration backup." }
             Os.chmod(temporary.absolutePath, PRIVATE_FILE_MODE)
@@ -35,10 +36,11 @@ class MigrationBackupStore(context: Context, private val cipher: ProfilePayloadC
             check(!target.exists() && temporary.renameTo(target)) {
                 "Could not atomically publish encrypted migration backup."
             }
+            published = true
             check(isVerifiedAndRestorable(id, expectedSha256)) { "Backup failed integrity/restore verification." }
             return id
         } catch (failure: Exception) {
-            target.delete()
+            if (published) target.delete()
             throw failure
         } finally {
             temporary.delete()
