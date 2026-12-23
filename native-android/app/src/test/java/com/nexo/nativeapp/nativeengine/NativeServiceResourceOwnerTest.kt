@@ -122,6 +122,26 @@ class NativeServiceResourceOwnerTest {
     }
 
     @Test
+    fun lateSessionGroupCleanupFailureIsVisibleOnRepeatedOwnerClose() {
+        val owner = NativeServiceResourceOwner()
+        val group = NativeVpnSessionResourceGroup()
+        assertTrue(owner.install(group))
+
+        // The first service teardown sees an empty, successfully closed group.
+        assertTrue(owner.close())
+
+        // A startup operation that was already in flight is rejected after close.
+        val late = Closeable { error("simulated late resource cleanup failure") }
+        assertFalse(group.add(late))
+        assertFalse(group.cleanupSucceeded())
+
+        // The one-shot owner must re-check the group instead of returning its
+        // earlier cached success result.
+        assertFalse(owner.close())
+        assertFalse(owner.cleanupSucceededForTest())
+    }
+
+    @Test
     fun concurrentCloseAndInstallNeverLeakTheCandidate() {
         val owner = NativeServiceResourceOwner()
         val ready = CountDownLatch(1)
