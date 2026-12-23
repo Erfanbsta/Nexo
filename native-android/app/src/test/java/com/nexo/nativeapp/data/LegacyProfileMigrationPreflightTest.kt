@@ -74,6 +74,31 @@ class LegacyProfileMigrationPreflightTest {
         }
     }
 
+    @Test fun rejectsPayloadMetadataThatDoesNotMatchTheOuterRecord() {
+        val mismatched = record().copy(
+            payloadJson = JSONObject(record().payloadJson).put("id", "different-id").toString(),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            LegacyProfileMigrationPreflight.prepare(
+                LegacyProfileExportSnapshot(1, null, listOf(mismatched)),
+            )
+        }
+    }
+
+    @Test fun rejectsLegacyProfilesWhoseProtocolIsNotSupportedByNative() {
+        val unsupported = record().copy(
+            payloadJson = JSONObject(record().payloadJson)
+                .put("uri", "hysteria2://secret@example.test:443")
+                .put("protocol", "HYSTERIA2")
+                .toString(),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            LegacyProfileMigrationPreflight.prepare(
+                LegacyProfileExportSnapshot(1, null, listOf(unsupported)),
+            )
+        }
+    }
+
     @Test fun rejectsEmptyPayload() { assertThrows(IllegalArgumentException::class.java) {
         LegacyProfileMigrationPreflight.prepare(
             LegacyProfileExportSnapshot(1, null, listOf(record().copy(payloadJson = " "))),
