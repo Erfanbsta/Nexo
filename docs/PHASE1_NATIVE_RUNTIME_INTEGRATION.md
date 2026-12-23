@@ -15,6 +15,12 @@ Sources:
 - Xray upstream Android TUN FD guide: [Xray TUN README](https://github.com/XTLS/Xray-core/blob/main/proxy/tun/README.md)
 - Nexo pins the exact AAR/POM hashes in `native-android/gradle/verification-metadata.xml`; strict Gradle dependency verification must remain enabled. The broad trusted-artifacts regex must exclude the exact `dev.tfox.fluttervless` group (a malformed escape can silently defeat that exclusion).
 
+## Android TUN API constraints
+
+The Android VPN guide requires the interface address and route policy to be configured before VpnService.Builder.establish(); establish() returns the packet ParcelFileDescriptor and can return null when the service is not prepared or permission has been revoked. Builder use is scoped to the owning VpnService. Consequently, the Native service must treat a null descriptor as a startup failure, retain ownership of the returned descriptor, and close it on every rollback/revoke/stop path. The current builder factory only validates and applies configuration; it does not call establish() or request consent.
+
+Reference: [Android VPN guide](https://developer.android.com/develop/connectivity/vpn) and [VpnService.Builder API](https://developer.android.com/reference/android/net/VpnService.Builder).
+
 ## Phase 1 design invariants
 
 1. There is one Native-owned `VpnService`/TUN owner in the Native app, and no parallel service is introduced in the currently shipping Flutter app.
