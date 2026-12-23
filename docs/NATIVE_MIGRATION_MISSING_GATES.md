@@ -1,3 +1,7 @@
+### Coordinator bounded-stop timeout regressions
+
+- Added virtual-time JVM regressions for a timed-out stop during profile replacement and during explicit disconnect. Both assert that the coordinator exposes the generic cleanup-failure state, and replacement startup is blocked when the previous engine cannot be stopped within its configured deadline. These tests are added but remain unexecuted until the consolidated CI pass.
+
 # Native Migration — Missing Gates and Pre-Phase-1 Audit
 
 **Baseline:** main after PR #193, commit `0af2e49a50f5c413749efec0b6732ef0847553be`  
