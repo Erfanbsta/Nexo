@@ -117,3 +117,8 @@ These items existed as scattered risks or assumptions, but were not represented 
 - A caller cancellation could previously interrupt the coordinator's cleanup attempt before retrying a failed Native session. The coordinator now performs that stop attempt in a bounded NonCancellable section, matching the existing startup-failure and disconnect cleanup guarantees.
 - Added a regression test that cancels a retry while previous-session cleanup is blocked and verifies that cleanup completes and no replacement engine session starts.
 - Test source was added but has not been executed; CI remains intentionally deferred.
+
+
+### Latest continuation update (2026-12-23 — session resource ownership regression coverage)
+- Added JVM regression coverage that moving an already-last resource does not duplicate its ownership/close, and that a rejected late resource whose close fails permanently marks session cleanup unsuccessful.
+- This supplements the dependency-order tests and protects the fail-closed cleanup contract. Tests remain unexecuted pending the planned consolidated CI pass.
