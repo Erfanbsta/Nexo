@@ -3,11 +3,27 @@ package com.nexo.nativeapp.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.json.JSONObject
 
 class LegacyProfileMigrationPreflightTest {
     private fun record(id: String = "p-1") = LegacyProfileImportRecord(
         id = id, displayName = "Sample", groupName = "Personal",
-        payloadJson = """{"id":"$id","uri":"vless://secret@example.test"}""",
+        payloadJson = JSONObject().apply {
+            put("id", id)
+            put("name", "Sample")
+            put("providerName", "Sample")
+            put("customName", JSONObject.NULL)
+            put("uri", "vless://123e4567-e89b-12d3-a456-426614174000@example.test:443?type=tcp&security=tls&sni=example.test")
+            put("protocol", "VLESS")
+            put("createdAt", "2026-12-24T00:00:00.000Z")
+            put("subscriptionUrl", JSONObject.NULL)
+            put("subscriptionUserAgent", JSONObject.NULL)
+            put("groupName", "Personal")
+            put("rawInput", JSONObject.NULL)
+            put("isFavorite", false)
+            put("allowInsecureHttp", false)
+            put("allowInsecureCertificate", false)
+        }.toString(),
     )
 
     @Test fun validSnapshotPreservesOrderAndSelectedProfile() {
