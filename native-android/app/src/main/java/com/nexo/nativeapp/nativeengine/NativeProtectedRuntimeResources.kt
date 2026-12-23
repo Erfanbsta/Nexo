@@ -3,6 +3,7 @@ package com.nexo.nativeapp.nativeengine
 import android.net.ConnectivityManager
 import android.net.VpnService
 import java.io.Closeable
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -41,7 +42,11 @@ internal class NativeProtectedRuntimeResources private constructor(
     /** Test/service cleanup hook; true only after broker threads and clients are gone. */
     fun awaitClosed(timeoutMillis: Long = DEFAULT_CLOSE_TIMEOUT_MILLIS): Boolean {
         if (!closed.get()) return false
-        return broker.awaitClosed(timeoutMillis)
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
+        if (!broker.awaitClosed(timeoutMillis)) return false
+        val remainingNanos = (deadline - System.nanoTime()).coerceAtLeast(0L)
+        val remainingMillis = TimeUnit.NANOSECONDS.toMillis(remainingNanos)
+        return resolver.awaitClosed(remainingMillis)
     }
 
     companion object {
