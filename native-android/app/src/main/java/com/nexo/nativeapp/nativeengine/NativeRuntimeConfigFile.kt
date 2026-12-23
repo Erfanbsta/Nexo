@@ -28,18 +28,11 @@ internal class NativeRuntimeConfigFile(
         require(bytes.size <= maxConfigBytes) { "Xray config exceeds the Native engine limit." }
         val target = File(root, CONFIG_FILE_NAME).canonicalFile
         require(target.parentFile == root) { "Native config path escaped its private directory." }
-        val temporary = File(root, ".nexo-xray-" + random.nextLong().toString(16) + ".tmp")
-        require(temporary.parentFile == root) { "Native config temporary path escaped its private directory." }
+        val temporary = createPrivateTemporaryFile()
         try {
-            FileOutputStream(temporary).use { output ->
+            FileOutputStream(temporary, false).use { output ->
                 output.write(bytes)
                 output.fd.sync()
-            }
-            check(temporary.setReadable(false, false) && temporary.setReadable(true, true)) {
-                "Could not restrict Native runtime config permissions."
-            }
-            check(temporary.setWritable(false, false) && temporary.setWritable(true, true)) {
-                "Could not restrict Native runtime config permissions."
             }
             check(temporary.renameTo(target)) { "Could not atomically publish Native runtime config." }
             check(target.isFile && target.length() == bytes.size.toLong()) {
@@ -56,6 +49,25 @@ internal class NativeRuntimeConfigFile(
         }
     }
 
+    /**
+     * Reserve a unique temporary path atomically and restrict permissions before
+     * writing config bytes. Random names alone are not an exclusive create.
+     */
+    private fun createPrivateTemporaryFile(): File {
+        repeat(MAX_TEMP_FILE_ATTEMPTS) {
+            val candidate = File(root, ".nexo-xray-" + random.nextLong().toULong().toString(16) + ".tmp")
+            require(candidate.parentFile == root) { "Native config temporary path escaped its private directory." }
+            if (!candidate.createNewFile()) return@repeat
+            val privatePermissions =
+                candidate.setReadable(false, false) && candidate.setReadable(true, true) &&
+                    candidate.setWritable(false, false) && candidate.setWritable(true, true)
+            if (privatePermissions) return candidate
+            candidate.delete()
+            error("Could not restrict Native runtime config permissions.")
+        }
+        error("Could not reserve a unique Native runtime config temporary file.")
+    }
+
     fun delete(file: File) {
         val canonical = file.canonicalFile
         require(canonical.parentFile == root && canonical.name == CONFIG_FILE_NAME) {
@@ -68,5 +80,6 @@ internal class NativeRuntimeConfigFile(
 
     companion object {
         private const val CONFIG_FILE_NAME = "xray-session.json"
+        private const val MAX_TEMP_FILE_ATTEMPTS = 16
     }
 }
