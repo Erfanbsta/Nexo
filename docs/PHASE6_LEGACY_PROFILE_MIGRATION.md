@@ -34,7 +34,7 @@ No public release is created.
 - Idempotent retry now reapplies the selected-profile value recorded by the completed Room migration marker. A null selected ID is also applied, clearing any stale Native selection.
 - Added JVM regression cases for malformed UTF-8 and empty snapshots.
 - Schema v2 transfers profiles and per-profile subscription metadata plus global DNS/routing/split-tunnel/custom DNS settings, global subscription User-Agent, theme, haptics, reduce-motion, text scale and legacy engine options. Native applies portable preferences and stores engine options encrypted for later mapping; DNS/routing are not yet active in a Native VPN. Flutter has no separate subscription-source registry; Native's source manager is a new feature. Committed-import settings/selection are automatically completed from an encrypted DataStore journal after process restart. If the process dies before the Room batch commits, the user reselects the same JSON to retry; a real installed-app export fixture remains open.
-- The Room batch and completion marker are atomic. The DataStore selected-profile update is a separate write; retry can reapply it, but automatic startup recovery after process death is not yet implemented.
+- The Room batch and completion marker are atomic. The DataStore selected-profile/settings update is a separate write, protected by an encrypted pending journal. Startup checks the Room marker and automatically reapplies those values if the commit succeeded; if the process died before commit, the user reselects the same source JSON to retry.
 - These changes are implementation-only until the Native Foundation workflow passes on the working branch. Flutter data and the active Flutter VPN remain untouched.
 
 
