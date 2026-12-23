@@ -62,6 +62,18 @@ internal object NativeProtectedSocketProtocol {
         return length + response
     }
 
+    /** Reads a resolver answer from a stream, bounds allocation, then correlates it. */
+    fun readDnsResponse(query: ByteArray, input: DataInputStream): ByteArray {
+        val length = input.readUnsignedShort()
+        if (length !in MIN_DNS_MESSAGE_BYTES..MAX_DNS_MESSAGE_BYTES) {
+            throw IOException("Protected-socket broker DNS response length is invalid.")
+        }
+        val response = ByteArray(length)
+        input.readFully(response)
+        NativeDnsWire.validateResponse(query, response)
+        return response
+    }
+
     fun acceptsDescriptorCount(command: Command, count: Int): Boolean = when (command) {
         Command.HANDSHAKE, Command.PROTECT -> count == 1
         Command.DNS -> count == 0
