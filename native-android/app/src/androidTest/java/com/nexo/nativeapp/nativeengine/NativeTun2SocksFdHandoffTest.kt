@@ -45,7 +45,11 @@ class NativeTun2SocksFdHandoffTest {
         val pipe = ParcelFileDescriptor.createPipe()
         try {
             worker.start()
-            val handoff = NativeTun2SocksFdHandoff(\n                privateDir,\n                socketPath,\n                socketNamespace = android.net.LocalSocketAddress.Namespace.ABSTRACT,\n            )
+            val handoff = NativeTun2SocksFdHandoff(
+                privateDir,
+                socketPath,
+                socketNamespace = android.net.LocalSocketAddress.Namespace.ABSTRACT,
+            )
             assertTrue(handoff.send(pipe[0].fileDescriptor, { true }, { true }))
             worker.join(4_000)
             assertFalse("FD receiver did not finish", worker.isAlive)
@@ -68,7 +72,8 @@ class NativeTun2SocksFdHandoffTest {
             val handoff = NativeTun2SocksFdHandoff(
                 privateDir,
                 socketPath,
-                socketNamespace = android.net.LocalSocketAddress.Namespace.ABSTRACT,\n                pause = { error("A revoked session must not retry.") },
+                socketNamespace = android.net.LocalSocketAddress.Namespace.ABSTRACT,
+                pause = { error("A revoked session must not retry.") },
             )
             assertFalse(handoff.send(pipe[0].fileDescriptor, { false }, { true }))
             assertTrue(pipe[0].fileDescriptor.valid())
