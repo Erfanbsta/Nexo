@@ -62,7 +62,10 @@ class NativeVpnSessionCoordinator(
                 }
                 mutableState.value = SessionState.Connecting
                 try {
-                    withTimeout(startTimeoutMillis) { engine.start(configJson) }
+                    val startResult = withTimeout(startTimeoutMillis) { engine.start(configJson) }
+                    check(startResult == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
+                        "Native transport started but authenticated packet-path readiness was not proven."
+                    }
                     clearActiveConfigFingerprint()
                     activeConfigFingerprint = requestedFingerprint.copyOf()
                     mutableState.value = SessionState.Connected
@@ -145,10 +148,20 @@ class NativeVpnSessionCoordinator(
 /** Runtime/service adapter contract. A production implementation is still pending. */
 interface NativeVpnEngine {
     /**
-     * Start the sole Native VPN service/runtime and return only when the tunnel
-     * is ready. Must not return success for config validation or process launch
-     * alone, and must support cancellation/cleanup on coordinator timeout.
+     * Start the sole Native VPN service/runtime. Returning AwaitingPacketPathProbe
+     * is deliberately treated as startup failure by the coordinator: the session
+     * is stopped and can never be exposed as Connected until an authenticated
+     * probe has verified traffic through the TUN. Must support cancellation and
+     * cleanup on coordinator timeout.
      */
-    suspend fun start(configJson: String)
+    suspend fun start(configJson: String): StartResult
     suspend fun stop()
+
+    sealed interface StartResult {
+        /** The full packet path was verified using an authenticated end-to-end probe. */
+        data object AuthenticatedPacketPathReady : StartResult
+
+        /** Config/process/FD setup completed, but real traffic is not yet verified. */
+        data object AwaitingPacketPathProbe : StartResult
+    }
 }
