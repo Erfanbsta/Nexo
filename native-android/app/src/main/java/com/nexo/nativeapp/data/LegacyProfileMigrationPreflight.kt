@@ -2,6 +2,7 @@ package com.nexo.nativeapp.data
 
 import com.nexo.nativeapp.migration.NativeLegacyProfilePayloadCodec
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
+import java.net.URI
 
 /**
  * Versioned in-memory profiles exported by the legacy Flutter store. The full
@@ -114,8 +115,10 @@ object LegacyProfileMigrationPreflight {
         require(settings.dnsMode == null || settings.dnsMode in setOf("profile", "cloudflare", "google", "quad9", "custom")) {
             "Legacy DNS mode is invalid."
         }
-        require(settings.routingRules == null || settings.routingRules.length <= 64 * 1024) {
-            "Legacy routing rules exceed the supported size."
+        require(settings.routingRules == null ||
+            settings.routingRules.length <= 64 * 1024 &&
+                settings.routingRules.none { it.isISOControl() && it !in setOf('\\n', '\\r', '\\t') }) {
+            "Legacy routing rules exceed the supported size or contain control characters."
         }
         require(settings.blockedApplications.size <= 256 &&
             settings.blockedApplications.distinct().size == settings.blockedApplications.size &&
@@ -132,6 +135,25 @@ object LegacyProfileMigrationPreflight {
         require(settings.customDnsBootstrap == null || settings.customDnsBootstrap.length <= 128) {
             "Legacy custom DNS bootstrap value is too long."
         }
+        val customEndpoint = settings.customDnsEndpoint?.takeIf { it.isNotBlank() }
+        val customBootstrap = settings.customDnsBootstrap?.takeIf { it.isNotBlank() }
+        require((customEndpoint == null) == (customBootstrap == null)) {
+            "Legacy custom DNS endpoint and bootstrap address must be supplied together."
+        }
+        if (customEndpoint != null && customBootstrap != null) {
+            val uri = runCatching { URI(customEndpoint) }.getOrNull()
+            require(uri != null && uri.scheme.equals("https", ignoreCase = true) &&
+                !uri.host.isNullOrBlank() && uri.rawUserInfo == null &&
+                uri.rawQuery == null && uri.rawFragment == null) {
+                "Legacy custom DNS endpoint must be a credential-free HTTPS URL without query or fragment."
+            }
+            require(isNumericIpAddress(customBootstrap)) {
+                "Legacy custom DNS bootstrap must be a numeric IP address."
+            }
+        }
+        require(settings.dnsMode != "custom" || customEndpoint != null) {
+            "Custom DNS mode requires a saved endpoint and numeric bootstrap address."
+        }
         require(settings.engineOptionsJson == null || settings.engineOptionsJson.toByteArray(Charsets.UTF_8).size <= 64 * 1024) {
             "Legacy engine options exceed the supported size."
         }
@@ -141,6 +163,18 @@ object LegacyProfileMigrationPreflight {
         require(settings.textScale == null || settings.textScale.isFinite() && settings.textScale in 0.9f..1.3f) {
             "Legacy text scale is invalid."
         }
+    }
+
+    private fun isNumericIpAddress(value: String): Boolean {
+        val candidate = value.trim()
+        val ipv4Octets = candidate.split('.')
+        if (ipv4Octets.size == 4 && ipv4Octets.all { octet ->
+                octet.isNotEmpty() && octet.length <= 3 &&
+                    octet.all(Char::isDigit) && octet.toIntOrNull() in 0..255
+            }) return true
+        return candidate.contains(':') &&
+            candidate.all { it in "0123456789abcdefABCDEF:" } &&
+            candidate.count { it == ':' } >= 2
     }
 
     private const val NEXO_APPLICATION_ID = "com.nexo.nexo_vpn"
