@@ -176,6 +176,14 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
+    fun rejectsUnknownOutboundProtocolsAsNativeVpnProxyCandidates() {
+        val raw = """{"outbounds":[{"tag":"mystery","protocol":"unknown-transport"}]}"""
+        assertTrue(runCatching {
+            NativeXrayConfigAssembler(portAllocator = { 31_009 }).assemble(raw)
+        }.isFailure)
+    }
+
+    @Test
     fun rejectsAmbiguousProxyOutboundsUnlessTheProfileNamesItsDefaultProxy() {
         val ambiguous = """{"outbounds":[
             {"tag":"edge-a","protocol":"vless"},
