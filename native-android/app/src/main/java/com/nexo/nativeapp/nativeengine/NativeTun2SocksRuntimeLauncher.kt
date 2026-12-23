@@ -19,10 +19,28 @@ internal class NativeTun2SocksForwarderResource(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        process.close()
-        if (socketPath.exists()) {
-            check(socketPath.delete()) { "Could not remove the private tun2socks FD socket." }
+
+        // Always attempt to unlink the private control socket, even when stopping
+        // the child fails. Preserve both failures so cleanup diagnostics do not
+        // hide a leaked endpoint behind the process-stop exception.
+        var cleanupFailure: Throwable? = null
+        try {
+            process.close()
+        } catch (failure: Throwable) {
+            cleanupFailure = failure
         }
+        try {
+            if (socketPath.exists()) {
+                check(socketPath.delete()) {
+                    "Could not remove the private tun2socks FD socket."
+                }
+            }
+        } catch (failure: Throwable) {
+            val previous = cleanupFailure
+            if (previous == null) cleanupFailure = failure
+            else previous.addSuppressed(failure)
+        }
+        cleanupFailure?.let { throw it }
     }
 }
 
