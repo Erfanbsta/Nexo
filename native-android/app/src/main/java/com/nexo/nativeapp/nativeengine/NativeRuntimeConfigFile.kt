@@ -27,7 +27,9 @@ internal class NativeRuntimeConfigFile(
         val bytes = configJson.toByteArray(Charset.forName("UTF-8"))
         require(bytes.size <= maxConfigBytes) { "Xray config exceeds the Native engine limit." }
         val target = File(root, CONFIG_FILE_NAME).canonicalFile
-        require(target.parentFile == root) { "Native config path escaped its private directory." }
+        require(target.parentFile == root && target.name == CONFIG_FILE_NAME) {
+            "Native config path escaped its private directory or resolves through a symlink."
+        }
         val temporary = createPrivateTemporaryFile()
         try {
             FileOutputStream(temporary, false).use { output ->
