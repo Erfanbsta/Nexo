@@ -58,7 +58,7 @@ class NativeRuntimeChildProcessTest {
         createExecutable(
             nativeDir,
             "libxray.so",
-            "#!/bin/sh\\nenv > \"\\$1\"\\nexec sleep 30\\n",
+            "#!/bin/sh\nenv > \"\$1\"\nexec sleep 30\n",
         )
         val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 50)
         val resource = supervisor.startOwned(
@@ -90,7 +90,7 @@ class NativeRuntimeChildProcessTest {
     fun rejectsLegacyTunFdAndUnknownEnvironmentOverrides() {
         val nativeDir = temporaryFolder.newFolder("environment-reject-native")
         val privateDir = temporaryFolder.newFolder("environment-reject-private")
-        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\\nexec sleep 10\\n")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nexec sleep 10\n")
         val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir)
 
         assertTrue(runCatching {
