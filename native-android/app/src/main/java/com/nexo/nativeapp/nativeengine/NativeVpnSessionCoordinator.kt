@@ -17,9 +17,9 @@ import java.security.MessageDigest
  * do not connect this coordinator to the Flutter service or instantiate a
  * second Android VpnService. The current production tunnel remains Flutter's.
  *
- * This class coordinates engine calls only; it does not certify TUN readiness
- * or packet flow. A production adapter must return from start() only after the
- * tunnel is actually ready, and must enforce its own process/FD cleanup.
+ * This class accepts Connected only when the adapter explicitly reports
+ * authenticated packet-path readiness. Process launch, protection handshake
+ * and TUN-FD handoff are intermediate states and must never satisfy that gate.
  */
 class NativeVpnSessionCoordinator(
     private val engine: NativeVpnEngine,
