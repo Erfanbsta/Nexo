@@ -48,10 +48,14 @@ internal object NativeDnsWire {
         if ((flags and 0x0100) == 0 || (flags and 0x0040) != 0) {
             throw IOException("DNS query recursion/reserved flags are invalid.")
         }
-        if (u16(message, 4) != 1 || u16(message, 6) != 0 || u16(message, 8) != 0) {
-            throw IOException("DNS query must contain exactly one question and no answers.")
+        if (u16(message, 4) != 1 || u16(message, 6) != 0 ||
+            u16(message, 8) != 0 || u16(message, 10) != 0
+        ) {
+            throw IOException("DNS query must contain exactly one question and no resource records.")
         }
-        questionEnd(message)
+        if (questionEnd(message) != message.size) {
+            throw IOException("DNS query contains unsupported trailing resource data.")
+        }
     }
 
     /** Reject mismatched, truncated, malformed or unrelated DNS responses. */
