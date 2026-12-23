@@ -192,7 +192,11 @@ fun NativeLegacyMigrationScreen(
                                         prior.selectedProfileId == decoded.selectedProfileId
                                 ) { "The saved migration record does not match this snapshot." }
                                 onMigrationComplete(prior.selectedProfileId, decoded.settings)
-                                preview = "This exact snapshot was already imported; no duplicate profiles were written."
+                                preview = if (decoded.settings == null) {
+                                    "This exact snapshot was already imported; no duplicate profiles were written."
+                                } else {
+                                    "This exact snapshot was already imported; selection and settings were safely reapplied without duplicating profiles."
+                                }
                                 snapshotText = ""
                                 snapshotHash = null
                                 consent = false
