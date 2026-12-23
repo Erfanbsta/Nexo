@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
@@ -25,6 +26,7 @@ class NativeXrayVpnService : VpnService() {
     @Volatile private var sessionResourceGroup: NativeVpnSessionResourceGroup? = null
     @Volatile private var protectedRuntimeResources: NativeProtectedRuntimeResources? = null
     @Volatile private var resourceCleanupSucceeded = true
+    @Volatile private var foregroundStarted = false
 
     override fun onCreate() {
         super.onCreate()
@@ -49,6 +51,27 @@ class NativeXrayVpnService : VpnService() {
     }
 
     /**
+     * Enters the required foreground lifecycle before creating the broker or TUN.
+     * Android 14+ requires the declared special-use type for this VPN service.
+     * Any SecurityException is intentionally propagated so startup can roll back.
+     */
+    @Synchronized
+    internal fun enterForegroundForNativeSession() {
+        check(!foregroundStarted) { "Native VPN service is already in the foreground." }
+        val notification = buildForegroundNotification()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+        foregroundStarted = true
+    }
+
+    /**
      * Builds (but deliberately does not establish) a fully explicit TUN request.
      * Consent, protected-resource startup and rollback must be orchestrated by the
      * future adapter before calling establish() on this builder.
@@ -67,6 +90,8 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     internal fun beginSessionResourceGroup(): Boolean {
+        check(foregroundStarted) { "Native VPN service must enter foreground before session initialization." }
+        check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
         check(sessionResourceGroup == null) { "Native VPN session resources were already initialized." }
         val group = NativeVpnSessionResourceGroup()
         if (!resourceOwner.install(group)) return false
@@ -93,6 +118,8 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     internal fun createAndOwnProtectedRuntimeResources(): NativeProtectedRuntimeResources {
+        check(foregroundStarted) { "Native VPN service must be foreground before broker startup." }
+        check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
         check(sessionResourceGroup != null) {
             "Native VPN session resource group must be installed before the protection broker."
         }
@@ -114,6 +141,7 @@ class NativeXrayVpnService : VpnService() {
     internal fun establishAndOwnTun(
         configuration: NativeTunInterfaceConfiguration,
     ): NativeTunInterfaceResource {
+        check(foregroundStarted) { "Native VPN service must be foreground before TUN establishment." }
         val group = checkNotNull(sessionResourceGroup) {
             "Native VPN session resource group must be installed before TUN establishment."
         }
@@ -178,7 +206,7 @@ class NativeXrayVpnService : VpnService() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_warning)
             .setContentTitle("Nexo Native VPN")
-            .setContentText("Native tunnel integration is not enabled yet.")
+            .setContentText("Preparing Native VPN connection…")
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -189,5 +217,6 @@ class NativeXrayVpnService : VpnService() {
         const val ACTION_START = "com.nexo.nativeapp.nativeengine.action.START"
         const val ACTION_STOP = "com.nexo.nativeapp.nativeengine.action.STOP"
         private const val CHANNEL_ID = "nexo_native_vpn"
+        private const val NOTIFICATION_ID = 4_201
     }
 }
