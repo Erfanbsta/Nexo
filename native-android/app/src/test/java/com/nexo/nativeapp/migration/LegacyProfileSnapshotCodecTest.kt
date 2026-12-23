@@ -2,6 +2,7 @@ package com.nexo.nativeapp.migration
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import com.nexo.nativeapp.data.LegacyProfileMigrationPreflight
 import org.junit.Test
 
 class LegacyProfileSnapshotCodecTest {
@@ -38,6 +39,22 @@ class LegacyProfileSnapshotCodecTest {
         val decoded = LegacyProfileSnapshotCodec.decode(json)
         assertEquals(1, decoded.schemaVersion)
         assertNull(decoded.settings)
+    }
+
+    @Test fun sharedFlutterExportFixtureDecodesAndPassesNativePreflight() {
+        val stream = requireNotNull(javaClass.classLoader?.getResourceAsStream("legacy_migration_schema_v2.json"))
+        val bytes = stream.use { it.readBytes() }
+        try {
+            val decoded = LegacyProfileSnapshotCodec.decode(bytes)
+            val plan = LegacyProfileMigrationPreflight.prepare(decoded)
+            assertEquals("fixture-profile-1", plan.selectedProfileId)
+            assertEquals("fixture-profile-1", plan.profiles.single().id)
+            assertEquals("cloudflare", plan.settings?.dnsMode)
+            assertEquals(listOf("com.example.chat"), plan.settings?.blockedApplications)
+            assertEquals("dark", plan.settings?.theme)
+        } finally {
+            bytes.fill(0)
+        }
     }
 
     @Test(expected = IllegalArgumentException::class)
