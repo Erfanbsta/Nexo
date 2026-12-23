@@ -84,7 +84,7 @@ class NativeVpnSessionPreparationUseCaseTest {
         val nativeDir = File(root, "native").apply { mkdirs() }
         File(nativeDir, "libxray.so").apply {
             writeText("""#!/bin/sh
-if [ "${'; then echo "Xray 26.11.9"; fi
+echo "Xray 26.11.9"
 exit 0
 """)
             check(setExecutable(true))
@@ -126,67 +126,7 @@ exit 0
             override suspend fun clear() = Unit
             override suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity) = Unit
             override suspend fun getMigrationRecord(migrationId: String): MigrationRecordEntity? = null
-            override suspend fun existingProfileIds(): Set<String> = setOfNotNull(profile?.id)
-            override suspend fun findById(id: String): ProfileReference? =
-                profile?.takeIf { it.id == id }
-                    ?: throw AssertionError("Unexpected profile lookup for preference early-exit test")
-        }
-        val cipher = object : ProfilePayloadCipher {
-            override fun encrypt(plaintext: ByteArray): String = plaintext.decodeToString()
-            override fun decrypt(encoded: String): ByteArray = encoded.toByteArray()
-        }
-        return NativeVpnSessionPreparationUseCase(
-            selectedProfileId = selected,
-            blockedApplications = exclusions,
-            resolver = NativeProfileConfigResolver(repository, cipher),
-            assembler = NativeXrayConfigAssembler(),
-            validator = validator,
-        )
-    }
-}
-}1" = "version" ]; then echo "Xray 26.11.9"; fi
-exit 0
-""")
-            check(setExecutable(true))
-        }
-        File(nativeDir, "libtun2socks.so").apply {
-            writeText("""#!/bin/sh
-exit 0
-""")
-            check(setExecutable(true))
-        }
-        val privateDir = File(root, "private").apply { mkdirs() }
-        val assetDir = File(root, "assets").apply { mkdirs() }
-        val assets = NativeXrayAssetInstaller(
-            assetDir,
-            NativeXrayAssetInstaller.AssetSource { name ->
-                ByteArrayInputStream(
-                    when (name) {
-                        NativeXrayAssetInstaller.GEOIP_ASSET -> "geoip".toByteArray()
-                        NativeXrayAssetInstaller.GEOSITE_ASSET -> "geosite".toByteArray()
-                        else -> throw IOException("Unexpected asset name")
-                    },
-                )
-            },
-            NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
-        )
-        val validator = NativeXrayConfigValidator(
-            nativeLibraryDir = nativeDir,
-            privateDirectory = privateDir,
-            assetInstaller = assets,
-            commandRunner = NativeXrayConfigValidator.CommandRunner { _, _, _, _, _ ->
-                NativeXrayConfigValidator.CommandResult(0, false)
-            },
-        )
-        val repository = object : ProfileRepository {
-            private val profile = profilePayload?.let { ProfileReference("profile-1", "Test", it, 0) }
-            override fun observeProfiles(): Flow<List<ProfileReference>> = flowOf(listOfNotNull(profile))
-            override suspend fun save(profile: ProfileReference) = Unit
-            override suspend fun remove(id: String) = Unit
-            override suspend fun clear() = Unit
-            override suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity) = Unit
-            override suspend fun getMigrationRecord(migrationId: String): MigrationRecordEntity? = null
-            override suspend fun existingProfileIds(): Set<String> = setOfNotNull(profile?.id)
+            override suspend fun existingProfileIds(): Set<String> = profile?.let { setOf(it.id) } ?: emptySet()
             override suspend fun findById(id: String): ProfileReference? =
                 profile?.takeIf { it.id == id }
                     ?: throw AssertionError("Unexpected profile lookup for preference early-exit test")
