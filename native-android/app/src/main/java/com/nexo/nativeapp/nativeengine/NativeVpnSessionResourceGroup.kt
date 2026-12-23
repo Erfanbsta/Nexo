@@ -45,7 +45,7 @@ internal class NativeVpnSessionResourceGroup : Closeable {
             else {
                 closed = true
                 closing = true
-                resources.asReversed().also { resources.clear() }
+                resources.asReversed().toList().also { resources.clear() }
             }
         }
         if (owned == null) {
