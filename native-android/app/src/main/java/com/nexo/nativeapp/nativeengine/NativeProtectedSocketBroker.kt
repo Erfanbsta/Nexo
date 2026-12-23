@@ -125,20 +125,19 @@ internal class NativeProtectedSocketBroker(
                         }
                     }
                     NativeProtectedSocketProtocol.Command.DNS -> {
-                        // The protocol parser is bounded, but resolution is not enabled
-                        // without an explicit physical Network resolver/policy. Reject
-                        // descriptor-bearing D and do not return cleartext DNS answers.
-                        if (NativeProtectedSocketProtocol.acceptsDescriptorCount(
+                        // D carries no descriptors and has no ACK byte: the protocol
+                        // response is the bounded length-prefixed DNS answer itself.
+                        if (!NativeProtectedSocketProtocol.acceptsDescriptorCount(
                             NativeProtectedSocketProtocol.Command.DNS, descriptors.size,
-                        )) {
-                            runCatching {
-                                NativeProtectedSocketProtocol.readDnsPayload(
-                                    java.io.DataInputStream(socket.inputStream),
-                                ).also(NativeDnsWire::validateQuery)
-                            }
-                        } else {
-                            writeAck(socket, NativeProtectedSocketProtocol.ACK_REJECTED)
-                        }
+                        )) return
+                        val resolver = dnsResolver ?: return
+                        val query = NativeProtectedSocketProtocol.readDnsPayload(
+                            java.io.DataInputStream(socket.inputStream),
+                        ).also(NativeDnsWire::validateQuery)
+                        val answer = resolver.resolve(query)
+                        val frame = NativeProtectedSocketProtocol.encodeDnsResponse(query, answer)
+                        socket.outputStream.write(frame)
+                        socket.outputStream.flush()
                     }
                 }
             } finally {
