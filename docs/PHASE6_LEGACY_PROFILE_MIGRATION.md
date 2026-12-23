@@ -81,3 +81,19 @@ No public release is created.
 - Added `native-android/app/src/test/resources/legacy_migration_schema_v2.json` as a shared golden fixture based on the current Flutter `ServerModel.toJson()` shape and schema v2 settings.
 - Flutter exporter tests rebuild the same snapshot and compare its data structure to the fixture. Native JVM tests decode it and run the complete migration preflight, including URI and settings validation.
 - This is a shared contract fixture, not a claim that an APK-generated export has been captured from a physical device. A real installed-app file handoff and restart acceptance remain outstanding.
+
+
+## Phase 6 checkpoint
+
+**Implementation status: 90% complete; validation gate remains.**
+
+Completed in the working branch:
+- Flutter Settings export with explicit consent and schema v2 settings snapshot.
+- Native v1/v2 compatibility, strict preflight, encrypted profile/settings storage and metadata-preserving operations.
+- Backup-before-write, Room atomic import/marker, encrypted pending journal, automatic post-commit startup recovery, same-file retry for pre-commit interruption.
+- Verified backup recovery export, cross-language golden fixture, and regression coverage.
+
+Remaining before Phase 6 can be accepted:
+- Flutter Android build/test and Native Android Foundation CI on the latest PR head.
+- Real installed-app export/import handoff and restart acceptance (device testing remains deferred by the current project preference).
+- Review of the legacy engine-options mapping and Native DNS/routing activation belongs with the single-owner Native runtime integration; these values are preserved, not activated by this migration.
