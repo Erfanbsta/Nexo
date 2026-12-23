@@ -38,7 +38,7 @@ internal object NativeXrayAddressPoolPolicy {
             } else {
                 null
             }
-            require(size > 0 && (capacityExclusive == null || size < capacityExclusive)) {
+            require(size in 1..Int.MAX_VALUE.toLong() && (capacityExclusive == null || size < capacityExclusive)) {
                 "Xray FakeDNS pool size exceeds its address capacity."
             }
             require(RESERVED_NETWORKS.none(network::overlaps)) {
