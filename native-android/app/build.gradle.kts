@@ -99,7 +99,7 @@ tasks.register("verifyNativeXrayRuntimeArtifact") {
                     item == null || item.isDirectory || item.size <= 0L
                 }
                 check(missing.isEmpty()) {
-                    "Pinned Xray runtime AAR in $name is missing required non-empty entries: \${missing.joinToString()}"
+                    "Pinned Xray runtime AAR in $name is missing required non-empty entries: ${missing.joinToString()}"
                 }
             }
         }
