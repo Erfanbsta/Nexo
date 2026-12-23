@@ -26,9 +26,9 @@ data class LegacyProfileImportPlan(
 object LegacyProfileMigrationPreflight {
     const val SUPPORTED_SCHEMA_VERSION = 1
     const val MAX_PROFILE_COUNT = 500
-    const val MAX_PROFILE_ID_LENGTH = 256
-    const val MAX_DISPLAY_NAME_LENGTH = 512
-    const val MAX_GROUP_NAME_LENGTH = 256
+    const val MAX_PROFILE_ID_LENGTH = 128
+    const val MAX_DISPLAY_NAME_LENGTH = 120
+    const val MAX_GROUP_NAME_LENGTH = 120
     const val MAX_PAYLOAD_BYTES = 1_048_576
 
     fun prepare(
