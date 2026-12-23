@@ -21,8 +21,8 @@ class NativeServiceResourceOwnerTest {
         assertFalse(owner.install(rejected))
         assertEquals(1, rejected.closes.get())
 
-        owner.close()
-        owner.close()
+        assertTrue(owner.close())
+        assertTrue(owner.close())
 
         assertEquals(1, first.closes.get())
         assertTrue(owner.isClosedForTest())
@@ -31,7 +31,7 @@ class NativeServiceResourceOwnerTest {
     @Test
     fun resourceOfferedAfterStopIsImmediatelyClosed() {
         val owner = NativeServiceResourceOwner()
-        owner.close()
+        assertTrue(owner.close())
         val late = CountingResource()
 
         assertFalse(owner.install(late))
@@ -44,12 +44,25 @@ class NativeServiceResourceOwnerTest {
         val failing = CountingResource(fail = true)
         assertTrue(owner.install(failing))
 
-        owner.close()
+        assertFalse(owner.close())
         val late = CountingResource()
 
         assertFalse(owner.install(late))
         assertEquals(1, failing.closes.get())
+        assertFalse(owner.cleanupSucceededForTest())
         assertEquals(1, late.closes.get())
+    }
+
+    @Test
+    fun rejectedLateResourceCloseFailureIsRetained() {
+        val owner = NativeServiceResourceOwner()
+        assertTrue(owner.close())
+        val late = CountingResource(fail = true)
+
+        assertFalse(owner.install(late))
+        assertEquals(1, late.closes.get())
+        assertFalse(owner.close())
+        assertFalse(owner.cleanupSucceededForTest())
     }
 
     @Test
