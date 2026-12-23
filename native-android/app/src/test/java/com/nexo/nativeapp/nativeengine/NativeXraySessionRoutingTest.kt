@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeXraySessionRoutingTest {
@@ -25,6 +26,7 @@ class NativeXraySessionRoutingTest {
         val rules = root.getJSONObject("routing").getJSONArray("rules")
         val generatedInboundTag = root.getJSONArray("inbounds").getJSONObject(1).getString("tag")
 
+        assertEquals(generatedInboundTag, rules.getJSONObject(0).getJSONArray("inboundTag").getString(0))
         assertTrue(rules.getJSONObject(0).getString("outboundTag").startsWith("nexo-system-dns-"))
         assertEquals("direct", rules.getJSONObject(1).getString("outboundTag"))
         assertEquals("blocked.example", rules.getJSONObject(2).getJSONArray("domain").getString(0))
