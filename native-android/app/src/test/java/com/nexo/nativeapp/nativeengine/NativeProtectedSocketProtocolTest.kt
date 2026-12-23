@@ -107,6 +107,45 @@ class NativeProtectedSocketProtocolTest {
     }
 
     @Test
+    fun readsBoundedDnsResponseAndRejectsInvalidOrTruncatedFrames() {
+        val query = byteArrayOf(
+            0x12, 0x34, 0x01, 0x00,
+            0, 1, 0, 0, 0, 0, 0, 0,
+            3, 'w'.code.toByte(), 'w'.code.toByte(), 'w'.code.toByte(),
+            7, 'e'.code.toByte(), 'x'.code.toByte(), 'a'.code.toByte(), 'm'.code.toByte(),
+            'p'.code.toByte(), 'l'.code.toByte(), 'e'.code.toByte(),
+            3, 'c'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte(), 0,
+            0, 1, 0, 1,
+        )
+        val response = query.copyOf().also {
+            it[2] = 0x81.toByte()
+            it[6] = 0
+            it[7] = 1
+        }
+        val frame = byteArrayOf(0, response.size.toByte()) + response
+        assertArrayEquals(
+            response,
+            NativeProtectedSocketProtocol.readDnsResponse(
+                query, DataInputStream(ByteArrayInputStream(frame)),
+            ),
+        )
+        assertTrue(
+            runCatching {
+                NativeProtectedSocketProtocol.readDnsResponse(
+                    query, DataInputStream(ByteArrayInputStream(byteArrayOf(0, 20) + ByteArray(5))),
+                )
+            }.exceptionOrNull() is java.io.EOFException,
+        )
+        assertTrue(
+            runCatching {
+                NativeProtectedSocketProtocol.readDnsResponse(
+                    query, DataInputStream(ByteArrayInputStream(byteArrayOf(16, 1))),
+                )
+            }.exceptionOrNull() is IOException,
+        )
+    }
+
+    @Test
     fun enforcesExactAncillaryDescriptorCardinalityForEachCommand() {
         val handshake = NativeProtectedSocketProtocol.Command.HANDSHAKE
         val protect = NativeProtectedSocketProtocol.Command.PROTECT
