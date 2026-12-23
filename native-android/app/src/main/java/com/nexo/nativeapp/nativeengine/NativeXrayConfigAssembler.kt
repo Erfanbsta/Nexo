@@ -38,6 +38,18 @@ class NativeXrayConfigAssembler(
         val outbounds = config.optJSONArray("outbounds")
             ?: throw IllegalArgumentException("Xray config has no outbound list.")
         require(outbounds.length() > 0) { "Xray config has no outbound entries." }
+        val outboundTags = mutableSetOf<String>()
+        for (index in 0 until outbounds.length()) {
+            val outbound = outbounds.optJSONObject(index)
+                ?: throw IllegalArgumentException("Xray outbound at index $index is invalid.")
+            require(outbound.optString("protocol").isNotBlank()) {
+                "Xray outbound at index $index has no protocol."
+            }
+            val tag = (outbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
+            require(tag == null || outboundTags.add(tag)) {
+                "Xray outbound tags must be unique."
+            }
+        }
 
         val inbounds = when {
             !config.has("inbounds") -> JSONArray().also { config.put("inbounds", it) }
@@ -59,7 +71,13 @@ class NativeXrayConfigAssembler(
         val username = randomHex(CREDENTIAL_BYTES)
         val password = randomHex(CREDENTIAL_BYTES)
 
-        val defaultOutbound = outbounds.optJSONObject(0)
+        // A profile may place a direct/freedom outbound first. The tunnel ingress
+        // must target a proxy outbound when one exists, or its traffic can bypass
+        // the configured proxy despite the VPN interface being active.
+        val defaultOutbound = (0 until outbounds.length())
+            .map { outbounds.optJSONObject(it) ?: throw IllegalArgumentException("Xray outbound at index $it is invalid.") }
+            .firstOrNull { it.optString("protocol").lowercase() !in NON_PROXY_OUTBOUND_PROTOCOLS }
+            ?: outbounds.optJSONObject(0)
             ?: throw IllegalArgumentException("The first Xray outbound is invalid.")
         val outboundTag = (defaultOutbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
             ?: generateOutboundTag(outbounds).also { defaultOutbound.put("tag", it) }
@@ -93,7 +111,12 @@ class NativeXrayConfigAssembler(
             routing.opt("rules") is JSONArray -> routing.getJSONArray("rules")
             else -> throw IllegalArgumentException("Xray routing rules are invalid.")
         }
+        // Xray evaluates routing rules in order. Insert this private SOCKS ingress
+        // route first so broad pre-existing rules (for example, catch-all direct or
+        // block rules) cannot steal traffic forwarded from the VPN's TUN interface.
+        // Existing user rules remain in their original order after this session rule.
         rules.put(
+            0,
             JSONObject()
                 .put("type", "field")
                 .put("inboundTag", JSONArray().put(inboundTag))
@@ -165,6 +188,7 @@ class NativeXrayConfigAssembler(
         private const val MAX_INPUT_CONFIG_BYTES = 2 * 1024 * 1024
         private const val MAX_PORT_ATTEMPTS = 16
         private const val MAX_TAG_ATTEMPTS = 16
+        private val NON_PROXY_OUTBOUND_PROTOCOLS = setOf("freedom", "blackhole", "dns", "loopback")
         private const val HEX = "0123456789abcdef"
 
         private fun allocateLoopbackPort(): Int =
