@@ -34,10 +34,8 @@ class NativeVpnSessionCoordinatorTest {
     fun changedConfigStopsPreviousSessionBeforeStartingReplacement() = runTest {
         val engine = FakeEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
-
         coordinator.connect("{\"outbounds\":[1]}")
         coordinator.connect("{\"outbounds\":[2]}")
-
         assertEquals(2, engine.starts)
         assertEquals(1, engine.stops)
         assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
@@ -52,7 +50,10 @@ class NativeVpnSessionCoordinatorTest {
             fail("Expected engine startup failure")
         } catch (_: IllegalStateException) { }
         assertEquals(1, engine.stops)
-        assertEquals(NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation failed."), coordinator.state.value)
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation failed."),
+            coordinator.state.value,
+        )
     }
 
     @Test
@@ -64,7 +65,48 @@ class NativeVpnSessionCoordinatorTest {
             fail("Expected engine startup timeout")
         } catch (_: TimeoutCancellationException) { }
         assertEquals(1, engine.stops)
-        assertEquals(NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation timed out."), coordinator.state.value)
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation timed out."),
+            coordinator.state.value,
+        )
+    }
+
+    @Test
+    fun failedStopPreventsReplacementAndKeepsRedactedFailedState() = runTest {
+        val engine = FakeEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        coordinator.connect("{\"outbounds\":[1]}")
+        engine.failStop = true
+
+        try {
+            coordinator.connect("{\"outbounds\":[2]}")
+            fail("A replacement must not start while the previous runtime cannot stop")
+        } catch (_: IllegalStateException) { }
+
+        assertEquals(1, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation failed."),
+            coordinator.state.value,
+        )
+    }
+
+    @Test
+    fun failedSessionCanRetryOnlyAfterCleanupSucceeds() = runTest {
+        val engine = FakeEngine(failStart = true)
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        try {
+            coordinator.connect("{}")
+            fail("Expected initial startup failure")
+        } catch (_: IllegalStateException) { }
+
+        engine.failStart = false
+        coordinator.connect("{\"outbounds\":[1]}")
+
+        assertEquals(2, engine.starts)
+        assertEquals(2, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
     }
 
     @Test
@@ -103,16 +145,22 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     private class FakeEngine(
-        private val failStart: Boolean = false,
+        var failStart: Boolean = false,
         private val startDelayMillis: Long = 0,
     ) : NativeVpnEngine {
         var starts = 0
         var stops = 0
+        var failStop = false
+
         override suspend fun start(configJson: String) {
             starts++
             if (startDelayMillis > 0) delay(startDelayMillis)
             if (failStart) error("simulated start failure with private endpoint details")
         }
-        override suspend fun stop() {\n            stops++\n            if (failStop) error("simulated stop failure with private endpoint details")\n        }
+
+        override suspend fun stop() {
+            stops++
+            if (failStop) error("simulated stop failure with private endpoint details")
+        }
     }
 }
