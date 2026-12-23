@@ -80,8 +80,13 @@ object LegacyProfileMigrationPreflight {
                 "Legacy profile group name is too long."
             }
             require(profile.payloadJson.isNotBlank()) { "Legacy profile payload must not be empty." }
-            require(profile.payloadJson.toByteArray(Charsets.UTF_8).size <= MAX_PAYLOAD_BYTES) {
-                "Legacy profile payload exceeds the supported size."
+            val payloadBytes = profile.payloadJson.toByteArray(Charsets.UTF_8)
+            try {
+                require(payloadBytes.size <= MAX_PAYLOAD_BYTES) {
+                    "Legacy profile payload exceeds the supported size."
+                }
+            } finally {
+                payloadBytes.fill(0)
             }
             val legacyPayload = NativeLegacyProfilePayloadCodec.decodeOrNull(profile.payloadJson)
                 ?: throw IllegalArgumentException("Legacy profile record does not match the supported Flutter ServerModel schema.")
@@ -156,8 +161,15 @@ object LegacyProfileMigrationPreflight {
         require(settings.dnsMode != "custom" || customEndpoint != null) {
             "Custom DNS mode requires a saved endpoint and numeric bootstrap address."
         }
-        require(settings.engineOptionsJson == null || settings.engineOptionsJson.toByteArray(Charsets.UTF_8).size <= 64 * 1024) {
-            "Legacy engine options exceed the supported size."
+        settings.engineOptionsJson?.let { options ->
+            val optionsBytes = options.toByteArray(Charsets.UTF_8)
+            try {
+                require(optionsBytes.size <= 64 * 1024) {
+                    "Legacy engine options exceed the supported size."
+                }
+            } finally {
+                optionsBytes.fill(0)
+            }
         }
         require(settings.theme == null || settings.theme in setOf("system", "light", "dark")) {
             "Legacy theme preference is invalid."
