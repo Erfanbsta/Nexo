@@ -61,8 +61,15 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
-val debugRuntimeClasspath = configurations.named("debugRuntimeClasspath")
-val releaseRuntimeClasspath = configurations.named("releaseRuntimeClasspath")
+/*
+ * Do not resolve Android variant configurations while the build script is being
+ * evaluated. AGP creates debugRuntimeClasspath/releaseRuntimeClasspath lazily
+ * during variant configuration, after this script's top-level statements run.
+ */
+val nativeRuntimeClasspathNames = listOf(
+    "debugRuntimeClasspath",
+    "releaseRuntimeClasspath",
+)
 
 /**
  * Fail every Android variant build if the pinned Xray runtime AAR is missing a required
@@ -75,14 +82,20 @@ val releaseRuntimeClasspath = configurations.named("releaseRuntimeClasspath")
 tasks.register("verifyNativeXrayRuntimeArtifact") {
     group = "verification"
     description = "Verify the pinned Xray AAR in debug and release classpaths contains all required native binaries and geodata."
-    inputs.files(debugRuntimeClasspath, releaseRuntimeClasspath)
+
+    // Provider defers configuration lookup and dependency resolution until task
+    // input snapshotting, after AGP has registered the Android variants.
+    inputs.files(provider {
+        nativeRuntimeClasspathNames.flatMap { configurationName ->
+            configurations.getByName(configurationName).files
+        }
+    })
 
     doLast {
         val expectedAarName = "xray-android-26.11.9-protect1.aar"
-        val classpaths = listOf(
-            "debugRuntimeClasspath" to debugRuntimeClasspath.get(),
-            "releaseRuntimeClasspath" to releaseRuntimeClasspath.get(),
-        )
+        val classpaths = nativeRuntimeClasspathNames.map { configurationName ->
+            configurationName to configurations.getByName(configurationName)
+        }
         val requiredEntries = buildList {
             listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64").forEach { abi ->
                 add("jni/$abi/libxray.so")
