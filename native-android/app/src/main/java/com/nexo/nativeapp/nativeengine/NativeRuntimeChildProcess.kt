@@ -109,11 +109,20 @@ internal class NativeRuntimeChildProcess(
             NativeProcessCompat.awaitExit(process, stopTimeoutMillis)
             return
         }
+        // Treat stopTimeoutMillis as one total budget, not one full timeout for
+        // graceful shutdown plus another full timeout for forced termination.
+        val deadlineNanos = System.nanoTime() +
+            java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(stopTimeoutMillis)
         process.destroy()
-        if (!NativeProcessCompat.awaitExit(process, stopTimeoutMillis)) {
-            if (!NativeProcessCompat.terminateAndReap(process, stopTimeoutMillis)) {
-                error("Native runtime child could not be stopped and reaped.")
-            }
+        val gracefulWaitMillis = stopTimeoutMillis / 2
+        if (NativeProcessCompat.awaitExit(process, gracefulWaitMillis)) return
+
+        val remainingNanos = deadlineNanos - System.nanoTime()
+        val remainingMillis = java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(remainingNanos)
+        if (remainingMillis <= 0L ||
+            !NativeProcessCompat.terminateAndReap(process, remainingMillis)
+        ) {
+            error("Native runtime child could not be stopped and reaped within its total deadline.")
         }
     }
 
