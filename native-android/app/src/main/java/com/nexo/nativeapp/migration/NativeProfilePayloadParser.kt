@@ -140,7 +140,7 @@ object NativeProfilePayloadParser {
         if (uri?.host != null && uri.port in 1..65535 && !uri.rawUserInfo.isNullOrBlank()) {
             val credential = try {
                 val normalized = uri.rawUserInfo.replace('-', '+').replace('_', '/')
-                strictUtf8(android.util.Base64.decode(normalized, android.util.Base64.DEFAULT))
+                strictUtf8(com.nexo.nativeapp.nativeengine.NativeStrictBase64Decoder.decode(normalized))
             } catch (failure: Exception) {
                 throw IllegalArgumentException("Shadowsocks link has invalid Base64 or UTF-8 credentials.", failure)
             }
@@ -160,7 +160,7 @@ object NativeProfilePayloadParser {
             "Legacy Shadowsocks link has invalid Base64 padding."
         }
         val decoded = try {
-            strictUtf8(android.util.Base64.decode(normalized, android.util.Base64.DEFAULT))
+            strictUtf8(com.nexo.nativeapp.nativeengine.NativeStrictBase64Decoder.decode(normalized))
         } catch (failure: Exception) {
             throw IllegalArgumentException("Shadowsocks link is not valid Base64 or UTF-8.", failure)
         }
