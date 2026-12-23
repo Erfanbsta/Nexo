@@ -26,6 +26,21 @@ class NativeVpnSessionResourceGroupTest {
     }
 
     @Test
+    fun exposesOwnershipOnlyWhileSessionIsAcceptingResources() {
+        val group = NativeVpnSessionResourceGroup()
+        val resource = Closeable { }
+
+        assertTrue(group.isAccepting)
+        assertTrue(group.add(resource))
+        assertTrue(group.owns(resource))
+
+        group.close()
+
+        assertFalse(group.isAccepting)
+        assertFalse(group.owns(resource))
+    }
+
+    @Test
     fun lateResourcesAreClosedAndCannotReviveGroup() {
         val group = NativeVpnSessionResourceGroup()
         group.close()
