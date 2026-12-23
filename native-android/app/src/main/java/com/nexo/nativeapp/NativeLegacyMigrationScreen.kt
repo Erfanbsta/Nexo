@@ -118,7 +118,7 @@ fun NativeLegacyMigrationScreen(
                     val decoded = withContext(Dispatchers.Default) {
                         LegacyProfileSnapshotCodec.decode(fileBytes)
                     }
-                    val loaded = strictUtf8(fileBytes)
+                    val loaded = withContext(Dispatchers.Default) { strictUtf8(fileBytes) }
                     val hash = withContext(Dispatchers.Default) { sha256(fileBytes) }
                     val stableMigrationId = UUID.nameUUIDFromBytes(hash.toByteArray(Charsets.UTF_8)).toString()
                     val prior = repository.getMigrationRecord(stableMigrationId)
@@ -186,7 +186,9 @@ fun NativeLegacyMigrationScreen(
                                 require(prior.snapshotSha256.equals(snapshotHash, ignoreCase = true)) {
                                     "Migration ID hash mismatch."
                                 }
-                                val decoded = LegacyProfileSnapshotCodec.decode(snapshotText)
+                                val decoded = withContext(Dispatchers.Default) {
+                                    LegacyProfileSnapshotCodec.decode(snapshotText)
+                                }
                                 require(
                                     prior.importedCount == decoded.profiles.size &&
                                         prior.selectedProfileId == decoded.selectedProfileId
@@ -202,7 +204,9 @@ fun NativeLegacyMigrationScreen(
                                 consent = false
                                 return@launch
                             }
-                            val decoded = LegacyProfileSnapshotCodec.decode(snapshotText)
+                            val decoded = withContext(Dispatchers.Default) {
+                                LegacyProfileSnapshotCodec.decode(snapshotText)
+                            }
                             val plan = withContext(Dispatchers.Default) {
                                 LegacyProfileMigrationPreflight.prepare(
                                     decoded,
