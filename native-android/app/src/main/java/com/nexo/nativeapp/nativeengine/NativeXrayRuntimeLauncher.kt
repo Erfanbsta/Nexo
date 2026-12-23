@@ -14,6 +14,7 @@ internal class NativeXrayRuntimeLauncher(
     private val processSupervisor: NativeRuntimeChildProcess,
     private val assetInstaller: NativeXrayAssetInstaller,
     private val runtimeProbe: NativeXrayRuntimeProbe,
+    private val configValidator: NativeXrayConfigValidator,
 ) {
     fun startOwned(
         configResource: NativeRuntimeConfigFileResource,
@@ -33,6 +34,10 @@ internal class NativeXrayRuntimeLauncher(
         // before starting a long-lived child. Never inherit arbitrary parent env.
         runtimeProbe.inspect()
         val configFile = configResource.fileForLaunch().canonicalFile
+        val validation = configValidator.validate(configFile.readText(Charsets.UTF_8))
+        check(validation == NativeXrayConfigValidator.ValidationResult.Valid) {
+            "Xray rejected the private Native session config before launch."
+        }
         val runtimeEnvironment = mutableMapOf<String, String>()
         assetInstaller.configureEnvironment(runtimeEnvironment)
         runtimeEnvironment["FLUTTER_VLESS_PROTECT_SOCKET"] = protectedResources.socketName
