@@ -218,10 +218,12 @@ class NativeXrayVpnService : VpnService() {
         tun2SocksLauncher: NativeTun2SocksRuntimeLauncher,
     ): TransportStartupResult {
         check(foregroundStarted) { "Native VPN service must enter foreground before transport startup." }
+        var ownsSessionGroup = false
         try {
             check(beginSessionResourceGroup()) {
                 "Native VPN session resource ownership could not be initialized."
             }
+            ownsSessionGroup = true
             createAndOwnProtectedRuntimeResources()
             val xrayConfig = writeAndOwnXrayConfig(prepared.sessionConfig)
             val tun2SocksConfig = writeAndOwnTun2SocksConfig(prepared.sessionConfig)
@@ -249,7 +251,12 @@ class NativeXrayVpnService : VpnService() {
             }
             return TransportStartupResult.FdHandoffCompleteAwaitingPacketProbe
         } catch (failure: Throwable) {
-            runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
+            // A duplicate/concurrent start must not tear down the session owned by
+            // the first caller. Roll back only after this invocation installed the
+            // one-shot resource group successfully.
+            if (ownsSessionGroup) {
+                runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
+            }
             throw failure
         }
     }
