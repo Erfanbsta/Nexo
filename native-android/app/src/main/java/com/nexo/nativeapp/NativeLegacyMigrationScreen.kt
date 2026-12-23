@@ -7,12 +7,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,7 +36,9 @@ import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** User-confirmed import of a Flutter-exported snapshot with encrypted backup-before-write. */
 @Composable
@@ -45,6 +50,35 @@ fun NativeLegacyMigrationScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val backupStore = remember(context, cipher) { MigrationBackupStore(context, cipher) }
+    var backupIds by remember { mutableStateOf(emptyList<String>()) }
+    var recoveryBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var showRecoveryConfirmation by remember { mutableStateOf(false) }
+    LaunchedEffect(backupStore) {
+        backupIds = withContext(Dispatchers.IO) { backupStore.listBackupIds() }
+    }
+    val saveRecovery = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val bytes = recoveryBytes
+        if (uri == null || bytes == null) {
+            bytes?.fill(0)
+            recoveryBytes = null
+        } else {
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                            ?: error("Could not create the recovery JSON file.")
+                    }
+                    preview = "Encrypted migration backup was verified and exported. The original encrypted backup remains in Native storage."
+                } catch (failure: Exception) {
+                    error = failure.message ?: "Could not export the recovery backup."
+                } finally {
+                    bytes.fill(0)
+                    recoveryBytes = null
+                }
+            }
+        }
+    }
     var snapshotText by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -165,7 +199,6 @@ fun NativeLegacyMigrationScreen(
                             )
                             val bytes = snapshotText.toByteArray(Charsets.UTF_8)
                             val result = try {
-                                val backupStore = MigrationBackupStore(context, cipher)
                                 val backupId = backupStore.createVerifiedBackup(bytes, snapshotHash!!)
                                 LegacyProfileMigrationExecutor(repository, cipher, backupStore)
                                     .import(plan, migrationId, snapshotHash!!, userConsent = true, backupId = backupId)
@@ -178,6 +211,7 @@ fun NativeLegacyMigrationScreen(
                             // Apply null as well as non-null selection so stale native selection
                             // cannot survive an import whose source had no selected profile.
                             onMigrationComplete(result.selectedProfileId, plan.settings)
+                            backupIds = withContext(Dispatchers.IO) { backupStore.listBackupIds() }
                             snapshotText = ""
                             snapshotHash = null
                             consent = false
@@ -192,6 +226,47 @@ fun NativeLegacyMigrationScreen(
                 }) { Text(if (busy) "Backing up and importing…" else "Create verified backup and import") }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (backupIds.isNotEmpty()) {
+                Text("Recovery", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "${backupIds.size} encrypted migration backup(s) are available. You can verify and export the newest original snapshot without changing Native profiles.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Button(enabled = !busy, onClick = { showRecoveryConfirmation = true }) {
+                    Text("Recover latest encrypted backup")
+                }
+            }
+            if (showRecoveryConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showRecoveryConfirmation = false },
+                    title = { Text("Export recovery snapshot?") },
+                    text = {
+                        Text("The encrypted backup will be decrypted in memory, verified, and saved as plaintext JSON. It contains connection credentials. Keep it private. The encrypted original will not be deleted and Native profiles will not be changed.")
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showRecoveryConfirmation = false
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val (bytes, hash) = withContext(Dispatchers.IO) {
+                                        backupStore.restoreVerified(backupIds.first())
+                                    }
+                                    recoveryBytes = bytes
+                                    saveRecovery.launch("nexo-recovery-${hash.take(12)}.json")
+                                } catch (failure: Exception) {
+                                    error = failure.message ?: "Could not verify the migration backup."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }) { Text("Verify and export") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showRecoveryConfirmation = false }) { Text("Cancel") }
+                    },
+                )
+            }
             Button(enabled = !busy, onClick = onBack) { Text("Back") }
         }
     }
