@@ -26,6 +26,22 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
+    fun fdHandoffWithoutAuthenticatedPacketProbeNeverReportsConnectedAndCleansUp() = runTest {
+        val engine = FakeEngine(startResult = NativeVpnEngine.StartResult.AwaitingPacketPathProbe)
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        try {
+            coordinator.connect("{}")
+            fail("FD handoff without authenticated packet-path proof must not connect")
+        } catch (_: IllegalStateException) { }
+        assertEquals(1, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation failed."),
+            coordinator.state.value,
+        )
+    }
+
+    @Test
     fun repeatedConnectDoesNotStartSecondEngineSession() = runTest {
         val engine = FakeEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
@@ -246,9 +262,10 @@ class NativeVpnSessionCoordinatorTest {
         var starts = 0
         var stops = 0
 
-        override suspend fun start(configJson: String) {
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult {
             starts++
             if (starts == 1) error("simulated startup failure")
+            return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
         }
 
         override suspend fun stop() {
@@ -263,9 +280,10 @@ class NativeVpnSessionCoordinatorTest {
         var starts = 0
         var stops = 0
 
-        override suspend fun start(configJson: String) {
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult {
             starts++
             allowStart.await()
+            return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
         }
 
         override suspend fun stop() {
@@ -277,7 +295,7 @@ class NativeVpnSessionCoordinatorTest {
         var starts = 0
         var stops = 0
 
-        override suspend fun start(configJson: String) {
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult {
             starts++
             awaitCancellation()
         }
@@ -290,15 +308,17 @@ class NativeVpnSessionCoordinatorTest {
     private class FakeEngine(
         var failStart: Boolean = false,
         private val startDelayMillis: Long = 0,
+        private val startResult: NativeVpnEngine.StartResult = NativeVpnEngine.StartResult.AuthenticatedPacketPathReady,
     ) : NativeVpnEngine {
         var starts = 0
         var stops = 0
         var failStop = false
 
-        override suspend fun start(configJson: String) {
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult {
             starts++
             if (startDelayMillis > 0) delay(startDelayMillis)
             if (failStart) error("simulated start failure with private endpoint details")
+            return startResult
         }
 
         override suspend fun stop() {
