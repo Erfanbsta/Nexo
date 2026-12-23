@@ -60,6 +60,7 @@ dependencies {
 }
 
 val debugRuntimeClasspath = configurations.named("debugRuntimeClasspath")
+val releaseRuntimeClasspath = configurations.named("releaseRuntimeClasspath")
 
 /**
  * Fail the debug build if the pinned Xray runtime AAR is missing a required
@@ -72,13 +73,14 @@ val debugRuntimeClasspath = configurations.named("debugRuntimeClasspath")
 tasks.register("verifyNativeXrayRuntimeArtifact") {
     group = "verification"
     description = "Verify the pinned Xray AAR contains all required native binaries and geodata."
-    inputs.files(debugRuntimeClasspath)
+    inputs.files(debugRuntimeClasspath, releaseRuntimeClasspath)
 
     doLast {
         val expectedAarName = "xray-android-26.11.9-protect1.aar"
-        val aar = debugRuntimeClasspath.get().files.singleOrNull { it.name == expectedAarName }
-            ?: error("Expected exactly one $expectedAarName in debugRuntimeClasspath.")
-
+        val classpaths = listOf(
+            "debugRuntimeClasspath" to debugRuntimeClasspath.get(),
+            "releaseRuntimeClasspath" to releaseRuntimeClasspath.get(),
+        )
         val requiredEntries = buildList {
             listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64").forEach { abi ->
                 add("jni/$abi/libxray.so")
@@ -88,18 +90,22 @@ tasks.register("verifyNativeXrayRuntimeArtifact") {
             add("assets/geosite.dat")
         }
 
-        java.util.zip.ZipFile(aar).use { archive ->
-            val missing = requiredEntries.filter { entry ->
-                val item = archive.getEntry(entry)
-                item == null || item.isDirectory || item.size <= 0L
-            }
-            check(missing.isEmpty()) {
-                "Pinned Xray runtime AAR is missing required non-empty entries: ${missing.joinToString()}"
+        classpaths.forEach { (name, configuration) ->
+            val aar = configuration.files.singleOrNull { it.name == expectedAarName }
+                ?: error("Expected exactly one $expectedAarName in $name.")
+            java.util.zip.ZipFile(aar).use { archive ->
+                val missing = requiredEntries.filter { entry ->
+                    val item = archive.getEntry(entry)
+                    item == null || item.isDirectory || item.size <= 0L
+                }
+                check(missing.isEmpty()) {
+                    "Pinned Xray runtime AAR in $name is missing required non-empty entries: \${missing.joinToString()}"
+                }
             }
         }
     }
 }
 
-tasks.matching { it.name == "preDebugBuild" }.configureEach {
+tasks.matching { it.name == "preBuild" }.configureEach {
     dependsOn("verifyNativeXrayRuntimeArtifact")
 }
