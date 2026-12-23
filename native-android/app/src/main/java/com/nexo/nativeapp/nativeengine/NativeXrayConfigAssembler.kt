@@ -38,6 +38,18 @@ class NativeXrayConfigAssembler(
         val outbounds = config.optJSONArray("outbounds")
             ?: throw IllegalArgumentException("Xray config has no outbound list.")
         require(outbounds.length() > 0) { "Xray config has no outbound entries." }
+        val outboundTags = mutableSetOf<String>()
+        for (index in 0 until outbounds.length()) {
+            val outbound = outbounds.optJSONObject(index)
+                ?: throw IllegalArgumentException("Xray outbound at index $index is invalid.")
+            require(outbound.optString("protocol").isNotBlank()) {
+                "Xray outbound at index $index has no protocol."
+            }
+            val tag = (outbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
+            require(tag == null || outboundTags.add(tag)) {
+                "Xray outbound tags must be unique."
+            }
+        }
 
         val inbounds = when {
             !config.has("inbounds") -> JSONArray().also { config.put("inbounds", it) }
