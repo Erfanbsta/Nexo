@@ -26,7 +26,7 @@ The repository default branch is `main`; the baseline had no open pull requests.
 ## Confirmed remaining blockers
 
 1. **Native runtime/service integration:** the pinned AAR packaging checks and process/controller code do not prove a complete, running VPN. The service start action remains deliberately disabled; authenticated end-to-end TUN packet flow, DNS, IPv4/IPv6 routing, split tunneling, network handover and leak behavior remain unaccepted.
-2. **Migration completeness:** the current Flutter export schema migrates profiles and selected-profile metadata only. User-facing file selection, preview, explicit consent, encrypted/hash-verified backup and transactional Room import exist, but settings migration, subscription-source migration, restart recovery/rollback UX and real Flutter-produced fixture round-trip remain incomplete.
+2. **Migration completeness:** the current Flutter export schema migrates profiles and selected-profile metadata only. User-facing file selection, preview, explicit consent, encrypted/hash-verified backup and transactional Room import exist, but settings migration, independent subscription-source migration, restart recovery/rollback UX and real Flutter-produced fixture round-trip remain incomplete. A critical legacy ServerModel JSON versus Native resolver data-shape mismatch was found and corrected on the working branch; it still needs CI and fixture validation.
 3. **Selection recovery:** the profile batch and migration marker commit in Room, while selected-profile preference is applied separately in DataStore. A crash between those writes requires an idempotent retry/recovery path; startup recovery is not yet implemented.
 4. **Feature parity:** the Native feature matrix remains partial for connection dashboard, QR scanning, settings (DNS/routing/split tunnel), subscription reconciliation/refresh, diagnostics and protocol/options coverage.
 5. **Supply chain and acceptance:** Xray/tun2socks source provenance, reproducible artifact build, complete SBOM/CVE/license review and physical-device traffic/no-leak acceptance remain release gates. No project-level Nexo LICENSE is currently present.
@@ -47,6 +47,7 @@ On `feat/native-completion-main-batch`:
 - Snapshot file read buffers and temporary encoded snapshot byte arrays are cleared on exit paths where owned by the migration UI/codec.
 - Migration UI re-applies the recorded selection for an idempotent retry and applies a null selection too, preventing stale Native selection from surviving an import with no selected profile.
 - Migration coroutine cancellation is propagated instead of being converted into a normal user-facing import error.
+- The Native migration preflight now validates the Flutter ServerModel envelope and its real connection URI. The Native resolver, editor, exporter and duplicate detection understand the encrypted legacy envelope while preserving all legacy metadata; regression tests cover these paths.
 - Native subscription fetch/import/save/edit/delete operations now propagate coroutine cancellation rather than converting it into a normal operation failure; cleanup failures do not replace the original fetch error.
 - Migration backup encryption and verification clear temporary ciphertext/plaintext byte arrays after their bounded file/hash operations.
 - Regression tests cover malformed UTF-8 and empty snapshot bytes.
