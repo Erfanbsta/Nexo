@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.nativeengine
 
 import java.io.File
+import java.io.IOException
 import java.io.FileOutputStream
 import java.nio.charset.Charset
 import java.security.SecureRandom
