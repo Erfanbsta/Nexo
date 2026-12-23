@@ -8,10 +8,12 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.VpnService
+import com.nexo.nativeapp.data.AppPreferencesRepository
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.nexo.nativeapp.MainActivity
+import kotlinx.coroutines.flow.first
 
 /**
  * Native VPN lifecycle entry point reserved for the future protected Xray adapter.
@@ -81,6 +83,35 @@ class NativeXrayVpnService : VpnService() {
     internal fun createTunBuilder(
         configuration: NativeTunInterfaceConfiguration,
     ): VpnService.Builder = configuration.applyTo(VpnService.Builder())
+
+    /**
+     * Resolves the persisted split-tunnel exclusions at session-preparation time.
+     * The caller must invoke this from its background startup coroutine before
+     * establish(); DataStore errors and unknown installed package names fail closed.
+     * This helper is intentionally not called by onStartCommand until the complete
+     * Native startup/rollback state machine is ready.
+     */
+    internal suspend fun createTunConfigurationFromPreferences(
+        sessionName: String,
+        mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU,
+    ): NativeTunInterfaceConfiguration {
+        val excludedApplications = AppPreferencesRepository(applicationContext)
+            .blockedApplications
+            .first()
+        return NativeTunInterfaceConfiguration.forXrayFullTunnel(
+            sessionName = sessionName,
+            mtu = mtu,
+            disallowedApplications = excludedApplications,
+        )
+    }
+
+    /** Convenience adapter for the future background startup coordinator. */
+    internal suspend fun createTunBuilderFromPreferences(
+        sessionName: String,
+        mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU,
+    ): VpnService.Builder = createTunBuilder(
+        createTunConfigurationFromPreferences(sessionName, mtu),
+    )
 
     /**
      * Establishes one validated TUN and immediately transfers descriptor ownership
