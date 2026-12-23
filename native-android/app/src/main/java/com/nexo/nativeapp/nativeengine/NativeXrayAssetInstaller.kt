@@ -73,10 +73,26 @@ class NativeXrayAssetInstaller(
             }
 
             val didPublish = publisher.publish(staged, target)
-            // Verify the publication result before retaining the staged backing file.
-            // A competing publisher may have won and must be preserved instead.
-            requireUsableTarget(target)
-            published = didPublish
+            if (didPublish) {
+                try {
+                    requireUsableTarget(target)
+                    published = true
+                } catch (failure: Throwable) {
+                    // We created this link, but no asset owner can safely retain it
+                    // if validation fails. Unlink only while it still resolves to
+                    // our unique staged file; never remove a competing publisher's target.
+                    val stillOurLink = runCatching {
+                        target.canonicalFile == staged.canonicalFile
+                    }.getOrDefault(false)
+                    if (stillOurLink && target.exists() && !target.delete()) {
+                        failure.addSuppressed(IOException("Could not remove invalid published Xray asset link."))
+                    }
+                    throw failure
+                }
+            } else {
+                // A competing publisher won; preserve it only if it is usable.
+                requireUsableTarget(target)
+            }
         } finally {
             if (!published && staged.exists() && !staged.delete()) {
                 throw IOException("Could not clean staged Xray asset.")
