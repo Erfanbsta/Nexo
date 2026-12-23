@@ -52,6 +52,7 @@ On `feat/native-completion-main-batch`:
 - The Native migration preflight now validates the Flutter ServerModel envelope and its real connection URI. The Native resolver, editor, exporter and duplicate detection understand the encrypted legacy envelope while preserving all legacy metadata; regression tests cover these paths.
 - Native subscription fetch/import/save/edit/delete operations now propagate coroutine cancellation rather than converting it into a normal operation failure; cleanup failures do not replace the original fetch error.
 - Migration backup encryption and verification clear temporary ciphertext/plaintext byte arrays after their bounded file/hash operations.
+- Native subscription-source URL encryption/decryption, subscription profile batch import, and vault/backup rejection paths now clear owned temporary byte arrays. Subscription imports also compare actual URIs inside migrated profile envelopes to prevent duplicate profile insertion.
 - Regression tests cover malformed UTF-8 and empty snapshot bytes.
 
 **Validation status:** source changes are committed on the working branch; CI has not yet been run for this branch. The user should review the resulting PR and manually dispatch the Native Foundation workflow at the agreed batch checkpoint. No merge or release was performed.
