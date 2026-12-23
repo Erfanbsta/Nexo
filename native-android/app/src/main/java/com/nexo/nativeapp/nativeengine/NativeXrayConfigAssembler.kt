@@ -65,9 +65,20 @@ class NativeXrayConfigAssembler(
             }
         } ?: throw IllegalStateException("A free loopback SOCKS port could not be allocated.")
 
-        val inboundTags = (0 until inbounds.length()).mapNotNull {
-            inbounds.optJSONObject(it)?.opt("tag") as? String
-        }.filter { it.isNotBlank() }.toSet()
+        val inboundTags = mutableSetOf<String>()
+        for (index in 0 until inbounds.length()) {
+            val inbound = inbounds.optJSONObject(index)
+                ?: throw IllegalArgumentException("Xray inbound at index $index is invalid.")
+            require(inbound.optString("protocol").isNotBlank()) {
+                "Xray inbound at index $index has no protocol."
+            }
+            val tag = (inbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
+            require(tag == null || inboundTags.add(tag)) {
+                "Xray inbound tags must be unique."
+            }
+            // Invalid port syntax must not be treated as a free port range.
+            parseInboundPortRange(inbound.opt("port"))
+        }
         val inboundTag = generateUniqueTag(inboundTags)
         val username = randomHex(CREDENTIAL_BYTES)
         val password = randomHex(CREDENTIAL_BYTES)
@@ -177,15 +188,38 @@ class NativeXrayConfigAssembler(
         }
     }
 
-    private fun inboundUsesPort(value: Any?, candidate: Int): Boolean = when (value) {
-        is Number -> value.toInt() == candidate
-        is String -> {
-            val parts = value.split('-')
-            val start = parts.firstOrNull()?.toIntOrNull()
-            val end = parts.getOrNull(1)?.toIntOrNull() ?: start
-            parts.size in 1..2 && start != null && end != null && candidate in minOf(start, end)..maxOf(start, end)
+    private fun inboundUsesPort(value: Any?, candidate: Int): Boolean =
+        parseInboundPortRange(value)?.contains(candidate) == true
+
+    /** Null means the inbound has no port; malformed non-null values are rejected. */
+    private fun parseInboundPortRange(value: Any?): IntRange? {
+        if (value == null || value === JSONObject.NULL) return null
+        val range = when (value) {
+            is Number -> {
+                val port = value.toInt()
+                require(value.toDouble() == port.toDouble() && port in 1..65_535) {
+                    "Xray inbound port is invalid."
+                }
+                port..port
+            }
+            is String -> {
+                require(value.isNotBlank() && value.all { it.isDigit() || it == '-' }) {
+                    "Xray inbound port range is invalid."
+                }
+                val parts = value.split('-')
+                require(parts.size in 1..2 && parts.all { it.isNotEmpty() }) {
+                    "Xray inbound port range is invalid."
+                }
+                val start = parts[0].toIntOrNull()
+                val end = parts.getOrNull(1)?.toIntOrNull() ?: start
+                require(start != null && end != null && start in 1..65_535 && end in start..65_535) {
+                    "Xray inbound port range is invalid."
+                }
+                start..end
+            }
+            else -> throw IllegalArgumentException("Xray inbound port is invalid.")
         }
-        else -> false
+        return range
     }
 
     private fun generateUniqueTag(existing: Set<String>): String {
