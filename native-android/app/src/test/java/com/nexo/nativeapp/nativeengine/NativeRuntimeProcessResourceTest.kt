@@ -15,7 +15,7 @@ class NativeRuntimeProcessResourceTest {
         val nativeDir = temporaryFolder.newFolder("owned-native")
         val privateDir = temporaryFolder.newFolder("owned-private")
         val executable = File(nativeDir, "libxray.so")
-        executable.writeText("#!/bin/sh\\nexec sleep 30\\n")
+        executable.writeText("#!/bin/sh\nexec sleep 30\n")
         assertTrue(executable.setExecutable(true))
 
         val supervisor = NativeRuntimeChildProcess(
@@ -38,7 +38,7 @@ class NativeRuntimeProcessResourceTest {
         val nativeDir = temporaryFolder.newFolder("ordered-native")
         val privateDir = temporaryFolder.newFolder("ordered-private")
         val executable = File(nativeDir, "libxray.so")
-        executable.writeText("#!/bin/sh\\nexec sleep 30\\n")
+        executable.writeText("#!/bin/sh\nexec sleep 30\n")
         assertTrue(executable.setExecutable(true))
         val resource = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 20)
             .startOwned("libxray.so", emptyList())
