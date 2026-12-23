@@ -168,7 +168,7 @@ class NativeXrayVpnService : VpnService() {
     internal fun handoffTunToTun2Socks(
         tunResource: NativeTunInterfaceResource,
         socketPath: java.io.File,
-        forwarder: NativeRuntimeProcessResource,
+        forwarder: NativeTun2SocksForwarderResource,
     ): Boolean {
         check(foregroundStarted) { "Native VPN service must remain foreground during TUN handoff." }
         check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
@@ -249,7 +249,7 @@ class NativeXrayVpnService : VpnService() {
         tunResource: NativeTunInterfaceResource,
         xrayProcess: NativeRuntimeProcessResource,
         launcher: NativeTun2SocksRuntimeLauncher,
-    ): NativeRuntimeProcessResource {
+    ): NativeTun2SocksForwarderResource {
         check(foregroundStarted && VpnService.prepare(this) == null) {
             "Native VPN consent/foreground state is not valid for tun2socks startup."
         }
@@ -259,12 +259,12 @@ class NativeXrayVpnService : VpnService() {
         }
         val forwarder = launcher.startOwned(configResource, xrayProcess, group)
         try {
-            check(handoffTunToTun2Socks(tunResource, forwarder.socketPath, forwarder.process)) {
+            check(handoffTunToTun2Socks(tunResource, forwarder.socketPath, forwarder)) {
                 "tun2socks did not accept the TUN descriptor transfer."
             }
-            return forwarder.process
+            return forwarder
         } catch (failure: Throwable) {
-            runCatching { forwarder.process.close() }.onFailure(failure::addSuppressed)
+            runCatching { forwarder.close() }.onFailure(failure::addSuppressed)
             throw failure
         }
     }
