@@ -40,9 +40,6 @@ internal object NativeDnsWire {
             !query.copyOfRange(12, queryEnd).contentEquals(response.copyOfRange(12, responseEnd))) {
             throw IOException("DNS response question does not match the original query.")
         }
-        if (responseEnd != response.size && response.size < responseEnd + 1) {
-            throw IOException("DNS response section is malformed.")
-        }
     }
 
     private fun validateMessageSize(message: ByteArray) {
