@@ -1,8 +1,11 @@
 package com.nexo.nativeapp.nativeengine
 
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.FileDescriptor
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -36,6 +39,56 @@ class NativeProtectedSocketBrokerTest {
             assertEquals(2, protectedDescriptors.get())
         } finally {
             pipe.forEach { runCatching { it.close() } }
+            broker.close()
+        }
+        assertTrue(broker.awaitClosed(3_000))
+    }
+
+    @Test
+    fun rejectsMissingAndMultipleDescriptorsWithoutCallingProtector() {
+        val protectCalls = AtomicInteger()
+        val broker = NativeProtectedSocketBroker(
+            protectFd = {
+                protectCalls.incrementAndGet()
+                true
+            },
+        )
+        val firstPipe = ParcelFileDescriptor.createPipe()
+        val secondPipe = ParcelFileDescriptor.createPipe()
+
+        fun sendHandshake(descriptors: Array<FileDescriptor>?): Int {
+            val socket = LocalSocket()
+            try {
+                socket.connect(
+                    LocalSocketAddress(broker.socketName, LocalSocketAddress.Namespace.ABSTRACT),
+                )
+                if (descriptors != null) socket.setFileDescriptorsForSend(descriptors)
+                socket.outputStream.write(NativeProtectedSocketProtocol.COMMAND_HANDSHAKE)
+                socket.outputStream.flush()
+                socket.setFileDescriptorsForSend(null)
+                return socket.inputStream.read()
+            } finally {
+                runCatching { socket.setFileDescriptorsForSend(null) }
+                runCatching { socket.close() }
+            }
+        }
+
+        try {
+            assertEquals(
+                NativeProtectedSocketProtocol.ACK_REJECTED,
+                sendHandshake(null),
+            )
+            assertEquals(
+                NativeProtectedSocketProtocol.ACK_REJECTED,
+                sendHandshake(
+                    arrayOf(firstPipe[0].fileDescriptor, secondPipe[0].fileDescriptor),
+                ),
+            )
+            assertEquals(0, protectCalls.get())
+            assertFalse(broker.awaitVerified(100))
+        } finally {
+            firstPipe.forEach { runCatching { it.close() } }
+            secondPipe.forEach { runCatching { it.close() } }
             broker.close()
         }
         assertTrue(broker.awaitClosed(3_000))
