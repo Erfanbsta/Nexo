@@ -97,7 +97,7 @@ class NativeRuntimeChildProcessTest {
             privateDir,
             startupGraceMillis = 50,
             parentEnvironment = mapOf(
-                "PATH" to "/system/bin",
+                "PATH" to System.getenv("PATH").orEmpty(),
                 "LD_LIBRARY_PATH" to "/system/lib64:/data/app/lib",
                 "ANDROID_ROOT" to "/system",
                 "ANDROID_DATA" to "/data",
@@ -109,7 +109,7 @@ class NativeRuntimeChildProcessTest {
         val process = supervisor.start("libxray.so", listOf(markerFile.absolutePath))
         try {
             val environment = markerFile.readText()
-            assertTrue(environment.contains("PATH=/system/bin"))
+            assertTrue(environment.contains("PATH=${System.getenv("PATH").orEmpty()}"))
             assertTrue(environment.contains("LD_LIBRARY_PATH=/system/lib64:/data/app/lib"))
             assertTrue(environment.contains("ANDROID_ROOT=/system"))
             assertTrue(environment.contains("ANDROID_DATA=/data"))
