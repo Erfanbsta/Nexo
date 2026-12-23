@@ -160,8 +160,8 @@ object LegacyProfileMigrationPreflight {
         if (customEndpoint != null && customBootstrap != null) {
             val uri = runCatching { URI(customEndpoint) }.getOrNull()
             require(uri != null && uri.scheme.equals("https", ignoreCase = true) &&
-                !uri.host.isNullOrBlank() && uri.rawUserInfo == null &&
-                uri.rawQuery == null && uri.rawFragment == null) {
+                !uri.host.isNullOrBlank() && (uri.port == -1 || uri.port in 1..65535) &&
+                uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null) {
                 "Legacy custom DNS endpoint must be a credential-free HTTPS URL without query or fragment."
             }
             require(isNumericIpAddress(customBootstrap)) {
