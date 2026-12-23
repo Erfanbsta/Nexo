@@ -59,12 +59,12 @@ class NexoAppContainer(context: Context) {
         nativeLibraryDir = File(appContext.applicationInfo.nativeLibraryDir),
         workingDirectory = appContext.noBackupFilesDir,
     )
-    val nativeXrayRuntimeLauncher = NativeXrayRuntimeLauncher(
+    internal val nativeXrayRuntimeLauncher = NativeXrayRuntimeLauncher(
         processSupervisor = nativeRuntimeProcessSupervisor,
         assetInstaller = nativeXrayAssetInstaller,
         configValidator = nativeXrayConfigValidator,
     )
-    val nativeTun2SocksRuntimeLauncher = NativeTun2SocksRuntimeLauncher(
+    internal val nativeTun2SocksRuntimeLauncher = NativeTun2SocksRuntimeLauncher(
         processSupervisor = nativeRuntimeProcessSupervisor,
         privateDirectory = appContext.noBackupFilesDir,
     )
