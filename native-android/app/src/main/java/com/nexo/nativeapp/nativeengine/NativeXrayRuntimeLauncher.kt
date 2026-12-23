@@ -13,7 +13,6 @@ import java.io.File
 internal class NativeXrayRuntimeLauncher(
     private val processSupervisor: NativeRuntimeChildProcess,
     private val assetInstaller: NativeXrayAssetInstaller,
-    private val runtimeProbe: NativeXrayRuntimeProbe,
     private val configValidator: NativeXrayConfigValidator,
 ) {
     fun startOwned(
@@ -30,9 +29,9 @@ internal class NativeXrayRuntimeLauncher(
             "Xray config and protected broker must belong to the active Native VPN session."
         }
 
-        // Validate the actual packaged binary/version and both forwarder artifacts
-        // before starting a long-lived child. Never inherit arbitrary parent env.
-        runtimeProbe.inspect()
+        // Config validation also probes the pinned Xray version and both packaged
+        // executables. Reuse that result rather than launching a duplicate version
+        // subprocess immediately before the same config-test operation.
         val configFile = configResource.fileForLaunch().canonicalFile
         val validation = configValidator.validate(configFile.readText(Charsets.UTF_8))
         check(validation == NativeXrayConfigValidator.ValidationResult.Valid) {
