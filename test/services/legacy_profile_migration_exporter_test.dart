@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import '../../lib/domain/repositories/profile_repository.dart';
@@ -48,6 +49,38 @@ void main() {
     expect(record['displayName'], profile.name);
     expect(record['groupName'], profile.groupName);
     expect(jsonDecode(record['payloadJson'] as String), profile.toJson());
+  });
+
+  test('matches the shared Flutter-to-Native schema v2 fixture byte-for-data', () async {
+    final fixture = jsonDecode(
+      File('native-android/app/src/test/resources/legacy_migration_schema_v2.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final source = jsonDecode(
+      (fixture['profiles'] as List).single['payloadJson'] as String,
+    ) as Map<String, dynamic>;
+    final profile = ServerModel.fromUri(
+      source['uri'] as String,
+      id: source['id'] as String,
+      name: source['name'] as String,
+      providerName: source['providerName'] as String,
+      customName: source['customName'] as String?,
+      protocol: source['protocol'] as String,
+      createdAt: DateTime.parse(source['createdAt'] as String),
+      subscriptionUrl: source['subscriptionUrl'] as String?,
+      subscriptionUserAgent: source['subscriptionUserAgent'] as String?,
+      groupName: source['groupName'] as String?,
+      rawInput: source['rawInput'] as String?,
+      isFavorite: source['isFavorite'] as bool,
+      allowInsecureHttp: source['allowInsecureHttp'] as bool,
+      allowInsecureCertificate: source['allowInsecureCertificate'] as bool,
+    );
+    final exporter = LegacyProfileMigrationExporter(_FakeProfileRepository(
+      ProfileSnapshot(servers: [profile], selectedServerId: profile.id),
+    ));
+    final actual = await exporter.exportSnapshot(
+      settings: Map<String, Object?>.from(fixture['settings'] as Map),
+    );
+    expect(actual, fixture);
   });
 
   test('rejects selected profile missing from source snapshot', () async {
