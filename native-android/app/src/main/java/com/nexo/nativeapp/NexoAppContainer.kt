@@ -11,6 +11,7 @@ import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
 import com.nexo.nativeapp.nativeengine.NativeXrayAssetInstaller
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigAssembler
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigValidator
+import com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase
 import com.nexo.nativeapp.security.ProfileSecretStore
 import java.io.File
 
