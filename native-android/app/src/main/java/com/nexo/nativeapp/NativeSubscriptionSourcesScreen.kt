@@ -95,7 +95,13 @@ fun NativeSubscriptionSourcesScreen(
                             } catch (failure: CancellationException) { throw failure }
                     catch (failure: Exception) {
                                 val message = failure.message ?: "Subscription fetch failed."
-                                runCatching { sources.recordFetchResult(source.id, false, message) }
+                                try {
+                                    sources.recordFetchResult(source.id, false, message)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    // Preserve the original fetch failure without exposing URL-bearing storage errors.
+                                }
                                 status = message
                             } finally { busy = false }
                         }
@@ -184,10 +190,16 @@ fun NativeSubscriptionSourcesScreen(
                     pendingDelete = null
                     busy = true
                     scope.launch {
-                        runCatching { sources.remove(id) }
-                            .onSuccess { status = "Source deleted. Imported profiles were kept." }
-                            .onFailure { status = it.message ?: "Could not delete source." }
-                        busy = false
+                        try {
+                            sources.remove(id)
+                            status = "Source deleted. Imported profiles were kept."
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            status = failure.message ?: "Could not delete source."
+                        } finally {
+                            busy = false
+                        }
                     }
                 }) { Text("Delete") }
             },
