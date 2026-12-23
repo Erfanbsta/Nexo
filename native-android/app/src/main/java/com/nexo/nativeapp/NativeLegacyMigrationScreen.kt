@@ -197,9 +197,7 @@ fun NativeLegacyMigrationScreen(
                                     prior.importedCount == decoded.profiles.size &&
                                         prior.selectedProfileId == decoded.selectedProfileId
                                 ) { "The saved migration record does not match this snapshot." }
-                                withContext(Dispatchers.IO) {
-                                    onMigrationComplete(prior.selectedProfileId, decoded.settings)
-                                }
+                                onMigrationComplete(prior.selectedProfileId, decoded.settings)
                                 preview = if (decoded.settings == null) {
                                     "This exact snapshot was already imported; no duplicate profiles were written."
                                 } else {
@@ -225,18 +223,16 @@ fun NativeLegacyMigrationScreen(
                                     backupStore.createVerifiedBackup(bytes, snapshotHash!!)
                                 }
                                 preview = "Encrypted backup verified. Saving restart-recovery journal…"
-                                withContext(Dispatchers.IO) {
-                                    onMigrationStarting(
-                                        PendingLegacyMigration(
-                                            migrationId = migrationId,
-                                            snapshotSha256 = snapshotHash!!,
-                                            profileCount = plan.profiles.size,
-                                            selectedProfileId = plan.selectedProfileId,
-                                            settings = plan.settings,
-                                            schemaVersion = plan.schemaVersion,
-                                        ),
-                                    )
-                                }
+                                onMigrationStarting(
+                                    PendingLegacyMigration(
+                                        migrationId = migrationId,
+                                        snapshotSha256 = snapshotHash!!,
+                                        profileCount = plan.profiles.size,
+                                        selectedProfileId = plan.selectedProfileId,
+                                        settings = plan.settings,
+                                        schemaVersion = plan.schemaVersion,
+                                    ),
+                                )
                                 preview = "Recovery journal saved. Committing the profile batch and migration marker…"
                                 val imported = withContext(Dispatchers.IO) {
                                     LegacyProfileMigrationExecutor(repository, cipher, backupStore)
@@ -249,9 +245,7 @@ fun NativeLegacyMigrationScreen(
                             }
                             // Apply null as well as non-null selection so stale native selection
                             // cannot survive an import whose source had no selected profile.
-                            withContext(Dispatchers.IO) {
-                                onMigrationComplete(result.selectedProfileId, plan.settings)
-                            }
+                            onMigrationComplete(result.selectedProfileId, plan.settings)
                             backupIds = withContext(Dispatchers.IO) { backupStore.listBackupIds() }
                             snapshotText = ""
                             snapshotHash = null
