@@ -3,7 +3,7 @@ package com.nexo.nativeapp.nativeengine
 import java.io.ByteArrayOutputStream
 
 /**
- * Small bounded Base64 decoder shared by Native VMess validation and conversion.
+ * Small bounded Base64 decoder shared by Native VMess and Shadowsocks validation/conversion.
  * Avoids Android framework stubs in JVM tests and stays compatible with minSdk 23.
  */
 internal object NativeStrictBase64Decoder {
