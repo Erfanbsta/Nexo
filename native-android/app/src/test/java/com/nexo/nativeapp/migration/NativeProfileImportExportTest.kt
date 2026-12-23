@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.json.JSONObject
 
 class NativeProfileImportExportTest {
     private val repository = InMemoryProfileRepository()
@@ -57,6 +58,38 @@ class NativeProfileImportExportTest {
         NativeProfileImporter(repository, cipher).importVlessLink(link)
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { NativeProfileImporter(repository, cipher).importVlessLink(link) }
+        }
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
+    fun rejectsLinkAlreadyPresentInsideMigratedFlutterProfileEnvelope(): Unit = runBlocking {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp#Office"
+        val legacyEnvelope = JSONObject().apply {
+            put("id", "legacy-profile")
+            put("name", "Office")
+            put("providerName", "Office")
+            put("customName", JSONObject.NULL)
+            put("uri", link)
+            put("protocol", "VLESS")
+            put("createdAt", "2026-12-24T00:00:00.000Z")
+            put("subscriptionUrl", JSONObject.NULL)
+            put("subscriptionUserAgent", JSONObject.NULL)
+            put("groupName", JSONObject.NULL)
+            put("rawInput", link)
+            put("isFavorite", false)
+            put("allowInsecureHttp", false)
+            put("allowInsecureCertificate", false)
+        }.toString()
+        repository.save(ProfileReference(
+            "legacy-profile",
+            "Office",
+            cipher.encrypt(legacyEnvelope.toByteArray(Charsets.UTF_8)),
+            0,
+        ))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { NativeProfileImporter(repository, cipher).importPayload(link) }
         }
         assertEquals(1, repository.observeProfiles().first().size)
     }

@@ -47,9 +47,10 @@ class NativeProfileImporter(
                 )
             }
             if (decrypted.size > NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                decrypted.fill(0)
                 throw IllegalStateException("An existing profile payload exceeds the size limit; import was aborted.")
             }
-            try {
+            val storedPayload = try {
                 Charsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
@@ -60,13 +61,21 @@ class NativeProfileImporter(
                     "An existing profile payload is not valid UTF-8; import was aborted.",
                     failure,
                 )
+            } finally {
+                decrypted.fill(0)
             }
+            NativeLegacyProfilePayloadCodec.decodeOrNull(storedPayload)?.uri ?: storedPayload
         }
         require(payload !in existingPayloads) { "This profile is already imported." }
 
         val maxSortOrder = existingProfiles.maxOfOrNull { it.sortOrder } ?: -1
         require(maxSortOrder in -1 until Int.MAX_VALUE) { "Profile ordering capacity is exhausted." }
-        val encryptedPayload = cipher.encrypt(payload.toByteArray(Charsets.UTF_8))
+        val plaintext = payload.toByteArray(Charsets.UTF_8)
+        val encryptedPayload = try {
+            cipher.encrypt(plaintext)
+        } finally {
+            plaintext.fill(0)
+        }
         val profile = ProfileReference(
             id = UUID.randomUUID().toString(),
             displayName = name,

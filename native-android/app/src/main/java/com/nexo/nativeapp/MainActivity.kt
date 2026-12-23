@@ -29,6 +29,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -38,7 +39,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -52,12 +55,14 @@ import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeProbe
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import com.nexo.nativeapp.migration.NativeProfileExporter
+import com.nexo.nativeapp.migration.NativeLegacyProfilePayloadCodec
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
 import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
 import com.nexo.nativeapp.migration.NativeProfileShareIntentParser
 import com.nexo.nativeapp.migration.NativeSubscriptionContentParser
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -81,9 +86,47 @@ class MainActivity : ComponentActivity() {
         pendingSharedProfileLink = runCatching { NativeProfileShareIntentParser.extract(intent) }.getOrNull()
         setContent {
             val theme by container.preferencesRepository.theme.collectAsState(initial = ThemePreference.SYSTEM)
-            NexoNativeTheme(theme) {
+            val textScale by container.preferencesRepository.textScaleFactor.collectAsState(initial = 1f)
+            NexoNativeTheme(theme, textScale) {
                 val navController = rememberNavController()
                 nativeNavController = navController
+                var migrationRecoveryMessage by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(Unit) {
+                    try {
+                        val pending = withContext(Dispatchers.IO) {
+                            container.preferencesRepository.readPendingLegacyMigration()
+                        }
+                        if (pending != null) {
+                            val marker = withContext(Dispatchers.IO) {
+                                container.profileRepository.getMigrationRecord(pending.migrationId)
+                            }
+                            val committed = marker != null &&
+                                marker.snapshotSha256.equals(pending.snapshotSha256, ignoreCase = true) &&
+                                marker.importedCount == pending.profileCount &&
+                                marker.selectedProfileId == pending.selectedProfileId
+                            if (committed) {
+                                withContext(Dispatchers.IO) {
+                                    container.preferencesRepository.selectNativeProfile(pending.selectedProfileId)
+                                    pending.settings?.let { settings ->
+                                        container.preferencesRepository.applyLegacySettings(settings)
+                                    }
+                                    container.preferencesRepository.clearPendingLegacyMigration()
+                                }
+                            } else if (marker == null) {
+                                migrationRecoveryMessage =
+                                    "An interrupted migration was found before its profile batch was committed. Flutter data and the active VPN remain unchanged. Reopen Manage native profiles → Migrate Flutter data and settings, select the same JSON file and retry. You can export the retained encrypted backup from the Recovery section."
+                            } else {
+                                migrationRecoveryMessage =
+                                    "The pending migration journal does not match the saved completion marker. No preferences were reapplied. Keep the original Flutter data and encrypted backup; do not retry with a different snapshot."
+                            }
+                        }
+                    } catch (failure: CancellationException) {
+                        throw failure
+                    } catch (_: Exception) {
+                        migrationRecoveryMessage =
+                            "A pending migration journal could not be verified. Flutter data and the active VPN remain unchanged; do not delete the original snapshot or recovery backup."
+                    }
+                }
                 Scaffold { padding ->
                     NavHost(navController, startDestination = if (pendingSharedProfileLink != null) "import-profile" else "home", modifier = Modifier.padding(padding)) {
                         composable("home") {
@@ -91,6 +134,7 @@ class MainActivity : ComponentActivity() {
                                 profiles = container.profileRepository.observeProfiles(),
                                 onManageProfiles = { navController.navigate("profiles") },
                                 onOpenSettings = { navController.navigate("settings") },
+                                migrationRecoveryMessage = migrationRecoveryMessage,
                             )
                         }
                         composable("profiles") {
@@ -144,7 +188,20 @@ class MainActivity : ComponentActivity() {
                                     require(profile.secretKey.length <= NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS)
                                     val decrypted = container.profileSecretStore.decrypt(profile.secretKey)
                                     require(decrypted.size <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES)
-                                    decodeUtf8Strict(decrypted, "Stored profile payload is not valid UTF-8.")
+                                    val storedPayload = try {
+                                        decodeUtf8Strict(decrypted, "Stored profile payload is not valid UTF-8.")
+                                    } finally {
+                                        decrypted.fill(0)
+                                    }
+                                    val legacy = NativeLegacyProfilePayloadCodec.decodeOrNull(storedPayload)
+                                    if (legacy != null) {
+                                        require(
+                                            legacy.id == profile.id &&
+                                                legacy.displayName == profile.displayName &&
+                                                legacy.groupName == profile.groupName
+                                        ) { "Stored legacy profile metadata does not match its Native profile record." }
+                                    }
+                                    legacy?.uri ?: storedPayload
                                 }.getOrNull()
                                 if (plaintext == null) {
                                     Text("Stored profile could not be decoded safely; editing is disabled.")
@@ -162,7 +219,21 @@ class MainActivity : ComponentActivity() {
                             NativeLegacyMigrationScreen(
                                 repository = container.profileRepository,
                                 cipher = container.profileSecretStore,
-                                onMigrationComplete = { selectedId -> if (selectedId != null) container.preferencesRepository.selectNativeProfile(selectedId) },
+                                onMigrationStarting = { pending ->
+                                    withContext(Dispatchers.IO) {
+                                        container.preferencesRepository.savePendingLegacyMigration(pending)
+                                    }
+                                },
+                                onMigrationComplete = { selectedId, legacySettings ->
+                                    withContext(Dispatchers.IO) {
+                                        container.preferencesRepository.selectNativeProfile(selectedId)
+                                        if (legacySettings != null) {
+                                            container.preferencesRepository.applyLegacySettings(legacySettings)
+                                        }
+                                        container.preferencesRepository.clearPendingLegacyMigration()
+                                    }
+                                    migrationRecoveryMessage = null
+                                },
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -198,6 +269,7 @@ private fun HomeScreen(
     profiles: Flow<List<ProfileReference>>,
     onManageProfiles: () -> Unit,
     onOpenSettings: () -> Unit,
+    migrationRecoveryMessage: String?,
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -208,6 +280,9 @@ private fun HomeScreen(
             Text("Nexo", style = MaterialTheme.typography.headlineLarge)
             Text("Native Android migration", style = MaterialTheme.typography.titleMedium)
             Text("Saved native profiles: ${profileList.size}", style = MaterialTheme.typography.titleMedium)
+            migrationRecoveryMessage?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            }
             Text(
                 "Native profile management is available, but Native VPN connection is not ready yet. " +
                     "Your existing Flutter VPN remains the active connection owner until Native tunnel acceptance.",
@@ -509,6 +584,14 @@ private fun NativeSettingsScreen(
 ) {
     val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
+    val migratedDnsMode by preferences.migratedDnsMode.collectAsState(initial = null)
+    val migratedRoutingRules by preferences.migratedRoutingRules.collectAsState(initial = null)
+    val migratedBlockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
+    val migratedUserAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
+    val migratedCustomDns by preferences.migratedCustomDns.collectAsState(initial = "" to "")
+    val migratedEngineOptions by preferences.legacyEngineOptionsJson.collectAsState(initial = null)
+    val reduceMotion by preferences.reduceMotionEnabled.collectAsState(initial = false)
+    val textScale by preferences.textScaleFactor.collectAsState(initial = 1f)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var runtimeStatus by remember { mutableStateOf<String?>(null) }
@@ -550,6 +633,22 @@ private fun NativeSettingsScreen(
                     onCheckedChange = { enabled -> scope.launch { preferences.setHapticsEnabled(enabled) } },
                 )
             }
+            Text("Migrated legacy settings", style = MaterialTheme.typography.titleMedium)
+            Text(
+                if (migratedDnsMode != null || migratedRoutingRules != null || migratedUserAgent != null || migratedEngineOptions != null) {
+                    "Legacy settings were imported and preserved. They are not yet applied to a live Native VPN engine."
+                } else {
+                    "No version 2 Flutter settings snapshot has been imported yet."
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text("DNS mode: ${migratedDnsMode ?: "not imported"}", style = MaterialTheme.typography.bodySmall)
+            Text("Routing rules: ${migratedRoutingRules?.lineSequence()?.count { it.isNotBlank() } ?: 0}", style = MaterialTheme.typography.bodySmall)
+            Text("Split-tunnel exclusions: ${migratedBlockedApps.size} apps", style = MaterialTheme.typography.bodySmall)
+            Text("Custom DNS: ${if (migratedCustomDns.first.isBlank()) "not set" else "preserved"}", style = MaterialTheme.typography.bodySmall)
+            Text("Subscription User-Agent: ${if (migratedUserAgent.isNullOrBlank()) "not set" else "preserved"}", style = MaterialTheme.typography.bodySmall)
+            Text("Legacy engine options: ${if (migratedEngineOptions == null) "not imported" else "preserved for reviewed mapping"}", style = MaterialTheme.typography.bodySmall)
+            Text("Reduce motion preference: ${if (reduceMotion) "on" else "off"} (Native animation mapping pending) · Text scale: ${(textScale * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
             Text("Native runtime diagnostics", style = MaterialTheme.typography.titleMedium)
             Text("This probe runs the APK-packaged Xray binary's version command only. It does not start VPN, TUN, tun2socks, or a connection.", style = MaterialTheme.typography.bodySmall)
             Button(enabled = !runtimeChecking, onClick = {
@@ -571,7 +670,7 @@ private fun NativeSettingsScreen(
             }) { Text(if (runtimeChecking) "Checking runtime…" else "Check packaged Xray runtime") }
             runtimeStatus?.let { Text(it, color = if (it.contains("failed", true) || it.contains("unavailable", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
             Text(
-                "VPN engine, DNS, routing, and profile import/export are not yet fully migrated to Native.",
+                "Imported DNS/routing/split-tunnel preferences are preserved but not yet connected to a live Native VPN. Flutter remains the sole active VPN owner until a separately verified cutover.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(onClick = onBack) { Text("Back") }
@@ -582,6 +681,7 @@ private fun NativeSettingsScreen(
 @Composable
 private fun NexoNativeTheme(
     preference: ThemePreference,
+    textScale: Float,
     content: @Composable () -> Unit,
 ) {
     val dark = when (preference) {
@@ -589,10 +689,18 @@ private fun NexoNativeTheme(
         ThemePreference.LIGHT -> false
         ThemePreference.SYSTEM -> isSystemInDarkTheme()
     }
-    MaterialTheme(
-        colorScheme = if (dark) darkColorScheme() else lightColorScheme(),
-        content = content,
-    )
+    val currentDensity = LocalDensity.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(
+            density = currentDensity.density,
+            fontScale = currentDensity.fontScale * textScale.coerceIn(0.9f, 1.3f),
+        ),
+    ) {
+        MaterialTheme(
+            colorScheme = if (dark) darkColorScheme() else lightColorScheme(),
+            content = content,
+        )
+    }
 }
 @Composable
 private fun NativeProfileImportScreen(

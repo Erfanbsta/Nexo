@@ -10,12 +10,35 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Test
+import org.json.JSONObject
 
 class NativeProfileExporterTest {
     @Test
     fun exportsOriginalSupportedVlessLink() = runTest {
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp"
         assertEquals(link, NativeProfileExporter(Repo(link), Cipher).exportShareLink("p"))
+    }
+
+    @Test
+    fun exportsConnectionUriFromMigratedFlutterServerModel() = runTest {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp"
+        val legacy = JSONObject().apply {
+            put("id", "p")
+            put("name", "Test")
+            put("providerName", "Provider")
+            put("customName", JSONObject.NULL)
+            put("uri", link)
+            put("protocol", "VLESS")
+            put("createdAt", "2026-12-24T00:00:00.000Z")
+            put("subscriptionUrl", "https://sub.example.test/token")
+            put("subscriptionUserAgent", "Nexo/4.1.1")
+            put("groupName", JSONObject.NULL)
+            put("rawInput", link)
+            put("isFavorite", true)
+            put("allowInsecureHttp", false)
+            put("allowInsecureCertificate", false)
+        }.toString()
+        assertEquals(link, NativeProfileExporter(Repo(legacy), Cipher).exportShareLink("p"))
     }
 
     @Test

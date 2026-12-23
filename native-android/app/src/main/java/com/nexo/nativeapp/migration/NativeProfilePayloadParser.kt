@@ -111,7 +111,7 @@ object NativeProfilePayloadParser {
                 throw IllegalArgumentException("Share link is not a valid URI.", failure)
             }
             require(!uri.host.isNullOrBlank() && uri.port in 1..65535) { "Share link must include a host and valid port." }
-            if (scheme in setOf("trojan", "hysteria2", "hy2")) {
+            if (scheme == "trojan") {
                 require(!uri.rawUserInfo.isNullOrBlank()) { "Share link must include its password/credential." }
             }
         }

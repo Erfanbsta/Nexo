@@ -18,9 +18,10 @@ class LegacyProfileMigrationExecutor(
         // LegacyProfileImportPlan directly without going through the UI/preflight path.
         LegacyProfileMigrationPreflight.prepare(
             LegacyProfileExportSnapshot(
-                LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION,
+                plan.schemaVersion,
                 plan.selectedProfileId,
                 plan.profiles,
+                plan.settings,
             ),
         )
         repository.getMigrationRecord(migrationId)?.let { previous ->
@@ -32,8 +33,13 @@ class LegacyProfileMigrationExecutor(
         }
         require(plan.profiles.none { it.id in repository.existingProfileIds() }) { "Native profile ID collision; no writes made." }
         val refs = plan.profiles.mapIndexed { index, profile ->
-            ProfileReference(profile.id, profile.displayName,
-                cipher.encrypt(profile.payloadJson.toByteArray(Charsets.UTF_8)), index, profile.groupName)
+            val plaintext = profile.payloadJson.toByteArray(Charsets.UTF_8)
+            val encrypted = try {
+                cipher.encrypt(plaintext)
+            } finally {
+                plaintext.fill(0)
+            }
+            ProfileReference(profile.id, profile.displayName, encrypted, index, profile.groupName)
                 .also { require(it.isValid()) { "Legacy profile cannot be represented by the Native profile model." } }
         }
         repository.importBatch(refs, MigrationRecordEntity(migrationId, snapshotSha256.lowercase(),

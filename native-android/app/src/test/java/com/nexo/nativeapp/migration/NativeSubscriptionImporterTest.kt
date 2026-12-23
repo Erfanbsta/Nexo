@@ -50,6 +50,39 @@ class NativeSubscriptionImporterTest {
     }
 
     @Test
+    fun rejectsSubscriptionLinkAlreadyStoredInsideMigratedProfileEnvelope(): Unit = runBlocking {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@legacy.example:443?type=tcp#Legacy"
+        val envelope = org.json.JSONObject().apply {
+            put("id", "legacy-profile")
+            put("name", "Legacy")
+            put("providerName", "Legacy")
+            put("customName", org.json.JSONObject.NULL)
+            put("uri", link)
+            put("protocol", "VLESS")
+            put("createdAt", "2026-12-24T00:00:00.000Z")
+            put("subscriptionUrl", "https://sub.example.test/token")
+            put("subscriptionUserAgent", "Nexo/4.1.1")
+            put("groupName", org.json.JSONObject.NULL)
+            put("rawInput", link)
+            put("isFavorite", false)
+            put("allowInsecureHttp", false)
+            put("allowInsecureCertificate", false)
+        }.toString()
+        repository.save(ProfileReference(
+            "legacy-profile",
+            "Legacy",
+            cipher.encrypt(envelope.toByteArray(Charsets.UTF_8)),
+            0,
+        ))
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { NativeSubscriptionImporter(repository, cipher).importContent(link) }
+        }
+        assertEquals("Subscription contains a profile that is already imported.", failure.message)
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
     fun concurrentSubscriptionImportsDoNotCreateDuplicateProfiles(): Unit = runBlocking {
         val content = "vless://123e4567-e89b-12d3-a456-426614174060@same.example:443?type=tcp#Same"
         val first = NativeSubscriptionImporter(repository, cipher)

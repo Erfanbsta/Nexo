@@ -1,16 +1,23 @@
 package com.nexo.nativeapp.data
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
+import com.nexo.nativeapp.migration.NativeLegacyProfilePayloadCodec
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
+import org.json.JSONObject
 class LegacyProfileMigrationExecutorTest {
     @Test fun importsEncryptedBatchAndRecordsSelectedProfile() = runTest {
         val repo = FakeRepository(); val result = executor(repo).import(plan(), "migration-1", HASH, true, "backup-1")
         assertEquals(listOf("a","b"), result.importedProfileIds); assertEquals("b", result.selectedProfileId)
         assertEquals(listOf("a","b"), repo.items.value.map { it.id }); assertTrue(repo.items.value.all { it.secretKey.startsWith("enc:") })
+        val storedEnvelope = IdentityCipher.decrypt(repo.items.value.first().secretKey).toString(Charsets.UTF_8)
+        val decodedLegacy = requireNotNull(NativeLegacyProfilePayloadCodec.decodeOrNull(storedEnvelope))
+        assertEquals("a", decodedLegacy.id)
+        assertEquals("Alpha", decodedLegacy.displayName)
+        assertEquals("Group", decodedLegacy.groupName)
         assertEquals(HASH, repo.records["migration-1"]?.snapshotSha256); assertEquals(2, repo.records["migration-1"]?.importedCount)
     }
     @Test fun refusesWithoutConsentOrVerifiedBackup() = runTest {
@@ -86,7 +93,27 @@ class LegacyProfileMigrationExecutorTest {
     private fun executor(repo: FakeRepository) = LegacyProfileMigrationExecutor(repo, IdentityCipher,
         MigrationBackupVerifier { id, hash -> repo.backupValid && id == "backup-1" && hash == HASH })
     private fun plan() = LegacyProfileMigrationPreflight.prepare(LegacyProfileExportSnapshot(1, "b",
-        listOf(LegacyProfileImportRecord("a","Alpha","Group","""{"uri":"a"}"""), LegacyProfileImportRecord("b","Beta",null,"""{"uri":"b"}"""))))
+        listOf(legacyRecord("a", "Alpha", "Group"), legacyRecord("b", "Beta", null))))
+
+    private fun legacyRecord(id: String, name: String, group: String?) = LegacyProfileImportRecord(
+        id, name, group,
+        JSONObject().apply {
+            put("id", id)
+            put("name", name)
+            put("providerName", name)
+            put("customName", JSONObject.NULL)
+            put("uri", "vless://123e4567-e89b-12d3-a456-426614174000@example.test:443?type=tcp&security=tls&sni=example.test")
+            put("protocol", "VLESS")
+            put("createdAt", "2026-12-24T00:00:00.000Z")
+            put("subscriptionUrl", JSONObject.NULL)
+            put("subscriptionUserAgent", JSONObject.NULL)
+            put("groupName", group ?: JSONObject.NULL)
+            put("rawInput", JSONObject.NULL)
+            put("isFavorite", false)
+            put("allowInsecureHttp", false)
+            put("allowInsecureCertificate", false)
+        }.toString(),
+    )
     private class FakeRepository(private val failBatch: Boolean = false) : ProfileRepository {
         val items = MutableStateFlow<List<ProfileReference>>(emptyList()); val records = mutableMapOf<String,MigrationRecordEntity>(); var backupValid = true
         override fun observeProfiles(): Flow<List<ProfileReference>> = items

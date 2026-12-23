@@ -22,6 +22,29 @@ class NativeProfileConfigResolverTest {
     }
 
     @Test
+    fun resolvesFlutterExportedServerModelEnvelopeToXrayJson() = runTest {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp&security=tls&sni=front.example"
+        val legacyPayload = JSONObject().apply {
+            put("id", "profile-1")
+            put("name", "Test")
+            put("providerName", "Provider")
+            put("customName", JSONObject.NULL)
+            put("uri", link)
+            put("protocol", "VLESS")
+            put("createdAt", "2026-12-24T00:00:00.000Z")
+            put("subscriptionUrl", "https://sub.example.test/token")
+            put("subscriptionUserAgent", "Nexo/4.1.1")
+            put("groupName", JSONObject.NULL)
+            put("rawInput", link)
+            put("isFavorite", true)
+            put("allowInsecureHttp", false)
+            put("allowInsecureCertificate", false)
+        }.toString()
+        val config = JSONObject(NativeProfileConfigResolver(FakeRepository(legacyPayload), PlainCipher).resolve("profile-1"))
+        assertEquals("vless", config.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+    }
+
+    @Test
     fun returnsStoredXrayJsonAfterStructuralCheck() = runTest {
         val raw = """{"outbounds":[{"protocol":"vless","settings":{}}]}"""
         assertEquals(raw, NativeProfileConfigResolver(FakeRepository(raw), PlainCipher).resolve("profile-1"))

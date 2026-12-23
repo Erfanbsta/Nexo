@@ -1,6 +1,7 @@
 import 'dart:ui' show FontFeature;
 import 'dart:convert';
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_vless/flutter_vless.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/repositories/profile_repository.dart';
 import '../domain/repositories/app_settings_repository.dart';
@@ -23,6 +25,7 @@ import '../services/dns_profile_customizer.dart';
 import '../services/routing_profile_customizer.dart';
 import '../services/ping_profile_builder.dart';
 import '../services/subscription_reconciler.dart';
+import '../services/legacy_profile_migration_exporter.dart';
 import '../services/server_list_filter.dart';
 import '../widgets/panel.dart';
 import '../widgets/server_card.dart';
@@ -317,6 +320,54 @@ class _NexoHomePageState extends State<NexoHomePage> {
     await _settingsRepository.saveSubscriptionUserAgent(normalized);
     if (!mounted) return;
     setState(() => _subscriptionUserAgent = normalized);
+  }
+
+  Future<void> _exportMigrationSnapshot() async {
+    if (_storageLoadFailed) {
+      _showMessage('Saved profiles could not be loaded. Export was cancelled to protect your data.');
+      return;
+    }
+    Uint8List? bytes;
+    try {
+      final appSettings = await _settingsRepository.load();
+      final engineSettings = await widget.vpnEngineOptionsRepository.load();
+      final appearance = await SharedPreferences.getInstance();
+      if (appSettings.readFailed || engineSettings.readFailed) {
+        throw StateError('Some saved settings could not be read safely.');
+      }
+      final json = await LegacyProfileMigrationExporter(_profileRepository).exportJson(
+        settings: {
+          'dnsMode': appSettings.dnsMode,
+          'routingRules': appSettings.routingRulesText,
+          'blockedApplications': appSettings.blockedApps,
+          'subscriptionUserAgent': appSettings.subscriptionUserAgent,
+          'customDnsEndpoint': appSettings.customDnsEndpoint,
+          'customDnsBootstrap': appSettings.customDnsBootstrap,
+          'engineOptions': engineSettings.options.toMap(),
+          'theme': appearance.getString('nexo_theme_preference') ?? widget.themePreference.name,
+          'hapticsEnabled': appearance.getBool('nexo_haptics_enabled') ?? widget.hapticsEnabled,
+          'reduceMotion': appearance.getBool('nexo_reduce_motion') ?? widget.reduceMotion,
+          'textScale': appearance.getDouble('nexo_text_scale') ?? widget.textScale,
+        },
+      );
+      bytes = Uint8List.fromList(utf8.encode(json));
+      final destination = await FilePicker.saveFile(
+        dialogTitle: 'Save Nexo migration snapshot',
+        fileName: 'nexo-migration.json',
+        type: FileType.custom,
+        allowedExtensions: const ['json'],
+        bytes: bytes,
+      );
+      if (!mounted || destination == null) return;
+      _showMessage('Migration snapshot saved. Keep the JSON private; it contains connection credentials.');
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Could not export the migration snapshot. Check saved profiles and recovery data.');
+      }
+    } finally {
+      final ownedBytes = bytes;
+      if (ownedBytes != null) ownedBytes.fillRange(0, ownedBytes.length, 0);
+    }
   }
 
   void _handleVpnStateChanged() {
@@ -1823,6 +1874,7 @@ class _NexoHomePageState extends State<NexoHomePage> {
             onSaveBlockedApps: _saveBlockedApps,
             subscriptionUserAgent: _subscriptionUserAgent,
             onSaveSubscriptionUserAgent: _saveSubscriptionUserAgent,
+            onExportMigrationSnapshot: _exportMigrationSnapshot,
             themePreference: widget.themePreference,
             hapticsEnabled: widget.hapticsEnabled,
             reduceMotion: widget.reduceMotion,

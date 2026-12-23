@@ -1,7 +1,7 @@
 # Native Completion Phase — Single-PR Scope and Acceptance Plan
 
 **Status:** In progress; this document defines the consolidated phase and does not claim implementation or acceptance is complete.  
-**Target branch:** `feat/native-vpn-runtime-integration`  
+**Target branch:** `feat/native-completion-main-batch` (fresh branch from latest merged `main`; earlier target branch was stale)  
 **Goal:** Complete the remaining native Android implementation as one cohesive phase/PR, avoiding a sequence of partial feature PRs. The phase may use internal commits on this branch, but the user reviews and merges one final PR.
 
 ## Non-negotiable constraints
@@ -50,6 +50,14 @@
 - Centralized encrypted profile payload limits and enforced ciphertext/plaintext bounds before duplicate checks, edits, config resolution, and subscription-source URL decryption; added oversized stored-ciphertext regression coverage.
 - Added a process-wide Native profile mutation mutex shared by profile import, subscription batch import, and profile editing so their read/decrypt/duplicate-check/write sequences cannot race each other. Concurrent duplicate-import regression tests verify only one record is persisted.
 
+- Repository-wide static architecture/risk audit added at `docs/PROJECT_AUDIT_2026-12-24.md`. It inventories 335 tracked entries and records the verified production ownership boundary, migration/runtime/parity gaps, missing Room schema snapshots, CI coverage, licensing/provenance and device acceptance gates.
+- Wired the previously orphaned Flutter migration exporter into Settings with explicit sensitive-data confirmation and a native JSON save-file dialog; export refuses incomplete profile storage or pending recovery backups and leaves Flutter data unchanged. Added a widget regression test.
+- Hardened the legacy migration file boundary: strict UTF-8 decoding of original bytes, bounded off-main-thread reads, cleanup of owned temporary buffers, cancellation propagation, migration-marker consistency checks, and correct clearing/reapplying of Native selected-profile preference and settings on retry.
+- Native profile-vault, subscription-source, subscription-import and backup-restore paths now clear temporary plaintext/ciphertext buffers on success and rejection. Subscription batch import also detects duplicates against the actual URI inside migrated Flutter profile envelopes.
+- Critical migration integration correction: Flutter exports the complete `ServerModel.toJson()` envelope, not a bare connection URI. Native migration now validates the envelope and supported URI before consent/import, keeps the complete legacy profile/subscription metadata encrypted, and teaches the Native resolver/exporter/editor/duplicate checks to operate on the actual connection URI without discarding metadata.
+- Added regression tests for migrated profile resolution to Xray JSON, share-link export, metadata-preserving edits, duplicate detection against migrated profiles, invalid UTF-8, unsupported protocols, mismatched envelope identity/protocol, migration record integrity and schema v2 settings validation/decoding. These tests are committed on the working branch but have not yet been run in CI.
+
+
 - Added `NativeSubscriptionFetcher`: HTTPS-only URL validation (no embedded credentials or nonstandard ports), redirect refusal, finite connect/read timeouts, declared and streamed byte-size guards, empty-response rejection, and parser validation before returning content. Added Internet permission and URL validation tests. This fetcher does not persist source URLs or mutate profile records.\n\n## Work packages — all part of this one phase
 
 ### A. Foundation, dependency wiring, and production structure
@@ -79,7 +87,7 @@
 ### E. Safe legacy migration and recovery UX
 - Production user-visible migration flow with source detection, clear explanation, explicit consent, preflight, verified encrypted backup, progress/cancellation policy, conflict handling, and recovery instructions.
 - Include transfer/handoff strategy between old and new stores, app upgrade/restart recovery, migration marker handling, restore/rollback path, and duplicate/retry UX.
-- Migrate supported settings and subscription metadata in addition to profiles, preserving selected profile and IDs.
+- Export and preserve supported global app settings and the global subscription User-Agent in schema v2, in addition to profiles and per-profile subscription metadata. Native applies portable preferences to DataStore; legacy engine options are Keystore-encrypted and retained verbatim pending a reviewed Xray mapping. DNS/routing settings are not yet connected to a live Native service. Flutter has no separate subscription-source registry to migrate.
 - Migration must be tested against actual Flutter-produced export data and never delete/alter the original source until user-accepted validation and native parity gates pass.
 
 ### F. Native Xray runtime — real integration, not a mock
@@ -152,14 +160,14 @@ Batch implementation on this branch and submit one final comprehensive PR for re
 ## Expanded Native migration follow-up (PR #182)
 
 - Native subscription source management now includes encrypted URL persistence, duplicate-URL prevention, editable source name/URL, secure fetch/review/import, source deletion that preserves imported profiles, and persistent last-fetch timestamp/result.
-- Added a version-1 JSON decoder matching the current Flutter `LegacyProfileMigrationExporter` schema, with a 16 MB snapshot cap and bounded profile count.
+- Added a versioned JSON decoder matching Flutter `LegacyProfileMigrationExporter` schema v1 and v2, with a 16 MB snapshot cap, bounded profile count and strict settings validation.
 - Added an explicit Native migration UI to select a Flutter JSON snapshot, preview schema/count/selected profile and hash, run side-effect-free preflight, require consent, create and verify an encrypted app-private backup, and then import via the existing atomic Room migration executor. Selected profile metadata is restored after successful import.
 - Native profile import/export now accepts validated VLESS, VMess, Trojan, Shadowsocks/SOCKS/Hysteria2 share-link payloads and raw Xray JSON with a bounded outbound validator; payloads remain encrypted and are never executed by this import path.
 - Added a Native profile payload editor: decrypted content exists only in transient UI state, the edited payload is revalidated, duplicate payloads are rejected, and the encrypted value is updated without changing profile ID/order/group or selection.
 - Added the exact Phase 3 Xray Android runtime coordinate to the Kotlin Native app with the existing strict AAR/POM/Sources/Javadoc checksum verification policy, plus a bounded Kotlin process-level version probe and settings diagnostic action. The probe only invokes `libxray.so version`; it does not run user configs, start tun2socks, create VpnService/TUN, or connect traffic.
 - Native subscription parsing accepts newline lists and Base64-wrapped multi-protocol share-link lists, rejecting unsupported entries and duplicates rather than silently skipping them.
 - Added unit coverage for snapshot decode, nullable group/selection fields, malformed JSON and size cap, raw Xray JSON validation, credential validation, multi-protocol subscription entries, raw JSON export, encrypted profile edit metadata preservation and runtime-probe process behavior.
-- Flutter source remains unchanged; no settings/subscription migration, rollback UX, or active VPN changes are claimed. If snapshot validation, backup verification or Room transaction fails, the screen reports failure and keeps the original Flutter data.
+- Flutter source remains unchanged. Schema v2 migrates supported app preferences; engine-specific options are encrypted and preserved but not activated. The Native screen supports an encrypted pending-migration journal, automatic post-commit settings/selection recovery after restart, user-driven same-file retry for pre-commit interruption, and explicit verified export of retained encrypted backups. Recovery never changes Flutter or Native profiles; the user can keep using the existing Flutter app/tunnel as the non-destructive rollback path. Automatic import of a source file after pre-commit interruption and destructive rollback of Native rows are intentionally not implemented.
 - CI has not been re-run by request: complete this implementation batch first, then run the aggregate checks and fix compile/test issues together.
 
 - Follow-up hardening: subscription source name/URL edits now validate and persist atomically; duplicate checks fail closed if existing encrypted source data is missing or cannot be decrypted; source IDs use strict UUID format validation. Starting a new fetch clears the previous reviewed payload to prevent accidental import of stale content after a failed fetch, and source deletion is serialized with other UI operations.

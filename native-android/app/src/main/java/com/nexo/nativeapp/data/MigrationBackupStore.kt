@@ -28,10 +28,14 @@ class MigrationBackupStore(context: Context, private val cipher: ProfilePayloadC
             check(temporary.createNewFile()) { "Could not create temporary migration backup." }
             Os.chmod(temporary.absolutePath, PRIVATE_FILE_MODE)
             val encrypted = cipher.encrypt(snapshotBytes).toByteArray(Charsets.UTF_8)
-            MigrationBackupLimits.requireEncryptedBackupSize(encrypted.size.toLong())
-            FileOutputStream(temporary, false).use { output ->
-                output.write(encrypted)
-                output.fd.sync()
+            try {
+                MigrationBackupLimits.requireEncryptedBackupSize(encrypted.size.toLong())
+                FileOutputStream(temporary, false).use { output ->
+                    output.write(encrypted)
+                    output.fd.sync()
+                }
+            } finally {
+                encrypted.fill(0)
             }
             check(!target.exists() && temporary.renameTo(target)) {
                 "Could not atomically publish encrypted migration backup."
@@ -53,18 +57,44 @@ class MigrationBackupStore(context: Context, private val cipher: ProfilePayloadC
             val file = backupFile(backupId)
             MigrationBackupLimits.requireEncryptedBackupSize(file.length())
             val restored = cipher.decrypt(file.readText(Charsets.UTF_8))
-            MigrationBackupLimits.requireSnapshotSize(restored.size)
-            sha256Hex(restored).equals(snapshotSha256, ignoreCase = true)
+            try {
+                MigrationBackupLimits.requireSnapshotSize(restored.size)
+                sha256Hex(restored).equals(snapshotSha256, ignoreCase = true)
+            } finally {
+                restored.fill(0)
+            }
         }.getOrDefault(false)
 
-    suspend fun restore(backupId: String, expectedSha256: String): ByteArray {
-        require(expectedSha256.matches(SHA256_PATTERN)) { "Snapshot hash is invalid." }
+    /** Lists only validated backup IDs; callers never receive filesystem paths. */
+    fun listBackupIds(): List<String> =
+        directory.listFiles { file ->
+            file.isFile && file.name.endsWith(".enc") &&
+                file.name.removeSuffix(".enc").matches(UUID_PATTERN)
+        }.orEmpty()
+            .sortedByDescending(File::lastModified)
+            .map { it.name.removeSuffix(".enc") }
+
+    /** Restores and verifies a backup without mutating profiles or deleting the encrypted copy. */
+    suspend fun restoreVerified(backupId: String): Pair<ByteArray, String> {
         val file = backupFile(backupId)
         MigrationBackupLimits.requireEncryptedBackupSize(file.length())
         val restored = cipher.decrypt(file.readText(Charsets.UTF_8))
-        MigrationBackupLimits.requireSnapshotSize(restored.size)
-        require(sha256Hex(restored).equals(expectedSha256, ignoreCase = true)) {
-            "Backup integrity verification failed."
+        try {
+            MigrationBackupLimits.requireSnapshotSize(restored.size)
+            val hash = sha256Hex(restored)
+            return restored to hash
+        } catch (failure: Exception) {
+            restored.fill(0)
+            throw failure
+        }
+    }
+
+    suspend fun restore(backupId: String, expectedSha256: String): ByteArray {
+        require(expectedSha256.matches(SHA256_PATTERN)) { "Snapshot hash is invalid." }
+        val (restored, actualHash) = restoreVerified(backupId)
+        if (!actualHash.equals(expectedSha256, ignoreCase = true)) {
+            restored.fill(0)
+            throw IllegalArgumentException("Backup integrity verification failed.")
         }
         return restored
     }
