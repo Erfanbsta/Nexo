@@ -172,6 +172,41 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
+    fun cancellationDuringFailedSessionCleanupDoesNotInterruptEngineStop() = runTest {
+        val engine = RetryCleanupEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        try {
+            coordinator.connect("{}")
+            fail("Expected initial startup failure")
+        } catch (_: IllegalStateException) { }
+
+        assertEquals(1, engine.stops)
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation failed."),
+            coordinator.state.value,
+        )
+
+        val retry = launch { coordinator.connect("{\\"outbounds\\":[1]}") }
+        runCurrent()
+        assertEquals(2, engine.stops)
+        assertEquals(1, engine.starts)
+
+        retry.cancel()
+        runCurrent()
+        assertEquals(2, engine.stops)
+
+        engine.allowRetryCleanup.complete(Unit)
+        retry.join()
+
+        assertEquals(1, engine.starts)
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation failed."),
+            coordinator.state.value,
+        )
+    }
+
+    @Test
     fun oversizedConfigRejectedBeforeEngineStarts() = runTest {
         val engine = FakeEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
@@ -204,6 +239,23 @@ class NativeVpnSessionCoordinatorTest {
         } catch (_: IllegalArgumentException) { }
         assertEquals(0, engine.starts)
         assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    private class RetryCleanupEngine : NativeVpnEngine {
+        val allowRetryCleanup = CompletableDeferred<Unit>()
+        var starts = 0
+        var stops = 0
+
+        override suspend fun start(configJson: String) {
+            starts++
+            if (starts == 1) error("simulated startup failure")
+        }
+
+        override suspend fun stop() {
+            stops++
+            if (stops == 1) error("simulated first cleanup failure")
+            allowRetryCleanup.await()
+        }
     }
 
     private class GatedEngine : NativeVpnEngine {
