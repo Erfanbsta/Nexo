@@ -26,6 +26,18 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
+    fun disconnectWhileAlreadyDisconnectedDoesNotStopEngine() = runTest {
+        val engine = FakeEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        coordinator.disconnect()
+
+        assertEquals(0, engine.starts)
+        assertEquals(0, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    @Test
     fun fdHandoffWithoutAuthenticatedPacketProbeNeverReportsConnectedAndCleansUp() = runTest {
         val engine = FakeEngine(startResult = NativeVpnEngine.StartResult.AwaitingPacketPathProbe)
         val coordinator = NativeVpnSessionCoordinator(engine)
