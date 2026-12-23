@@ -60,9 +60,15 @@ internal class AndroidPhysicalNetworkDnsResolver(
         }
         return try {
             future.get(timeoutMillis, TimeUnit.MILLISECONDS)
-        } catch (e: Exception) {
+        } catch (e: InterruptedException) {
             future.cancel(true)
-            throw IOException("Physical Network DNS resolution failed or timed out.", e)
+            Thread.currentThread().interrupt()
+            throw IOException("Physical Network DNS resolution was interrupted.", e)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            future.cancel(true)
+            throw IOException("Physical Network DNS resolution timed out.", e)
+        } catch (e: java.util.concurrent.ExecutionException) {
+            throw IOException("Physical Network DNS resolution failed.", e.cause ?: e)
         }
     }
 
