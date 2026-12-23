@@ -68,7 +68,7 @@ class NativeXrayConfigValidator(
                     workingDirectory = privateDirectory,
                     timeoutMillis = PROCESS_TIMEOUT_MILLIS,
                     maxOutputBytes = MAX_OUTPUT_BYTES,
-                    environment = runtimeEnvironment,
+                    environmentOverrides = runtimeEnvironment,
                 )
                 result = when {
                     commandResult.timedOut -> ValidationResult.TimedOut

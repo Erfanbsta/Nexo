@@ -80,8 +80,8 @@ class MigrationBackupStore(context: Context, private val cipher: ProfilePayloadC
     }
 
     private companion object {
-        const val DIRECTORY_MODE = OsConstants.S_IRWXU
-        const val PRIVATE_FILE_MODE = OsConstants.S_IRUSR or OsConstants.S_IWUSR
+        val DIRECTORY_MODE = OsConstants.S_IRWXU
+        val PRIVATE_FILE_MODE = OsConstants.S_IRUSR or OsConstants.S_IWUSR
         val SHA256_PATTERN = Regex("[a-fA-F0-9]{64}")
         val UUID_PATTERN = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
     }
