@@ -41,6 +41,8 @@ The repository default branch is `main`; the baseline had no open pull requests.
 
 ## Changes started from this audit
 
+- The Flutter `LegacyProfileMigrationExporter` service existed but was not connected to any user-facing UI. A Settings export action with explicit sensitive-data confirmation and Android save-file support is now included on the working branch.
+
 On `feat/native-completion-main-batch`:
 
 - Legacy migration snapshot files are now decoded with strict UTF-8 validation; malformed byte sequences are rejected instead of silently replaced.
