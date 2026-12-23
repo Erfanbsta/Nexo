@@ -266,11 +266,13 @@ class NativeXrayVpnService : VpnService() {
         xrayProcess: NativeRuntimeProcessResource,
         forwarder: NativeTun2SocksForwarderResource,
     ): Boolean {
+        val tunDescriptorReady = group.owns(tun) &&
+            runCatching { tun.fileDescriptor.valid() }.getOrDefault(false)
         return foregroundStarted &&
             VpnService.prepare(this) == null &&
             sessionResourceGroup === group &&
             group.isAccepting &&
-            group.owns(tun) &&
+            tunDescriptorReady &&
             group.owns(xrayProcess) &&
             xrayProcess.isAlive &&
             group.owns(forwarder) &&
