@@ -15,6 +15,7 @@ internal class NativeRuntimeChildProcess(
     private val workingDirectory: File,
     private val startupGraceMillis: Long = DEFAULT_STARTUP_GRACE_MILLIS,
     private val stopTimeoutMillis: Long = DEFAULT_STOP_TIMEOUT_MILLIS,
+    private val parentEnvironment: Map<String, String> = System.getenv(),
 ) {
     init {
         require(startupGraceMillis in 0..MAX_OPERATION_TIMEOUT_MILLIS)
@@ -61,9 +62,20 @@ internal class NativeRuntimeChildProcess(
         }).directory(privateDir).apply {
             // Runtime FD values are never inherited from a legacy wrapper; only
             // explicitly allowlisted broker/geodata values may be reintroduced.
-            environment().remove("FLUTTER_VLESS_PROTECT_SOCKET")
-            environment().remove("XRAY_TUN_FD")
-            environment().remove("xray.tun.fd")
+            // ProcessBuilder inherits the complete parent environment by default.
+            // Start from an empty map and copy only Android loader/runtime variables
+            // needed to execute packaged ELF binaries. Never leak unrelated app
+            // environment entries into Xray or tun2socks.
+            environment().clear()
+            parentEnvironment.forEach { (key, value) ->
+                if (key in INHERITED_ENVIRONMENT_KEYS &&
+                    value.isNotBlank() &&
+                    value.length <= MAX_INHERITED_ENVIRONMENT_VALUE_LENGTH &&
+                    '\u0000' !in value
+                ) {
+                    environment()[key] = value
+                }
+            }
             environment().putAll(environmentOverrides)
         }.start()
 
@@ -141,6 +153,15 @@ internal class NativeRuntimeChildProcess(
         private const val MAX_ARGUMENT_LENGTH = 4_096
         private const val MAX_ENVIRONMENT_ENTRIES = 4
         private const val MAX_ENVIRONMENT_VALUE_LENGTH = 4_096
+        private const val MAX_INHERITED_ENVIRONMENT_VALUE_LENGTH = 8_192
+        private val INHERITED_ENVIRONMENT_KEYS = setOf(
+            "PATH",
+            "LD_LIBRARY_PATH",
+            "ANDROID_ROOT",
+            "ANDROID_DATA",
+            "ANDROID_RUNTIME_ROOT",
+            "ANDROID_TZDATA_ROOT",
+        )
         private val ALLOWED_ENVIRONMENT_KEYS = setOf(
             NativeXrayAssetInstaller.XRAY_ASSET_ENV,
             NativeXrayAssetInstaller.XRAY_ASSET_ENV_ALIAS,
