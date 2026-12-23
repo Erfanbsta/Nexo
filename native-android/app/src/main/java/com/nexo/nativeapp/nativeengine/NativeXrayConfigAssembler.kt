@@ -76,10 +76,16 @@ class NativeXrayConfigAssembler(
         // must never silently fall back to a direct or block outbound: doing so can
         // bypass the selected proxy while Android still reports an active VPN.
         // If there is no proxy-capable outbound, reject this profile fail-closed.
-        val defaultOutbound = (0 until outbounds.length())
+        val proxyCandidates = (0 until outbounds.length())
             .map { outbounds.optJSONObject(it) ?: throw IllegalArgumentException("Xray outbound at index $it is invalid.") }
-            .firstOrNull { it.optString("protocol").lowercase() !in NON_PROXY_OUTBOUND_PROTOCOLS }
-            ?: throw IllegalArgumentException("Xray config has no proxy-capable outbound for the Native VPN ingress.")
+            .filter { it.optString("protocol").lowercase() !in NON_PROXY_OUTBOUND_PROTOCOLS }
+        val explicitlyNamedProxy = proxyCandidates.singleOrNull {
+            (it.opt("tag") as? String) == DEFAULT_PROXY_OUTBOUND_TAG
+        }
+        val defaultOutbound = explicitlyNamedProxy ?: proxyCandidates.singleOrNull()
+            ?: throw IllegalArgumentException(
+                "Native VPN ingress requires exactly one proxy-capable outbound or an explicit '$DEFAULT_PROXY_OUTBOUND_TAG' tag."
+            )
         val outboundTag = (defaultOutbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
             ?: generateOutboundTag(outbounds).also { defaultOutbound.put("tag", it) }
 
@@ -184,6 +190,7 @@ class NativeXrayConfigAssembler(
         private const val LOOPBACK_ADDRESS = "127.0.0.1"
         private const val INBOUND_TAG_PREFIX = "nexo-socks-"
         private const val OUTBOUND_TAG_PREFIX = "nexo-default-"
+        private const val DEFAULT_PROXY_OUTBOUND_TAG = "proxy"
         private const val CREDENTIAL_BYTES = 32
         private const val TAG_BYTES = 6
         private const val MAX_INPUT_CONFIG_BYTES = 2 * 1024 * 1024
