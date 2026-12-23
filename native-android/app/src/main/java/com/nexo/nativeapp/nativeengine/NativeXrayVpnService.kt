@@ -53,14 +53,17 @@ class NativeXrayVpnService : VpnService() {
      * are implemented. A late install after revoke/destroy is immediately closed.
      */
     internal fun installProtectedResources(resources: Closeable): Boolean {
-        synchronized(resourceLock) {
+        val installed = synchronized(resourceLock) {
             if (destroyed || protectedResources != null) {
-                resources.close()
-                return false
+                false
+            } else {
+                protectedResources = resources
+                true
             }
-            protectedResources = resources
-            return true
         }
+        // Never execute arbitrary Closeable code while holding the service lock.
+        if (!installed) runCatching { resources.close() }
+        return installed
     }
 
     override fun onRevoke() {
