@@ -3,6 +3,7 @@ package com.nexo.nativeapp.nativeengine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
@@ -22,22 +23,17 @@ class NativeVpnSessionPreparationUseCase(
     private val validator: NativeXrayConfigValidator,
 ) {
     suspend fun prepare(mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU): Outcome {
-        val selection = try {
-            selectedProfileId.first()
+        val preferenceSnapshot = try {
+            combine(selectedProfileId, blockedApplications) { selected, excluded ->
+                selected to excluded
+            }.first()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             return Outcome.PreferenceReadFailed
         }
+        val (selection, excludedApplications) = preferenceSnapshot
         if (selection.isNullOrBlank()) return Outcome.NoProfileSelected
-
-        val excludedApplications = try {
-            blockedApplications.first()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            return Outcome.PreferenceReadFailed
-        }
 
         val rawConfig = try {
             resolver.resolveSelected(selection)
