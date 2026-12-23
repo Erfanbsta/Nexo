@@ -52,18 +52,19 @@ class NativeXrayVpnService : VpnService() {
 
     /**
      * Enters the required foreground lifecycle before creating the broker or TUN.
-     * Android 14+ requires the declared special-use type for this VPN service.
+     * Android 14+ uses the system-exempted type reserved for authorized active VPN apps.
      * Any SecurityException is intentionally propagated so startup can roll back.
      */
     @Synchronized
     internal fun enterForegroundForNativeSession() {
         check(!foregroundStarted) { "Native VPN service is already in the foreground." }
+        check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
         val notification = buildForegroundNotification()
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(
                 NOTIFICATION_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED,
             )
         } else {
             startForeground(NOTIFICATION_ID, notification)
