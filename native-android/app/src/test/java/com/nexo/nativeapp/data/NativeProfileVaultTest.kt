@@ -15,6 +15,23 @@ class NativeProfileVaultTest {
         assertNotEquals(String(original), stored.secretKey); assertEquals("Test profile", stored.displayName)
         assertArrayEquals(original, vault.loadPayload("profile-1"))
     }
+    @Test fun vaultAcceptsMaximumSupportedPayload() = runTest {
+        val repo = InMemoryProfileRepository()
+        NativeProfileVault(repo, TestCipher()).save(
+            "profile-large", "Large profile", ByteArray(NativeProfileVault.MAX_PROFILE_PAYLOAD_BYTES),
+        )
+        assertEquals(1, repo.items.value.size)
+    }
+    @Test fun vaultRejectsOversizedPayloadBeforeEncryption() = runTest {
+        val repo = InMemoryProfileRepository()
+        try {
+            NativeProfileVault(repo, TestCipher()).save(
+                "profile-large", "Large profile", ByteArray(NativeProfileVault.MAX_PROFILE_PAYLOAD_BYTES + 1),
+            )
+            fail("Oversized profile must be rejected")
+        } catch (_: IllegalArgumentException) {}
+        assertTrue(repo.items.value.isEmpty())
+    }
     @Test fun loadMissingProfileReturnsNull() = runTest { assertNull(NativeProfileVault(InMemoryProfileRepository(), TestCipher()).loadPayload("missing")) }
     private class TestCipher : ProfilePayloadCipher {
         override fun encrypt(plaintext: ByteArray) = "test-encrypted:" + plaintext.decodeToString()
