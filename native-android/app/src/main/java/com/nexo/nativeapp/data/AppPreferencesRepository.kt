@@ -98,6 +98,12 @@ class AppPreferencesRepository(
         require(pending.migrationId.isNotBlank() && pending.migrationId.length <= 128 &&
             pending.migrationId.none(Char::isISOControl) &&
             pending.snapshotSha256.matches(Regex("[a-fA-F0-9]{64}")) &&
+            pending.migrationId == java.util.UUID.nameUUIDFromBytes(
+                pending.snapshotSha256.lowercase().toByteArray(Charsets.UTF_8),
+            ).toString() &&
+            (pending.selectedProfileId == null ||
+                pending.selectedProfileId.length in 1..LegacyProfileMigrationPreflight.MAX_PROFILE_ID_LENGTH &&
+                    pending.selectedProfileId.none(Char::isISOControl)) &&
             pending.profileCount in 0..LegacyProfileMigrationPreflight.MAX_PROFILE_COUNT &&
             pending.schemaVersion in LegacyProfileMigrationPreflight.LEGACY_SCHEMA_VERSION..LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION) {
             "Pending migration journal is invalid."
@@ -157,6 +163,12 @@ class AppPreferencesRepository(
             require(pending.migrationId.isNotBlank() && pending.migrationId.length <= 128 &&
                 pending.migrationId.none(Char::isISOControl) &&
                 pending.snapshotSha256.matches(Regex("[a-fA-F0-9]{64}")) &&
+                pending.migrationId == java.util.UUID.nameUUIDFromBytes(
+                    pending.snapshotSha256.lowercase().toByteArray(Charsets.UTF_8),
+                ).toString() &&
+                (pending.selectedProfileId == null ||
+                    pending.selectedProfileId.length in 1..LegacyProfileMigrationPreflight.MAX_PROFILE_ID_LENGTH &&
+                        pending.selectedProfileId.none(Char::isISOControl)) &&
                 pending.profileCount in 0..LegacyProfileMigrationPreflight.MAX_PROFILE_COUNT &&
                 pending.schemaVersion in LegacyProfileMigrationPreflight.LEGACY_SCHEMA_VERSION..LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION &&
                 (pending.schemaVersion != LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION || pending.settings != null)) {
