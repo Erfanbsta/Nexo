@@ -93,7 +93,12 @@ class NativeXrayConfigAssembler(
             routing.opt("rules") is JSONArray -> routing.getJSONArray("rules")
             else -> throw IllegalArgumentException("Xray routing rules are invalid.")
         }
+        // Xray evaluates routing rules in order. Insert this private SOCKS ingress
+        // route first so broad pre-existing rules (for example, catch-all direct or
+        // block rules) cannot steal traffic forwarded from the VPN's TUN interface.
+        // Existing user rules remain in their original order after this session rule.
         rules.put(
+            0,
             JSONObject()
                 .put("type", "field")
                 .put("inboundTag", JSONArray().put(inboundTag))
