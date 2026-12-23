@@ -201,5 +201,5 @@ object LegacyProfileMigrationPreflight {
     }
 
     private const val NEXO_APPLICATION_ID = "com.nexo.nexo_vpn"
-    private val PACKAGE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\\\.[A-Za-z_][A-Za-z0-9_]*)+")
+    private val PACKAGE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+")
 }
