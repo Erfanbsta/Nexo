@@ -328,7 +328,26 @@ class _NexoHomePageState extends State<NexoHomePage> {
     }
     Uint8List? bytes;
     try {
-      final json = await LegacyProfileMigrationExporter(_profileRepository).exportJson();
+      final appSettings = await _settingsRepository.load();
+      final engineSettings = await widget.vpnEngineOptionsRepository.load();
+      if (appSettings.readFailed || engineSettings.readFailed) {
+        throw StateError('Some saved settings could not be read safely.');
+      }
+      final json = await LegacyProfileMigrationExporter(_profileRepository).exportJson(
+        settings: {
+          'dnsMode': appSettings.dnsMode,
+          'routingRules': appSettings.routingRulesText,
+          'blockedApplications': appSettings.blockedApps,
+          'subscriptionUserAgent': appSettings.subscriptionUserAgent,
+          'customDnsEndpoint': appSettings.customDnsEndpoint,
+          'customDnsBootstrap': appSettings.customDnsBootstrap,
+          'engineOptions': engineSettings.options.toMap(),
+          'theme': widget.themePreference.name,
+          'hapticsEnabled': widget.hapticsEnabled,
+          'reduceMotion': widget.reduceMotion,
+          'textScale': widget.textScale,
+        },
+      );
       bytes = Uint8List.fromList(utf8.encode(json));
       final destination = await FilePicker.saveFile(
         dialogTitle: 'Save Nexo migration snapshot',
