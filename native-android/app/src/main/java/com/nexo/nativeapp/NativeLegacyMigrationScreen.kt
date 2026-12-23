@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import com.nexo.nativeapp.data.LegacyAppSettings
 import com.nexo.nativeapp.data.LegacyProfileMigrationExecutor
 import com.nexo.nativeapp.data.LegacyProfileMigrationPreflight
 import com.nexo.nativeapp.data.MigrationBackupStore
@@ -39,7 +40,7 @@ import kotlinx.coroutines.launch
 fun NativeLegacyMigrationScreen(
     repository: ProfileRepository,
     cipher: ProfilePayloadCipher,
-    onMigrationComplete: suspend (String?) -> Unit,
+    onMigrationComplete: suspend (String?, LegacyAppSettings?) -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -88,7 +89,7 @@ fun NativeLegacyMigrationScreen(
                     snapshotHash = hash
                     migrationId = stableMigrationId
                     preview = if (prior == null) {
-                        "Schema ${decoded.schemaVersion}; ${plan!!.profiles.size} profiles; selected profile: ${plan.selectedProfileId ?: "none"}. Hash: $hash"
+                        "Schema ${decoded.schemaVersion}; ${plan!!.profiles.size} profiles; settings: ${if (plan.settings == null) "not included" else "included"}; selected profile: ${plan.selectedProfileId ?: "none"}. Hash: $hash"
                     } else {
                         require(prior.snapshotSha256.equals(hash, ignoreCase = true)) {
                             "Migration ID hash mismatch."
@@ -150,7 +151,7 @@ fun NativeLegacyMigrationScreen(
                                     prior.importedCount == decoded.profiles.size &&
                                         prior.selectedProfileId == decoded.selectedProfileId
                                 ) { "The saved migration record does not match this snapshot." }
-                                onMigrationComplete(prior.selectedProfileId)
+                                onMigrationComplete(prior.selectedProfileId, decoded.settings)
                                 preview = "This exact snapshot was already imported; no duplicate profiles were written."
                                 snapshotText = ""
                                 snapshotHash = null
@@ -176,7 +177,7 @@ fun NativeLegacyMigrationScreen(
                             }
                             // Apply null as well as non-null selection so stale native selection
                             // cannot survive an import whose source had no selected profile.
-                            onMigrationComplete(result.selectedProfileId)
+                            onMigrationComplete(result.selectedProfileId, plan.settings)
                             snapshotText = ""
                             snapshotHash = null
                             consent = false
