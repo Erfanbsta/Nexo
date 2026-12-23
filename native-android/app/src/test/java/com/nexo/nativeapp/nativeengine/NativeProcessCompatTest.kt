@@ -22,9 +22,16 @@ class NativeProcessCompatTest {
             val elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
             assertTrue("zero-timeout wait unexpectedly blocked for ${elapsedMillis}ms", elapsedMillis < 500)
         } finally {
-            NativeProcessCompat.destroyForcibly(process)
-            assertTrue(NativeProcessCompat.awaitExit(process, 3_000))
+            assertTrue(NativeProcessCompat.terminateAndReap(process, 3_000))
         }
+    }
+
+    @Test
+    fun terminateAndReapConfirmsTheChildHasExited() {
+        val process = sleepingProcess()
+        assertTrue(NativeProcessCompat.isAlive(process))
+        assertTrue(NativeProcessCompat.terminateAndReap(process, 3_000))
+        assertFalse(NativeProcessCompat.isAlive(process))
     }
 
     @Test
@@ -50,15 +57,14 @@ class NativeProcessCompatTest {
             assertTrue(returnedFalse.get())
             assertTrue(interruptRestored.get())
         } finally {
-            NativeProcessCompat.destroyForcibly(process)
-            assertTrue(NativeProcessCompat.awaitExit(process, 3_000))
+            assertTrue(NativeProcessCompat.terminateAndReap(process, 3_000))
             waiter.join(2_000)
         }
     }
 
     private fun sleepingProcess(): Process {
         val script = File(temporaryFolder.root, "sleep.sh")
-        script.writeText("#!/bin/sh\nsleep 10\n")
+        script.writeText("#/bin/sh\nexec sleep 10\n")
         assertTrue(script.setExecutable(true))
         return ProcessBuilder(script.absolutePath).start()
     }
