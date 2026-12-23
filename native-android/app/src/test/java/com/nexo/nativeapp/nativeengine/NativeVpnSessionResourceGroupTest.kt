@@ -26,6 +26,23 @@ class NativeVpnSessionResourceGroupTest {
     }
 
     @Test
+    fun duplicateIdentityRegistrationIsIdempotentAndClosesOnce() {
+        val group = NativeVpnSessionResourceGroup()
+        val closes = AtomicInteger()
+        val resource = Closeable { closes.incrementAndGet() }
+
+        assertTrue(group.add(resource))
+        assertTrue(group.add(resource))
+        assertEquals(0, closes.get())
+        assertTrue(group.owns(resource))
+
+        group.close()
+
+        assertEquals(1, closes.get())
+        assertTrue(group.cleanupSucceeded())
+    }
+
+    @Test
     fun exposesOwnershipOnlyWhileSessionIsAcceptingResources() {
         val group = NativeVpnSessionResourceGroup()
         val resource = Closeable { }
