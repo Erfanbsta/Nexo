@@ -24,6 +24,28 @@ class NativeRuntimeConfigFileResourceTest {
     }
 
     @Test
+    fun xrayJsonAndTun2SocksYamlUseDistinctOwnedFiles() {
+        val privateDir = temporaryFolder.newFolder("separate-runtime-configs")
+        val xray = NativeRuntimeConfigFile(privateDir).writeOwned("""{"outbounds":[]}""")
+        val forwarder = NativeRuntimeConfigFile(
+            privateDir,
+            fileName = NativeRuntimeConfigFile.TUN2SOCKS_CONFIG_FILE_NAME,
+        ).writeOwned("proxy: 'socks5://127.0.0.1:10808'\nmtu: 1500\n")
+
+        assertTrue(xray.fileForLaunch().name == NativeRuntimeConfigFile.XRAY_CONFIG_FILE_NAME)
+        assertTrue(forwarder.fileForLaunch().name == NativeRuntimeConfigFile.TUN2SOCKS_CONFIG_FILE_NAME)
+        assertTrue(xray.existsForTest())
+        assertTrue(forwarder.existsForTest())
+
+        xray.close()
+
+        assertFalse(xray.existsForTest())
+        assertTrue("closing Xray config must not remove tun2socks YAML", forwarder.existsForTest())
+        forwarder.close()
+        assertFalse(forwarder.existsForTest())
+    }
+
+    @Test
     fun sessionGroupDeletesConfigAfterChildResourceCloses() {
         val privateDir = temporaryFolder.newFolder("ordered-config")
         val config = NativeRuntimeConfigFile(privateDir)
