@@ -78,3 +78,5 @@ The assembler also adds the source-matched virtual system-DNS routing contract: 
 - Regression tests were added for each case. They have not yet been executed; hosted CI remains deferred until the implementation batch is complete.
 
 - Split-tunnelling app exclusions now have an explicit Native policy field. The existing encrypted `blockedApps` preference maps to Android `VpnService.Builder.addDisallowedApplication()`; package names are bounded, syntax-checked, deduplicated, and the Nexo app itself is rejected. This is a configuration capability only: the consent/startup adapter still does not load the saved preference or establish the Native TUN.
+
+- Routing precedence is now explicit: the virtual system-DNS exception is first, imported profile and user-customized rules retain their original order next, and the Native SOCKS-ingress proxy rule is last as a fallback. This prevents the Native catch-all from shadowing the app's saved domain/IP/GeoIP/GeoSite routing policy.
