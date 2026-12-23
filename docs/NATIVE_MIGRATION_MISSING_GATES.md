@@ -93,3 +93,8 @@ These items existed as scattered risks or assumptions, but were not represented 
 - The transaction returns the deliberately explicit `FdHandoffCompleteAwaitingPacketProbe` state. This is not Connected: an authenticated end-to-end packet-path probe and service/coordinator integration are still blocking gates.
 - Added a successful preparation regression test asserting that the engine-validated session config and exact split-tunnel exclusions survive together, including the chosen MTU. The new tests are not yet executed.
 - No service startup was enabled from `onStartCommand`; this transaction is an internal integration boundary pending packet-path readiness and lifecycle/consent wiring.
+
+### Latest continuation update (2026-12-23 — serialized service teardown)
+- Serialized Native VPN service cleanup with foreground/session initialization so concurrent stop, revoke and destroy paths cannot race the service's foreground/session bookkeeping.
+- Teardown now clears stale session-group and protected-broker references after the one-shot owner closes, treats foreground-notification removal failure as an unsuccessful cleanup, and keeps the failure sticky. The service owner remains terminal; this does not enable an unsafe same-instance restart.
+- This is lifecycle hardening only. The start command remains fail-closed, Flutter remains the production tunnel owner, and no CI/device test or release is claimed.
