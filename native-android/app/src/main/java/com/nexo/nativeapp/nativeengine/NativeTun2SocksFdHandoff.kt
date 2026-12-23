@@ -4,7 +4,6 @@ import android.net.LocalSocket
 import android.net.LocalSocketAddress
 import java.io.File
 import java.io.FileDescriptor
-import java.io.IOException
 
 /**
  * Transfers the service-owned Android TUN descriptor to the pinned tun2socks
