@@ -37,7 +37,7 @@ void main() {
     await tester.tap(find.text('Export migration snapshot'));
     await tester.pumpAndSettle();
     expect(find.text('Export migration snapshot?'), findsOneWidget);
-    expect(find.textContaining('credentials and per-profile subscription URLs'), findsOneWidget);
+    expect(find.textContaining('credentials, subscription URLs, DNS/routing rules'), findsOneWidget);
     expect(exportCount, 0);
 
     await tester.tap(find.text('Export JSON'));
