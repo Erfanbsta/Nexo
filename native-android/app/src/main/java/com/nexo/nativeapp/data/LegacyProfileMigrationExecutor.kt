@@ -18,9 +18,10 @@ class LegacyProfileMigrationExecutor(
         // LegacyProfileImportPlan directly without going through the UI/preflight path.
         LegacyProfileMigrationPreflight.prepare(
             LegacyProfileExportSnapshot(
-                LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION,
+                plan.schemaVersion,
                 plan.selectedProfileId,
                 plan.profiles,
+                plan.settings,
             ),
         )
         repository.getMigrationRecord(migrationId)?.let { previous ->
