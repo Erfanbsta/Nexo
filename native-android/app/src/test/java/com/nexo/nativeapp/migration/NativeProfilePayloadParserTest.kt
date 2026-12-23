@@ -83,6 +83,15 @@ class NativeProfilePayloadParserTest {
         NativeProfilePayloadParser.parse("""{"outbounds":[{"protocol":"made-up"}]}""")
     }
 
+    @Test
+    fun acceptsValidVmessShareLinkUsingJvmSafeBase64Decoder() {
+        val json = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","ps":"edge"}"""
+        val encoded = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+        val parsed = NativeProfilePayloadParser.parse("vmess://$encoded")
+        assertEquals("edge", parsed.displayName)
+        assertEquals("vmess", (parsed as ParsedNativeProfilePayload.GenericShareLink).protocol)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsVmessImportPayloadBeyondConverterLimit() {
         NativeProfilePayloadParser.parse("vmess://" + "A".repeat(16_385))
