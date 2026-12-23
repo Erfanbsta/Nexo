@@ -47,6 +47,8 @@ class NativeTun2SocksRuntimeLauncherTest {
             assertTrue(forwarder.socketPath.parentFile == privateDir.canonicalFile)
             assertTrue(forwarder.socketPath.name.startsWith("nexo-tun-fd-"))
             forwarder.socketPath.writeText("socket placeholder")
+            forwarder.close()
+            forwarder.close()
         } finally {
             group.close()
         }
