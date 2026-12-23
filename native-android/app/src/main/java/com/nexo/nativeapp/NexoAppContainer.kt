@@ -41,6 +41,12 @@ class NexoAppContainer(context: Context) {
         nativeXrayConfigAssembler,
         nativeXrayConfigValidator,
     )
+    val nativeVpnSessionPreparation = NativeVpnSessionPreparationUseCase(
+        preferences = preferencesRepository,
+        resolver = nativeProfileConfigResolver,
+        assembler = nativeXrayConfigAssembler,
+        validator = nativeXrayConfigValidator,
+    )
 
     // Launcher objects are inert factories; constructing the app graph does not
     // start a process or claim the Native VPN tunnel.
