@@ -69,3 +69,10 @@ The assembler also adds the source-matched virtual system-DNS routing contract: 
 - No TUN FD is currently passed to Xray/tun2socks, and no live packet path is implemented.
 - No Native connect/disconnect control is enabled in the UI.
 - No device, network, DNS leak or endurance test has been run.
+
+
+## Additional hardening — 2026-12-23
+- FakeDNS pools are pairwise checked for CIDR overlap as well as collision with Native-reserved IPv4, IPv6 and IPv4-mapped ranges. Pool sizes must be exact integral values and remain strictly below the address capacity represented by the pool prefix.
+- Per-session config writes are single-owner: existing Xray/tun2socks config targets are not overwritten, and writes from separate store instances in the app process are serialized. This prevents a second startup attempt from mutating a live child's config or allowing an older resource owner to delete a newer session's file.
+- DNS broker queries must contain exactly one uncompressed IN question, no answer/authority/additional records, and no trailing bytes. Unsupported DNS resource sections are rejected rather than silently ignored.
+- Regression tests were added for each case. They have not yet been executed; hosted CI remains deferred until the implementation batch is complete.
