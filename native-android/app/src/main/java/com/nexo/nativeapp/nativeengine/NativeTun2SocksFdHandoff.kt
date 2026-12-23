@@ -51,11 +51,14 @@ internal class NativeTun2SocksFdHandoff(
             if (!ownsSession() || !workerAlive()) return false
             val socket = LocalSocket()
             try {
+                // LocalSocket exposes a connect-timeout overload; SO_TIMEOUT only
+                // bounds reads after connection and does not protect connect() itself.
                 socket.connect(
                     LocalSocketAddress(
                         if (socketNamespace == LocalSocketAddress.Namespace.FILESYSTEM) path.absolutePath else path.name,
                         socketNamespace,
                     ),
+                    connectTimeoutMillis,
                 )
                 socket.soTimeout = connectTimeoutMillis
                 socket.setFileDescriptorsForSend(arrayOf(descriptor))
