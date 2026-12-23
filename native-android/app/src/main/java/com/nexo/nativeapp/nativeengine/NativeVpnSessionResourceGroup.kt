@@ -26,6 +26,10 @@ internal class NativeVpnSessionResourceGroup : Closeable {
             if (closed) {
                 pendingRejectedCloses++
                 false
+            } else if (resources.any { it === resource }) {
+                // Treat repeated registration of the same instance as idempotent;
+                // never close an object that is still owned by this group.
+                true
             } else {
                 resources += resource
                 true
