@@ -131,6 +131,44 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
+    fun stopTimeoutPreventsReplacementAndReportsCleanupFailure() = runTest {
+        val engine = FakeEngine(stopDelayMillis = 100)
+        val coordinator = NativeVpnSessionCoordinator(engine, stopTimeoutMillis = 10)
+        coordinator.connect("{\\"outbounds\\":[1]}")
+
+        try {
+            coordinator.connect("{\\"outbounds\\":[2]}")
+            fail("A replacement must not start when previous-session stop times out")
+        } catch (_: TimeoutCancellationException) { }
+
+        assertEquals(1, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine cleanup failed."),
+            coordinator.state.value,
+        )
+    }
+
+    @Test
+    fun disconnectStopTimeoutLeavesSessionInCleanupFailureState() = runTest {
+        val engine = FakeEngine(stopDelayMillis = 100)
+        val coordinator = NativeVpnSessionCoordinator(engine, stopTimeoutMillis = 10)
+        coordinator.connect("{}")
+
+        try {
+            coordinator.disconnect()
+            fail("Disconnect must surface a bounded stop timeout")
+        } catch (_: TimeoutCancellationException) { }
+
+        assertEquals(1, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine cleanup failed."),
+            coordinator.state.value,
+        )
+    }
+
+    @Test
     fun failedSessionRetryDoesNotStartReplacementWhenCleanupFails() = runTest {
         val engine = FakeEngine(failStart = true)
         val coordinator = NativeVpnSessionCoordinator(engine)
@@ -351,6 +389,7 @@ class NativeVpnSessionCoordinatorTest {
     private class FakeEngine(
         var failStart: Boolean = false,
         private val startDelayMillis: Long = 0,
+        private val stopDelayMillis: Long = 0,
         private val startResult: NativeVpnEngine.StartResult = NativeVpnEngine.StartResult.AuthenticatedPacketPathReady,
     ) : NativeVpnEngine {
         var starts = 0
@@ -366,6 +405,7 @@ class NativeVpnSessionCoordinatorTest {
 
         override suspend fun stop() {
             stops++
+            if (stopDelayMillis > 0) delay(stopDelayMillis)
             if (failStop) error("simulated stop failure with private endpoint details")
         }
     }
