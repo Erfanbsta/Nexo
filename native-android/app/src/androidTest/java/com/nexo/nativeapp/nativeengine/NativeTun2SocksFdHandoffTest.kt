@@ -23,7 +23,7 @@ class NativeTun2SocksFdHandoffTest {
     fun transfersExactlyOneTunDescriptorUsingPinnedCommandByte() {
         val privateDir = temporaryFolder.newFolder("tun-handoff")
         val socketPath = File(privateDir, "nexo-tun-fd-${UUID.randomUUID()}")
-        val server = LocalServerSocket(socketPath.absolutePath)
+        val server = LocalServerSocket(socketPath.name)
         val failure = AtomicReference<Throwable?>()
         val worker = Thread {
             try {
@@ -45,7 +45,7 @@ class NativeTun2SocksFdHandoffTest {
         val pipe = ParcelFileDescriptor.createPipe()
         try {
             worker.start()
-            val handoff = NativeTun2SocksFdHandoff(privateDir, socketPath)
+            val handoff = NativeTun2SocksFdHandoff(\n                privateDir,\n                socketPath,\n                socketNamespace = android.net.LocalSocketAddress.Namespace.ABSTRACT,\n            )
             assertTrue(handoff.send(pipe[0].fileDescriptor, { true }, { true }))
             worker.join(4_000)
             assertFalse("FD receiver did not finish", worker.isAlive)
@@ -68,7 +68,7 @@ class NativeTun2SocksFdHandoffTest {
             val handoff = NativeTun2SocksFdHandoff(
                 privateDir,
                 socketPath,
-                pause = { error("A revoked session must not retry.") },
+                socketNamespace = android.net.LocalSocketAddress.Namespace.ABSTRACT,\n                pause = { error("A revoked session must not retry.") },
             )
             assertFalse(handoff.send(pipe[0].fileDescriptor, { false }, { true }))
             assertTrue(pipe[0].fileDescriptor.valid())
