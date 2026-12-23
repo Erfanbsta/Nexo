@@ -87,7 +87,7 @@
 ### E. Safe legacy migration and recovery UX
 - Production user-visible migration flow with source detection, clear explanation, explicit consent, preflight, verified encrypted backup, progress/cancellation policy, conflict handling, and recovery instructions.
 - Include transfer/handoff strategy between old and new stores, app upgrade/restart recovery, migration marker handling, restore/rollback path, and duplicate/retry UX.
-- Migrate supported settings and subscription metadata in addition to profiles, preserving selected profile and IDs.
+- Migrate supported global app/engine settings and the global subscription User-Agent in addition to profiles, preserving selected profile and IDs. Per-profile subscription URLs/User-Agents already live on Flutter ServerModel and are preserved inside the encrypted legacy envelope; Flutter has no separate source registry to migrate.
 - Migration must be tested against actual Flutter-produced export data and never delete/alter the original source until user-accepted validation and native parity gates pass.
 
 ### F. Native Xray runtime — real integration, not a mock
