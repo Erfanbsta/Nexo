@@ -191,6 +191,84 @@ class NativeXrayVpnService : VpnService() {
         }
     }
 
+    /** Writes the assembled Xray JSON into a private file owned by this session. */
+    internal fun writeAndOwnXrayConfig(
+        sessionConfig: NativeXraySessionConfig,
+    ): NativeRuntimeConfigFileResource {
+        check(foregroundStarted && VpnService.prepare(this) == null) {
+            "Native VPN consent/foreground state is not valid for config preparation."
+        }
+        val group = checkNotNull(sessionResourceGroup)
+        check(group.isAccepting) { "Native VPN session is stopping." }
+        val resource = NativeRuntimeConfigFile(noBackupFilesDir).writeOwned(sessionConfig.json)
+        check(group.add(resource)) { "Native VPN session stopped while registering Xray config." }
+        return resource
+    }
+
+    /** Writes tun2socks YAML separately; its lifetime is tied to the same session. */
+    internal fun writeAndOwnTun2SocksConfig(
+        sessionConfig: NativeXraySessionConfig,
+    ): NativeRuntimeConfigFileResource {
+        check(foregroundStarted && VpnService.prepare(this) == null) {
+            "Native VPN consent/foreground state is not valid for forwarder config preparation."
+        }
+        val group = checkNotNull(sessionResourceGroup)
+        check(group.isAccepting) { "Native VPN session is stopping." }
+        val resource = NativeRuntimeConfigFile(
+            privateDir = noBackupFilesDir,
+            fileName = NativeRuntimeConfigFile.TUN2SOCKS_CONFIG_FILE_NAME,
+        ).writeOwned(sessionConfig.tun2SocksYaml())
+        check(group.add(resource)) { "Native VPN session stopped while registering tun2socks config." }
+        return resource
+    }
+
+    /** Starts Xray and waits for its protected H handshake before returning. */
+    internal fun startAndOwnXray(
+        configResource: NativeRuntimeConfigFileResource,
+        launcher: NativeXrayRuntimeLauncher,
+    ): NativeRuntimeProcessResource {
+        check(foregroundStarted && VpnService.prepare(this) == null) {
+            "Native VPN consent/foreground state is not valid for Xray startup."
+        }
+        val group = checkNotNull(sessionResourceGroup)
+        val protection = checkNotNull(protectedRuntimeResources) {
+            "Protected broker must be running before Xray startup."
+        }
+        check(group.owns(configResource) && group.owns(protection)) {
+            "Xray config and protected broker must belong to this service session."
+        }
+        return launcher.startOwned(configResource, protection, group)
+    }
+
+    /**
+     * Starts the forwarder only after Xray is alive, registers it, then transfers
+     * the service-owned TUN FD using the pinned SCM_RIGHTS socket contract.
+     */
+    internal fun startAndOwnTun2Socks(
+        configResource: NativeRuntimeConfigFileResource,
+        tunResource: NativeTunInterfaceResource,
+        xrayProcess: NativeRuntimeProcessResource,
+        launcher: NativeTun2SocksRuntimeLauncher,
+    ): NativeRuntimeProcessResource {
+        check(foregroundStarted && VpnService.prepare(this) == null) {
+            "Native VPN consent/foreground state is not valid for tun2socks startup."
+        }
+        val group = checkNotNull(sessionResourceGroup)
+        check(group.owns(tunResource) && group.owns(xrayProcess) && xrayProcess.isAlive) {
+            "TUN and Xray must be owned and alive before tun2socks startup."
+        }
+        val forwarder = launcher.startOwned(configResource, xrayProcess, group)
+        try {
+            check(handoffTunToTun2Socks(tunResource, forwarder.socketPath, forwarder.process)) {
+                "tun2socks did not accept the TUN descriptor transfer."
+            }
+            return forwarder.process
+        } catch (failure: Throwable) {
+            runCatching { forwarder.process.close() }.onFailure(failure::addSuppressed)
+            throw failure
+        }
+    }
+
     override fun onRevoke() {
         closeProtectedResources()
         stopSelf()
