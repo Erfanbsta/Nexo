@@ -68,6 +68,8 @@ class AppPreferencesRepository(
     /** Applies the reviewed, portable subset of Flutter preferences in one DataStore transaction. */
     suspend fun applyLegacySettings(settings: LegacyAppSettings) {
         val blocked = validateBlockedApplications(settings.blockedApplications)
+        val encryptedUserAgent = settings.subscriptionUserAgent?.let(::encryptSetting)
+        val encryptedEngineOptions = settings.engineOptionsJson?.let(::encryptSetting)
         context.nexoPreferences.edit { values ->
             settings.theme?.let { values[themeKey] = it.uppercase() }
             settings.hapticsEnabled?.let { values[hapticsKey] = it }
@@ -76,14 +78,10 @@ class AppPreferencesRepository(
             settings.dnsMode?.let { values[legacyDnsModeKey] = it }
             settings.routingRules?.let { values[legacyRoutingRulesKey] = it }
             values[blockedApplicationsKey] = blocked.toSet()
-            settings.subscriptionUserAgent?.let {
-                values[legacySubscriptionUserAgentKey] = encryptSetting(it)
-            }
+            encryptedUserAgent?.let { values[legacySubscriptionUserAgentKey] = it }
             settings.customDnsEndpoint?.let { values[legacyCustomDnsEndpointKey] = it }
             settings.customDnsBootstrap?.let { values[legacyCustomDnsBootstrapKey] = it }
-            settings.engineOptionsJson?.let {
-                values[legacyEngineOptionsJsonKey] = encryptSetting(it)
-            }
+            encryptedEngineOptions?.let { values[legacyEngineOptionsJsonKey] = it }
         }
     }
 
