@@ -33,7 +33,7 @@ No public release is created.
 - Migration coroutine cancellation is rethrown rather than presented as an ordinary validation/import failure.
 - Idempotent retry now reapplies the selected-profile value recorded by the completed Room migration marker. A null selected ID is also applied, clearing any stale Native selection.
 - Added JVM regression cases for malformed UTF-8 and empty snapshots.
-- The migration still transfers profiles only. Settings and independent subscription-source metadata, durable restart recovery UX, rollback guidance and real Flutter-export fixture round-trip remain open.
+- The migration still transfers profiles and their per-profile subscription metadata only. Global DNS/routing/split-tunnel/appearance preferences, flutter_vless engine options and the global subscription User-Agent are not included yet. Flutter has no separate subscription-source registry; Native's source manager is a new feature. Durable restart recovery UX, rollback guidance and a real Flutter-export fixture round-trip remain open.
 - The Room batch and completion marker are atomic. The DataStore selected-profile update is a separate write; retry can reapply it, but automatic startup recovery after process death is not yet implemented.
 - These changes are implementation-only until the Native Foundation workflow passes on the working branch. Flutter data and the active Flutter VPN remain untouched.
 
