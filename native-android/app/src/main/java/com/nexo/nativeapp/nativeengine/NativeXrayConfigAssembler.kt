@@ -17,7 +17,8 @@ class NativeXrayConfigAssembler(
     private val secureRandom: SecureRandom = SecureRandom(),
     private val portAllocator: () -> Int = ::allocateLoopbackPort,
 ) {
-    fun assemble(rawConfig: String): NativeXraySessionConfig {
+    fun assemble(rawConfig: String, mtu: Int = DEFAULT_TUN_MTU): NativeXraySessionConfig {
+        require(mtu in MIN_TUN_MTU..MAX_TUN_MTU) { "TUN MTU is outside the supported safe range." }
         require(rawConfig.isNotBlank()) { "Xray config is empty." }
         require(rawConfig.toByteArray(Charsets.UTF_8).size <= MAX_INPUT_CONFIG_BYTES) {
             "Xray config exceeds the session assembly size limit."
@@ -123,7 +124,7 @@ class NativeXrayConfigAssembler(
                 .put("outboundTag", outboundTag),
         )
 
-        return NativeXraySessionConfig(config.toString(), port, username, password)
+        return NativeXraySessionConfig(config.toString(), port, username, password, mtu)
     }
 
     private fun canonicalize(value: JSONObject, fields: Set<String>) {
@@ -186,6 +187,9 @@ class NativeXrayConfigAssembler(
         private const val CREDENTIAL_BYTES = 32
         private const val TAG_BYTES = 6
         private const val MAX_INPUT_CONFIG_BYTES = 2 * 1024 * 1024
+        const val DEFAULT_TUN_MTU = 1500
+        const val MIN_TUN_MTU = 576
+        const val MAX_TUN_MTU = 9000
         private const val MAX_PORT_ATTEMPTS = 16
         private const val MAX_TAG_ATTEMPTS = 16
         private val NON_PROXY_OUTBOUND_PROTOCOLS = setOf("freedom", "blackhole", "dns", "loopback")
@@ -202,10 +206,11 @@ class NativeXraySessionConfig internal constructor(
     val localSocksPort: Int,
     private val localSocksUsername: String,
     private val localSocksPassword: String,
+    val mtu: Int,
 ) {
     fun tun2SocksYaml(): String =
         "proxy: 'socks5://$localSocksUsername:$localSocksPassword@127.0.0.1:$localSocksPort'\n" +
-            "mtu: 1500\n" +
+            "mtu: $mtu\n" +
             "loglevel: error\n"
 
     internal fun <T> withSocksCredentials(block: (String, String) -> T): T =
