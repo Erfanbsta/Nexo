@@ -24,18 +24,31 @@ class NativeProfileExporter(
         require(plaintext.size <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
             "Decrypted profile payload exceeds the export size limit."
         }
-        val link = try {
-            Charsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(plaintext))
-                .toString()
-        } catch (failure: Exception) {
-            throw IllegalStateException("Decrypted profile payload is not valid UTF-8.", failure)
+        try {
+            val storedPayload = try {
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(plaintext))
+                    .toString()
+            } catch (failure: Exception) {
+                throw IllegalStateException("Decrypted profile payload is not valid UTF-8.", failure)
+            }
+            val legacy = NativeLegacyProfilePayloadCodec.decodeOrNull(storedPayload)
+            if (legacy != null) {
+                require(
+                    legacy.id == profile.id &&
+                        legacy.displayName == profile.displayName &&
+                        legacy.groupName == profile.groupName
+                ) { "Stored legacy profile metadata does not match its Native profile record." }
+            }
+            val link = legacy?.uri ?: storedPayload
+            // Re-validate supported payload before returning plaintext to the explicit export caller.
+            NativeProfilePayloadParser.parse(link, profile.displayName)
+            return link
+        } finally {
+            plaintext.fill(0)
         }
-        // Re-validate supported payload before returning plaintext to the explicit export caller.
-        NativeProfilePayloadParser.parse(link, profile.displayName)
-        return link
     }
 
     companion object {
