@@ -52,6 +52,32 @@ class LegacyProfileMigrationExecutorTest {
         assertTrue(repo.records.isEmpty())
     }
 
+    @Test fun rejectsPlansThatBypassPreflightBeforeAnyWrites() = runTest {
+        val repo = FakeRepository()
+        val invalidPlans = listOf(
+            LegacyProfileImportPlan(
+                listOf(LegacyProfileImportRecord("x".repeat(129), "Name", null, """{"uri":"x"}""")),
+                null,
+            ),
+            LegacyProfileImportPlan(
+                listOf(LegacyProfileImportRecord("valid-id", "n".repeat(121), null, """{"uri":"x"}""")),
+                null,
+            ),
+            LegacyProfileImportPlan(
+                listOf(LegacyProfileImportRecord("valid-id", "Name", null, "x".repeat(1_048_577))),
+                null,
+            ),
+        )
+        invalidPlans.forEach { invalid ->
+            try {
+                executor(repo).import(invalid, "migration-1", HASH, true, "backup-1")
+                fail("Invalid import plan must be rejected")
+            } catch (_: IllegalArgumentException) {}
+        }
+        assertTrue(repo.items.value.isEmpty())
+        assertTrue(repo.records.isEmpty())
+    }
+
     @Test fun batchFailureLeavesNoPartialRowsOrMarker() = runTest {
         val repo = FakeRepository(failBatch = true)
         try { executor(repo).import(plan(), "migration-1", HASH, true, "backup-1"); fail("Expected failure") } catch (_: IllegalStateException) {}
