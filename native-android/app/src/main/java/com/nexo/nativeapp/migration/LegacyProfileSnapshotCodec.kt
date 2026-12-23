@@ -49,12 +49,18 @@ object LegacyProfileSnapshotCodec {
         }
         val settings = if (root.has("settings") && !root.isNull("settings")) {
             val raw = root.getJSONObject("settings")
-            val blocked = raw.optJSONArray("blockedApplications")
+            val blocked = if (!raw.has("blockedApplications") || raw.isNull("blockedApplications")) {
+                null
+            } else {
+                raw.getJSONArray("blockedApplications")
+            }
             val blockedApps = if (blocked == null) emptyList() else
-                (0 until blocked.length()).map { index ->
-                    blocked.getString(index)
-                }
-            val engineOptions = raw.optJSONObject("engineOptions")?.toString()
+                (0 until blocked.length()).map { index -> blocked.getString(index) }
+            val engineOptions = if (!raw.has("engineOptions") || raw.isNull("engineOptions")) {
+                null
+            } else {
+                raw.getJSONObject("engineOptions").toString()
+            }
             LegacyAppSettings(
                 dnsMode = raw.optStringOrNull("dnsMode"),
                 routingRules = raw.optStringOrNull("routingRules"),
