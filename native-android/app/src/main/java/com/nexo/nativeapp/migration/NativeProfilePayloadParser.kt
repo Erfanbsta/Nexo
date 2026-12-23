@@ -75,29 +75,10 @@ object NativeProfilePayloadParser {
             require(encoded.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in "+/=_-" }) {
                 "VMess link contains invalid Base64 characters."
             }
-            val paddingIndex = encoded.indexOf('=')
-            val data = if (paddingIndex >= 0) encoded.substring(0, paddingIndex) else encoded
-            val padding = if (paddingIndex >= 0) encoded.substring(paddingIndex) else ""
-            val expectedPadding = when (data.length % 4) { 0 -> 0; 2 -> 2; 3 -> 1; else -> -1 }
-            require(padding.length <= 2 && padding.all { it == '=' } && data.length % 4 != 1 &&
-                (padding.isEmpty() || (encoded.length % 4 == 0 && padding.length == expectedPadding))) {
-                "VMess link has invalid Base64 padding."
-            }
-            // Android's Base64 decoder may accept non-zero unused bits in the last
-            // Base64 symbol. Match the converter's canonical-encoding check here.
-            val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-            val canonicalTail = when (data.length % 4) {
-                2 -> alphabet.indexOf(data.last().let { if (it == '-') '+' else if (it == '_') '/' else it }) >= 0 &&
-                    (alphabet.indexOf(data.last().let { if (it == '-') '+' else if (it == '_') '/' else it }) and 0x0f) == 0
-                3 -> alphabet.indexOf(data.last().let { if (it == '-') '+' else if (it == '_') '/' else it }) >= 0 &&
-                    (alphabet.indexOf(data.last().let { if (it == '-') '+' else if (it == '_') '/' else it }) and 0x03) == 0
-                else -> true
-            }
-            require(canonicalTail) { "VMess link has non-canonical Base64 trailing bits." }
-            var normalized = data.replace('-', '+').replace('_', '/')
-            while (normalized.length % 4 != 0) normalized += "="
-            val bytes = try { android.util.Base64.decode(normalized, android.util.Base64.DEFAULT) } catch (failure: Exception) {
-                throw IllegalArgumentException("VMess link contains invalid Base64.", failure)
+            val bytes = try {
+                com.nexo.nativeapp.nativeengine.NativeStrictBase64Decoder.decode(encoded)
+            } catch (failure: Exception) {
+                throw IllegalArgumentException("VMess link contains invalid or non-canonical Base64.", failure)
             }
             require(bytes.size in 1..MAX_VMESS_DECODED_BYTES) { "VMess decoded payload is empty or too large." }
             // Base64 decoding alone does not guarantee valid UTF-8. Replacement decoding
