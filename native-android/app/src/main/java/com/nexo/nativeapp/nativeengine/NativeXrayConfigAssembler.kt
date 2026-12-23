@@ -133,14 +133,14 @@ class NativeXrayConfigAssembler(
         // JSONArray.put(index, value) replaces an existing element on Android;
         // build a fresh array so the session rules never erase imported policy.
         val rules = JSONArray()
-        // Xray evaluates routing rules in order. The DNS exception must precede
-        // the general private SOCKS ingress route; both must precede broad imported
-        // rules so DNS and proxied VPN traffic cannot be stolen by catch-all rules.
-        // Existing user rules remain in their original order after these session rules.
+        // Xray evaluates routing rules in order. The virtual-DNS exception must
+        // remain first, but imported profile and user-customized rules must run before
+        // the session's SOCKS catch-all. Otherwise the catch-all would shadow every
+        // custom domain/IP/GeoIP/GeoSite rule and silently disable split routing.
+        // Keep imported rules byte-for-byte and in their original order.
         // System DNS uses the upstream Android virtual resolver address. Only A/AAAA
         // are sent to Xray's existing root DNS client; unsupported record types are
         // refused rather than sent to a public resolver or the physical network.
-        // This rule must precede the general SOCKS-ingress route below.
         val dnsOutboundTag = generateUniqueOutboundTag(outbounds)
         rules.put(
             0,
@@ -152,16 +152,17 @@ class NativeXrayConfigAssembler(
                 .put("network", "tcp,udp")
                 .put("outboundTag", dnsOutboundTag),
         )
+        for (index in 0 until existingRules.length()) {
+            rules.put(existingRules.get(index))
+        }
+        // Last-resort proxy fallback for the private SOCKS ingress. It must be
+        // after imported routing policy so explicit user choices take precedence.
         rules.put(
-            1,
             JSONObject()
                 .put("type", "field")
                 .put("inboundTag", JSONArray().put(inboundTag))
                 .put("outboundTag", outboundTag),
         )
-        for (index in 0 until existingRules.length()) {
-            rules.put(existingRules.get(index))
-        }
         routing.put("rules", rules)
 
         outbounds.put(
