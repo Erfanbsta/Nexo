@@ -1,0 +1,59 @@
+# Native Protected Socket Broker — Source-Matched Protocol Notes
+
+**Reviewed upstream revision:** `XIIIFOX/flutter_vless` commit `ace2452c3ede2b1d707714eb1d8bbb1686eedb1b`  
+**Runtime artifact:** `dev.tfox.fluttervless:xray-android:26.11.9-protect1`  
+**Nexo status:** design/source audit only; no broker or live tunnel is implemented.
+
+## Files reviewed
+
+- `packages/flutter_vless_android/android/src/main/kotlin/com/github/tfox/flutter_vless/xray/service/XraySocketProtector.kt`
+- `packages/flutter_vless_android/android/src/main/kotlin/com/github/tfox/flutter_vless/xray/service/XrayVPNService.kt`
+- `packages/flutter_vless_android/android/XRAY_SETUP.md`
+
+These upstream files are a protocol reference only. Nexo must implement and test its own Native Kotlin ownership/lifecycle and must not import the Flutter plugin's service or create a competing VPN owner.
+
+## Observed tun2socks startup contract
+
+Upstream launches the packaged tun2socks executable with:
+
+```text
+libtun2socks.so -sock-path <private-filesystem-socket> -config <private-yaml>
+```
+
+It creates a unique socket/config filename in app-private no-backup storage, writes restrictive config permissions before credentials, launches and owns the child, and monitors process exit. The socket endpoint is a filesystem Unix socket (not an abstract namespace socket).
+
+The native worker connects to that socket, sends the TUN descriptor using Android LocalSocket ancillary FD passing / Linux SCM_RIGHTS, writes the protocol command byte (upstream uses decimal 32 for TUN handoff), clears the pending descriptors, and closes its output side. A numeric FD from one process must never be sent as ordinary text; the receiving process needs the actual transferred descriptor.
+
+## Observed protector behavior
+
+The reviewed upstream broker:
+
+- accepts a local Unix socket and uses a bounded request executor;
+- verifies peer UID equals the Android app UID before handling requests;
+- receives actual ancillary descriptors and duplicates them into owned ParcelFileDescriptors;
+- invokes `VpnService.protect(fd)` on the received socket FD and writes a positive acknowledgement only on success;
+- supports request bytes `H` and `P` with exactly one descriptor for protected socket operations, and `D` for DNS payloads without descriptors;
+- does not positively acknowledge malformed, unauthorized, timed-out or failed protection requests;
+- closes received descriptors and client sockets, and shuts down sockets before closing them so blocked accept/read operations wake;
+- isolates physical-network DNS work from protection request workers, validates query names and re-checks policy before returning an answer;
+- selects a physical, non-VPN Internet Network and uses that Network's DNS API, preserving Private DNS rather than falling back to a public/cleartext resolver.
+
+The exact Xray-side command meanings and acknowledgement sequencing must be verified against the patched source associated with the pinned AAR before Nexo implements its broker. Do not treat this document as a complete wire-protocol specification.
+
+## Nexo implementation gates
+
+1. Obtain the exact AAR source/provenance and inspect the patch that emits each broker request.
+2. Document command bytes, descriptor count, message framing, response byte, timeout and reconnect behavior for every request type.
+3. Implement a single service-owned broker with UID check, descriptor duplication/close discipline, bounded workers and shutdown behavior.
+4. Unit/instrumentation-test valid, malformed, wrong-UID, missing/multiple FD, protect-false, timeout, broker-close, DNS denial and descriptor leak cases.
+5. Start tun2socks only after broker admission is ready; establish TUN only as part of a lifecycle that can atomically stop both workers and close the FD on failure.
+6. Do not report Connected until actual authenticated local path and routed packet checks pass.
+7. Keep the shipping Flutter service as connection owner until Native end-to-end acceptance.
+
+## Security cautions
+
+- Never log raw DNS payloads, Xray config, server credentials, FD values or child output.
+- Never ACK a socket before successful `protect(fd)`.
+- Never resolve DNS through process-global APIs while VPN routing is active if it can re-enter the tunnel.
+- Never leave the TUN active without the owned runtime/forwarder that services it.
+- Never create a second Android VPN service in the currently shipping Flutter runtime.
