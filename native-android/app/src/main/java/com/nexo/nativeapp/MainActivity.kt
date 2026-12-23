@@ -528,6 +528,13 @@ private fun NativeSettingsScreen(
 ) {
     val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
+    val migratedDnsMode by preferences.migratedDnsMode.collectAsState(initial = null)
+    val migratedRoutingRules by preferences.migratedRoutingRules.collectAsState(initial = null)
+    val migratedBlockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
+    val migratedUserAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
+    val migratedEngineOptions by preferences.legacyEngineOptionsJson.collectAsState(initial = null)
+    val reduceMotion by preferences.reduceMotionEnabled.collectAsState(initial = false)
+    val textScale by preferences.textScaleFactor.collectAsState(initial = 1f)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var runtimeStatus by remember { mutableStateOf<String?>(null) }
@@ -569,6 +576,21 @@ private fun NativeSettingsScreen(
                     onCheckedChange = { enabled -> scope.launch { preferences.setHapticsEnabled(enabled) } },
                 )
             }
+            Text("Migrated legacy settings", style = MaterialTheme.typography.titleMedium)
+            Text(
+                if (migratedDnsMode != null || migratedRoutingRules != null || migratedUserAgent != null || migratedEngineOptions != null) {
+                    "Legacy settings were imported and preserved. They are not yet applied to a live Native VPN engine."
+                } else {
+                    "No version 2 Flutter settings snapshot has been imported yet."
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text("DNS mode: ${migratedDnsMode ?: "not imported"}", style = MaterialTheme.typography.bodySmall)
+            Text("Routing rules: ${migratedRoutingRules?.lineSequence()?.count { it.isNotBlank() } ?: 0}", style = MaterialTheme.typography.bodySmall)
+            Text("Split-tunnel exclusions: ${migratedBlockedApps.size} apps", style = MaterialTheme.typography.bodySmall)
+            Text("Subscription User-Agent: ${if (migratedUserAgent.isNullOrBlank()) "not set" else "preserved"}", style = MaterialTheme.typography.bodySmall)
+            Text("Legacy engine options: ${if (migratedEngineOptions == null) "not imported" else "preserved for reviewed mapping"}", style = MaterialTheme.typography.bodySmall)
+            Text("Reduce motion: ${if (reduceMotion) "on" else "off"} · Text scale: ${(textScale * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
             Text("Native runtime diagnostics", style = MaterialTheme.typography.titleMedium)
             Text("This probe runs the APK-packaged Xray binary's version command only. It does not start VPN, TUN, tun2socks, or a connection.", style = MaterialTheme.typography.bodySmall)
             Button(enabled = !runtimeChecking, onClick = {
@@ -590,7 +612,7 @@ private fun NativeSettingsScreen(
             }) { Text(if (runtimeChecking) "Checking runtime…" else "Check packaged Xray runtime") }
             runtimeStatus?.let { Text(it, color = if (it.contains("failed", true) || it.contains("unavailable", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
             Text(
-                "VPN engine, DNS, routing, and profile import/export are not yet fully migrated to Native.",
+                "Imported DNS/routing/split-tunnel preferences are preserved but not yet connected to a live Native VPN. Flutter remains the sole active VPN owner until a separately verified cutover.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(onClick = onBack) { Text("Back") }
