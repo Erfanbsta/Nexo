@@ -58,7 +58,7 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
-    fun sessionRoutePrecedesCatchAllRulesAndPreservesTheirOrder() {
+    fun importedRoutingRulesKeepPriorityBeforeTheNativeSessionFallback() {
         val assembled = NativeXrayConfigAssembler(portAllocator = { 24_322 }).assemble(
             """{
                 "inbounds":[{"tag":"existing","protocol":"socks","port":1080}],
@@ -71,13 +71,15 @@ class NativeXrayConfigAssemblerTest {
         )
         val config = JSONObject(assembled.json)
         val rules = config.getJSONObject("routing").getJSONArray("rules")
-        val sessionRule = rules.getJSONObject(1)
+        val directRule = rules.getJSONObject(1)
+        val blockedRule = rules.getJSONObject(2)
+        val sessionFallback = rules.getJSONObject(3)
         val sessionTag = config.getJSONArray("inbounds").getJSONObject(1).getString("tag")
 
-        assertEquals(sessionTag, sessionRule.getJSONArray("inboundTag").getString(0))
-        assertEquals("proxy", sessionRule.getString("outboundTag"))
-        assertEquals("direct", rules.getJSONObject(2).getString("outboundTag"))
-        assertEquals("blocked.example", rules.getJSONObject(3).getJSONArray("domain").getString(0))
+        assertEquals("direct", directRule.getString("outboundTag"))
+        assertEquals("blocked.example", blockedRule.getJSONArray("domain").getString(0))
+        assertEquals(sessionTag, sessionFallback.getJSONArray("inboundTag").getString(0))
+        assertEquals("proxy", sessionFallback.getString("outboundTag"))
     }
 
     @Test
@@ -97,7 +99,7 @@ class NativeXrayConfigAssemblerTest {
         assertEquals("existing", config.getJSONArray("inbounds").getJSONObject(0).getString("tag"))
         assertEquals(3, config.getJSONObject("routing").getJSONArray("rules").length())
         assertEquals("example.com", config.getJSONObject("routing").getJSONArray("rules")
-            .getJSONObject(2).getJSONArray("domain").getString(0))
+            .getJSONObject(1).getJSONArray("domain").getString(0))
     }
 
     @Test
