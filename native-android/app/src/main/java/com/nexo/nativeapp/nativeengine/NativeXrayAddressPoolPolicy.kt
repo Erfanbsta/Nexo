@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.math.BigDecimal
 import java.net.InetAddress
 import java.util.Locale
 
@@ -54,10 +55,8 @@ internal object NativeXrayAddressPoolPolicy {
         }
     }
 
-    private fun Number.toLongExactOrNull(): Long? {
-        val asLong = toLong()
-        return asLong.takeIf { toDouble().isFinite() && toDouble() == it.toDouble() }
-    }
+    private fun Number.toLongExactOrNull(): Long? =
+        runCatching { BigDecimal(toString()).longValueExact() }.getOrNull()
 
     private fun field(value: JSONObject, name: String): Any? {
         val matches = value.keys().asSequence().filter { normalize(it) == normalize(name) }.toList()
