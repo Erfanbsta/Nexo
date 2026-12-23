@@ -2,6 +2,8 @@ package com.nexo.nativeapp.data
 
 import com.nexo.nativeapp.migration.NativeLegacyProfilePayloadCodec
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.URI
 
 /**
@@ -170,11 +172,10 @@ object LegacyProfileMigrationPreflight {
         val ipv4Octets = candidate.split('.')
         if (ipv4Octets.size == 4 && ipv4Octets.all { octet ->
                 octet.isNotEmpty() && octet.length <= 3 &&
-                    octet.all(Char::isDigit) && octet.toIntOrNull() in 0..255
+                    octet.all(Char::isDigit) && octet.toIntOrNull()?.let { it in 0..255 } == true
             }) return true
-        return candidate.contains(':') &&
-            candidate.all { it in "0123456789abcdefABCDEF:" } &&
-            candidate.count { it == ':' } >= 2
+        return candidate.contains(':') && '%' !in candidate &&
+            runCatching { InetAddress.getByName(candidate) is Inet6Address }.getOrDefault(false)
     }
 
     private const val NEXO_APPLICATION_ID = "com.nexo.nexo_vpn"
