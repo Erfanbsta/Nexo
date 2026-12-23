@@ -5,8 +5,8 @@ import java.io.InputStream
 
 /**
  * Starts and owns one packaged Native runtime child without retaining its stdout/stderr.
- * This is process-lifecycle infrastructure only: it does not create a VPN/TUN, pass a
- * TUN descriptor, implement the protected-socket broker, or prove tunnel readiness.
+ * It provides bounded, allowlisted environment overrides for the protected Xray
+ * broker and app-private geodata, but does not create a VPN/TUN or prove readiness.
  * Callers must run it off the main thread and must not report a connected VPN merely
  * because a child process remains alive.
  */
@@ -43,6 +43,10 @@ internal class NativeRuntimeChildProcess(
         require(arguments.all { it.length <= MAX_ARGUMENT_LENGTH && '\u0000' !in it }) {
             "Native runtime command contains an invalid argument."
         }
+        require(environmentOverrides.size <= MAX_ENVIRONMENT_ENTRIES && environmentOverrides.all { (key, value) ->
+            key in ALLOWED_ENVIRONMENT_KEYS && value.isNotBlank() &&
+                value.length <= MAX_ENVIRONMENT_VALUE_LENGTH && '\u0000' !in value
+        }) { "Native runtime environment contains an unsupported or invalid entry." }
         val nativeDir = nativeLibraryDir.canonicalFile
         val executable = File(nativeDir, executableName).canonicalFile
         require(executable.parentFile == nativeDir && executable.isFile && executable.canExecute()) {
@@ -55,8 +59,8 @@ internal class NativeRuntimeChildProcess(
             add(executable.absolutePath)
             addAll(arguments)
         }).directory(privateDir).apply {
-            // Runtime FD values must be assigned explicitly by the future
-            // broker-backed adapter, never inherited from a legacy wrapper.
+            // Runtime FD values are never inherited from a legacy wrapper; only
+            // explicitly allowlisted broker/geodata values may be reintroduced.
             environment().remove("FLUTTER_VLESS_PROTECT_SOCKET")
             environment().remove("XRAY_TUN_FD")
             environment().remove("xray.tun.fd")
