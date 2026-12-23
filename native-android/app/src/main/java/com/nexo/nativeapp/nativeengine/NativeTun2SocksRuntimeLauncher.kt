@@ -12,35 +12,35 @@ internal class NativeTun2SocksForwarderResource(
     val socketPath: File,
     val process: NativeRuntimeProcessResource,
 ) : java.io.Closeable {
-    private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val closeOnce = NativeCloseOnce()
 
     val isAlive: Boolean
-        get() = !closed.get() && process.isAlive
+        get() = !closeOnce.isClosed && process.isAlive
 
     override fun close() {
-        if (!closed.compareAndSet(false, true)) return
-
-        // Always attempt to unlink the private control socket, even when stopping
-        // the child fails. Preserve both failures so cleanup diagnostics do not
-        // hide a leaked endpoint behind the process-stop exception.
-        var cleanupFailure: Throwable? = null
-        try {
-            process.close()
-        } catch (failure: Throwable) {
-            cleanupFailure = failure
-        }
-        try {
-            if (socketPath.exists()) {
-                check(socketPath.delete()) {
-                    "Could not remove the private tun2socks FD socket."
-                }
+        closeOnce.close {
+            // Always attempt to unlink the private control socket, even when stopping
+            // the child fails. Preserve both failures so cleanup diagnostics do not
+            // hide a leaked endpoint behind the process-stop exception.
+            var cleanupFailure: Throwable? = null
+            try {
+                process.close()
+            } catch (failure: Throwable) {
+                cleanupFailure = failure
             }
-        } catch (failure: Throwable) {
-            val previous = cleanupFailure
-            if (previous == null) cleanupFailure = failure
-            else previous.addSuppressed(failure)
+            try {
+                if (socketPath.exists()) {
+                    check(socketPath.delete()) {
+                        "Could not remove the private tun2socks FD socket."
+                    }
+                }
+            } catch (failure: Throwable) {
+                val previous = cleanupFailure
+                if (previous == null) cleanupFailure = failure
+                else previous.addSuppressed(failure)
+            }
+            cleanupFailure?.let { throw it }
         }
-        cleanupFailure?.let { throw it }
     }
 }
 
