@@ -14,20 +14,37 @@ data class LegacyProfileImportRecord(
     val payloadJson: String,
 )
 
+data class LegacyAppSettings(
+    val dnsMode: String? = null,
+    val routingRules: String? = null,
+    val blockedApplications: List<String> = emptyList(),
+    val subscriptionUserAgent: String? = null,
+    val customDnsEndpoint: String? = null,
+    val customDnsBootstrap: String? = null,
+    val engineOptionsJson: String? = null,
+    val theme: String? = null,
+    val hapticsEnabled: Boolean? = null,
+    val reduceMotion: Boolean? = null,
+    val textScale: Float? = null,
+)
+
 data class LegacyProfileExportSnapshot(
     val schemaVersion: Int,
     val selectedProfileId: String?,
     val profiles: List<LegacyProfileImportRecord>,
+    val settings: LegacyAppSettings? = null,
 )
 
 data class LegacyProfileImportPlan(
     val profiles: List<LegacyProfileImportRecord>,
     val selectedProfileId: String?,
+    val settings: LegacyAppSettings? = null,
 )
 
 /** Side-effect-free validation before any future migration writes. */
 object LegacyProfileMigrationPreflight {
-    const val SUPPORTED_SCHEMA_VERSION = 1
+    const val SUPPORTED_SCHEMA_VERSION = 2
+    const val LEGACY_SCHEMA_VERSION = 1
     const val MAX_PROFILE_COUNT = 500
     const val MAX_PROFILE_ID_LENGTH = 128
     const val MAX_DISPLAY_NAME_LENGTH = 120
@@ -38,9 +55,13 @@ object LegacyProfileMigrationPreflight {
         snapshot: LegacyProfileExportSnapshot,
         existingNativeProfileIds: Set<String> = emptySet(),
     ): LegacyProfileImportPlan {
-        require(snapshot.schemaVersion == SUPPORTED_SCHEMA_VERSION) {
+        require(snapshot.schemaVersion in LEGACY_SCHEMA_VERSION..SUPPORTED_SCHEMA_VERSION) {
             "Unsupported legacy profile export version."
         }
+        require(snapshot.schemaVersion != SUPPORTED_SCHEMA_VERSION || snapshot.settings != null) {
+            "Version 2 migration snapshot is missing application settings."
+        }
+        snapshot.settings?.let(::validateSettings)
         require(snapshot.profiles.size <= MAX_PROFILE_COUNT) {
             "Legacy profile export exceeds the supported profile count."
         }
@@ -85,6 +106,42 @@ object LegacyProfileMigrationPreflight {
 
         // No data is written here. Future migration must verify an encrypted
         // backup, obtain user consent, and commit via a Room transaction.
-        return LegacyProfileImportPlan(snapshot.profiles.toList(), selectedId)
+        return LegacyProfileImportPlan(snapshot.profiles.toList(), selectedId, snapshot.settings)
     }
+
+    private fun validateSettings(settings: LegacyAppSettings) {
+        require(settings.dnsMode == null || settings.dnsMode in setOf("profile", "cloudflare", "google", "quad9", "custom")) {
+            "Legacy DNS mode is invalid."
+        }
+        require(settings.routingRules == null || settings.routingRules.length <= 64 * 1024) {
+            "Legacy routing rules exceed the supported size."
+        }
+        require(settings.blockedApplications.size <= 256 &&
+            settings.blockedApplications.distinct().size == settings.blockedApplications.size &&
+            settings.blockedApplications.all { it.length in 1..255 && PACKAGE_NAME.matches(it) && it != NEXO_APPLICATION_ID }) {
+            "Legacy split-tunnelling application list is invalid."
+        }
+        require(settings.subscriptionUserAgent == null || settings.subscriptionUserAgent.length <= 512 &&
+            settings.subscriptionUserAgent.none(Char::isISOControl)) {
+            "Legacy subscription User-Agent is invalid."
+        }
+        require(settings.customDnsEndpoint == null || settings.customDnsEndpoint.length <= 2048) {
+            "Legacy custom DNS endpoint is too long."
+        }
+        require(settings.customDnsBootstrap == null || settings.customDnsBootstrap.length <= 128) {
+            "Legacy custom DNS bootstrap value is too long."
+        }
+        require(settings.engineOptionsJson == null || settings.engineOptionsJson.toByteArray(Charsets.UTF_8).size <= 64 * 1024) {
+            "Legacy engine options exceed the supported size."
+        }
+        require(settings.theme == null || settings.theme in setOf("system", "light", "dark")) {
+            "Legacy theme preference is invalid."
+        }
+        require(settings.textScale == null || settings.textScale.isFinite() && settings.textScale in 0.9f..1.3f) {
+            "Legacy text scale is invalid."
+        }
+    }
+
+    private const val NEXO_APPLICATION_ID = "com.nexo.nexo_vpn"
+    private val PACKAGE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\\\.[A-Za-z_][A-Za-z0-9_]*)+")
 }
