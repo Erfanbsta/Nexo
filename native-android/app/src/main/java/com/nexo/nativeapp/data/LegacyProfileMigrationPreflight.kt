@@ -63,6 +63,12 @@ object LegacyProfileMigrationPreflight {
             require(legacyPayload.id == profile.id && legacyPayload.displayName == profile.displayName &&
                 legacyPayload.groupName == profile.groupName
             ) { "Legacy profile metadata does not match its exported record." }
+            if (!legacyPayload.uri.trimStart().startsWith("{")) {
+                val uriProtocol = legacyPayload.uri.substringBefore("://", "").uppercase()
+                require(uriProtocol.isNotBlank() && legacyPayload.protocol.equals(uriProtocol, ignoreCase = true)) {
+                    "Legacy profile protocol does not match its connection URI."
+                }
+            }
             // Validate the actual connection URI before consent/backup/import. A profile
             // must never be committed if the Native engine cannot parse its protocol link.
             NativeProfilePayloadParser.parse(legacyPayload.uri, legacyPayload.displayName)
