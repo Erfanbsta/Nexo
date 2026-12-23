@@ -33,5 +33,16 @@ jobs:
       - name: Run native unit tests
         working-directory: native-android
         run: gradle :app:testDebugUnitTest --no-daemon
+      # Preserve concise JUnit diagnostics when tests fail; never upload the APK here.
+      - name: Upload native unit-test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-unit-test-reports
+          path: |
+            native-android/app/build/test-results/testDebugUnitTest/**/*.xml
+            native-android/app/build/reports/tests/testDebugUnitTest/**
+          if-no-files-found: warn
+          retention-days: 7
       # Keep the APK on the ephemeral runner only. Artifact storage is quota-limited;
       # this workflow is a validation check, not a distribution channel.
