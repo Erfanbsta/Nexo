@@ -51,5 +51,5 @@ internal object NativeProtectedSocketProtocol {
         return byteArrayOf((length ushr 8).toByte(), length.toByte())
     }
 
-    fun isPositiveProtectionAck(value: Int): Boolean = value == ACK_PROTECTED
+    fun acceptsDescriptorCount(command: Command, count: Int): Boolean = when (command) {\n        Command.HANDSHAKE, Command.PROTECT -> count == 1\n        Command.DNS -> count == 0\n    }\n\n    fun isPositiveProtectionAck(value: Int): Boolean = value == ACK_PROTECTED
 }
