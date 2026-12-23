@@ -42,7 +42,9 @@ class AppPreferencesRepository(
         values[blockedApplicationsKey].orEmpty().sorted()
     }
     val migratedDnsMode: Flow<String?> = context.nexoPreferences.data.map { it[legacyDnsModeKey] }
-    val migratedRoutingRules: Flow<String?> = context.nexoPreferences.data.map { it[legacyRoutingRulesKey] }
+    val migratedRoutingRules: Flow<String?> = context.nexoPreferences.data.map {
+        decryptSetting(it[legacyRoutingRulesKey])
+    }
     val migratedSubscriptionUserAgent: Flow<String?> = context.nexoPreferences.data.map {
         decryptSetting(it[legacySubscriptionUserAgentKey])
     }
@@ -68,6 +70,7 @@ class AppPreferencesRepository(
     /** Applies the reviewed, portable subset of Flutter preferences in one DataStore transaction. */
     suspend fun applyLegacySettings(settings: LegacyAppSettings) {
         val blocked = validateBlockedApplications(settings.blockedApplications)
+        val encryptedRoutingRules = settings.routingRules?.let(::encryptSetting)
         val encryptedUserAgent = settings.subscriptionUserAgent?.let(::encryptSetting)
         val encryptedEngineOptions = settings.engineOptionsJson?.let(::encryptSetting)
         context.nexoPreferences.edit { values ->
@@ -76,7 +79,7 @@ class AppPreferencesRepository(
             settings.reduceMotion?.let { values[reduceMotionKey] = it }
             settings.textScale?.let { values[textScaleKey] = it }
             settings.dnsMode?.let { values[legacyDnsModeKey] = it }
-            settings.routingRules?.let { values[legacyRoutingRulesKey] = it }
+            encryptedRoutingRules?.let { values[legacyRoutingRulesKey] = it }
             values[blockedApplicationsKey] = blocked.toSet()
             encryptedUserAgent?.let { values[legacySubscriptionUserAgentKey] = it }
             settings.customDnsEndpoint?.let { values[legacyCustomDnsEndpointKey] = it }
