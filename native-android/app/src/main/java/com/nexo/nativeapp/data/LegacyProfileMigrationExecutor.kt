@@ -13,6 +13,9 @@ class LegacyProfileMigrationExecutor(
         require(backupVerifier.isVerifiedAndRestorable(backupId, snapshotSha256)) { "Verified restorable encrypted backup required." }
         repository.getMigrationRecord(migrationId)?.let { previous ->
             require(previous.snapshotSha256.equals(snapshotSha256, ignoreCase = true)) { "Migration ID reused for different snapshot." }
+            require(previous.importedCount == plan.profiles.size && previous.selectedProfileId == plan.selectedProfileId) {
+                "Migration retry does not match the committed import plan."
+            }
             return LegacyProfileMigrationResult(plan.profiles.map { it.id }, plan.selectedProfileId, true)
         }
         require(plan.profiles.none { it.id in repository.existingProfileIds() }) { "Native profile ID collision; no writes made." }
