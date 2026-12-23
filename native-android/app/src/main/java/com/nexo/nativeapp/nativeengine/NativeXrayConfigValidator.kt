@@ -2,10 +2,10 @@ package com.nexo.nativeapp.nativeengine
 
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 
 /**
- * Runs Xray's config test mode against a user-supplied raw Xray JSON document.
+ * Runs Xray's config test mode against a resolved Xray JSON document.
  *
  * This validates engine schema only. It does not start a VPN, open a TUN device,
  * establish proxy traffic, or convert share links into Xray JSON.
@@ -13,6 +13,8 @@ import java.util.concurrent.TimeUnit
 class NativeXrayConfigValidator(
     private val nativeLibraryDir: File,
     private val privateDirectory: File,
+    private val assetInstaller: NativeXrayAssetInstaller,
+    private val runtimeProbe: NativeXrayRuntimeProbe = NativeXrayRuntimeProbe(nativeLibraryDir, privateDirectory),
     private val commandRunner: CommandRunner = ProcessCommandRunner(),
 ) {
     fun validate(rawConfig: String): ValidationResult {
@@ -20,52 +22,88 @@ class NativeXrayConfigValidator(
         if (rawConfig.toByteArray(Charsets.UTF_8).size > MAX_CONFIG_BYTES) {
             return ValidationResult.ConfigTooLarge
         }
+        if (!NativeXrayConfigCompatibilityValidator.isSupported(rawConfig)) {
+            return ValidationResult.UnsupportedFeature
+        }
         if (!privateDirectory.isDirectory && !privateDirectory.mkdirs()) {
             return ValidationResult.RuntimeUnavailable
         }
-        val executable = File(nativeLibraryDir, XRAY_EXECUTABLE)
-        if (!executable.isFile || !executable.canExecute()) {
+        try {
+            runtimeProbe.inspect()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw CancellationException("Native Xray runtime validation was interrupted.").apply {
+                initCause(interrupted)
+            }
+        } catch (_: Exception) {
             return ValidationResult.RuntimeUnavailable
+        }
+        val executable = File(nativeLibraryDir, XRAY_EXECUTABLE)
+
+        val runtimeEnvironment = try {
+            mutableMapOf<String, String>().also { assetInstaller.configureEnvironment(it) }
+        } catch (_: Exception) {
+            return ValidationResult.AssetsUnavailable
         }
 
         var configFile: File? = null
+        var result: ValidationResult = ValidationResult.Rejected
+        var cleanupSucceeded = true
         try {
             val tempConfig = File.createTempFile("nexo-xray-validate-", ".json", privateDirectory)
             configFile = tempConfig
-            if (!tempConfig.setReadable(false, false) ||
-                !tempConfig.setWritable(false, false) ||
-                !tempConfig.setReadable(true, true) ||
-                !tempConfig.setWritable(true, true)
-            ) return ValidationResult.StorageFailure
-
-            tempConfig.writeText(rawConfig, Charsets.UTF_8)
-            val result = commandRunner.run(
-                command = listOf(executable.absolutePath, "run", "-test", "-config", tempConfig.absolutePath),
-                workingDirectory = privateDirectory,
-                timeoutMillis = PROCESS_TIMEOUT_MILLIS,
-                maxOutputBytes = MAX_OUTPUT_BYTES,
-            )
-            return when {
-                result.timedOut -> ValidationResult.TimedOut
-                result.exitCode == 0 -> ValidationResult.Valid
-                else -> ValidationResult.Rejected
+            val permissionsRestricted =
+                tempConfig.setReadable(false, false) &&
+                    tempConfig.setWritable(false, false) &&
+                    tempConfig.setReadable(true, true) &&
+                    tempConfig.setWritable(true, true)
+            if (!permissionsRestricted) {
+                result = ValidationResult.StorageFailure
+            } else {
+                tempConfig.writeText(rawConfig, Charsets.UTF_8)
+                val commandResult = commandRunner.run(
+                    command = listOf(executable.absolutePath, "run", "-test", "-config", tempConfig.absolutePath),
+                    workingDirectory = privateDirectory,
+                    timeoutMillis = PROCESS_TIMEOUT_MILLIS,
+                    maxOutputBytes = MAX_OUTPUT_BYTES,
+                    environment = runtimeEnvironment,
+                )
+                result = when {
+                    commandResult.timedOut -> ValidationResult.TimedOut
+                    commandResult.exitCode == 0 -> ValidationResult.Valid
+                    else -> ValidationResult.Rejected
+                }
+            }
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw CancellationException("Native Xray config validation was interrupted.").apply {
+                initCause(interrupted)
             }
         } catch (_: IOException) {
-            return ValidationResult.StorageFailure
+            result = ValidationResult.StorageFailure
         } catch (_: SecurityException) {
-            return ValidationResult.RuntimeUnavailable
+            result = ValidationResult.RuntimeUnavailable
         } catch (_: Exception) {
-            return ValidationResult.Rejected
+            result = ValidationResult.Rejected
         } finally {
-            configFile?.delete()
+            // Config files contain credentials. Never report successful validation if
+            // the private temporary file could not be removed.
+            cleanupSucceeded = runCatching {
+                configFile?.let { file -> !file.exists() || file.delete() } ?: true
+            }.getOrDefault(false)
         }
+        return if (cleanupSucceeded) result else ValidationResult.StorageFailure
     }
 
     sealed interface ValidationResult {
         data object Valid : ValidationResult
         data object InvalidInput : ValidationResult
+        data object UnsupportedFeature : ValidationResult
         data object ConfigTooLarge : ValidationResult
         data object RuntimeUnavailable : ValidationResult
+        data object AssetsUnavailable : ValidationResult
         data object StorageFailure : ValidationResult
         data object TimedOut : ValidationResult
         data object Rejected : ValidationResult
@@ -74,7 +112,7 @@ class NativeXrayConfigValidator(
     data class CommandResult(val exitCode: Int, val timedOut: Boolean)
 
     fun interface CommandRunner {
-        fun run(command: List<String>, workingDirectory: File, timeoutMillis: Long, maxOutputBytes: Int): CommandResult
+        fun run(command: List<String>, workingDirectory: File, timeoutMillis: Long, maxOutputBytes: Int, environmentOverrides: Map<String, String>): CommandResult
     }
 
     private class ProcessCommandRunner : CommandRunner {
@@ -83,6 +121,7 @@ class NativeXrayConfigValidator(
             workingDirectory: File,
             timeoutMillis: Long,
             maxOutputBytes: Int,
+            environmentOverrides: Map<String, String>,
         ): CommandResult {
             val process = ProcessBuilder(command)
                 .directory(workingDirectory)
@@ -91,6 +130,7 @@ class NativeXrayConfigValidator(
                     environment().remove("FLUTTER_VLESS_PROTECT_SOCKET")
                     environment().remove("XRAY_TUN_FD")
                     environment().remove("xray.tun.fd")
+                    environment().putAll(environmentOverrides)
                 }
                 .start()
 
@@ -104,7 +144,7 @@ class NativeXrayConfigValidator(
                         if (count < 0) break
                         consumed += count
                         if (consumed > maxOutputBytes) {
-                            process.destroyForcibly()
+                            NativeProcessCompat.destroyForcibly(process)
                             break
                         }
                     }
@@ -114,18 +154,33 @@ class NativeXrayConfigValidator(
                 start()
             }
 
-            if (!process.waitFor(timeoutMillis, TimeUnit.MILLISECONDS)) {
-                process.destroyForcibly()
-                process.waitFor(REAP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+            val waiter = Thread({ process.waitFor() }, "nexo-xray-config-validation-waiter").apply {
+                isDaemon = true
+                start()
+            }
+            try {
+                waiter.join(timeoutMillis)
+                if (waiter.isAlive) {
+                    NativeProcessCompat.destroyForcibly(process)
+                    waiter.join(REAP_TIMEOUT_MILLIS)
+                    reader.join(REAP_TIMEOUT_MILLIS)
+                    return CommandResult(exitCode = -1, timedOut = true)
+                }
                 reader.join(REAP_TIMEOUT_MILLIS)
-                return CommandResult(exitCode = -1, timedOut = true)
+                if (reader.isAlive) {
+                    NativeProcessCompat.destroyForcibly(process)
+                    runCatching { waiter.join(REAP_TIMEOUT_MILLIS) }
+                    runCatching { reader.join(REAP_TIMEOUT_MILLIS) }
+                    return CommandResult(exitCode = -1, timedOut = true)
+                }
+                return CommandResult(exitCode = process.exitValue(), timedOut = false)
+            } catch (interrupted: InterruptedException) {
+                NativeProcessCompat.destroyForcibly(process)
+                runCatching { waiter.join(REAP_TIMEOUT_MILLIS) }
+                runCatching { reader.join(REAP_TIMEOUT_MILLIS) }
+                Thread.currentThread().interrupt()
+                throw interrupted
             }
-            reader.join(REAP_TIMEOUT_MILLIS)
-            if (reader.isAlive) {
-                process.destroyForcibly()
-                return CommandResult(exitCode = -1, timedOut = true)
-            }
-            return CommandResult(exitCode = process.exitValue(), timedOut = false)
         }
     }
 

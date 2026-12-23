@@ -8,6 +8,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.security.MessageDigest
 
 /**
  * Serialized Native engine session owner.
@@ -27,6 +28,7 @@ class NativeVpnSessionCoordinator(
 ) {
     private val transitionLock = Mutex()
     private val mutableState = MutableStateFlow<SessionState>(SessionState.Disconnected)
+    private var activeConfigFingerprint: ByteArray? = null
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
 
     init {
@@ -34,21 +36,53 @@ class NativeVpnSessionCoordinator(
         require(stopTimeoutMillis in 1..MAX_OPERATION_TIMEOUT_MILLIS)
     }
 
-    suspend fun connect(configJson: String) = transitionLock.withLock {
+    suspend fun connect(configJson: String) {
         require(configJson.isNotBlank()) { "Xray config is empty." }
-        require(configJson.toByteArray(Charsets.UTF_8).size <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
-        when (mutableState.value) {
-            SessionState.Connected -> return@withLock
-            SessionState.Connecting, SessionState.Disconnecting -> error("A Native VPN transition is already in progress.")
-            is SessionState.Failed -> cleanupBeforeRetry()
-            SessionState.Disconnected -> Unit
-        }
-        mutableState.value = SessionState.Connecting
+        val configBytes = configJson.toByteArray(Charsets.UTF_8)
+        require(configBytes.size <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
+        val requestedFingerprint = MessageDigest.getInstance("SHA-256").digest(configBytes)
+        configBytes.fill(0)
         try {
-            withTimeout(startTimeoutMillis) { engine.start(configJson) }
-            mutableState.value = SessionState.Connected
+            transitionLock.withLock {
+                when (mutableState.value) {
+                    SessionState.Connected -> {
+                        val active = activeConfigFingerprint
+                        if (active != null && MessageDigest.isEqual(active, requestedFingerprint)) {
+                            return@withLock
+                        }
+                        stopConnectedSession()
+                    }
+                    SessionState.Connecting, SessionState.Disconnecting ->
+                        error("A Native VPN transition is already in progress.")
+                    is SessionState.Failed -> cleanupBeforeRetry()
+                    SessionState.Disconnected -> Unit
+                }
+                mutableState.value = SessionState.Connecting
+                try {
+                    withTimeout(startTimeoutMillis) { engine.start(configJson) }
+                    clearActiveConfigFingerprint()
+                    activeConfigFingerprint = requestedFingerprint.copyOf()
+                    mutableState.value = SessionState.Connected
+                } catch (failure: Throwable) {
+                    withContext(NonCancellable) { runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } } }
+                    clearActiveConfigFingerprint()
+                    mutableState.value = SessionState.Failed(failure.safeStateMessage())
+                    throw failure
+                }
+            }
+        } finally {
+            requestedFingerprint.fill(0)
+        }
+    }
+
+    private suspend fun stopConnectedSession() {
+        mutableState.value = SessionState.Disconnecting
+        try {
+            withContext(NonCancellable) { withTimeout(stopTimeoutMillis) { engine.stop() } }
+            clearActiveConfigFingerprint()
+            mutableState.value = SessionState.Disconnected
         } catch (failure: Throwable) {
-            withContext(NonCancellable) { runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } } }
+            clearActiveConfigFingerprint()
             mutableState.value = SessionState.Failed(failure.safeStateMessage())
             throw failure
         }
@@ -59,8 +93,10 @@ class NativeVpnSessionCoordinator(
         mutableState.value = SessionState.Disconnecting
         try {
             withContext(NonCancellable) { withTimeout(stopTimeoutMillis) { engine.stop() } }
+            clearActiveConfigFingerprint()
             mutableState.value = SessionState.Disconnected
         } catch (failure: Throwable) {
+            clearActiveConfigFingerprint()
             mutableState.value = SessionState.Failed(failure.safeStateMessage())
             throw failure
         }
@@ -68,7 +104,13 @@ class NativeVpnSessionCoordinator(
 
     private suspend fun cleanupBeforeRetry() {
         withTimeout(stopTimeoutMillis) { engine.stop() }
+        clearActiveConfigFingerprint()
         mutableState.value = SessionState.Disconnected
+    }
+
+    private fun clearActiveConfigFingerprint() {
+        activeConfigFingerprint?.fill(0)
+        activeConfigFingerprint = null
     }
 
     // Never surface adapter/process output here: it may contain server details

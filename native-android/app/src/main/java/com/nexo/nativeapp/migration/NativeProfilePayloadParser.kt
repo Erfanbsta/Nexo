@@ -1,5 +1,6 @@
 package com.nexo.nativeapp.migration
 
+import com.nexo.nativeapp.domain.ProfileReference
 import org.json.JSONObject
 
 sealed interface ParsedNativeProfilePayload {
@@ -16,7 +17,8 @@ sealed interface ParsedNativeProfilePayload {
 /** Strict metadata validator for supported share links and raw Xray JSON. Never launches a runtime. */
 object NativeProfilePayloadParser {
     const val MAX_PAYLOAD_BYTES = 1024 * 1024
-    private const val MAX_VMESS_LINK_CHARS = 16_384
+    const val MAX_ENCRYPTED_PAYLOAD_CHARS = ProfileReference.MAX_ENCRYPTED_PAYLOAD_CHARS
+    private const val MAX_VMESS_LINK_CHARS = 16_376 // 16 KiB converter limit minus the vmess:// scheme
     private const val MAX_VMESS_DECODED_BYTES = 12 * 1024
     private val supportedOutboundProtocols = setOf(
         "vless", "vmess", "trojan", "shadowsocks", "socks", "http", "wireguard",
@@ -74,29 +76,10 @@ object NativeProfilePayloadParser {
             require(encoded.all { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it in "+/=_-" }) {
                 "VMess link contains invalid Base64 characters."
             }
-            val paddingIndex = encoded.indexOf('=')
-            val data = if (paddingIndex >= 0) encoded.substring(0, paddingIndex) else encoded
-            val padding = if (paddingIndex >= 0) encoded.substring(paddingIndex) else ""
-            val expectedPadding = when (data.length % 4) { 0 -> 0; 2 -> 2; 3 -> 1; else -> -1 }
-            require(padding.length <= 2 && padding.all { it == '=' } && data.length % 4 != 1 &&
-                (padding.isEmpty() || (encoded.length % 4 == 0 && padding.length == expectedPadding))) {
-                "VMess link has invalid Base64 padding."
-            }
-            // Android's Base64 decoder may accept non-zero unused bits in the last
-            // Base64 symbol. Match the converter's canonical-encoding check here.
-            val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-            val canonicalTail = when (data.length % 4) {
-                2 -> alphabet.indexOf(data.last().let { if (it == '-') '+' else if (it == '_') '/' else it }) >= 0 &&
-                    (alphabet.indexOf(data.last().let { if (it == '-') '+' else if (it == '_') '/' else it }) and 0x0f) == 0
-                3 -> alphabet.indexOf(data.last().let { if (it == '-') '+' else if (it == '_') '/' else it }) >= 0 &&
-                    (alphabet.indexOf(data.last().let { if (it == '-') '+' else if (it == '_') '/' else it }) and 0x03) == 0
-                else -> true
-            }
-            require(canonicalTail) { "VMess link has non-canonical Base64 trailing bits." }
-            var normalized = data.replace('-', '+').replace('_', '/')
-            while (normalized.length % 4 != 0) normalized += "="
-            val bytes = try { android.util.Base64.decode(normalized, android.util.Base64.DEFAULT) } catch (failure: Exception) {
-                throw IllegalArgumentException("VMess link contains invalid Base64.", failure)
+            val bytes = try {
+                com.nexo.nativeapp.nativeengine.NativeStrictBase64Decoder.decode(encoded)
+            } catch (failure: Exception) {
+                throw IllegalArgumentException("VMess link contains invalid or non-canonical Base64.", failure)
             }
             require(bytes.size in 1..MAX_VMESS_DECODED_BYTES) { "VMess decoded payload is empty or too large." }
             // Base64 decoding alone does not guarantee valid UTF-8. Replacement decoding
@@ -157,7 +140,7 @@ object NativeProfilePayloadParser {
         if (uri?.host != null && uri.port in 1..65535 && !uri.rawUserInfo.isNullOrBlank()) {
             val credential = try {
                 val normalized = uri.rawUserInfo.replace('-', '+').replace('_', '/')
-                strictUtf8(android.util.Base64.decode(normalized, android.util.Base64.DEFAULT))
+                strictUtf8(com.nexo.nativeapp.nativeengine.NativeStrictBase64Decoder.decode(normalized))
             } catch (failure: Exception) {
                 throw IllegalArgumentException("Shadowsocks link has invalid Base64 or UTF-8 credentials.", failure)
             }
@@ -177,7 +160,7 @@ object NativeProfilePayloadParser {
             "Legacy Shadowsocks link has invalid Base64 padding."
         }
         val decoded = try {
-            strictUtf8(android.util.Base64.decode(normalized, android.util.Base64.DEFAULT))
+            strictUtf8(com.nexo.nativeapp.nativeengine.NativeStrictBase64Decoder.decode(normalized))
         } catch (failure: Exception) {
             throw IllegalArgumentException("Shadowsocks link is not valid Base64 or UTF-8.", failure)
         }

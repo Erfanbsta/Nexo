@@ -4,11 +4,15 @@ import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.util.UUID
 
 /**
- * Validates a VLESS share link, encrypts its full payload with the injected cipher, then persists
- * only the encrypted payload and display metadata. No connection/runtime side effects occur.
+ * Validates a Native profile payload, encrypts its full contents with the injected cipher,
+ * then persists only the encrypted payload and display metadata. No connection/runtime
+ * side effects occur.
  */
 class NativeProfileImporter(
     private val repository: ProfileRepository,
@@ -24,27 +28,52 @@ class NativeProfileImporter(
         return importValidatedPayload(parsed.payload, parsed.displayName)
     }
 
-    private suspend fun importValidatedPayload(payload: String, name: String): ProfileReference {
+    private suspend fun importValidatedPayload(payload: String, name: String): ProfileReference =
+        NativeProfileMutationLock.mutex.withLock {
         val existingProfiles = repository.observeProfiles().first()
 
-        // Reject duplicate links before writing; decrypt only encrypted payload envelopes.
+        // Reject duplicates before writing. Decode strictly so corrupt UTF-8 cannot
+        // be replacement-decoded into a different string and bypass duplicate checks.
         val existingPayloads = existingProfiles.map { existing ->
-            runCatching { cipher.decrypt(existing.secretKey).toString(Charsets.UTF_8) }
-                .getOrElse {
-                    error("An existing profile could not be decrypted safely; import was aborted.")
-                }
+            if (existing.secretKey.length > NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
+                throw IllegalStateException("An existing encrypted profile exceeds the size limit; import was aborted.")
+            }
+            val decrypted = try {
+                cipher.decrypt(existing.secretKey)
+            } catch (failure: Exception) {
+                throw IllegalStateException(
+                    "An existing profile could not be decrypted safely; import was aborted.",
+                    failure,
+                )
+            }
+            if (decrypted.size > NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                throw IllegalStateException("An existing profile payload exceeds the size limit; import was aborted.")
+            }
+            try {
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(decrypted))
+                    .toString()
+            } catch (failure: Exception) {
+                throw IllegalStateException(
+                    "An existing profile payload is not valid UTF-8; import was aborted.",
+                    failure,
+                )
+            }
         }
-        val duplicate = payload in existingPayloads
-        require(!duplicate) { "This VLESS profile is already imported." }
+        require(payload !in existingPayloads) { "This profile is already imported." }
 
+        val maxSortOrder = existingProfiles.maxOfOrNull { it.sortOrder } ?: -1
+        require(maxSortOrder in -1 until Int.MAX_VALUE) { "Profile ordering capacity is exhausted." }
         val encryptedPayload = cipher.encrypt(payload.toByteArray(Charsets.UTF_8))
         val profile = ProfileReference(
             id = UUID.randomUUID().toString(),
             displayName = name,
             secretKey = encryptedPayload,
-            sortOrder = (existingProfiles.maxOfOrNull { it.sortOrder } ?: -1) + 1,
+            sortOrder = maxSortOrder + 1,
         )
         repository.save(profile)
-        return profile
+        profile
     }
 }

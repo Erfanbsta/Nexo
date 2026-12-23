@@ -32,6 +32,20 @@ class NativeProfileExporterTest {
     }
 
     @Test
+    fun rejectsMalformedUtf8BeforeReturningExportedProfile() = runTest {
+        val cipher = object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = error("Not used")
+            override fun decrypt(encoded: String): ByteArray = byteArrayOf(0xC3.toByte(), 0x28)
+        }
+        try {
+            NativeProfileExporter(Repo("small-ciphertext"), cipher).exportShareLink("p")
+            fail("Malformed UTF-8 must not be replacement-decoded")
+        } catch (failure: IllegalStateException) {
+            assertEquals("Decrypted profile payload is not valid UTF-8.", failure.message)
+        }
+    }
+
+    @Test
     fun rejectsOversizedEncryptedPayloadBeforeDecrypt() = runTest {
         val payload = "x".repeat(NativeProfileExporter.MAX_ENCRYPTED_PROFILE_CHARS + 1)
         val cipher = object : ProfilePayloadCipher {

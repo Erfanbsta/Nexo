@@ -14,5 +14,10 @@ data class ProfileReference(
     fun isValid(): Boolean = id.isNotBlank() && id.length <= 128 &&
         displayName.isNotBlank() && displayName.length <= 120 &&
         (groupName == null || groupName.length <= 120) &&
-        secretKey.isNotBlank() && secretKey.length <= 32 * 1024 && sortOrder >= 0
+        secretKey.isNotBlank() && secretKey.length <= MAX_ENCRYPTED_PAYLOAD_CHARS && sortOrder >= 0
+
+    companion object {
+        // A 1 MiB plaintext payload expands to about 1.4 MiB after AES-GCM + Base64.
+        const val MAX_ENCRYPTED_PAYLOAD_CHARS = 3 * 1024 * 1024
+    }
 }

@@ -27,6 +27,57 @@ class LegacyProfileMigrationExecutorTest {
         assertEquals(2, repo.items.value.size)
         try { ex.import(plan(), "migration-1", "a".repeat(64), true, "backup-1"); fail("Changed snapshot rejected") } catch (_: IllegalArgumentException) {}
     }
+    @Test fun retryWithDifferentSelectedProfileIsRejected() = runTest {
+        val repo = FakeRepository(); val ex = executor(repo)
+        ex.import(plan(), "migration-1", HASH, true, "backup-1")
+        val changedPlan = LegacyProfileMigrationPreflight.prepare(
+            LegacyProfileExportSnapshot(1, null, plan().profiles),
+        )
+        try {
+            ex.import(changedPlan, "migration-1", HASH, true, "backup-1")
+            fail("Changed import plan must be rejected")
+        } catch (_: IllegalArgumentException) {}
+        assertEquals(2, repo.items.value.size)
+    }
+
+    @Test fun rejectsOversizedOrControlCharacterMigrationIds() = runTest {
+        val repo = FakeRepository()
+        for (invalidId in listOf("x".repeat(129), "migration\n1")) {
+            try {
+                executor(repo).import(plan(), invalidId, HASH, true, "backup-1")
+                fail("Invalid migration id must be rejected")
+            } catch (_: IllegalArgumentException) {}
+        }
+        assertTrue(repo.items.value.isEmpty())
+        assertTrue(repo.records.isEmpty())
+    }
+
+    @Test fun rejectsPlansThatBypassPreflightBeforeAnyWrites() = runTest {
+        val repo = FakeRepository()
+        val invalidPlans = listOf(
+            LegacyProfileImportPlan(
+                listOf(LegacyProfileImportRecord("x".repeat(129), "Name", null, """{"uri":"x"}""")),
+                null,
+            ),
+            LegacyProfileImportPlan(
+                listOf(LegacyProfileImportRecord("valid-id", "n".repeat(121), null, """{"uri":"x"}""")),
+                null,
+            ),
+            LegacyProfileImportPlan(
+                listOf(LegacyProfileImportRecord("valid-id", "Name", null, "x".repeat(1_048_577))),
+                null,
+            ),
+        )
+        invalidPlans.forEach { invalid ->
+            try {
+                executor(repo).import(invalid, "migration-1", HASH, true, "backup-1")
+                fail("Invalid import plan must be rejected")
+            } catch (_: IllegalArgumentException) {}
+        }
+        assertTrue(repo.items.value.isEmpty())
+        assertTrue(repo.records.isEmpty())
+    }
+
     @Test fun batchFailureLeavesNoPartialRowsOrMarker() = runTest {
         val repo = FakeRepository(failBatch = true)
         try { executor(repo).import(plan(), "migration-1", HASH, true, "backup-1"); fail("Expected failure") } catch (_: IllegalStateException) {}

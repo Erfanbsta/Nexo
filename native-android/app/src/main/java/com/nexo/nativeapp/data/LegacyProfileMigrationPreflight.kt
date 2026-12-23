@@ -26,6 +26,9 @@ data class LegacyProfileImportPlan(
 object LegacyProfileMigrationPreflight {
     const val SUPPORTED_SCHEMA_VERSION = 1
     const val MAX_PROFILE_COUNT = 500
+    const val MAX_PROFILE_ID_LENGTH = 128
+    const val MAX_DISPLAY_NAME_LENGTH = 120
+    const val MAX_GROUP_NAME_LENGTH = 120
     const val MAX_PAYLOAD_BYTES = 1_048_576
 
     fun prepare(
@@ -42,8 +45,10 @@ object LegacyProfileMigrationPreflight {
         val seen = HashSet<String>(snapshot.profiles.size)
         snapshot.profiles.forEach { profile ->
             require(profile.id.isNotBlank()) { "Legacy profile id must not be blank." }
+            require(profile.id.length <= MAX_PROFILE_ID_LENGTH) { "Legacy profile id is too long." }
             require(profile.displayName.isNotBlank()) { "Legacy profile name must not be blank." }
-            require(profile.groupName == null || profile.groupName.length <= 256) {
+            require(profile.displayName.length <= MAX_DISPLAY_NAME_LENGTH) { "Legacy profile name is too long." }
+            require(profile.groupName == null || profile.groupName.length <= MAX_GROUP_NAME_LENGTH) {
                 "Legacy profile group name is too long."
             }
             require(profile.payloadJson.isNotBlank()) { "Legacy profile payload must not be empty." }

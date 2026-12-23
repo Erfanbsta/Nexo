@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.migration
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeProfilePayloadParserTest {
@@ -37,11 +38,24 @@ class NativeProfilePayloadParserTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun rejectsShadowsocksImportWithMalformedUtf8Credentials() {
-        val credential = android.util.Base64.encodeToString(
+        val credential = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
             byteArrayOf(0x61, 0x65, 0x73, 0x2d, 0x31, 0x32, 0x38, 0x2d, 0x67, 0x63, 0x6d, 0x3a, 0x80.toByte()),
-            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING
         )
         NativeProfilePayloadParser.parse("ss://$credential@server.example:8388")
+    }
+
+    @Test fun acceptsValidSip002ShadowsocksCredentialWithJvmSafeDecoder() {
+        val credential = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("aes-128-gcm:password".toByteArray())
+        val link = "ss://$credential@server.example:8388"
+        assertEquals("ss", (NativeProfilePayloadParser.parse(link) as ParsedNativeProfilePayload.GenericShareLink).protocol)
+    }
+
+    @Test fun acceptsValidLegacyShadowsocksCredentialWithJvmSafeDecoder() {
+        val credential = java.util.Base64.getEncoder().withoutPadding()
+            .encodeToString("aes-128-gcm:password@server.example:8388".toByteArray())
+        val link = "ss://$credential"
+        assertEquals("ss", (NativeProfilePayloadParser.parse(link) as ParsedNativeProfilePayload.GenericShareLink).protocol)
     }
 
     @Test(expected = IllegalArgumentException::class)
@@ -82,6 +96,15 @@ class NativeProfilePayloadParserTest {
         NativeProfilePayloadParser.parse("""{"outbounds":[{"protocol":"made-up"}]}""")
     }
 
+    @Test
+    fun acceptsValidVmessShareLinkUsingJvmSafeBase64Decoder() {
+        val json = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","ps":"edge"}"""
+        val encoded = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+        val parsed = NativeProfilePayloadParser.parse("vmess://$encoded")
+        assertEquals("edge", parsed.displayName)
+        assertEquals("vmess", (parsed as ParsedNativeProfilePayload.GenericShareLink).protocol)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsVmessImportPayloadBeyondConverterLimit() {
         NativeProfilePayloadParser.parse("vmess://" + "A".repeat(16_385))
@@ -102,24 +125,31 @@ class NativeProfilePayloadParserTest {
         NativeProfilePayloadParser.parse("vmess://YWJ")
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun rejectsVmessImportWithDecodedPayloadOverLimit() {
+    @Test
+    fun rejectsVmessImportBeyondConverterEncodedSizeLimit() {
+        // 12 KiB + 1 bytes encodes beyond the converter's 16 KiB full-link cap.
         val bytes = ByteArray(12 * 1024 + 1) { 0x41 }
-        val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-        NativeProfilePayloadParser.parse("vmess://$encoded")
+        val encoded = java.util.Base64.getEncoder().withoutPadding().encodeToString(bytes)
+        val failure = runCatching { NativeProfilePayloadParser.parse("vmess://$encoded") }.exceptionOrNull()
+        assertTrue("Oversized VMess payload must be an import-validation error, got $failure", failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("oversized encoded payload"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun rejectsVmessPayloadWithMalformedJsonAsImportValidationError() {
-        val encoded = android.util.Base64.encodeToString("{broken".toByteArray(), android.util.Base64.NO_WRAP)
-        NativeProfilePayloadParser.parse("vmess://$encoded")
+        val encoded = java.util.Base64.getEncoder().withoutPadding().encodeToString("{broken".toByteArray())
+        val failure = runCatching { NativeProfilePayloadParser.parse("vmess://$encoded") }.exceptionOrNull()
+        assertTrue("Malformed VMess JSON must be an import-validation error, got $failure", failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("not valid JSON"))
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun rejectsVmessPayloadWithMalformedUtf8() {
         val bytes = byteArrayOf(0x7b, 0x22, 0x61, 0x64, 0x64, 0x22, 0x3a, 0x22, 0xc3.toByte(), 0x28, 0x22, 0x7d)
-        val encoded = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
-        NativeProfilePayloadParser.parse("vmess://$encoded")
+        val encoded = java.util.Base64.getEncoder().withoutPadding().encodeToString(bytes)
+        val failure = runCatching { NativeProfilePayloadParser.parse("vmess://$encoded") }.exceptionOrNull()
+        assertTrue("Malformed VMess UTF-8 must be an import-validation error, got $failure", failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("not valid UTF-8"))
     }
 
     @Test(expected = IllegalArgumentException::class)

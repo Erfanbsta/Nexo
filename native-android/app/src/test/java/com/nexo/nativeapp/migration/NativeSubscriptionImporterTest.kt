@@ -7,6 +7,8 @@ import com.nexo.nativeapp.security.ProfilePayloadCipher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import java.util.Base64
 import org.junit.Assert.assertEquals
@@ -43,6 +45,75 @@ class NativeSubscriptionImporterTest {
         assertThrows(IllegalArgumentException::class.java) {
             runBlocking { NativeSubscriptionImporter(repository, cipher).importContent("$existing\n$second") }
         }
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
+    fun concurrentSubscriptionImportsDoNotCreateDuplicateProfiles(): Unit = runBlocking {
+        val content = "vless://123e4567-e89b-12d3-a456-426614174060@same.example:443?type=tcp#Same"
+        val first = NativeSubscriptionImporter(repository, cipher)
+        val second = NativeSubscriptionImporter(repository, cipher)
+
+        val outcomes = listOf(
+            async(Dispatchers.Default) { runCatching { first.importContent(content) } },
+            async(Dispatchers.Default) { runCatching { second.importContent(content) } },
+        ).map { it.await() }
+
+        assertEquals(1, outcomes.count { it.isSuccess })
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
+    fun rejectsDuplicateEntriesWithinOneSubscriptionBeforeBatchWrite(): Unit = runBlocking {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174020@same.example:443?type=tcp#Same"
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { NativeSubscriptionImporter(repository, cipher).importContent("$link\n$link") }
+        }
+
+        assertEquals("Subscription contains duplicate profile links.", failure.message)
+        assertEquals(0, repository.observeProfiles().first().size)
+    }
+
+    @Test
+    fun rejectsOversizedExistingCiphertextBeforeSubscriptionImportDecryptsIt(): Unit = runBlocking {
+        repository.save(ProfileReference(
+            id = "oversized-existing",
+            displayName = "Oversized",
+            secretKey = "x".repeat(NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS + 1),
+            sortOrder = 0,
+        ))
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                NativeSubscriptionImporter(repository, cipher).importContent(
+                    "vless://123e4567-e89b-12d3-a456-426614174010@new.example:443?type=tcp#New"
+                )
+            }
+        }
+
+        assertEquals("An existing encrypted profile exceeds the size limit; subscription import was aborted.", failure.message)
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
+    fun abortsSubscriptionImportWhenExistingPayloadHasMalformedUtf8(): Unit = runBlocking {
+        repository.save(ProfileReference(
+            id = "invalid-utf8-existing",
+            displayName = "Invalid UTF-8 profile",
+            secretKey = Base64.getEncoder().encodeToString(byteArrayOf(0xC3.toByte(), 0x28)),
+            sortOrder = 0,
+        ))
+
+        val failure = assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                NativeSubscriptionImporter(repository, cipher).importContent(
+                    "vless://123e4567-e89b-12d3-a456-426614174010@new.example:443?type=tcp#New"
+                )
+            }
+        }
+
+        assertEquals("An existing profile payload is not valid UTF-8; import was aborted.", failure.message)
         assertEquals(1, repository.observeProfiles().first().size)
     }
 

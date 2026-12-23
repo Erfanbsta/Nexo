@@ -1,6 +1,8 @@
 package com.nexo.nativeapp.migration
 
 import java.util.Base64
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 /**
  * Parses subscription response content only; it deliberately does not fetch remote URLs.
@@ -45,11 +47,18 @@ object NativeSubscriptionParser {
         val compact = value.filterNot { it.isWhitespace() }
         if (compact.isEmpty() || compact.any { it !in BASE64_CHARS }) return value
 
-        val decoded = runCatching {
-            val bytes = runCatching { Base64.getDecoder().decode(compact) }
-                .getOrElse { Base64.getUrlDecoder().decode(compact) }
-            String(bytes, Charsets.UTF_8)
-        }.getOrNull() ?: return value
+        val bytes = runCatching { Base64.getDecoder().decode(compact) }
+            .getOrElse { runCatching { Base64.getUrlDecoder().decode(compact) }.getOrNull() }
+            ?: return value
+        val decoded = try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString()
+        } catch (failure: Exception) {
+            throw IllegalArgumentException("Base64 subscription content is not valid UTF-8.", failure)
+        }
 
         return decoded.takeIf { decodedText -> SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) } } ?: value
     }

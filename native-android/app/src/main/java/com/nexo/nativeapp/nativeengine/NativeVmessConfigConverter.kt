@@ -16,7 +16,7 @@ object NativeVmessConfigConverter {
         require(raw.startsWith("vmess://", true)) { "Only VMess share links are supported." }
         val encoded = raw.substringAfter("://").trim()
         require(encoded.isNotBlank()) { "VMess link has no encoded profile." }
-        val bytes = decodeBase64(encoded)
+        val bytes = NativeStrictBase64Decoder.decode(encoded)
         require(bytes.size in 1..MAX_DECODED_JSON_BYTES) { "VMess decoded profile is empty or too large." }
         val decodedJson = try {
             Charsets.UTF_8.newDecoder()
@@ -100,39 +100,5 @@ object NativeVmessConfigConverter {
             .put("routing", JSONObject().put("domainStrategy", "AsIs")
                 .put("rules", JSONArray().put(JSONObject().put("type", "field").put("outboundTag", "proxy").put("network", "tcp,udp"))))
             .toString()
-    }
-    // Small bounded decoder avoids Android-only Base64 APIs in JVM unit tests
-    // and remains compatible with minSdk 23. Both URL-safe and standard alphabets
-    // are accepted; whitespace and malformed padding are rejected.
-    private fun decodeBase64(input: String): ByteArray {
-        val paddingIndex = input.indexOf('=')
-        val data = if (paddingIndex >= 0) input.substring(0, paddingIndex) else input
-        val padding = if (paddingIndex >= 0) input.substring(paddingIndex) else ""
-        val expectedPadding = when (data.length % 4) { 0 -> 0; 2 -> 2; 3 -> 1; else -> -1 }
-        require(padding.length <= 2 && padding.all { it == '=' } && data.length % 4 != 1 && (padding.isEmpty() || padding.length == expectedPadding)) {
-            "VMess profile encoding is invalid."
-        }
-        val output = java.io.ByteArrayOutputStream((data.length * 3) / 4)
-        var accumulator = 0
-        var bits = 0
-        data.forEach { char ->
-            val value = when (char) {
-                in 'A'..'Z' -> char.code - 'A'.code
-                in 'a'..'z' -> char.code - 'a'.code + 26
-                in '0'..'9' -> char.code - '0'.code + 52
-                '-', '+' -> 62
-                '_', '/' -> 63
-                else -> throw IllegalArgumentException("VMess profile encoding contains an invalid character.")
-            }
-            accumulator = (accumulator shl 6) or value
-            bits += 6
-            if (bits >= 8) {
-                bits -= 8
-                output.write((accumulator shr bits) and 0xff)
-                accumulator = accumulator and ((1 shl bits) - 1)
-            }
-        }
-        require(bits < 6 && accumulator == 0) { "VMess profile encoding has invalid trailing bits." }
-        return output.toByteArray()
     }
 }

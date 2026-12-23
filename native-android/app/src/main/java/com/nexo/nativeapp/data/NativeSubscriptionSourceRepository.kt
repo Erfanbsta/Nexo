@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import java.util.UUID
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 private val Context.nativeSubscriptionSources by preferencesDataStore(name = "nexo_native_subscription_sources")
 
@@ -54,8 +56,7 @@ class NativeSubscriptionSourceRepository(
             current.filter { it != id }.forEach { existingId ->
                 val existingEncrypted = prefs[urlKey(existingId)]
                     ?: error("Saved subscription source data is incomplete; repair or remove it first.")
-                val existingUrl = runCatching { cipher.decrypt(existingEncrypted).toString(Charsets.UTF_8) }
-                    .getOrElse { error("Saved subscription URL could not be decrypted; repair or remove that source first.") }
+                val existingUrl = decodeStoredUrl(existingEncrypted)
                 require(existingUrl != url) { "This subscription URL is already saved." }
             }
             require(current.size < MAX_SOURCES) { "Maximum of 50 subscription sources reached." }
@@ -71,18 +72,20 @@ class NativeSubscriptionSourceRepository(
         val prefs = context.nativeSubscriptionSources.data.first()
         require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
         val encrypted = prefs[urlKey(id)] ?: error("Saved subscription URL is missing.")
-        val url = cipher.decrypt(encrypted).toString(Charsets.UTF_8)
+        val url = decodeStoredUrl(encrypted)
         NativeSubscriptionFetcher.validateSource(url)
         return url
     }
 
+    @Suppress("UNUSED_PARAMETER")
     suspend fun recordFetchResult(id: String, success: Boolean, message: String) {
         require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
-        val safeMessage = message.trim().take(240)
+        // Never persist exception text: platform errors can contain the full URL and query token.
+        val safeStatus = if (success) "OK: Fetched and validated." else "ERROR: Fetch failed; details omitted for privacy."
         context.nativeSubscriptionSources.edit { prefs ->
             require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
             prefs[fetchTimeKey(id)] = System.currentTimeMillis()
-            prefs[fetchStatusKey(id)] = (if (success) "OK: " else "ERROR: ") + safeMessage
+            prefs[fetchStatusKey(id)] = safeStatus
         }
     }
 
@@ -101,8 +104,7 @@ class NativeSubscriptionSourceRepository(
             current.filter { it != id }.forEach { otherId ->
                 val otherEncrypted = prefs[urlKey(otherId)]
                     ?: error("Saved subscription source data is incomplete; repair or remove it first.")
-                val otherUrl = runCatching { cipher.decrypt(otherEncrypted).toString(Charsets.UTF_8) }
-                    .getOrElse { error("Saved subscription URL could not be decrypted; repair or remove that source first.") }
+                val otherUrl = decodeStoredUrl(otherEncrypted)
                 require(otherUrl != url) { "This subscription URL is already saved." }
             }
             prefs[nameKey(id)] = name
@@ -133,12 +135,33 @@ class NativeSubscriptionSourceRepository(
         }
     }
 
+    private fun decodeStoredUrl(encrypted: String): String {
+        if (encrypted.length > MAX_ENCRYPTED_URL_CHARS) {
+            throw IllegalStateException("Saved subscription URL exceeds the size limit; repair or remove that source first.")
+        }
+        val bytes = try {
+            cipher.decrypt(encrypted)
+        } catch (failure: Exception) {
+            throw IllegalStateException("Saved subscription URL could not be decrypted; repair or remove that source first.", failure)
+        }
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString()
+        } catch (failure: Exception) {
+            throw IllegalStateException("Saved subscription URL is not valid UTF-8; repair or remove that source first.", failure)
+        }
+    }
+
     private fun nameKey(id: String) = stringPreferencesKey("source_name_$id")
     private fun urlKey(id: String) = stringPreferencesKey("source_url_encrypted_$id")
     private fun fetchTimeKey(id: String) = androidx.datastore.preferences.core.longPreferencesKey("source_fetch_time_$id")
     private fun fetchStatusKey(id: String) = stringPreferencesKey("source_fetch_status_$id")
 
     companion object {
+        private const val MAX_ENCRYPTED_URL_CHARS = 8_192
         const val MAX_SOURCES = 50
         const val MAX_NAME_LENGTH = 120
         private val UUID_PATTERN = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")

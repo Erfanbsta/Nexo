@@ -15,6 +15,9 @@ class NativeProfileVault(
     private val profiles: ProfileRepository,
     private val cipher: ProfilePayloadCipher,
 ) {
+    companion object {
+        const val MAX_PROFILE_PAYLOAD_BYTES = 1024 * 1024
+    }
     suspend fun save(
         id: String,
         displayName: String,
@@ -22,18 +25,24 @@ class NativeProfileVault(
         sortOrder: Int = 0,
         groupName: String? = null,
     ) {
-        require(id.isNotBlank()) { "Profile id must not be blank." }
-        require(displayName.isNotBlank()) { "Profile name must not be blank." }
-        require(configPayload.isNotEmpty()) { "Profile payload must not be empty." }
+        require(configPayload.size in 1..MAX_PROFILE_PAYLOAD_BYTES) {
+            "Profile payload is empty or exceeds the supported size."
+        }
 
-        val encryptedPayload = cipher.encrypt(configPayload)
-        profiles.save(ProfileReference(id, displayName, encryptedPayload, sortOrder, groupName))
+        val reference = ProfileReference(id, displayName, cipher.encrypt(configPayload), sortOrder, groupName)
+        require(reference.isValid()) { "Profile metadata or encrypted payload is invalid." }
+        profiles.save(reference)
     }
 
     suspend fun loadPayload(id: String): ByteArray? {
         require(id.isNotBlank()) { "Profile id must not be blank." }
         val reference = profiles.observeProfiles().first().firstOrNull { it.id == id } ?: return null
-        return cipher.decrypt(reference.secretKey)
+        require(reference.secretKey.length <= ProfileReference.MAX_ENCRYPTED_PAYLOAD_CHARS) {
+            "Encrypted profile payload exceeds the supported size."
+        }
+        val payload = cipher.decrypt(reference.secretKey)
+        require(payload.size <= MAX_PROFILE_PAYLOAD_BYTES) { "Decrypted profile payload exceeds the supported size." }
+        return payload
     }
 
     suspend fun remove(id: String) {

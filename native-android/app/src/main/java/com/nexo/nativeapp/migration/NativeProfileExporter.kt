@@ -2,6 +2,8 @@ package com.nexo.nativeapp.migration
 
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.security.ProfilePayloadCipher
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 /**
  * Exports a saved profile's original share link on explicit caller request.
@@ -22,13 +24,21 @@ class NativeProfileExporter(
         require(plaintext.size <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
             "Decrypted profile payload exceeds the export size limit."
         }
-        val link = plaintext.toString(Charsets.UTF_8)
+        val link = try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(plaintext))
+                .toString()
+        } catch (failure: Exception) {
+            throw IllegalStateException("Decrypted profile payload is not valid UTF-8.", failure)
+        }
         // Re-validate supported payload before returning plaintext to the explicit export caller.
         NativeProfilePayloadParser.parse(link, profile.displayName)
         return link
     }
 
     companion object {
-        const val MAX_ENCRYPTED_PROFILE_CHARS = 3 * 1024 * 1024
+        const val MAX_ENCRYPTED_PROFILE_CHARS = NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS
     }
 }

@@ -36,6 +36,15 @@ class NativeSubscriptionParserTest {
     }
 
     @Test
+    fun rejectsBase64SubscriptionWithMalformedUtf8() {
+        val encoded = Base64.getEncoder().encodeToString(byteArrayOf(0xC3.toByte(), 0x28))
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionParser.parse(encoded)
+        }
+        assertEquals("Base64 subscription content is not valid UTF-8.", failure.message)
+    }
+
+    @Test
     fun rejectsDuplicateLinks() {
         assertThrows(IllegalArgumentException::class.java) {
             NativeSubscriptionParser.parse("$first\n$first")

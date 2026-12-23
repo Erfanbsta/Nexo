@@ -2,11 +2,15 @@ package com.nexo.nativeapp.migration
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 
 /**
@@ -21,30 +25,43 @@ class NativeSubscriptionFetcher(
 ) {
     suspend fun fetch(source: String): String = withContext(Dispatchers.IO) {
         val url = validateSource(source)
-        val connection = connectionFactory(url)
-        try {
+        var connection: HttpURLConnection? = null
+        val content = try {
             currentCoroutineContext().ensureActive()
-            connection.requestMethod = "GET"
-            connection.connectTimeout = CONNECT_TIMEOUT_MS
-            connection.readTimeout = READ_TIMEOUT_MS
-            connection.instanceFollowRedirects = false
-            connection.useCaches = false
-            connection.setRequestProperty("Accept", "text/plain, application/octet-stream")
-            connection.setRequestProperty("User-Agent", "Nexo-Native-Subscription")
+            val activeConnection = try {
+                connectionFactory(url)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                throw IOException("Subscription fetch failed. Check the source URL and network connection.")
+            }
+            connection = activeConnection
+            activeConnection.requestMethod = "GET"
+            activeConnection.connectTimeout = CONNECT_TIMEOUT_MS
+            activeConnection.readTimeout = READ_TIMEOUT_MS
+            activeConnection.instanceFollowRedirects = false
+            activeConnection.useCaches = false
+            activeConnection.setRequestProperty("Accept", "text/plain, application/octet-stream")
+            activeConnection.setRequestProperty("User-Agent", "Nexo-Native-Subscription")
 
-            val status = connection.responseCode
-            require(status == HttpURLConnection.HTTP_OK) {
-                if (status in 300..399) "Subscription server redirected the request; redirects are not followed."
-                else "Subscription fetch failed with HTTP status $status."
+            val status = activeConnection.responseCode
+            if (status != HttpURLConnection.HTTP_OK) {
+                throw SafeFetchFailure(
+                    if (status in 300..399) {
+                        "Subscription server redirected the request; redirects are not followed."
+                    } else {
+                        "Subscription fetch failed with HTTP status $status."
+                    }
+                )
             }
 
-            val declaredLength = connection.contentLengthLong
-            require(declaredLength <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                "Subscription response is too large (maximum 1 MB)."
+            val declaredLength = activeConnection.contentLengthLong
+            if (declaredLength > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
             }
 
             val output = ByteArrayOutputStream()
-            connection.inputStream.use { input ->
+            activeConnection.inputStream.use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 var total = 0
                 while (true) {
@@ -52,21 +69,43 @@ class NativeSubscriptionFetcher(
                     val count = input.read(buffer)
                     if (count < 0) break
                     total += count
-                    require(total <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                        "Subscription response is too large (maximum 1 MB)."
+                    if (total > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                        throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
                     }
                     output.write(buffer, 0, count)
                 }
             }
             val bytes = output.toByteArray()
-            require(bytes.isNotEmpty()) { "Subscription response is empty." }
-            String(bytes, StandardCharsets.UTF_8).also {
-                NativeSubscriptionContentParser.parse(it)
+            if (bytes.isEmpty()) throw SafeFetchFailure("Subscription response is empty.")
+            try {
+                StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes))
+                    .toString()
+            } catch (failure: Exception) {
+                throw SafeFetchFailure("Subscription response is not valid UTF-8.", failure)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (safeFailure: SafeFetchFailure) {
+            throw safeFailure
+        } catch (_: Exception) {
+            // Platform/network exceptions may include the complete source URL, including
+            // query tokens. Never expose or persist those exception messages.
+            throw IOException("Subscription fetch failed. Check the source URL and network connection.")
         } finally {
-            connection.disconnect()
+            connection?.let { runCatching { it.disconnect() } }
         }
+
+        // Parser failures describe the content, not the transport URL. Keep them separate
+        // from network exceptions so transport details can never leak query credentials.
+        NativeSubscriptionContentParser.parse(content)
+        content
     }
+
+    private class SafeFetchFailure(message: String, cause: Throwable? = null) :
+        IllegalArgumentException(message, cause)
 
     companion object {
         const val CONNECT_TIMEOUT_MS = 10_000
@@ -86,7 +125,9 @@ class NativeSubscriptionFetcher(
             require(url.host.isNotBlank() && url.userInfo == null && url.host.none { it.isWhitespace() || it.isISOControl() }) {
                 "Subscription URL must have a valid host and cannot contain embedded credentials."
             }
-            require(runCatching { url.toURI().rawFragment }.getOrNull() == null) { "Subscription URL cannot contain a fragment." }
+            val uri = runCatching { url.toURI() }
+                .getOrElse { throw IllegalArgumentException("Subscription URL is invalid.") }
+            require(uri.rawFragment == null) { "Subscription URL cannot contain a fragment." }
             require(url.port == -1 || url.port == 443) {
                 "Only the standard HTTPS port is supported."
             }
