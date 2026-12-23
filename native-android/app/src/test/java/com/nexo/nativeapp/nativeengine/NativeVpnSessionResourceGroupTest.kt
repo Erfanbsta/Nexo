@@ -144,6 +144,39 @@ class NativeVpnSessionResourceGroupTest {
     }
 
     @Test
+    fun movingResourceAlreadyAtEndDoesNotDuplicateItsClose() {
+        val group = NativeVpnSessionResourceGroup()
+        val closes = AtomicInteger()
+        val first = Closeable { closes.incrementAndGet() }
+        val last = Closeable { closes.incrementAndGet() }
+        assertTrue(group.add(first))
+        assertTrue(group.add(last))
+
+        assertTrue(group.moveToEnd(last))
+        group.close()
+
+        assertEquals(2, closes.get())
+        assertTrue(group.cleanupSucceeded())
+    }
+
+    @Test
+    fun rejectedLateResourceCloseFailureIsRetainedBySessionGroup() {
+        val group = NativeVpnSessionResourceGroup()
+        group.close()
+        val closes = AtomicInteger()
+        val rejected = Closeable {
+            closes.incrementAndGet()
+            error("simulated rejected-resource close failure")
+        }
+
+        assertFalse(group.add(rejected))
+
+        assertEquals(1, closes.get())
+        assertFalse(group.cleanupSucceeded())
+        assertFalse(runCatching { group.close() }.isSuccess)
+    }
+
+    @Test
     fun moveToEndRejectsUnownedOrClosedResources() {
         val group = NativeVpnSessionResourceGroup()
         val owned = Closeable { }
