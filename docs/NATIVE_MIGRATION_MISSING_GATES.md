@@ -98,3 +98,10 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Serialized Native VPN service cleanup with foreground/session initialization so concurrent stop, revoke and destroy paths cannot race the service's foreground/session bookkeeping.
 - Teardown now clears stale session-group and protected-broker references after the one-shot owner closes, treats foreground-notification removal failure as an unsuccessful cleanup, and keeps the failure sticky. The service owner remains terminal; this does not enable an unsafe same-instance restart.
 - This is lifecycle hardening only. The start command remains fail-closed, Flutter remains the production tunnel owner, and no CI/device test or release is claimed.
+
+### Latest continuation update (2026-12-23 — dependency-aware teardown)
+- Fixed Native session teardown ordering. Xray must complete its protected-socket handshake before the TUN can be established, but that startup dependency previously meant reverse-registration cleanup could close TUN before Xray.
+- Added identity-checked moveToEnd for an already-owned resource and move the Xray process behind the TUN in the ownership order only after the protection handshake and TUN establishment succeed.
+- Reverse teardown is now: tun2socks child/socket, Xray child, TUN descriptor, private config files, then protected broker/resolver. Added unit coverage for this ordering and for rejecting moves of foreign/closed resources.
+- Hardened tun2socks forwarder close so private socket unlink is attempted even if child shutdown fails; if both operations fail, the second failure is retained as suppressed.
+- These changes do not activate the service or claim packet readiness. CI remains deferred until the implementation batch is complete.
