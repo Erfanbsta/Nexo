@@ -52,6 +52,7 @@ import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeProbe
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import com.nexo.nativeapp.migration.NativeProfileExporter
+import com.nexo.nativeapp.migration.NativeLegacyProfilePayloadCodec
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
 import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
 import com.nexo.nativeapp.migration.NativeProfileShareIntentParser
@@ -144,7 +145,20 @@ class MainActivity : ComponentActivity() {
                                     require(profile.secretKey.length <= NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS)
                                     val decrypted = container.profileSecretStore.decrypt(profile.secretKey)
                                     require(decrypted.size <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES)
-                                    decodeUtf8Strict(decrypted, "Stored profile payload is not valid UTF-8.")
+                                    val storedPayload = try {
+                                        decodeUtf8Strict(decrypted, "Stored profile payload is not valid UTF-8.")
+                                    } finally {
+                                        decrypted.fill(0)
+                                    }
+                                    val legacy = NativeLegacyProfilePayloadCodec.decodeOrNull(storedPayload)
+                                    if (legacy != null) {
+                                        require(
+                                            legacy.id == profile.id &&
+                                                legacy.displayName == profile.displayName &&
+                                                legacy.groupName == profile.groupName
+                                        ) { "Stored legacy profile metadata does not match its Native profile record." }
+                                    }
+                                    legacy?.uri ?: storedPayload
                                 }.getOrNull()
                                 if (plaintext == null) {
                                     Text("Stored profile could not be decoded safely; editing is disabled.")
