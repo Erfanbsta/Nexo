@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.nativeengine
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -61,7 +62,7 @@ class NativeRuntimeChildProcessTest {
         try {
             assertFalse(NativeProcessCompat.awaitExit(process, 10))
             assertFalse(NativeProcessCompat.awaitExit(process, 10))
-            assertTrue(NativeProcessCompat.reaperCountForTest() <= 1)
+            assertEquals(1, NativeProcessCompat.reaperCountForTest())
         } finally {
             NativeProcessCompat.destroyForcibly(process)
             assertTrue(NativeProcessCompat.awaitExit(process, 3_000))
