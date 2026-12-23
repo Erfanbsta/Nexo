@@ -41,23 +41,26 @@ internal class NativeServiceResourceOwner {
      * candidate failed to close. Repeated calls return the recorded outcome.
      */
     fun close(): Boolean {
-        val owned = synchronized(lock) {
-            if (closed) null
-            else {
+        val decision = synchronized(lock) {
+            if (closed) {
+                false to null
+            } else {
                 closed = true
-                resource.also {
-                    resource = null
-                    ownedClosePending = it != null
-                }
+                val owned = resource
+                resource = null
+                ownedClosePending = owned != null
+                true to owned
             }
         }
-        if (owned == null) {
+        val isFirstCloser = decision.first
+        val owned = decision.second
+        if (!isFirstCloser) {
             // Repeated/concurrent close must observe the final owned-resource result.
             awaitOwnedClose()
             return synchronized(lock) { cleanupSucceededLocked() }
         }
 
-        val succeeded = runCatching { owned.close() }.isSuccess
+        val succeeded = owned?.let { runCatching { it.close() }.isSuccess } ?: true
         synchronized(lock) {
             ownedClosePending = false
             if (!succeeded) cleanupFailed = true
