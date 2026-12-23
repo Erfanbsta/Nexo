@@ -10,8 +10,14 @@ class ProfileReferenceTest {
         assertFalse(ProfileReference("p1", "n".repeat(121), "secret-ref").isValid())
         assertFalse(ProfileReference("p1", "Main", "secret-ref", 0, "g".repeat(121)).isValid())
         assertFalse(ProfileReference("p".repeat(129), "Main", "secret-ref").isValid())
-        assertFalse(ProfileReference("p1", "Main", "s".repeat(32 * 1024 + 1)).isValid())
+        assertFalse(ProfileReference("p1", "Main", "s".repeat(ProfileReference.MAX_ENCRYPTED_PAYLOAD_CHARS + 1)).isValid())
     }
+    @Test fun encryptedPayloadCapacityMatchesNativeImportLimit() {
+        assertTrue(
+            ProfileReference("p1", "Main", "s".repeat(ProfileReference.MAX_ENCRYPTED_PAYLOAD_CHARS)).isValid(),
+        )
+    }
+
     @Test fun emptyFieldsAndNegativeOrderAreRejected() {
         assertFalse(ProfileReference("", "Main", "secret-ref").isValid())
         assertFalse(ProfileReference("p1", "", "secret-ref").isValid())
