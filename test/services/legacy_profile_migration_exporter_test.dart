@@ -26,8 +26,22 @@ void main() {
       allowInsecureHttp: false, allowInsecureCertificate: true);
     final exporter = LegacyProfileMigrationExporter(_FakeProfileRepository(
       ProfileSnapshot(servers: [profile], selectedServerId: profile.id)));
-    final decoded = jsonDecode(await exporter.exportJson()) as Map<String, dynamic>;
-    expect(decoded['schemaVersion'], 1);
+    const settings = <String, Object?>{
+      'dnsMode': 'cloudflare',
+      'routingRules': 'domain:example.com => direct',
+      'blockedApplications': ['com.example.chat'],
+      'subscriptionUserAgent': 'Nexo/4.1.1',
+      'customDnsEndpoint': 'https://dns.example/dns-query',
+      'customDnsBootstrap': '1.1.1.1',
+      'engineOptions': {'reconnect': {'enabled': true}},
+      'theme': 'dark',
+      'hapticsEnabled': false,
+      'reduceMotion': true,
+      'textScale': 1.1,
+    };
+    final decoded = jsonDecode(await exporter.exportJson(settings: settings)) as Map<String, dynamic>;
+    expect(decoded['schemaVersion'], 2);
+    expect(decoded['settings'], settings);
     expect(decoded['selectedProfileId'], profile.id);
     final record = (decoded['profiles'] as List).single as Map<String, dynamic>;
     expect(record['id'], profile.id);
