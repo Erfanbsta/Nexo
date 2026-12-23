@@ -122,12 +122,42 @@ class NativeXrayConfigAssembler(
         // route first so broad pre-existing rules (for example, catch-all direct or
         // block rules) cannot steal traffic forwarded from the VPN's TUN interface.
         // Existing user rules remain in their original order after this session rule.
+        // System DNS uses the upstream Android virtual resolver address. Only A/AAAA
+        // are sent to Xray's existing root DNS client; unsupported record types are
+        // refused rather than sent to a public resolver or the physical network.
+        // This rule must precede the general SOCKS-ingress route below.
+        val dnsOutboundTag = generateUniqueOutboundTag(outbounds)
         rules.put(
             0,
             JSONObject()
                 .put("type", "field")
                 .put("inboundTag", JSONArray().put(inboundTag))
+                .put("ip", JSONArray().put("$VIRTUAL_DNS_SERVER/32"))
+                .put("port", "53")
+                .put("network", "tcp,udp")
+                .put("outboundTag", dnsOutboundTag),
+        )
+        rules.put(
+            1,
+            JSONObject()
+                .put("type", "field")
+                .put("inboundTag", JSONArray().put(inboundTag))
                 .put("outboundTag", outboundTag),
+        )
+        outbounds.put(
+            JSONObject()
+                .put("tag", dnsOutboundTag)
+                .put("protocol", "dns")
+                .put(
+                    "settings",
+                    JSONObject().put(
+                        "rules",
+                        JSONArray()
+                            .put(JSONObject().put("action", "hijack").put("qType", "28"))
+                            .put(JSONObject().put("action", "hijack").put("qType", "1"))
+                            .put(JSONObject().put("action", "return").put("rCode", 5)),
+                    ),
+                ),
         )
 
         return NativeXraySessionConfig(config.toString(), port, username, password, mtu)
@@ -166,6 +196,17 @@ class NativeXrayConfigAssembler(
         throw IllegalStateException("A unique local SOCKS inbound tag could not be generated.")
     }
 
+    private fun generateUniqueOutboundTag(outbounds: JSONArray): String {
+        val existing = (0 until outbounds.length())
+            .mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }
+            .toSet()
+        repeat(MAX_TAG_ATTEMPTS) {
+            val candidate = "$DNS_OUTBOUND_TAG_PREFIX${randomHex(TAG_BYTES)}"
+            if (candidate !in existing) return candidate
+        }
+        throw IllegalStateException("A unique system DNS outbound tag could not be generated.")
+    }
+
     private fun generateOutboundTag(outbounds: JSONArray): String {
         val existing = (0 until outbounds.length()).mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }.toSet()
         repeat(MAX_TAG_ATTEMPTS) {
@@ -190,6 +231,8 @@ class NativeXrayConfigAssembler(
         private const val LOOPBACK_ADDRESS = "127.0.0.1"
         private const val INBOUND_TAG_PREFIX = "nexo-socks-"
         private const val OUTBOUND_TAG_PREFIX = "nexo-default-"
+        private const val DNS_OUTBOUND_TAG_PREFIX = "nexo-system-dns-"
+        private const val VIRTUAL_DNS_SERVER = "10.0.85.53"
         private const val DEFAULT_PROXY_OUTBOUND_TAG = "proxy"
         private const val CREDENTIAL_BYTES = 32
         private const val TAG_BYTES = 6
