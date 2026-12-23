@@ -90,4 +90,36 @@ class NativeVpnSessionResourceGroupTest {
             pool.shutdownNow()
         }
     }
+    @Test
+    fun concurrentCloseWaitsUntilTheFirstCleanupFinishes() {
+        val group = NativeVpnSessionResourceGroup()
+        val closeEntered = CountDownLatch(1)
+        val releaseClose = CountDownLatch(1)
+        val secondStarted = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            group.add(Closeable {
+                closeEntered.countDown()
+                releaseClose.await()
+            })
+            val first = pool.submit { group.close() }
+            assertTrue(closeEntered.await(2, TimeUnit.SECONDS))
+
+            val second = pool.submit {
+                secondStarted.countDown()
+                group.close()
+            }
+            assertTrue(secondStarted.await(2, TimeUnit.SECONDS))
+            assertFalse("second close returned while the first resource was still closing", second.isDone)
+
+            releaseClose.countDown()
+            first.get(2, TimeUnit.SECONDS)
+            second.get(2, TimeUnit.SECONDS)
+            assertTrue(group.cleanupSucceeded())
+        } finally {
+            releaseClose.countDown()
+            pool.shutdownNow()
+        }
+    }
+
 }
