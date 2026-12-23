@@ -2,7 +2,6 @@ package com.nexo.nativeapp.nativeengine
 
 import java.io.Closeable
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /**
  * Aggregates every resource belonging to one VPN session.
