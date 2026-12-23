@@ -89,11 +89,11 @@ internal class NativeTun2SocksFdHandoff(
     companion object {
         const val COMMAND_SEND_TUN_FD = 32
         private const val SOCKET_PREFIX = "nexo-tun-fd-"
-        private const val DEFAULT_CONNECT_TIMEOUT_MILLIS = 1_000
-        private const val MAX_CONNECT_TIMEOUT_MILLIS = 1_000
-        private const val DEFAULT_MAX_ATTEMPTS = 10
-        private const val MAX_ATTEMPTS_LIMIT = 10
-        private const val DEFAULT_RETRY_DELAY_MILLIS = 250L
-        private const val MAX_RETRY_DELAY_MILLIS = 250L
+        private const val DEFAULT_CONNECT_TIMEOUT_MILLIS = 500
+        private const val MAX_CONNECT_TIMEOUT_MILLIS = 500
+        private const val DEFAULT_MAX_ATTEMPTS = 5
+        private const val MAX_ATTEMPTS_LIMIT = 5
+        private const val DEFAULT_RETRY_DELAY_MILLIS = 100L
+        private const val MAX_RETRY_DELAY_MILLIS = 100L
     }
 }
