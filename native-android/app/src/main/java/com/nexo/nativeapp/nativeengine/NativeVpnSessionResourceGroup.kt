@@ -43,9 +43,13 @@ internal class NativeVpnSessionResourceGroup : Closeable {
         owned.forEach { resource ->
             if (runCatching { resource.close() }.isFailure) succeeded = false
         }
-        synchronized(lock) {
+        val cleanupSucceeded = synchronized(lock) {
             if (!succeeded) cleanupFailed = true
             closing = false
+            !cleanupFailed && pendingRejectedCloses == 0
+        }
+        check(cleanupSucceeded) {
+            "One or more Native VPN session resources failed or are still pending cleanup."
         }
     }
 
