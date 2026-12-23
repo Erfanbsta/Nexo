@@ -21,10 +21,10 @@ import java.util.concurrent.TimeUnit
  *
  * It only acknowledges a descriptor after peer UID validation, exact SCM_RIGHTS
  * cardinality, descriptor duplication and VpnService.protect(fd) success.
- * DNS command D is deliberately rejected without an answer until a physical-
- * Network DNS resolver with query policy is supplied; no fallback resolver is used.
+ * DNS command D is accepted only when an explicitly owned physical-Network resolver
+ * is injected; missing resolver or any invalid request fails closed.
  *
- * This broker is not wired into a tunnel yet. The service remains fail-closed.
+ * This broker is not yet wired into a live TUN/runtime path.
  */
 internal class NativeProtectedSocketBroker(
     private val service: VpnService,
