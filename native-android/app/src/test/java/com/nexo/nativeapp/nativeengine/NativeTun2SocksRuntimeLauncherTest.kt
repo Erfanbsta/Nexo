@@ -62,6 +62,9 @@ class NativeTun2SocksRuntimeLauncherTest {
         val nativeDir = temporaryFolder.newFolder("orphan-native")
         val privateDir = temporaryFolder.newFolder("orphan-private")
         createExecutable(nativeDir, "libtun2socks.so", "#!/bin/sh\nexec sleep 30\n")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nexec sleep 30\n")
+        val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 10)
+        val orphanXray = supervisor.startOwned("libxray.so", emptyList())
         val config = NativeRuntimeConfigFile(
             privateDir,
             fileName = NativeRuntimeConfigFile.TUN2SOCKS_CONFIG_FILE_NAME,
@@ -69,13 +72,15 @@ class NativeTun2SocksRuntimeLauncherTest {
         val group = NativeVpnSessionResourceGroup()
         assertTrue(group.add(config))
 
-        assertTrue(runCatching {
-            NativeTun2SocksRuntimeLauncher(
-                NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 10),
-                privateDir,
-            ).startOwned(config, NativeRuntimeChildProcess(nativeDir, privateDir), group)
-        }.isFailure)
-        group.close()
+        try {
+            assertTrue(runCatching {
+                NativeTun2SocksRuntimeLauncher(supervisor, privateDir)
+                    .startOwned(config, orphanXray, group)
+            }.isFailure)
+        } finally {
+            orphanXray.close()
+            group.close()
+        }
     }
 
     private fun createExecutable(directory: File, name: String, contents: String) {
