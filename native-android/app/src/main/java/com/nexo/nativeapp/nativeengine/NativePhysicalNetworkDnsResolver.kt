@@ -10,9 +10,10 @@ import java.io.IOException
  * query policy and a finite deadline, and return a complete DNS wire response.
  * The broker independently validates response size and correlation before sending.
  *
- * No production implementation is supplied yet: passing null to the broker keeps
- * D fail-closed. Do not implement this with InetAddress.getByName() or a global
- * resolver, which could recurse into the VPN or bypass network policy.
+ * AndroidPhysicalNetworkDnsResolver is the concrete implementation. It must be
+ * explicitly owned by the Native service and injected into the broker; until that
+ * lifecycle wiring exists, passing null keeps D fail-closed. Never implement this
+ * with process-global InetAddress resolution, which could recurse into the VPN.
  */
 internal fun interface NativePhysicalNetworkDnsResolver {
     @Throws(IOException::class)
