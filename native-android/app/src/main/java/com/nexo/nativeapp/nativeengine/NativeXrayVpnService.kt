@@ -55,6 +55,29 @@ class NativeXrayVpnService : VpnService() {
     ): VpnService.Builder = configuration.applyTo(VpnService.Builder())
 
     /**
+     * Establishes one validated TUN and immediately transfers descriptor ownership
+     * to this service instance. Call only after the user consent flow has completed
+     * and the service has entered its foreground lifecycle.
+     *
+     * A prepare/establish race is handled fail-closed: a revoked or unprepared
+     * service receives null from establish(), and no runtime child is launched.
+     */
+    internal fun establishAndOwnTun(
+        configuration: NativeTunInterfaceConfiguration,
+    ): NativeTunInterfaceResource {
+        check(VpnService.prepare(this) == null) {
+            "Native VPN consent is missing or was revoked."
+        }
+        val descriptor = createTunBuilder(configuration).establish()
+            ?: error("Android did not establish the Native TUN interface.")
+        val resource = NativeTunInterfaceResource(descriptor)
+        check(resourceOwner.install(resource)) {
+            "Native VPN service already owns a session resource or is stopping."
+        }
+        return resource
+    }
+
+    /**
      * Future adapter hook: install exactly one service-session resource owner.
      * The service does not create this group until VPN consent and TUN ownership
      * are implemented. A late install after revoke/destroy is immediately closed.
