@@ -138,7 +138,7 @@ internal class NativeProtectedSocketBroker(
                             runCatching {
                                 NativeProtectedSocketProtocol.readDnsPayload(
                                     java.io.DataInputStream(socket.inputStream),
-                                )
+                                ).also(NativeDnsWire::validateQuery)
                             }
                         } else {
                             writeAck(socket, NativeProtectedSocketProtocol.ACK_REJECTED)
