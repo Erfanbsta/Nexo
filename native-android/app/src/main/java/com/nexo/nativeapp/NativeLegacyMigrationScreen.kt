@@ -91,29 +91,33 @@ fun NativeLegacyMigrationScreen(
             scope.launch {
                 var snapshotBytes: ByteArray? = null
                 try {
-                    snapshotBytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                        val out = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        try {
-                            var total = 0
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                require(total <= LegacyProfileSnapshotCodec.MAX_SNAPSHOT_BYTES) {
-                                    "Snapshot exceeds 16 MB."
+                    snapshotBytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            val out = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(8192)
+                            try {
+                                var total = 0
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    total += count
+                                    require(total <= LegacyProfileSnapshotCodec.MAX_SNAPSHOT_BYTES) {
+                                        "Snapshot exceeds 16 MB."
+                                    }
+                                    out.write(buffer, 0, count)
                                 }
-                                out.write(buffer, 0, count)
+                                out.toByteArray()
+                            } finally {
+                                buffer.fill(0)
                             }
-                            out.toByteArray()
-                        } finally {
-                            buffer.fill(0)
-                        }
-                    } ?: error("Could not read migration snapshot.")
+                        } ?: error("Could not read migration snapshot.")
+                    }
                     val fileBytes = checkNotNull(snapshotBytes)
-                    val decoded = LegacyProfileSnapshotCodec.decode(fileBytes)
+                    val decoded = withContext(Dispatchers.Default) {
+                        LegacyProfileSnapshotCodec.decode(fileBytes)
+                    }
                     val loaded = strictUtf8(fileBytes)
-                    val hash = sha256(fileBytes)
+                    val hash = withContext(Dispatchers.Default) { sha256(fileBytes) }
                     val stableMigrationId = UUID.nameUUIDFromBytes(hash.toByteArray(Charsets.UTF_8)).toString()
                     val prior = repository.getMigrationRecord(stableMigrationId)
                     val plan = if (prior == null) {
@@ -193,17 +197,22 @@ fun NativeLegacyMigrationScreen(
                                 return@launch
                             }
                             val decoded = LegacyProfileSnapshotCodec.decode(snapshotText)
-                            val plan = LegacyProfileMigrationPreflight.prepare(
-                                decoded,
-                                repository.existingProfileIds(),
-                            )
+                            val plan = withContext(Dispatchers.Default) {
+                                LegacyProfileMigrationPreflight.prepare(
+                                    decoded,
+                                    repository.existingProfileIds(),
+                                )
+                            }
                             val bytes = snapshotText.toByteArray(Charsets.UTF_8)
                             val result = try {
-                                val backupId = backupStore.createVerifiedBackup(bytes, snapshotHash!!)
+                                val backupId = withContext(Dispatchers.IO) {
+                                    backupStore.createVerifiedBackup(bytes, snapshotHash!!)
+                                }
+                                preview = "Encrypted backup verified. Committing the profile batch and migration marker…"
                                 LegacyProfileMigrationExecutor(repository, cipher, backupStore)
                                     .import(plan, migrationId, snapshotHash!!, userConsent = true, backupId = backupId)
                                     .also {
-                                        preview = "Migration committed: ${it.importedProfileIds.size} profiles. Verified backup ID: $backupId. Flutter source remains intact."
+                                        preview = "Migration committed: ${it.importedProfileIds.size} profiles and settings. Verified backup ID: $backupId. Flutter source remains intact."
                                     }
                             } finally {
                                 bytes.fill(0)
