@@ -98,3 +98,16 @@ The assembler also adds the source-matched virtual system-DNS routing contract: 
 
 
 - Added an Android instrumentation contract test for the Native VpnService declaration: the service must be exported for system binding and must retain android.permission.BIND_VPN_SERVICE protection. The test is added but not executed; no device/emulator test has been run.
+
+
+## PR #195 review hardening (2026-12-23)
+
+- Every child process path (version probe, config-test and long-lived runtime) now clears inherited application environment and rebuilds it from the Android loader/runtime allowlist. Only the config-test/runtime geodata variables and the runtime broker socket are explicitly reintroduced where required.
+- TUN-FD and protected-broker LocalSocket clients use the bounded connect overload; a read timeout alone does not bound connection establishment.
+- Startup's final commit gate verifies that the same protected broker is still open and handshaken, not merely that an H handshake happened earlier.
+- The service transaction rolls back only a resource group created by that invocation, so a duplicate start cannot tear down an existing in-flight session.
+- IPv6-capable TUN sessions require MTU >= 1280 bytes (RFC 8200); IPv4-only policy may use the IPv4 minimum.
+- Failed private-config publication and invalid geodata symlink publication clean up their own incomplete files.
+- Runtime AAR content checks run for both debug and release classpaths.
+- These are source-level corrections only. Unit/instrumentation tests remain unexecuted pending consolidated CI; no live-device acceptance is claimed.
+
