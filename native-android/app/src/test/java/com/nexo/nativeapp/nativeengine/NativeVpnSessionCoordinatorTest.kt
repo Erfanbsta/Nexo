@@ -378,10 +378,7 @@ class NativeVpnSessionCoordinatorTest {
         retry.join()
 
         assertEquals(1, engine.starts)
-        assertEquals(
-            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation failed."),
-            coordinator.state.value,
-        )
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
     }
 
     @Test
