@@ -268,10 +268,17 @@ class NativeXrayVpnService : VpnService() {
     ): Boolean {
         val tunDescriptorReady = group.owns(tun) &&
             runCatching { tun.fileDescriptor.valid() }.getOrDefault(false)
+        // The H latch is intentionally insufficient by itself: the broker may
+        // have closed after acknowledging Xray but before the final startup gate.
+        // Re-check that the same service-owned broker is still open and verified.
+        val protectionReady = protectedRuntimeResources?.let { protection ->
+            group.owns(protection) && protection.awaitProtectionHandshake(timeoutMillis = 1L)
+        } ?: false
         return foregroundStarted &&
             VpnService.prepare(this) == null &&
             sessionResourceGroup === group &&
             group.isAccepting &&
+            protectionReady &&
             tunDescriptorReady &&
             group.owns(xrayProcess) &&
             xrayProcess.isAlive &&
