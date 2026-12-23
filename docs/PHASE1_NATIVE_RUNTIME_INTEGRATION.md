@@ -13,7 +13,7 @@ The Xray/TUN integration uses a Unix-domain socket and SCM_RIGHTS FD transfer. T
 Sources:
 - Upstream runtime build and protected socket contract: [XRAY_SETUP.md](https://github.com/XIIIFOX/flutter_vless/blob/main/packages/flutter_vless_android/android/XRAY_SETUP.md)
 - Xray upstream Android TUN FD guide: [Xray TUN README](https://github.com/XTLS/Xray-core/blob/main/proxy/tun/README.md)
-- Nexo pins the exact AAR/POM hashes in `native-android/gradle/verification-metadata.xml`; strict Gradle dependency verification must remain enabled.
+- Nexo pins the exact AAR/POM hashes in `native-android/gradle/verification-metadata.xml`; strict Gradle dependency verification must remain enabled. The broad trusted-artifacts regex must exclude the exact `dev.tfox.fluttervless` group (a malformed escape can silently defeat that exclusion).
 
 ## Phase 1 design invariants
 
@@ -31,7 +31,7 @@ Sources:
 - **1A — Runtime contract/provenance:** validate exact AAR layout, native process entry points, ABI set, runtime version, geodata, source/license notices and protected-socket contract. Keep checksum verification strict.
 - **1B — Process supervisor:** bounded start/stop, output handling without secrets, child reaping, cancellation and deterministic cleanup. Startup now reaps the child if pipe-drainer setup or the startup grace period fails. Unit-test failure and timeout paths.
 - **1C — Android VPN service owner:** guarded manifest/service scaffold is committed; consent result flow, foreground lifecycle, TUN builder/routes/DNS, revoke and descriptor ownership remain to implement. The service now has a one-shot resource owner: it accepts at most one protected-resource group, closes it on stop/revoke/destroy, rejects and closes late installs, and never invokes resource cleanup while holding its lifecycle lock. JVM tests cover duplicate and competing installs, repeated close, close failure, late installation and close/install races. No TUN is established and no runtime process is started.
-- **1D — Protected socket broker + Xray/tun2socks:** source-matched H/P/D broker, socket protection, bounded DNS framing, physical-Network resolver and an atomic resource owner for broker/resolver lifecycle are present. The resource owner is not yet wired into the service; SCM_RIGHTS instrumentation tests, TUN handoff, child launch and readiness remain. Source audit notes live in `docs/NATIVE_PROTECTED_SOCKET_BROKER_PROTOCOL.md`.
+- **1D — Protected socket broker + Xray/tun2socks:** source-matched H/P/D broker, socket protection, bounded DNS framing, physical-Network resolver and an atomic resource owner for broker/resolver lifecycle are present. The resource owner is not yet wired into the service; SCM_RIGHTS instrumentation tests cover valid H/P and reject missing/multiple descriptors, while wrong-UID, timeout, close-race and descriptor-leak stress cases, TUN handoff, child launch and readiness remain. Broker shutdown's accept-thread join is bounded even when the remaining deadline is sub-millisecond. Source audit notes live in `docs/NATIVE_PROTECTED_SOCKET_BROKER_PROTOCOL.md`.
 - **1E — End-to-end smoke and coordinator wiring:** one profile from encrypted store through config assembly, service consent, runtime start, local packet readiness, routed traffic and safe disconnect. Coordinator JVM coverage now includes failed-stop replacement blocking, redacted failure state and retry only after cleanup; these are test additions, not proof of a running adapter. Keep manual device acceptance outstanding.
 
 ## Phase 1 exit criteria
