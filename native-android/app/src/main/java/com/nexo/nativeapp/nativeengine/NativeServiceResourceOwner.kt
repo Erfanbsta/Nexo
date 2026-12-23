@@ -20,6 +20,9 @@ internal class NativeServiceResourceOwner {
     private var cleanupFailed = false
     private var ownedClosePending = false
     private var pendingRejectedCloses = 0
+    // Keep observing a closed session group: a startup thread can finish rejecting
+    // a late resource after the first owner.close() has already returned.
+    private var ownedCleanupVerifier: (() -> Boolean)? = null
     private val ownedCloseCompleted = CountDownLatch(1)
 
     fun install(candidate: Closeable): Boolean {
@@ -29,6 +32,9 @@ internal class NativeServiceResourceOwner {
                 false
             } else {
                 resource = candidate
+                ownedCleanupVerifier = (candidate as? NativeVpnSessionResourceGroup)?.let { group ->
+                    { group.cleanupSucceeded() }
+                }
                 true
             }
         }
@@ -91,7 +97,8 @@ internal class NativeServiceResourceOwner {
     }
 
     private fun cleanupSucceededLocked(): Boolean =
-        !cleanupFailed && !ownedClosePending && pendingRejectedCloses == 0
+        !cleanupFailed && !ownedClosePending && pendingRejectedCloses == 0 &&
+            (ownedCleanupVerifier?.invoke() != false)
 
     internal fun isClosedForTest(): Boolean = synchronized(lock) { closed }
 
