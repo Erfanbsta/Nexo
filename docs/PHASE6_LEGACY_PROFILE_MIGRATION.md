@@ -14,7 +14,7 @@
 
 ## Integration boundary / limitations
 
-This PR provides export and guarded native import APIs, but does not expose a production migration screen, automatically transfer files between app processes, change the current Flutter APK's source of truth, migrate engine-specific settings, or activate native profiles in the VPN engine. Native foundation remains a separate app module. User-facing consent/backup UI, transfer handoff, settings migration, and native engine cutover require later integration/acceptance work. Migration is not run automatically and no legacy data is deleted.
+This migration remains a user-initiated file handoff between the existing Flutter app and the Native app; it does not change the current Flutter APK's source of truth or activate native profiles in the VPN engine. Schema v2 now includes supported app settings, explicit consent/backup UI, idempotent retry and verified backup recovery export. Engine-specific settings are preserved encrypted but require reviewed Xray mapping. Migration is never automatic and no legacy data is deleted.
 
 ## Acceptance
 
@@ -33,7 +33,7 @@ No public release is created.
 - Migration coroutine cancellation is rethrown rather than presented as an ordinary validation/import failure.
 - Idempotent retry now reapplies the selected-profile value recorded by the completed Room migration marker. A null selected ID is also applied, clearing any stale Native selection.
 - Added JVM regression cases for malformed UTF-8 and empty snapshots.
-- The migration still transfers profiles and their per-profile subscription metadata only. Global DNS/routing/split-tunnel/appearance preferences, flutter_vless engine options and the global subscription User-Agent are not included yet. Flutter has no separate subscription-source registry; Native's source manager is a new feature. Durable restart recovery UX, rollback guidance and a real Flutter-export fixture round-trip remain open.
+- Schema v2 transfers profiles and per-profile subscription metadata plus global DNS/routing/split-tunnel/custom DNS settings, global subscription User-Agent, theme, haptics, reduce-motion, text scale and legacy engine options. Native applies portable preferences and stores engine options encrypted for later mapping; DNS/routing are not yet active in a Native VPN. Flutter has no separate subscription-source registry; Native's source manager is a new feature. Automatic recovery and real Flutter-export fixture round-trip remain open.
 - The Room batch and completion marker are atomic. The DataStore selected-profile update is a separate write; retry can reapply it, but automatic startup recovery after process death is not yet implemented.
 - These changes are implementation-only until the Native Foundation workflow passes on the working branch. Flutter data and the active Flutter VPN remain untouched.
 
