@@ -237,17 +237,43 @@ class NativeXrayVpnService : VpnService() {
             check(group.moveToEnd(xrayProcess)) {
                 "Native VPN session stopped before Xray teardown ordering was finalized."
             }
-            startAndOwnTun2Socks(
+            val forwarder = startAndOwnTun2Socks(
                 configResource = tun2SocksConfig,
                 tunResource = tun,
                 xrayProcess = xrayProcess,
                 launcher = tun2SocksLauncher,
             )
+            check(completeTransportStartup(group, tun, xrayProcess, forwarder)) {
+                "Native VPN session stopped before transport startup could be committed."
+            }
             return TransportStartupResult.FdHandoffCompleteAwaitingPacketProbe
         } catch (failure: Throwable) {
             runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
             throw failure
         }
+    }
+
+    /**
+     * Linearizes the final startup-success decision with stop/revoke/destroy.
+     * Startup work remains off the main thread and does not hold the service
+     * monitor; only this short commit gate shares the teardown monitor.
+     */
+    @Synchronized
+    private fun completeTransportStartup(
+        group: NativeVpnSessionResourceGroup,
+        tun: NativeTunInterfaceResource,
+        xrayProcess: NativeRuntimeProcessResource,
+        forwarder: NativeTun2SocksForwarderResource,
+    ): Boolean {
+        return foregroundStarted &&
+            VpnService.prepare(this) == null &&
+            sessionResourceGroup === group &&
+            group.isAccepting &&
+            group.owns(tun) &&
+            group.owns(xrayProcess) &&
+            xrayProcess.isAlive &&
+            group.owns(forwarder) &&
+            forwarder.isAlive
     }
 
     internal enum class TransportStartupResult {
