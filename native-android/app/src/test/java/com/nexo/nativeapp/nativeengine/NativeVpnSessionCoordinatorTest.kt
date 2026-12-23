@@ -1,5 +1,6 @@
 package com.nexo.nativeapp.nativeengine
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -114,6 +115,45 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
+    fun concurrentIdenticalConnectCallsCreateOnlyOneEngineSession() = runTest {
+        val engine = GatedEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        val first = launch { coordinator.connect("{}") }
+        runCurrent()
+        val second = launch { coordinator.connect("{}") }
+        runCurrent()
+
+        assertEquals(1, engine.starts)
+        engine.allowStart.complete(Unit)
+        first.join()
+        second.join()
+
+        assertEquals(1, engine.starts)
+        assertEquals(0, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
+    }
+
+    @Test
+    fun disconnectWaitsForInFlightStartThenStopsTheSameSession() = runTest {
+        val engine = GatedEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        val connect = launch { coordinator.connect("{}") }
+        runCurrent()
+        val disconnect = launch { coordinator.disconnect() }
+        runCurrent()
+
+        assertEquals(1, engine.starts)
+        assertEquals(0, engine.stops)
+        engine.allowStart.complete(Unit)
+        connect.join()
+        disconnect.join()
+
+        assertEquals(1, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    @Test
     fun callerCancellationDuringStartRunsNonCancellableCleanup() = runTest {
         val engine = BlockingEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
@@ -164,6 +204,21 @@ class NativeVpnSessionCoordinatorTest {
         } catch (_: IllegalArgumentException) { }
         assertEquals(0, engine.starts)
         assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    private class GatedEngine : NativeVpnEngine {
+        val allowStart = CompletableDeferred<Unit>()
+        var starts = 0
+        var stops = 0
+
+        override suspend fun start(configJson: String) {
+            starts++
+            allowStart.await()
+        }
+
+        override suspend fun stop() {
+            stops++
+        }
     }
 
     private class BlockingEngine : NativeVpnEngine {
