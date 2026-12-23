@@ -55,3 +55,9 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 - Kotlin 2.2 Native build has switched to the supported compilerOptions JVM 17 DSL; CI validation pending.
 
 - PR #188 strict-input hardening: VMess import enforces link/decoded byte limits, strict UTF-8, canonical Base64 padding/trailing bits and normalized malformed-JSON errors. Legacy Shadowsocks import rejects malformed Base64 padding and invalid UTF-8 credentials; regression tests cover these cases. Trojan/VLESS case-normalized query parsing now maps security-related options consistently, and VLESS Vision flow requires TLS or Reality. CI is still needed to compile and execute these tests.
+
+
+## Legacy settings migration coverage
+
+- Flutter schema v2 includes global DNS, routing, split-tunnel package exclusions, custom DNS settings, subscription User-Agent, theme, haptics, reduce-motion, text scaling and the complete legacy engine-options map.
+- Native stores the portable values in DataStore and retains engine-options JSON for a reviewed mapping. These values are preserved, not yet applied to a live Native VPN service.
