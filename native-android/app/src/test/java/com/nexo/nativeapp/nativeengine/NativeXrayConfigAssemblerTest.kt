@@ -150,6 +150,27 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
+    fun rejectsAmbiguousProxyOutboundsUnlessTheProfileNamesItsDefaultProxy() {
+        val ambiguous = """{"outbounds":[
+            {"tag":"edge-a","protocol":"vless"},
+            {"tag":"edge-b","protocol":"vmess"},
+            {"tag":"direct","protocol":"freedom"}
+        ]}"""
+        assertTrue(runCatching {
+            NativeXrayConfigAssembler(portAllocator = { 31_007 }).assemble(ambiguous)
+        }.isFailure)
+
+        val explicit = """{"outbounds":[
+            {"tag":"edge-a","protocol":"vless"},
+            {"tag":"proxy","protocol":"vmess"},
+            {"tag":"direct","protocol":"freedom"}
+        ]}"""
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 31_008 }).assemble(explicit)
+        val rule = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules").getJSONObject(0)
+        assertEquals("proxy", rule.getString("outboundTag"))
+    }
+
+    @Test
     fun generatesDifferentEphemeralCredentialsForEachSession() {
         val assembler = NativeXrayConfigAssembler(portAllocator = { 31_001 })
         val first = assembler.assemble("""{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""")
