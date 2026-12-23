@@ -26,7 +26,7 @@ class NativeXrayConfigAssemblerTest {
         val assembler = NativeXrayConfigAssembler(portAllocator = { 24_325 })
         val config = """{"outbounds":[{"tag":"proxy","protocol":"vless"}]}"""
 
-        assertTrue(runCatching { assembler.assemble(config, mtu = 575) }.isFailure)
+        assertTrue(runCatching { assembler.assemble(config, mtu = 1279) }.isFailure)
         assertTrue(runCatching { assembler.assemble(config, mtu = 9001) }.isFailure)
     }
 
