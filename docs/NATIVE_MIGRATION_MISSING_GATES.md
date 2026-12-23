@@ -140,3 +140,9 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Added a JVM regression test verifying the stop attempt occurs and the state exposes only the generic cleanup failure, not process/endpoint exception details.
 - This improves failure observability; it does not claim that cleanup succeeded. The session remains Failed and a subsequent retry must complete another bounded stop before replacement startup.
 - Tests remain unexecuted pending the consolidated CI pass.
+
+
+### Latest continuation update (2026-12-23 — stop-failure state accuracy)
+- Coordinator disconnect, replacement-stop and failed-session retry paths now report a redacted cleanup-failure state when the engine cannot stop within the bounded operation, rather than retaining a stale generic startup error.
+- A failed-session retry cannot proceed to a replacement start unless the previous runtime stop succeeds. Added regression coverage for failed stop during replacement and failed stop during retry; fixed the Kotlin JSON fixture escaping during review.
+- Tests remain unexecuted pending consolidated CI.
