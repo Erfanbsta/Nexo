@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
  */
 internal class AndroidPhysicalNetworkDnsResolver(
     private val connectivity: ConnectivityManager,
-    private val networkProvider: () -> Network? = ::selectPhysicalNetwork,
+    private val networkProvider: () -> Network? = { selectPhysicalNetwork() },
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
 ) : NativePhysicalNetworkDnsResolver, java.io.Closeable {
     private val workers = ThreadPoolExecutor(
@@ -80,7 +80,7 @@ internal class AndroidPhysicalNetworkDnsResolver(
                 !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
         }
 
-    private fun buildResponse(query: ByteArray, question: Question, records: Array<InetAddress>): ByteArray {
+    private fun buildResponse(query: ByteArray, question: NativeDnsWire.Question, records: Array<InetAddress>): ByteArray {
         val answers = records.filter { address ->
             (question.type == TYPE_A && address is Inet4Address) ||
                 (question.type == TYPE_AAAA && address is Inet6Address)

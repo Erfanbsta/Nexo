@@ -80,7 +80,7 @@ class NativeXrayVpnService : VpnService() {
      */
     internal fun createTunBuilder(
         configuration: NativeTunInterfaceConfiguration,
-    ): VpnService.Builder = configuration.applyTo(VpnService.Builder())
+    ): VpnService.Builder = configuration.applyTo(Builder())
 
     /**
      * Builds TUN policy from the exact prepared session snapshot. The same MTU
