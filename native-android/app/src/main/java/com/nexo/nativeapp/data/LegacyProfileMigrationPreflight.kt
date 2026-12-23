@@ -117,7 +117,7 @@ object LegacyProfileMigrationPreflight {
         }
         require(settings.routingRules == null ||
             settings.routingRules.length <= 64 * 1024 &&
-                settings.routingRules.none { it.isISOControl() && it !in setOf('\\n', '\\r', '\\t') }) {
+                settings.routingRules.none { it.isISOControl() && it !in setOf('\n', '\r', '\t') }) {
             "Legacy routing rules exceed the supported size or contain control characters."
         }
         require(settings.blockedApplications.size <= 256 &&
