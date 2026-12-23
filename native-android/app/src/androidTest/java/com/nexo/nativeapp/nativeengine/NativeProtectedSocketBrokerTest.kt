@@ -45,6 +45,31 @@ class NativeProtectedSocketBrokerTest {
     }
 
     @Test
+    fun brokerCloseUnblocksAnAcceptedPartialDnsFrame() {
+        val broker = NativeProtectedSocketBroker(
+            protectFd = { true },
+            socketTimeoutMillis = 3_000,
+        )
+        val socket = LocalSocket()
+        try {
+            socket.connect(
+                LocalSocketAddress(broker.socketName, LocalSocketAddress.Namespace.ABSTRACT),
+            )
+            socket.outputStream.write(NativeProtectedSocketProtocol.COMMAND_DNS)
+            socket.outputStream.flush()
+            // Give the accept worker time to enter the bounded DNS-frame read.
+            Thread.sleep(50)
+            broker.close()
+            val readResult = runCatching { socket.inputStream.read() }.getOrDefault(-1)
+            assertEquals(-1, readResult)
+            assertTrue(broker.awaitClosed(3_000))
+        } finally {
+            broker.close()
+            runCatching { socket.close() }
+        }
+    }
+
+    @Test
     fun dnsFailsClosedWhenNoPhysicalNetworkResolverIsInstalled() {
         val broker = NativeProtectedSocketBroker(
             protectFd = { true },
