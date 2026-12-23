@@ -9,6 +9,12 @@ import 'package:nexo_vpn/widgets/ios_settings.dart';
 
 void main() {
   testWidgets('migration export requires explicit sensitive-data confirmation', (tester) async {
+    // The confirmation dialog contains a long security warning; give it enough
+    // vertical room so the action buttons remain inside the test viewport.
+    tester.view.physicalSize = const Size(1080, 3000);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     var exportCount = 0;
     await tester.pumpWidget(
       MaterialApp(
