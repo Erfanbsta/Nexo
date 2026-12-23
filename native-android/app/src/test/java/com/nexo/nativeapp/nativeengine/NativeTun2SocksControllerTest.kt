@@ -43,7 +43,7 @@ class NativeTun2SocksControllerTest {
                 owns() && alive()
             },
         )
-        val sessionConfig = NativeXraySessionConfig("{}", 24_321, "session-user", "session-password")
+        val sessionConfig = NativeXraySessionConfig("{}", 24_321, "session-user", "session-password", 1500)
         val tunFile = File(privateDir, "tun-fd").apply { writeText("owned by caller") }
 
         FileInputStream(tunFile).use { tun ->
