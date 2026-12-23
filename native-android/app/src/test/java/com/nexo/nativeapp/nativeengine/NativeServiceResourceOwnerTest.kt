@@ -54,6 +54,29 @@ class NativeServiceResourceOwnerTest {
     }
 
     @Test
+    fun repeatedCloseDoesNotReportSuccessWhileOwnedResourceIsStillClosing() {
+        val owner = NativeServiceResourceOwner()
+        val enteredClose = CountDownLatch(1)
+        val releaseClose = CountDownLatch(1)
+        assertTrue(owner.install(Closeable {
+            enteredClose.countDown()
+            releaseClose.await()
+        }))
+        val pool = Executors.newSingleThreadExecutor()
+        try {
+            val closing = pool.submit<Boolean> { owner.close() }
+            assertTrue(enteredClose.await(2, TimeUnit.SECONDS))
+            assertFalse(owner.close())
+            releaseClose.countDown()
+            assertTrue(closing.get(2, TimeUnit.SECONDS))
+            assertTrue(owner.close())
+        } finally {
+            releaseClose.countDown()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
     fun rejectedLateResourceCloseFailureIsRetained() {
         val owner = NativeServiceResourceOwner()
         assertTrue(owner.close())
