@@ -1,5 +1,8 @@
 package com.nexo.nativeapp.data
 
+import com.nexo.nativeapp.migration.NativeLegacyProfilePayloadCodec
+import com.nexo.nativeapp.migration.NativeProfilePayloadParser
+
 /**
  * Versioned in-memory profiles exported by the legacy Flutter store. The full
  * source record remains opaque JSON until encrypted by NativeProfileVault.
@@ -55,6 +58,14 @@ object LegacyProfileMigrationPreflight {
             require(profile.payloadJson.toByteArray(Charsets.UTF_8).size <= MAX_PAYLOAD_BYTES) {
                 "Legacy profile payload exceeds the supported size."
             }
+            val legacyPayload = NativeLegacyProfilePayloadCodec.decodeOrNull(profile.payloadJson)
+                ?: throw IllegalArgumentException("Legacy profile record does not match the supported Flutter ServerModel schema.")
+            require(legacyPayload.id == profile.id && legacyPayload.displayName == profile.displayName &&
+                legacyPayload.groupName == profile.groupName
+            ) { "Legacy profile metadata does not match its exported record." }
+            // Validate the actual connection URI before consent/backup/import. A profile
+            // must never be committed if the Native engine cannot parse its protocol link.
+            NativeProfilePayloadParser.parse(legacyPayload.uri, legacyPayload.displayName)
             require(seen.add(profile.id)) { "Duplicate profile id in legacy export." }
             require(profile.id !in existingNativeProfileIds) {
                 "A native profile already uses an imported profile id."
