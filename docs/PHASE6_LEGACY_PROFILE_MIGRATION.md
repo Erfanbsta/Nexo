@@ -46,3 +46,12 @@ No public release is created.
 - Native config resolution now unwraps migrated profiles and verifies their identity metadata. Native export returns the original connection URI; profile editing updates URI/protocol while retaining all other encrypted legacy metadata; duplicate detection compares the actual URI across migrated and native profiles.
 - Added regression tests for migrated-profile config resolution, export, edit metadata preservation, duplicate detection, unsupported protocols and mismatched envelope identity.
 - This closes the discovered data-shape mismatch in source code; integrated CI and an actual end-to-end Flutter export fixture/device acceptance are still required before calling migration complete.
+
+
+## Flutter export entry point — 2026-12-24 (working branch; CI pending)
+
+- The repository had a read-only `LegacyProfileMigrationExporter` service and tests, but no user-facing action invoked it. That meant users could not produce the JSON file required by the Native migration screen from the Flutter app itself.
+- Added a Settings → Data & migration → Export migration snapshot action. It requires an explicit warning confirmation because the JSON contains connection credentials and subscription URLs, then uses the existing `file_picker 13.6.3` Android save-file flow to create `nexo-migration.json`.
+- Export is refused when profile storage failed to load; the exporter also refuses while a profile recovery backup is pending. The Flutter profile source and selection remain read-only and unchanged.
+- The export action clears its owned byte buffer after save/cancel/failure. The JSON file itself is intentionally plaintext for transfer and must be kept private/deleted after migration.
+- Added a widget test proving the sensitive-data confirmation is required before the exporter callback runs.
