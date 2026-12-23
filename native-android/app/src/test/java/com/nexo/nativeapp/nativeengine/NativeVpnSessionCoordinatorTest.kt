@@ -143,7 +143,7 @@ class NativeVpnSessionCoordinatorTest {
         engine.failStart = false
         engine.failStop = true
         try {
-            coordinator.connect("{\\"outbounds\\":[1]}")
+            coordinator.connect("{\"outbounds\":[1]}")
             fail("Replacement must not start when previous-session cleanup fails")
         } catch (_: IllegalStateException) { }
 
