@@ -50,7 +50,7 @@ These items existed as scattered risks or assumptions, but were not represented 
 ## Baseline observations to keep visible
 
 - Native module is currently a Kotlin/Compose foundation, not a production VPN client.
-- Native manifest currently declares INTERNET and MainActivity only; the real `VpnService`, user consent, foreground notification, revoke and TUN lifecycle are not implemented.
+- Native manifest now declares INTERNET/network-state and foreground-service permissions, a non-exported `VpnService` protected by `BIND_VPN_SERVICE`, and its special-use foreground-service subtype. A fail-closed `NativeXrayVpnService` scaffold, notification-channel builder, revoke/destroy cleanup hooks, validated TUN-builder factory, and internal TUN/resource-ownership hooks exist. However, the service still does not enter foreground or establish a TUN from its start command; the Activity consent flow, complete foreground-service lifecycle, real profile-derived TUN policy, protected broker startup, Xray/tun2socks launch, FD handoff, readiness and packet path remain unimplemented.
 - Native runtime/session abstractions and config tests do not establish a live packet path.
 - Native app version metadata trails the current Flutter app version.
 - Current README still describes Flutter and `flutter_vless` as the production framework/runtime integration; that description should only be replaced during the final cutover, after the old path is actually removed.
