@@ -63,3 +63,14 @@ No public release is created.
 - Native subscription source URL add/update and stored-URL decode clear temporary URL byte arrays; vault and failed backup-restore size/integrity checks clear decrypted buffers before throwing.
 - Subscription batch import now unwraps the URI from an existing migrated Flutter profile envelope during duplicate detection, and clears all decrypted/encrypted temporary arrays it owns.
 - Added a regression test that rejects a subscription link already present inside a migrated profile envelope.
+
+
+## Schema v2 settings migration — 2026-12-24
+
+- Flutter now emits schema version 2 with the existing profile payloads and selected profile plus app-level DNS mode, routing rules, split-tunnel package exclusions, custom DoH endpoint/bootstrap, global subscription User-Agent, `VlessOptions.toMap()` engine options, theme, haptics, reduce-motion and text-scale preferences.
+- Export reads settings and engine options through their existing repositories and refuses to produce a partial snapshot if any settings read fails. It remains read-only and preserves the Flutter source.
+- Native decoding remains backward compatible with schema v1 and strictly validates schema v2 settings before backup or import. Package names, DNS enum, text scale, User-Agent controls and payload bounds are checked.
+- Native DataStore applies the portable preferences in one edit transaction and exposes the imported DNS/routing/split-tunnel/UA state in Settings. The legacy engine-options JSON is preserved verbatim for a reviewed mapping; it is deliberately not blindly applied to Xray.
+- The migration UI now lists retained encrypted backups and offers a consented, integrity-verified recovery export to a user-selected JSON file. Recovery never deletes the encrypted backup or mutates Native profiles. File IO, hashing, validation and backup encryption run off the Compose main thread.
+- Stable snapshot-hash migration IDs and the Room completion marker allow reselecting the same snapshot after process death; the idempotent retry path reapplies selection and settings without duplicating profile rows.
+- The original Flutter data and active VPN owner remain untouched. Native DNS/routing/engine activation and real traffic acceptance remain separate later-phase gates.
