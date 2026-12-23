@@ -1,6 +1,5 @@
 package com.nexo.nativeapp
 
-import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +30,7 @@ import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** User-confirmed import of a Flutter-exported snapshot with encrypted backup-before-write. */
@@ -92,6 +92,8 @@ fun NativeLegacyMigrationScreen(
                     }
                     consent = false
                     error = null
+                } catch (failure: CancellationException) {
+                    throw failure
                 } catch (failure: Exception) {
                     snapshotText = ""
                     snapshotHash = null
@@ -164,6 +166,8 @@ fun NativeLegacyMigrationScreen(
                             snapshotText = ""
                             snapshotHash = null
                             consent = false
+                        } catch (failure: CancellationException) {
+                            throw failure
                         } catch (failure: Exception) {
                             error = failure.message ?: "Migration failed; source snapshot was not deleted."
                         } finally {
