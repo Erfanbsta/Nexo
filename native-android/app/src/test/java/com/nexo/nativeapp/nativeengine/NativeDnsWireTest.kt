@@ -67,11 +67,23 @@ class NativeDnsWireTest {
     }
 
     @Test
-    fun rejectsAdditionalRecordsAndTrailingBytesInQueries() {
-        val additionalRecord = query().also { it[11] = 1 }
+    fun acceptsOneValidEdnsOptRecordButRejectsMalformedAdditionalData() {
+        val ednsQuery = query().also { it[11] = 1 } + byteArrayOf(
+            0, 0, 41, 4, 0xd0.toByte(), // root owner, OPT, UDP payload 1232
+            0, 0, 0x80.toByte(), 0, // EDNS version 0, DO flag
+            0, 0, // no options
+        )
+        val missingOptRecord = query().also { it[11] = 1 }
+        val malformedOptLength = query().also { it[11] = 1 } + byteArrayOf(
+            0, 0, 41, 4, 0xd0.toByte(),
+            0, 0, 0, 0,
+            0, 4, // claims four option bytes that are absent
+        )
         val trailingData = query() + byteArrayOf(0, 0, 0, 0)
 
-        assertInvalid(additionalRecord)
+        assertTrue(runCatching { NativeDnsWire.validateQuery(ednsQuery) }.isSuccess)
+        assertInvalid(missingOptRecord)
+        assertInvalid(malformedOptLength)
         assertInvalid(trailingData)
     }
 
