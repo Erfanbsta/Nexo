@@ -31,7 +31,7 @@ class NativeRuntimeChildProcessTest {
         createExecutable(
             nativeDir,
             "libxray.so",
-            "#!/bin/sh\ni=0\nwhile [ \\$i -lt 3000 ]; do echo private-output; echo private-error >&2; i=\\$((i+1)); done\nsleep 30\n",
+            "#!/bin/sh\ni=0\nwhile [ \$i -lt 3000 ]; do echo private-output; echo private-error >&2; i=\$((i+1)); done\nsleep 30\n",
         )
         val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 100)
         val process = supervisor.start("libxray.so", emptyList())
