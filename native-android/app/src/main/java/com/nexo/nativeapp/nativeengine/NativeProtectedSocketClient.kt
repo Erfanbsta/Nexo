@@ -77,7 +77,12 @@ internal class NativeProtectedSocketClient(
     private fun connect(): LocalSocket = LocalSocket().apply {
         soTimeout = timeoutMillis
         try {
-            connect(LocalSocketAddress(socketName, LocalSocketAddress.Namespace.ABSTRACT))
+            // SO_TIMEOUT only bounds reads; use LocalSocket's timeout overload
+            // so a missing/stalled broker cannot hang the caller during connect.
+            connect(
+                LocalSocketAddress(socketName, LocalSocketAddress.Namespace.ABSTRACT),
+                timeoutMillis,
+            )
         } catch (failure: Exception) {
             runCatching { close() }
             throw IOException("Could not connect to the Native protection broker.", failure)
