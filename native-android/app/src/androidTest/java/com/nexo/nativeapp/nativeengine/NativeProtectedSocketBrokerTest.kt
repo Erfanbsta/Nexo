@@ -39,7 +39,6 @@ class NativeProtectedSocketBrokerTest {
             broker.close()
         }
         assertTrue(broker.awaitClosed(3_000))
-        (resolver as? java.io.Closeable)?.close()
     }
 
     @Test
