@@ -118,10 +118,10 @@ class NativeXrayConfigAssembler(
             routing.opt("rules") is JSONArray -> routing.getJSONArray("rules")
             else -> throw IllegalArgumentException("Xray routing rules are invalid.")
         }
-        // Xray evaluates routing rules in order. Insert this private SOCKS ingress
-        // route first so broad pre-existing rules (for example, catch-all direct or
-        // block rules) cannot steal traffic forwarded from the VPN's TUN interface.
-        // Existing user rules remain in their original order after this session rule.
+        // Xray evaluates routing rules in order. The DNS exception must precede
+        // the general private SOCKS ingress route; both must precede broad imported
+        // rules so DNS and proxied VPN traffic cannot be stolen by catch-all rules.
+        // Existing user rules remain in their original order after these session rules.
         // System DNS uses the upstream Android virtual resolver address. Only A/AAAA
         // are sent to Xray's existing root DNS client; unsupported record types are
         // refused rather than sent to a public resolver or the physical network.
