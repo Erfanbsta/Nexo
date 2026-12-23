@@ -72,6 +72,41 @@ class NativeProtectedSocketProtocolTest {
     }
 
     @Test
+    fun encodesOnlyValidatedCorrelatedDnsResponses() {
+        val query = byteArrayOf(
+            0x12, 0x34, 0x01, 0x00,
+            0, 1, 0, 0, 0, 0, 0, 0,
+            3, 'w'.code.toByte(), 'w'.code.toByte(), 'w'.code.toByte(),
+            7, 'e'.code.toByte(), 'x'.code.toByte(), 'a'.code.toByte(), 'm'.code.toByte(),
+            'p'.code.toByte(), 'l'.code.toByte(), 'e'.code.toByte(),
+            3, 'c'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte(), 0,
+            0, 1, 0, 1,
+        )
+        val response = query.copyOf().also {
+            it[2] = 0x81.toByte()
+            it[6] = 0
+            it[7] = 1
+        }
+        val framed = NativeProtectedSocketProtocol.encodeDnsResponse(query, response)
+
+        assertArrayEquals(
+            byteArrayOf(0, response.size.toByte()) + response,
+            framed,
+        )
+        val mismatched = response.copyOf().also { it[0] = 0x77 }
+        assertTrue(
+            runCatching {
+                NativeProtectedSocketProtocol.encodeDnsResponse(query, mismatched)
+            }.exceptionOrNull() is IOException,
+        )
+        assertTrue(
+            runCatching {
+                NativeProtectedSocketProtocol.encodeDnsResponse(query, ByteArray(4_097))
+            }.isFailure,
+        )
+    }
+
+    @Test
     fun enforcesExactAncillaryDescriptorCardinalityForEachCommand() {
         val handshake = NativeProtectedSocketProtocol.Command.HANDSHAKE
         val protect = NativeProtectedSocketProtocol.Command.PROTECT
