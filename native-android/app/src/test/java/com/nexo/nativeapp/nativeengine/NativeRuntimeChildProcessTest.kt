@@ -55,7 +55,7 @@ class NativeRuntimeChildProcessTest {
         val nativeDir = temporaryFolder.newFolder("native")
         val privateDir = temporaryFolder.newFolder("private")
         val outside = temporaryFolder.newFile("outside.sh")
-        outside.writeText("#!/bin/sh\nsleep 10\n")
+        outside.writeText("#/bin/sh\nexec sleep 10\n")
         assertTrue(outside.setExecutable(true))
 
         val failure = runCatching {
@@ -90,8 +90,7 @@ class NativeRuntimeChildProcessTest {
             assertFalse(NativeProcessCompat.awaitExit(process, 10))
             assertEquals(1, NativeProcessCompat.reaperCountForTest())
         } finally {
-            NativeProcessCompat.destroyForcibly(process)
-            assertTrue(NativeProcessCompat.awaitExit(process, 3_000))
+            assertTrue(NativeProcessCompat.terminateAndReap(process, 3_000))
         }
     }
 
