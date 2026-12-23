@@ -21,6 +21,18 @@ class NativeVpnSessionPreparationUseCaseTest {
     }
 
     @Test
+    fun malformedPersistedSplitTunnelPolicyFailsBeforeProfileResolution() = runTest {
+        val useCase = useCase(
+            selected = flowOf("profile-1"),
+            exclusions = flowOf(listOf("not a package name")),
+        )
+        assertEquals(
+            NativeVpnSessionPreparationUseCase.Outcome.InvalidSplitTunnelPolicy,
+            useCase.prepare(),
+        )
+    }
+
+    @Test
     fun splitTunnelPreferenceReadFailureStopsPreparation() = runTest {
         val useCase = useCase(
             selected = flowOf("profile-1"),
