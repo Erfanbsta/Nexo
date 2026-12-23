@@ -33,16 +33,42 @@ jobs:
       - name: Run native unit tests
         working-directory: native-android
         run: gradle :app:testDebugUnitTest --no-daemon
-      # Preserve concise JUnit diagnostics when tests fail; never upload the APK here.
-      - name: Upload native unit-test reports
+      # Print JUnit failure details into the job log; artifact storage is quota-limited.
+      - name: Print native unit-test failure details
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: native-unit-test-reports
-          path: |
-            native-android/app/build/test-results/testDebugUnitTest/**/*.xml
-            native-android/app/build/reports/tests/testDebugUnitTest/**
-          if-no-files-found: warn
-          retention-days: 7
-      # Keep the APK on the ephemeral runner only. Artifact storage is quota-limited;
-      # this workflow is a validation check, not a distribution channel.
+        run: |
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          reports = sorted(glob.glob(
+              "native-android/app/build/test-results/testDebugUnitTest/**/*.xml",
+              recursive=True,
+          ))
+          failures = []
+          for report in reports:
+              try:
+                  root = ET.parse(report).getroot()
+              except (ET.ParseError, OSError):
+                  continue
+              for case in root.iter("testcase"):
+                  for failure in list(case.findall("failure")) + list(case.findall("error")):
+                      failures.append((
+                          case.attrib.get("classname", "unknown"),
+                          case.attrib.get("name", "unknown"),
+                          failure.attrib.get("message", ""),
+                          (failure.text or "").strip(),
+                      ))
+
+          if not failures:
+              print(f"No JUnit failure details found ({len(reports)} XML report files).")
+          else:
+              print(f"JUnit failure details: {len(failures)} failing test cases")
+              for classname, name, message, detail in failures:
+                  print(f"\\nFAIL: {classname} > {name}")
+                  if message:
+                      print(f"Message: {message}")
+                  if detail:
+                      print(detail[:12000])
+          PY
+      # Keep the APK on the ephemeral runner only. This workflow is validation, not distribution.
