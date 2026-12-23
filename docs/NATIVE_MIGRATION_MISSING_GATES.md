@@ -111,3 +111,9 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Linearized the final Native transport-startup success decision with service stop/revoke/destroy. Startup still runs off the main thread; a short synchronized commit gate now verifies consent, foreground state, active session identity, accepting resource ownership, and live owned Xray/tun2socks processes before returning the FD-handoff-pending result.
 - This closes the window where teardown could complete during the final FD handoff and the startup caller could nevertheless receive a stale success result. The result still does not mean Connected; authenticated packet-path readiness remains mandatory.
 - Tests have not been run; CI remains deferred until the implementation batch is complete.
+
+
+### Latest continuation update (2026-12-23 — cancellation-safe failed-session retry)
+- A caller cancellation could previously interrupt the coordinator's cleanup attempt before retrying a failed Native session. The coordinator now performs that stop attempt in a bounded NonCancellable section, matching the existing startup-failure and disconnect cleanup guarantees.
+- Added a regression test that cancels a retry while previous-session cleanup is blocked and verifies that cleanup completes and no replacement engine session starts.
+- Test source was added but has not been executed; CI remains intentionally deferred.
