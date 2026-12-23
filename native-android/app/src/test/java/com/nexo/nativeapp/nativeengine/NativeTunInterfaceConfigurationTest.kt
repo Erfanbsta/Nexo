@@ -86,7 +86,12 @@ class NativeTunInterfaceConfigurationTest {
         // A narrower explicit route is valid split-routing policy when it covers DNS.
         val splitRoute = base.copy(routes = listOf(NativeTunInterfaceConfiguration.IpPrefix("10.0.0.0", 8)))
         assertEquals(splitRoute, splitRoute.validate())
-        assertInvalid(base.copy(dnsServers = listOf("192.0.2.53")))
+        assertInvalid(
+            base.copy(
+                routes = listOf(NativeTunInterfaceConfiguration.IpPrefix("10.0.0.0", 8)),
+                dnsServers = listOf("192.0.2.53"),
+            ),
+        )
     }
 
     @Test
