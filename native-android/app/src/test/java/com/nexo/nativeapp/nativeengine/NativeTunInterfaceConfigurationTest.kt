@@ -1,0 +1,74 @@
+package com.nexo.nativeapp.nativeengine
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NativeTunInterfaceConfigurationTest {
+    @Test
+    fun acceptsExplicitDualStackRoutesAndDns() {
+        val config = NativeTunInterfaceConfiguration(
+            sessionName = "Nexo Native",
+            mtu = 1500,
+            addresses = listOf(
+                NativeTunInterfaceConfiguration.InterfaceAddress("10.64.0.2", 32),
+                NativeTunInterfaceConfiguration.InterfaceAddress("fd00:64::2", 128),
+            ),
+            routes = listOf(
+                NativeTunInterfaceConfiguration.IpPrefix("0.0.0.0", 0),
+                NativeTunInterfaceConfiguration.IpPrefix("::", 0),
+            ),
+            dnsServers = listOf("10.64.0.1", "fd00:64::1"),
+        )
+        assertEquals(config, config.validate())
+    }
+
+    @Test
+    fun rejectsImplicitOrIncompleteRoutingAndDns() {
+        val base = validConfig()
+        assertInvalid(base.copy(routes = emptyList()))
+        assertInvalid(base.copy(dnsServers = emptyList()))
+        assertInvalid(base.copy(routes = listOf(NativeTunInterfaceConfiguration.IpPrefix("10.0.0.0", 8))))
+        assertInvalid(base.copy(dnsServers = listOf("192.0.2.53")))
+    }
+
+    @Test
+    fun rejectsHostnamesMalformedAddressesAndInvalidPrefixes() {
+        val base = validConfig()
+        assertInvalid(base.copy(dnsServers = listOf("dns.example.com")))
+        assertInvalid(base.copy(addresses = listOf(NativeTunInterfaceConfiguration.InterfaceAddress("10.0.0.1", 33))))
+        assertInvalid(base.copy(routes = listOf(NativeTunInterfaceConfiguration.IpPrefix("10.0.0.0", 33))))
+        assertInvalid(base.copy(addresses = listOf(NativeTunInterfaceConfiguration.InterfaceAddress("fe80::1%wlan0", 64))))
+        assertInvalid(base.copy(addresses = listOf(NativeTunInterfaceConfiguration.InterfaceAddress("999.1.1.1", 24))))
+    }
+
+    @Test
+    fun rejectsDuplicateEntriesAndOutOfRangeMtu() {
+        val base = validConfig()
+        assertInvalid(base.copy(mtu = 500))
+        assertInvalid(base.copy(addresses = base.addresses + base.addresses))
+        assertInvalid(base.copy(routes = base.routes + base.routes))
+        assertInvalid(base.copy(dnsServers = base.dnsServers + base.dnsServers))
+    }
+
+    @Test
+    fun verifiesDnsAddressIsCoveredByAConfiguredRoute() {
+        val config = validConfig().copy(
+            routes = listOf(NativeTunInterfaceConfiguration.IpPrefix("10.20.0.0", 16)),
+            dnsServers = listOf("10.21.0.1"),
+        )
+        assertTrue(runCatching { config.validate() }.isFailure)
+    }
+
+    private fun validConfig() = NativeTunInterfaceConfiguration(
+        sessionName = "Nexo",
+        mtu = 1500,
+        addresses = listOf(NativeTunInterfaceConfiguration.InterfaceAddress("10.20.0.2", 32)),
+        routes = listOf(NativeTunInterfaceConfiguration.IpPrefix("0.0.0.0", 0)),
+        dnsServers = listOf("10.20.0.1"),
+    )
+
+    private fun assertInvalid(config: NativeTunInterfaceConfiguration) {
+        assertTrue("Expected invalid config: $config", runCatching { config.validate() }.isFailure)
+    }
+}
