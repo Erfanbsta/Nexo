@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Saved HTTPS sources are encrypted at rest. Fetch results are reviewed before import. */
@@ -71,7 +72,8 @@ fun NativeSubscriptionSourcesScreen(
                         sourceUrl = ""
                         sourceName = ""
                         status = "Subscription source saved encrypted."
-                    } catch (failure: Exception) {
+                    } catch (failure: CancellationException) { throw failure }
+                    catch (failure: Exception) {
                         status = failure.message ?: "Could not save subscription source."
                     } finally { busy = false }
                 }
@@ -90,7 +92,8 @@ fun NativeSubscriptionSourcesScreen(
                                 fetchedContent = fetcher.fetch(url)
                                 sources.recordFetchResult(source.id, true, "Fetched and validated; review before import")
                                 status = "Fetched and validated content. Review below before importing."
-                            } catch (failure: Exception) {
+                            } catch (failure: CancellationException) { throw failure }
+                    catch (failure: Exception) {
                                 val message = failure.message ?: "Subscription fetch failed."
                                 runCatching { sources.recordFetchResult(source.id, false, message) }
                                 status = message
@@ -105,7 +108,8 @@ fun NativeSubscriptionSourcesScreen(
                                 editName = source.displayName
                                 editUrl = sources.getUrl(source.id)
                                 editError = null
-                            } catch (failure: Exception) { status = failure.message ?: "Could not open source details." }
+                            } catch (failure: CancellationException) { throw failure }
+                            catch (failure: Exception) { status = failure.message ?: "Could not open source details." }
                             finally { busy = false }
                         }
                     }) { Text("Edit") }
@@ -133,7 +137,8 @@ fun NativeSubscriptionSourcesScreen(
                             val count = importer.importContent(fetchedContent).size
                             status = "Imported $count profiles. Existing profiles and Flutter VPN were not modified."
                             fetchedContent = ""
-                        } catch (failure: Exception) {
+                        } catch (failure: CancellationException) { throw failure }
+                        catch (failure: Exception) {
                             status = failure.message ?: "Import failed."
                         } finally { busy = false }
                     }
@@ -160,7 +165,8 @@ fun NativeSubscriptionSourcesScreen(
                         sources.update(id, editName, editUrl)
                         status = "Subscription source updated."
                         editTarget = null
-                    } catch (failure: Exception) { editError = failure.message ?: "Could not update source." }
+                    } catch (failure: CancellationException) { throw failure }
+                    catch (failure: Exception) { editError = failure.message ?: "Could not update source." }
                     finally { busy = false }
                 }
             }) { Text("Save") } },
