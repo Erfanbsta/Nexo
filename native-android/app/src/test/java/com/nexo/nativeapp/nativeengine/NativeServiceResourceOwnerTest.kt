@@ -104,8 +104,8 @@ class NativeServiceResourceOwnerTest {
             ).count { it }
             assertEquals(1, accepted)
             owner.close()
-            assertEquals(1, first.closes.get() + second.closes.get() - 1)
-            assertEquals(2, first.closes.get() + second.closes.get())
+            assertEquals(1, first.closes.get())
+            assertEquals(1, second.closes.get())
         } finally {
             owner.close()
             pool.shutdownNow()
