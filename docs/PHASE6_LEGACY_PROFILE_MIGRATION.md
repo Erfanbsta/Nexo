@@ -55,3 +55,11 @@ No public release is created.
 - Export is refused when profile storage failed to load; the exporter also refuses while a profile recovery backup is pending. The Flutter profile source and selection remain read-only and unchanged.
 - The export action clears its owned byte buffer after save/cancel/failure. The JSON file itself is intentionally plaintext for transfer and must be kept private/deleted after migration.
 - Added a widget test proving the sensitive-data confirmation is required before the exporter callback runs.
+
+
+## Additional secret-buffer and duplicate handling review — 2026-12-24
+
+- The migration executor clears temporary UTF-8 profile bytes immediately after Keystore encryption.
+- Native subscription source URL add/update and stored-URL decode clear temporary URL byte arrays; vault and failed backup-restore size/integrity checks clear decrypted buffers before throwing.
+- Subscription batch import now unwraps the URI from an existing migrated Flutter profile envelope during duplicate detection, and clears all decrypted/encrypted temporary arrays it owns.
+- Added a regression test that rejects a subscription link already present inside a migrated profile envelope.
