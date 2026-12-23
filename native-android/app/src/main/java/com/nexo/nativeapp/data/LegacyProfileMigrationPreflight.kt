@@ -45,6 +45,16 @@ data class LegacyProfileImportPlan(
     val schemaVersion: Int = LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION,
 )
 
+/** Encrypted journal used to finish preference application after a process restart. */
+data class PendingLegacyMigration(
+    val migrationId: String,
+    val snapshotSha256: String,
+    val profileCount: Int,
+    val selectedProfileId: String?,
+    val settings: LegacyAppSettings?,
+    val schemaVersion: Int,
+)
+
 /** Side-effect-free validation before any future migration writes. */
 object LegacyProfileMigrationPreflight {
     const val SUPPORTED_SCHEMA_VERSION = 2
