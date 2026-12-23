@@ -74,3 +74,10 @@ No public release is created.
 - The migration UI now lists retained encrypted backups and offers a consented, integrity-verified recovery export to a user-selected JSON file. Recovery never deletes the encrypted backup or mutates Native profiles. File IO, hashing, validation and backup encryption run off the Compose main thread.
 - Stable snapshot-hash migration IDs and the Room completion marker allow reselecting the same snapshot after process death; the idempotent retry path reapplies selection and settings without duplicating profile rows.
 - The original Flutter data and active VPN owner remain untouched. Native DNS/routing/engine activation and real traffic acceptance remain separate later-phase gates.
+
+
+## Cross-language schema contract fixture
+
+- Added `native-android/app/src/test/resources/legacy_migration_schema_v2.json` as a shared golden fixture based on the current Flutter `ServerModel.toJson()` shape and schema v2 settings.
+- Flutter exporter tests rebuild the same snapshot and compare its data structure to the fixture. Native JVM tests decode it and run the complete migration preflight, including URI and settings validation.
+- This is a shared contract fixture, not a claim that an APK-generated export has been captured from a physical device. A real installed-app file handoff and restart acceptance remain outstanding.
