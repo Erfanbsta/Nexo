@@ -31,7 +31,7 @@ Sources:
 - **1A — Runtime contract/provenance:** validate exact AAR layout, native process entry points, ABI set, runtime version, geodata, source/license notices and protected-socket contract. Keep checksum verification strict.
 - **1B — Process supervisor:** bounded start/stop, output handling without secrets, child reaping, cancellation and deterministic cleanup. Unit-test failure and timeout paths.
 - **1C — Android VPN service owner:** guarded manifest/service scaffold is committed; consent result flow, foreground lifecycle, TUN builder/routes/DNS, revoke and descriptor ownership remain to implement. No UI claims readiness until runtime adapter completes.
-- **1D — Protected socket broker + Xray/tun2socks:** source-matched H/P/D broker, socket protection, bounded DNS framing and a physical-Network resolver implementation are present. The broker and resolver are not yet owned/wired by the service; SCM_RIGHTS instrumentation tests, TUN handoff, child launch and readiness remain. Source audit notes live in `docs/NATIVE_PROTECTED_SOCKET_BROKER_PROTOCOL.md`.
+- **1D — Protected socket broker + Xray/tun2socks:** source-matched H/P/D broker, socket protection, bounded DNS framing, physical-Network resolver and an atomic resource owner for broker/resolver lifecycle are present. The resource owner is not yet wired into the service; SCM_RIGHTS instrumentation tests, TUN handoff, child launch and readiness remain. Source audit notes live in `docs/NATIVE_PROTECTED_SOCKET_BROKER_PROTOCOL.md`.
 - **1E — End-to-end smoke and coordinator wiring:** one profile from encrypted store through config assembly, service consent, runtime start, local packet readiness, routed traffic and safe disconnect. Keep manual device acceptance outstanding.
 
 ## Phase 1 exit criteria
@@ -47,7 +47,7 @@ Sources:
 ## Explicitly not done by this initial contract
 
 - A guarded `NativeXrayVpnService` entry point is registered in the Native manifest, but it intentionally stops unsupported start requests; it does not establish TUN or launch workers yet.
-- A protected-socket broker and physical-Network DNS resolver implementation exist, but neither is wired into the service lifecycle.
+- A protected-socket broker, physical-Network DNS resolver and combined lifecycle owner exist, but none is wired into the service lifecycle.
 - No TUN FD is currently passed to Xray/tun2socks, and no live packet path is implemented.
 - No Native connect/disconnect control is enabled in the UI.
 - No device, network, DNS leak or endurance test has been run.
