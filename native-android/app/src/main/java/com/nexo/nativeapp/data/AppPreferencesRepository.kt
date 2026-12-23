@@ -3,6 +3,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -12,6 +13,7 @@ class AppPreferencesRepository(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme_preference")
     private val hapticsKey = booleanPreferencesKey("haptics_enabled")
     private val selectedProfileKey = stringPreferencesKey("selected_native_profile_id")
+    private val blockedApplicationsKey = stringSetPreferencesKey("native_blocked_applications")
     /** Native metadata selection only; this does not start or change the active VPN tunnel. */
     val selectedProfileId: Flow<String?> = context.nexoPreferences.data.map { it[selectedProfileKey] }
     val theme: Flow<ThemePreference> = context.nexoPreferences.data.map { values ->
@@ -19,16 +21,47 @@ class AppPreferencesRepository(private val context: Context) {
             .getOrDefault(ThemePreference.SYSTEM)
     }
     val hapticsEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[hapticsKey] ?: true }
+    /** Apps excluded from the VPN; these are the Native equivalent of legacy blockedApps. */
+    val blockedApplications: Flow<List<String>> = context.nexoPreferences.data.map { values ->
+        values[blockedApplicationsKey].orEmpty().sorted()
+    }
     suspend fun setTheme(theme: ThemePreference) {
         context.nexoPreferences.edit { it[themeKey] = theme.name }
     }
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.nexoPreferences.edit { it[hapticsKey] = enabled }
     }
+    suspend fun setBlockedApplications(packageNames: List<String>) {
+        val validated = validateBlockedApplications(packageNames)
+        context.nexoPreferences.edit { values -> values[blockedApplicationsKey] = validated.toSet() }
+    }
     suspend fun selectNativeProfile(profileId: String?) {
         context.nexoPreferences.edit { values ->
             if (profileId.isNullOrBlank()) values.remove(selectedProfileKey)
             else values[selectedProfileKey] = profileId
+        }
+    }
+
+    internal companion object {
+        private const val MAX_BLOCKED_APPLICATIONS = 256
+        private const val MAX_PACKAGE_NAME_LENGTH = 255
+        private const val NEXO_APPLICATION_ID = "com.nexo.nexo_vpn"
+        private val PACKAGE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+")
+
+        fun validateBlockedApplications(packageNames: List<String>): List<String> {
+            require(packageNames.size <= MAX_BLOCKED_APPLICATIONS) {
+                "Too many split-tunnelling applications were selected."
+            }
+            require(packageNames.distinct().size == packageNames.size) {
+                "Duplicate split-tunnelling applications are not allowed."
+            }
+            require(packageNames.all { name ->
+                name.length in 1..MAX_PACKAGE_NAME_LENGTH &&
+                    PACKAGE_NAME.matches(name) && name != NEXO_APPLICATION_ID
+            }) {
+                "A split-tunnelling package name is invalid or refers to Nexo."
+            }
+            return packageNames.sorted()
         }
     }
 }
