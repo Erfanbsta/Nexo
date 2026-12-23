@@ -30,7 +30,7 @@ internal class NativeRuntimeConfigFile(
         return NativeRuntimeConfigFileResource(this, file)
     }
 
-    fun write(configJson: String): File {
+    fun write(configJson: String): File = synchronized(FILE_WRITE_LOCK) {
         require(configJson.isNotBlank()) { "Xray config is empty." }
         // UTF-8 byte length is never smaller than Kotlin's UTF-16 code-unit
         // count, so reject obviously oversized input before allocating a copy.
@@ -41,6 +41,11 @@ internal class NativeRuntimeConfigFile(
         require(target.parentFile == root && target.name == fileName) {
             "Native config path escaped its private directory or resolves through a symlink."
         }
+        // Session config names are single-owner resources. Replacing an existing
+        // target could mutate a live child's config and let an older owner delete
+        // a newer session's file during teardown. Serialize all store instances
+        // in this process and refuse to overwrite an existing session file.
+        check(!target.exists()) { "A Native runtime config already exists for this session." }
         val temporary = createPrivateTemporaryFile()
         try {
             FileOutputStream(temporary, false).use { output ->
@@ -51,10 +56,10 @@ internal class NativeRuntimeConfigFile(
             check(target.isFile && target.length() == bytes.size.toLong()) {
                 "Native runtime config was not written completely."
             }
-            return target
+            target
         } catch (failure: Throwable) {
-            // Do not delete target here: it may be a previously valid session config
-            // if the atomic rename failed. Only our unique temporary file is ours.
+            // Do not delete target here: it may be a successfully published file
+            // if a post-rename verification failed. Only our unique temp is ours.
             temporary.delete()
             throw failure
         } finally {
@@ -96,5 +101,6 @@ internal class NativeRuntimeConfigFile(
         const val TUN2SOCKS_CONFIG_FILE_NAME = "tun2socks-session.yaml"
         private val ALLOWED_CONFIG_FILE_NAMES = setOf(XRAY_CONFIG_FILE_NAME, TUN2SOCKS_CONFIG_FILE_NAME)
         private const val MAX_TEMP_FILE_ATTEMPTS = 16
+        private val FILE_WRITE_LOCK = Any()
     }
 }
