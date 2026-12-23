@@ -1,0 +1,76 @@
+package com.nexo.nativeapp.nativeengine
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.net.VpnService
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import com.nexo.nativeapp.MainActivity
+
+/**
+ * Native VPN lifecycle entry point reserved for the future protected Xray adapter.
+ *
+ * This deliberately does not call Builder.establish() or launch the runtime yet:
+ * doing so without the source-matched SCM_RIGHTS broker would create an orphan
+ * TUN and could falsely imply a working tunnel. Flutter remains the active owner.
+ */
+class NativeXrayVpnService : VpnService() {
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Until the broker/runtime adapter lands, reject requests rather than
+        // starting an empty VPN or taking ownership away from the current client.
+        stopSelf(startId)
+        return START_NOT_STICKY
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    "Nexo Native VPN",
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = "Shown only while the Native VPN service is active."
+                    setShowBadge(false)
+                },
+            )
+        }
+    }
+
+    @Suppress("unused")
+    private fun buildForegroundNotification(): Notification {
+        val launchIntent = Intent(this, MainActivity::class.java)
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentTitle("Nexo Native VPN")
+            .setContentText("Native tunnel integration is not enabled yet.")
+            .setContentIntent(pendingIntent)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+    }
+
+    companion object {
+        const val ACTION_START = "com.nexo.nativeapp.nativeengine.action.START"
+        const val ACTION_STOP = "com.nexo.nativeapp.nativeengine.action.STOP"
+        private const val CHANNEL_ID = "nexo_native_vpn"
+    }
+}
