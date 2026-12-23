@@ -13,6 +13,7 @@ import kotlinx.coroutines.runBlocking
 import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeSubscriptionImporterTest {
@@ -113,7 +114,7 @@ class NativeSubscriptionImporterTest {
             }
         }
 
-        assertEquals("An existing profile payload is not valid UTF-8; import was aborted.", failure.message)
+        assertTrue(failure.cause is java.nio.charset.CharacterCodingException)
         assertEquals(1, repository.observeProfiles().first().size)
     }
 
