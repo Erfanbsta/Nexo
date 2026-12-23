@@ -196,6 +196,58 @@ class NativeXrayVpnService : VpnService() {
     }
 
     /**
+     * Runs the Native transport startup transaction on a background thread.
+     *
+     * The prepared profile has already passed Xray config-test validation. This
+     * method then installs one resource owner, starts the protected broker and
+     * Xray H handshake, establishes the TUN from the exact prepared preference
+     * snapshot, starts tun2socks and transfers the descriptor. Any failure rolls
+     * the entire service-owned resource group back in reverse registration order.
+     *
+     * IMPORTANT: the return value means only that process startup and FD handoff
+     * completed. It is deliberately NOT a connected/packet-ready result. A separate
+     * authenticated end-to-end packet-path probe is still mandatory before UI state
+     * may report Connected.
+     */
+    internal fun startRuntimeTransport(
+        sessionName: String,
+        prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
+        xrayLauncher: NativeXrayRuntimeLauncher,
+        tun2SocksLauncher: NativeTun2SocksRuntimeLauncher,
+    ): TransportStartupResult {
+        check(foregroundStarted) { "Native VPN service must enter foreground before transport startup." }
+        try {
+            check(beginSessionResourceGroup()) {
+                "Native VPN session resource ownership could not be initialized."
+            }
+            createAndOwnProtectedRuntimeResources()
+            val xrayConfig = writeAndOwnXrayConfig(prepared.sessionConfig)
+            val tun2SocksConfig = writeAndOwnTun2SocksConfig(prepared.sessionConfig)
+            val xrayProcess = startAndOwnXray(xrayConfig, xrayLauncher)
+            val tun = establishAndOwnTun(
+                sessionName = sessionName,
+                sessionConfig = prepared.sessionConfig,
+                disallowedApplications = prepared.disallowedApplications,
+            )
+            startAndOwnTun2Socks(
+                configResource = tun2SocksConfig,
+                tunResource = tun,
+                xrayProcess = xrayProcess,
+                launcher = tun2SocksLauncher,
+            )
+            return TransportStartupResult.FdHandoffCompleteAwaitingPacketProbe
+        } catch (failure: Throwable) {
+            runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
+            throw failure
+        }
+    }
+
+    internal enum class TransportStartupResult {
+        /** Never map this state to Connected; only the packet-path probe can do that. */
+        FdHandoffCompleteAwaitingPacketProbe,
+    }
+
+    /**
      * Transfers the service-owned TUN FD to an already-started, session-owned
      * tun2socks child. The descriptor lock prevents revoke/teardown from closing
      * the PFD during SCM_RIGHTS send. A successful send is not a readiness signal;
