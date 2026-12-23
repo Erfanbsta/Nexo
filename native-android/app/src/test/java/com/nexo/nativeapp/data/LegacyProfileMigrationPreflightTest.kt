@@ -48,6 +48,16 @@ class LegacyProfileMigrationPreflightTest {
         }
     }
 
+    @Test fun rejectsOversizedGroupNames() {
+        assertThrows(IllegalArgumentException::class.java) {
+            LegacyProfileMigrationPreflight.prepare(
+                LegacyProfileExportSnapshot(1, null, listOf(record().copy(
+                    groupName = "x".repeat(LegacyProfileMigrationPreflight.MAX_GROUP_NAME_LENGTH + 1),
+                ))),
+            )
+        }
+    }
+
     @Test fun rejectsEmptyPayload() { assertThrows(IllegalArgumentException::class.java) {
         LegacyProfileMigrationPreflight.prepare(
             LegacyProfileExportSnapshot(1, null, listOf(record().copy(payloadJson = " "))),
