@@ -85,6 +85,17 @@ class LegacyProfileMigrationPreflightTest {
         }
     }
 
+    @Test fun rejectsProtocolMetadataThatDoesNotMatchTheConnectionUri() {
+        val mismatched = record().copy(
+            payloadJson = JSONObject(record().payloadJson).put("protocol", "TROJAN").toString(),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            LegacyProfileMigrationPreflight.prepare(
+                LegacyProfileExportSnapshot(1, null, listOf(mismatched)),
+            )
+        }
+    }
+
     @Test fun rejectsLegacyProfilesWhoseProtocolIsNotSupportedByNative() {
         val unsupported = record().copy(
             payloadJson = JSONObject(record().payloadJson)
