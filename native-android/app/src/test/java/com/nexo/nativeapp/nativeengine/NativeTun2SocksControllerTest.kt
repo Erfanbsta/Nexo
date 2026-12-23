@@ -43,7 +43,7 @@ class NativeTun2SocksControllerTest {
                 owns() && alive()
             },
         )
-        val sessionConfig = NativeXraySessionConfig("{}", 24_321, "session-user", "session-password")
+        val sessionConfig = NativeXraySessionConfig("{}", 24_321, "session-user", "session-password", 1500)
         val tunFile = File(privateDir, "tun-fd").apply { writeText("owned by caller") }
 
         FileInputStream(tunFile).use { tun ->
@@ -57,10 +57,10 @@ class NativeTun2SocksControllerTest {
         assertEquals("-sock-path", args[1])
         assertEquals("-config", args[3])
         assertEquals(transferredSocket, args[2])
-        assertFalse(args.joinToString(" ").contains("session-password"))
+        assertFalse(args.joinToString(" ").contains("session-password", 1500))
         val configFile = File(args[4])
         assertTrue(configFile.isFile)
-        assertTrue(configFile.readText().contains("session-password"))
+        assertTrue(configFile.readText().contains("session-password", 1500))
         val permissions = Files.getPosixFilePermissions(configFile.toPath())
         assertTrue(PosixFilePermission.OWNER_READ in permissions)
         assertTrue(PosixFilePermission.OWNER_WRITE in permissions)
@@ -94,7 +94,7 @@ class NativeTun2SocksControllerTest {
         val tunFile = File(privateDir, "tun-fd").apply { writeText("caller-owned") }
 
         FileInputStream(tunFile).use { tun ->
-            assertFalse(controller.start(tun.fd, NativeXraySessionConfig("{}", 24_322, "user", "pass")))
+            assertFalse(controller.start(tun.fd, NativeXraySessionConfig("{}", 24_322, "user", "pass", 1500)))
         }
 
         assertFalse(child.isAlive)
@@ -119,7 +119,7 @@ class NativeTun2SocksControllerTest {
         val tunFile = File(privateDir, "tun-fd").apply { writeText("caller-owned") }
 
         val failure = FileInputStream(tunFile).use { tun ->
-            runCatching { controller.start(tun.fd, NativeXraySessionConfig("{}", 24_323, "user", "pass")) }
+            runCatching { controller.start(tun.fd, NativeXraySessionConfig("{}", 24_323, "user", "pass", 1500)) }
                 .exceptionOrNull()
         }
         assertTrue(failure is IllegalStateException)

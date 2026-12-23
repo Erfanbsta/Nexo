@@ -78,7 +78,7 @@ class NativeXrayEngineRuntimeTest {
         assertEquals(Triple(NativeXrayEngineRuntime.Component.TUN2SOCKS, 19, true), reported)
     }
 
-    private fun sessionConfig() = NativeXraySessionConfig("{}", 20_001, "user", "password")
+    private fun sessionConfig() = NativeXraySessionConfig("{}", 20_001, "user", "password", 1500)
 
     private class FakeBroker : NativeXraySocketProtectionBroker {
         var closed = false
