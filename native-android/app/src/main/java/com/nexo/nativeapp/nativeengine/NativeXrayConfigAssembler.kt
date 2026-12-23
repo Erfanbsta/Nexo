@@ -89,7 +89,7 @@ class NativeXrayConfigAssembler(
         // If there is no proxy-capable outbound, reject this profile fail-closed.
         val proxyCandidates = (0 until outbounds.length())
             .map { outbounds.optJSONObject(it) ?: throw IllegalArgumentException("Xray outbound at index $it is invalid.") }
-            .filter { it.optString("protocol").lowercase() !in NON_PROXY_OUTBOUND_PROTOCOLS }
+            .filter { it.optString("protocol").lowercase() in PROXY_OUTBOUND_PROTOCOLS }
         val explicitlyNamedProxy = proxyCandidates.singleOrNull {
             (it.opt("tag") as? String) == DEFAULT_PROXY_OUTBOUND_TAG
         }
@@ -276,7 +276,9 @@ class NativeXrayConfigAssembler(
         const val MAX_TUN_MTU = 9000
         private const val MAX_PORT_ATTEMPTS = 16
         private const val MAX_TAG_ATTEMPTS = 16
-        private val NON_PROXY_OUTBOUND_PROTOCOLS = setOf("freedom", "blackhole", "dns", "loopback")
+        private val PROXY_OUTBOUND_PROTOCOLS = setOf(
+            "http", "socks", "vless", "vmess", "trojan", "shadowsocks", "hysteria", "wireguard", "masque",
+        )
         private const val HEX = "0123456789abcdef"
 
         private fun allocateLoopbackPort(): Int =
