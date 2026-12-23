@@ -11,6 +11,21 @@ class NativeDnsWireTest {
     }
 
     @Test
+    fun acceptsCorrelatedDnsResponseAndRejectsMismatches() {
+        val query = query()
+        val response = query.copyOf().also { it[2] = 0x81.toByte(); it[6] = 0; it[7] = 1 }
+        assertTrue(runCatching { NativeDnsWire.validateResponse(query, response) }.isSuccess)
+
+        val wrongId = response.copyOf().also { it[0] = 0x56 }
+        val wrongQuestion = response.copyOf().also { it[13] = 'a'.code.toByte() }
+        val truncated = response.copyOf().also { it[2] = 0x83.toByte() }
+
+        assertTrue(runCatching { NativeDnsWire.validateResponse(query, wrongId) }.isFailure)
+        assertTrue(runCatching { NativeDnsWire.validateResponse(query, wrongQuestion) }.isFailure)
+        assertTrue(runCatching { NativeDnsWire.validateResponse(query, truncated) }.isFailure)
+    }
+
+    @Test
     fun rejectsResponseOpcodeAndMultipleQuestions() {
         val response = query().also { it[2] = 0x81.toByte() }
         val multiple = query().also { it[5] = 2 }
