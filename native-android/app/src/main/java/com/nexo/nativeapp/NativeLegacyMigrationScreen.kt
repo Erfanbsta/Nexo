@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import com.nexo.nativeapp.data.LegacyAppSettings
 import com.nexo.nativeapp.data.LegacyProfileMigrationExecutor
+import com.nexo.nativeapp.data.PendingLegacyMigration
 import com.nexo.nativeapp.data.LegacyProfileMigrationPreflight
 import com.nexo.nativeapp.data.MigrationBackupStore
 import com.nexo.nativeapp.data.ProfileRepository
@@ -45,6 +46,7 @@ import kotlinx.coroutines.withContext
 fun NativeLegacyMigrationScreen(
     repository: ProfileRepository,
     cipher: ProfilePayloadCipher,
+    onMigrationStarting: suspend (PendingLegacyMigration) -> Unit,
     onMigrationComplete: suspend (String?, LegacyAppSettings?) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -222,7 +224,20 @@ fun NativeLegacyMigrationScreen(
                                 val backupId = withContext(Dispatchers.IO) {
                                     backupStore.createVerifiedBackup(bytes, snapshotHash!!)
                                 }
-                                preview = "Encrypted backup verified. Committing the profile batch and migration marker…"
+                                preview = "Encrypted backup verified. Saving restart-recovery journal…"
+                                withContext(Dispatchers.IO) {
+                                    onMigrationStarting(
+                                        PendingLegacyMigration(
+                                            migrationId = migrationId,
+                                            snapshotSha256 = snapshotHash!!,
+                                            profileCount = plan.profiles.size,
+                                            selectedProfileId = plan.selectedProfileId,
+                                            settings = plan.settings,
+                                            schemaVersion = plan.schemaVersion,
+                                        ),
+                                    )
+                                }
+                                preview = "Recovery journal saved. Committing the profile batch and migration marker…"
                                 val imported = withContext(Dispatchers.IO) {
                                     LegacyProfileMigrationExecutor(repository, cipher, backupStore)
                                         .import(plan, migrationId, snapshotHash!!, userConsent = true, backupId = backupId)
