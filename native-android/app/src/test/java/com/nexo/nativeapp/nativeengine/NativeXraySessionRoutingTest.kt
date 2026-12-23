@@ -26,9 +26,9 @@ class NativeXraySessionRoutingTest {
         val generatedInboundTag = root.getJSONArray("inbounds").getJSONObject(1).getString("tag")
 
         assertTrue(rules.getJSONObject(0).getString("outboundTag").startsWith("nexo-system-dns-"))
-        assertEquals("direct", rules.getJSONObject(2).getString("outboundTag"))
-        assertEquals("blocked.example", rules.getJSONObject(3).getJSONArray("domain").getString(0))
-        assertEquals("block", rules.getJSONObject(3).getString("outboundTag"))
+        assertEquals("direct", rules.getJSONObject(1).getString("outboundTag"))
+        assertEquals("blocked.example", rules.getJSONObject(2).getJSONArray("domain").getString(0))
+        assertEquals("block", rules.getJSONObject(2).getString("outboundTag"))
         val fallback = rules.getJSONObject(rules.length() - 1)
         assertEquals(generatedInboundTag, fallback.getJSONArray("inboundTag").getString(0))
         assertEquals("proxy", fallback.getString("outboundTag"))
