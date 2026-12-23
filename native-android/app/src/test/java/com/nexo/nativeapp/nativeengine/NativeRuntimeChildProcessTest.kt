@@ -75,7 +75,7 @@ class NativeRuntimeChildProcessTest {
                 "Unexpected child environment: " + markerFile.readText(),
                 !markerFile.readText().contains("FLUTTER_VLESS_PROTECT_SOCKET") &&
                     markerFile.readText().contains("XRAY_LOCATION_ASSET=${privateDir.absolutePath}") &&
-                    markerFile.readText().contains("xray.location.asset=${privateDir.absolutePath}") &&
+                    !markerFile.readText().contains("xray.location.asset=") &&
                     !markerFile.readText().contains("XRAY_TUN_FD="),
             )
             assertTrue(resource.isAlive)

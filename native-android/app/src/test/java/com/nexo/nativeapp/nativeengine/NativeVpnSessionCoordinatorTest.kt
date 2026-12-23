@@ -361,7 +361,7 @@ class NativeVpnSessionCoordinatorTest {
 
         assertEquals(1, engine.stops)
         assertEquals(
-            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation failed."),
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine cleanup failed."),
             coordinator.state.value,
         )
 
