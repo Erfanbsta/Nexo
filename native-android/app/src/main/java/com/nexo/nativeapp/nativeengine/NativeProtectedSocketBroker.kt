@@ -33,6 +33,13 @@ internal class NativeProtectedSocketBroker(
     private val socketTimeoutMillis: Int = DEFAULT_SOCKET_TIMEOUT_MILLIS,
 ) : Closeable {
     val socketName: String = "nexo-protect-${UUID.randomUUID()}"
+    // Validate constructor inputs before opening the listener or starting threads.
+    private val validatedMaxWorkers = maxWorkers.also {
+        require(it in 1..MAX_WORKERS) { "Native protection broker worker limit is invalid." }
+    }
+    private val validatedSocketTimeoutMillis = socketTimeoutMillis.also {
+        require(it in 1..MAX_SOCKET_TIMEOUT_MILLIS) { "Native protection broker socket timeout is invalid." }
+    }
     private val server = LocalServerSocket(socketName)
     private val verified = CountDownLatch(1)
     private val admission = Any()
@@ -91,7 +98,7 @@ internal class NativeProtectedSocketBroker(
 
     private fun handleClient(socket: LocalSocket) {
         try {
-            socket.soTimeout = socketTimeoutMillis
+            socket.soTimeout = validatedSocketTimeoutMillis
             if (socket.peerCredentials.uid != Process.myUid()) return
             val command = socket.inputStream.read()
             if (command == -1 || closed) return
