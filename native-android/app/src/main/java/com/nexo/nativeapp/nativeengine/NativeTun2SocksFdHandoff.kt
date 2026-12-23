@@ -21,7 +21,7 @@ internal class NativeTun2SocksFdHandoff(
     private val connectTimeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS,
     private val maxAttempts: Int = DEFAULT_MAX_ATTEMPTS,
     private val retryDelayMillis: Long = DEFAULT_RETRY_DELAY_MILLIS,
-    private val pause: (Long) -> Unit = Thread::sleep,
+    private val pause: (Long) -> Unit = { Thread.sleep(it) },
 ) {
     private val root = privateDir.canonicalFile
     private val path = socketPath.canonicalFile
