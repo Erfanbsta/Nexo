@@ -54,6 +54,13 @@ fun NativeLegacyMigrationScreen(
     var backupIds by remember { mutableStateOf(emptyList<String>()) }
     var recoveryBytes by remember { mutableStateOf<ByteArray?>(null) }
     var showRecoveryConfirmation by remember { mutableStateOf(false) }
+    var snapshotText by remember { mutableStateOf("") }
+    var preview by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var consent by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var snapshotHash by remember { mutableStateOf<String?>(null) }
+    var migrationId by remember { mutableStateOf(UUID.randomUUID().toString()) }
     LaunchedEffect(backupStore) {
         backupIds = withContext(Dispatchers.IO) { backupStore.listBackupIds() }
     }
@@ -81,13 +88,6 @@ fun NativeLegacyMigrationScreen(
             }
         }
     }
-    var snapshotText by remember { mutableStateOf("") }
-    var preview by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var consent by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var snapshotHash by remember { mutableStateOf<String?>(null) }
-    var migrationId by remember { mutableStateOf(UUID.randomUUID().toString()) }
     val openSnapshot = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
