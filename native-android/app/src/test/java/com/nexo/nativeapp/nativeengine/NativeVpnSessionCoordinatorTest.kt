@@ -125,7 +125,32 @@ class NativeVpnSessionCoordinatorTest {
         assertEquals(1, engine.starts)
         assertEquals(1, engine.stops)
         assertEquals(
-            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation failed."),
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine cleanup failed."),
+            coordinator.state.value,
+        )
+    }
+
+    @Test
+    fun failedSessionRetryDoesNotStartReplacementWhenCleanupFails() = runTest {
+        val engine = FakeEngine(failStart = true)
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        try {
+            coordinator.connect("{}")
+            fail("Expected initial startup failure")
+        } catch (_: IllegalStateException) { }
+
+        engine.failStart = false
+        engine.failStop = true
+        try {
+            coordinator.connect("{\\"outbounds\\":[1]}")
+            fail("Replacement must not start when previous-session cleanup fails")
+        } catch (_: IllegalStateException) { }
+
+        assertEquals(1, engine.starts)
+        assertEquals(2, engine.stops)
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine cleanup failed."),
             coordinator.state.value,
         )
     }
