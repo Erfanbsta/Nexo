@@ -29,7 +29,7 @@ Sources:
 ## Implementation order
 
 - **1A — Runtime contract/provenance:** validate exact AAR layout, native process entry points, ABI set, runtime version, geodata, source/license notices and protected-socket contract. Keep checksum verification strict.
-- **1B — Process supervisor:** bounded start/stop, output handling without secrets, child reaping, cancellation and deterministic cleanup. Unit-test failure and timeout paths.
+- **1B — Process supervisor:** bounded start/stop, output handling without secrets, child reaping, cancellation and deterministic cleanup. Startup now reaps the child if pipe-drainer setup or the startup grace period fails. Unit-test failure and timeout paths.
 - **1C — Android VPN service owner:** guarded manifest/service scaffold is committed; consent result flow, foreground lifecycle, TUN builder/routes/DNS, revoke and descriptor ownership remain to implement. No UI claims readiness until runtime adapter completes.
 - **1D — Protected socket broker + Xray/tun2socks:** source-matched H/P/D broker, socket protection, bounded DNS framing, physical-Network resolver and an atomic resource owner for broker/resolver lifecycle are present. The resource owner is not yet wired into the service; SCM_RIGHTS instrumentation tests, TUN handoff, child launch and readiness remain. Source audit notes live in `docs/NATIVE_PROTECTED_SOCKET_BROKER_PROTOCOL.md`.
 - **1E — End-to-end smoke and coordinator wiring:** one profile from encrypted store through config assembly, service consent, runtime start, local packet readiness, routed traffic and safe disconnect. Keep manual device acceptance outstanding.
