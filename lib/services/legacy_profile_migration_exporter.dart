@@ -50,8 +50,7 @@ class LegacyProfileMigrationExporter {
     }
 
     final blocked = settings['blockedApplications'];
-    final packagePattern = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+
-);
+    final packageSegmentPattern = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
     if (blocked != null &&
         (blocked is! List ||
             blocked.length > 256 ||
@@ -59,7 +58,8 @@ class LegacyProfileMigrationExporter {
             blocked.any((item) =>
                 item is! String ||
                 item.length > 255 ||
-                !packagePattern.hasMatch(item) ||
+                item.split('.').length < 2 ||
+                item.split('.').any((segment) => !packageSegmentPattern.hasMatch(segment)) ||
                 item == 'com.nexo.nexo_vpn'))) {
       throw StateError('Saved split-tunnelling application list is invalid.');
     }
