@@ -1,7 +1,7 @@
 # Native Completion Phase — Single-PR Scope and Acceptance Plan
 
 **Status:** In progress; this document defines the consolidated phase and does not claim implementation or acceptance is complete.  
-**Target branch:** `feat/native-vpn-runtime-integration`  
+**Target branch:** `feat/native-completion-main-batch` (fresh branch from latest merged `main`; earlier target branch was stale)  
 **Goal:** Complete the remaining native Android implementation as one cohesive phase/PR, avoiding a sequence of partial feature PRs. The phase may use internal commits on this branch, but the user reviews and merges one final PR.
 
 ## Non-negotiable constraints
@@ -49,6 +49,12 @@
 - Extended strict UTF-8 handling to profile export, profile edit duplicate checks, the profile editor screen, and both file-import screens so corrupted bytes are never silently replacement-decoded.
 - Centralized encrypted profile payload limits and enforced ciphertext/plaintext bounds before duplicate checks, edits, config resolution, and subscription-source URL decryption; added oversized stored-ciphertext regression coverage.
 - Added a process-wide Native profile mutation mutex shared by profile import, subscription batch import, and profile editing so their read/decrypt/duplicate-check/write sequences cannot race each other. Concurrent duplicate-import regression tests verify only one record is persisted.
+
+- Repository-wide static architecture/risk audit added at `docs/PROJECT_AUDIT_2026-12-24.md`. It inventories 335 tracked entries and records the verified production ownership boundary, migration/runtime/parity gaps, missing Room schema snapshots, CI coverage, licensing/provenance and device acceptance gates.
+- Hardened the legacy migration file boundary: strict UTF-8 decoding of original bytes, bounded reads, cleanup of owned temporary buffers, cancellation propagation, migration-marker consistency checks, and correct clearing/reapplying of Native selected-profile preference on retry.
+- Critical migration integration correction: Flutter exports the complete `ServerModel.toJson()` envelope, not a bare connection URI. Native migration now validates the envelope and supported URI before consent/import, keeps the complete legacy profile/subscription metadata encrypted, and teaches the Native resolver/exporter/editor/duplicate checks to operate on the actual connection URI without discarding metadata.
+- Added regression tests for migrated profile resolution to Xray JSON, share-link export, metadata-preserving edits, duplicate detection against migrated profiles, invalid UTF-8, unsupported protocols, mismatched envelope identity/protocol and migration record integrity. These tests are committed on the working branch but have not yet been run in CI.
+
 
 - Added `NativeSubscriptionFetcher`: HTTPS-only URL validation (no embedded credentials or nonstandard ports), redirect refusal, finite connect/read timeouts, declared and streamed byte-size guards, empty-response rejection, and parser validation before returning content. Added Internet permission and URL validation tests. This fetcher does not persist source URLs or mutate profile records.\n\n## Work packages — all part of this one phase
 
