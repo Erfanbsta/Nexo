@@ -2,6 +2,7 @@ package com.nexo.nativeapp.migration
 
 import com.nexo.nativeapp.data.LegacyProfileExportSnapshot
 import com.nexo.nativeapp.data.LegacyProfileImportRecord
+import com.nexo.nativeapp.data.LegacyAppSettings
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
@@ -46,6 +47,37 @@ object LegacyProfileSnapshotCodec {
                 payloadJson = item.getString("payloadJson"),
             )
         }
-        return LegacyProfileExportSnapshot(schemaVersion, selected, profiles)
+        val settings = if (root.has("settings") && !root.isNull("settings")) {
+            val raw = root.getJSONObject("settings")
+            val blocked = raw.optJSONArray("blockedApplications")
+            val blockedApps = if (blocked == null) emptyList() else
+                (0 until blocked.length()).map { index ->
+                    blocked.getString(index)
+                }
+            val engineOptions = raw.optJSONObject("engineOptions")?.toString()
+            LegacyAppSettings(
+                dnsMode = raw.optStringOrNull("dnsMode"),
+                routingRules = raw.optStringOrNull("routingRules"),
+                blockedApplications = blockedApps,
+                subscriptionUserAgent = raw.optStringOrNull("subscriptionUserAgent"),
+                customDnsEndpoint = raw.optStringOrNull("customDnsEndpoint"),
+                customDnsBootstrap = raw.optStringOrNull("customDnsBootstrap"),
+                engineOptionsJson = engineOptions,
+                theme = raw.optStringOrNull("theme"),
+                hapticsEnabled = raw.optBooleanOrNull("hapticsEnabled"),
+                reduceMotion = raw.optBooleanOrNull("reduceMotion"),
+                textScale = raw.optDoubleOrNull("textScale")?.toFloat(),
+            )
+        } else null
+        return LegacyProfileExportSnapshot(schemaVersion, selected, profiles, settings)
     }
+
+    private fun JSONObject.optStringOrNull(key: String): String? =
+        if (!has(key) || isNull(key)) null else getString(key)
+
+    private fun JSONObject.optBooleanOrNull(key: String): Boolean? =
+        if (!has(key) || isNull(key)) null else getBoolean(key)
+
+    private fun JSONObject.optDoubleOrNull(key: String): Double? =
+        if (!has(key) || isNull(key)) null else getDouble(key)
 }
