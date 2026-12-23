@@ -109,5 +109,6 @@ The assembler also adds the source-matched virtual system-DNS routing contract: 
 - IPv6-capable TUN sessions require MTU >= 1280 bytes (RFC 8200); IPv4-only policy may use the IPv4 minimum.
 - Failed private-config publication and invalid geodata symlink publication clean up their own incomplete files.
 - Runtime AAR content checks run for both debug and release classpaths.
+- Broker/DNS worker close waits for bounded termination, process stop uses one total deadline, and TUN-FD retries have a shorter bounded descriptor-lock window. The launcher no longer repeats a version probe already performed by config validation.
 - These are source-level corrections only. Unit/instrumentation tests remain unexecuted pending consolidated CI; no live-device acceptance is claimed.
 
