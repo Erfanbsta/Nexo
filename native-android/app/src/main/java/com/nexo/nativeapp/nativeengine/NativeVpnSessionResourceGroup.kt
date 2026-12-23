@@ -54,6 +54,15 @@ internal class NativeVpnSessionResourceGroup : Closeable {
         }
     }
 
+    /** True only while new work can still be admitted to this session. */
+    val isAccepting: Boolean
+        get() = synchronized(lock) { !closed && !closing }
+
+    /** Check identity ownership without exposing the mutable resource collection. */
+    fun owns(resource: Closeable): Boolean = synchronized(lock) {
+        !closed && !closing && resources.any { it === resource }
+    }
+
     /** False while cleanup is pending or after any owned/late resource failed to close. */
     fun cleanupSucceeded(): Boolean = synchronized(lock) {
         !cleanupFailed && !closing && pendingRejectedCloses == 0
