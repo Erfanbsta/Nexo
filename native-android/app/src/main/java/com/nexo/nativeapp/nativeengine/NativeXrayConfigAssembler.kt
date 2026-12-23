@@ -58,14 +58,6 @@ class NativeXrayConfigAssembler(
             config.opt("inbounds") is JSONArray -> config.getJSONArray("inbounds")
             else -> throw IllegalArgumentException("Xray inbound list is invalid.")
         }
-        val port = (0 until MAX_PORT_ATTEMPTS).firstNotNullOfOrNull {
-            portAllocator().takeIf { candidate ->
-                candidate in 1..65_535 && (0 until inbounds.length()).none { index ->
-                    inboundUsesPort(inbounds.optJSONObject(index)?.opt("port"), candidate)
-                }
-            }
-        } ?: throw IllegalStateException("A free loopback SOCKS port could not be allocated.")
-
         val inboundTags = mutableSetOf<String>()
         for (index in 0 until inbounds.length()) {
             val inbound = inbounds.optJSONObject(index)
@@ -77,9 +69,19 @@ class NativeXrayConfigAssembler(
             require(tag == null || inboundTags.add(tag)) {
                 "Xray inbound tags must be unique."
             }
-            // Invalid port syntax must not be treated as a free port range.
-            parseInboundPortRange(inbound.opt("port"))
+            // Every imported Xray inbound must declare a valid listening port/range.
+            require(parseInboundPortRange(inbound.opt("port")) != null) {
+                "Xray inbound at index $index has no valid listening port."
+            }
         }
+        // Validate imported inbounds before allocating the local session port.
+        val port = (0 until MAX_PORT_ATTEMPTS).firstNotNullOfOrNull {
+            portAllocator().takeIf { candidate ->
+                candidate in 1..65_535 && (0 until inbounds.length()).none { index ->
+                    inboundUsesPort(inbounds.optJSONObject(index)?.opt("port"), candidate)
+                }
+            }
+        } ?: throw IllegalStateException("A free loopback SOCKS port could not be allocated.")
         val inboundTag = generateUniqueTag(inboundTags)
         val username = randomHex(CREDENTIAL_BYTES)
         val password = randomHex(CREDENTIAL_BYTES)
