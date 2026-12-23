@@ -83,3 +83,6 @@ The assembler also adds the source-matched virtual system-DNS routing contract: 
 
 
 - Concurrent close semantics were unified for process, tun2socks forwarder, private config-file and TUN descriptor resources. A second close caller now waits for the first cleanup operation to finish and observes its failure instead of returning early and allowing the session owner to report premature success. The NativeCloseOnce helper retains the first cleanup outcome, executes the action exactly once, and restores interruption after waiting. JVM tests cover concurrent completion and sticky failure propagation. These tests are added but have not yet run.
+
+
+- Service-owner cleanup now retains a verifier for its installed session resource group. If an in-flight startup operation registers a resource after teardown has started, the group closes that rejected resource; a later close call on the one-shot service owner re-checks the group's cleanup result rather than returning a stale cached success. The direct service resource-registration helper is also serialized with foreground/session teardown. A JVM regression test covers a late rejected resource whose close fails after the first owner close completed. Tests are added but not executed.
