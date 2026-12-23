@@ -25,6 +25,26 @@ class NativeRuntimeChildProcessTest {
     }
 
     @Test
+    fun drainsLargeStdoutAndStderrWithoutBlockingStartup() {
+        val nativeDir = temporaryFolder.newFolder("chatty-native")
+        val privateDir = temporaryFolder.newFolder("chatty-private")
+        createExecutable(
+            nativeDir,
+            "libxray.so",
+            "#!/bin/sh\ni=0\nwhile [ \\$i -lt 3000 ]; do echo private-output; echo private-error >&2; i=\\$((i+1)); done\nsleep 30\n",
+        )
+        val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 100)
+        val process = supervisor.start("libxray.so", emptyList())
+
+        try {
+            assertTrue("child should remain alive after writing beyond pipe capacity", NativeProcessCompat.isAlive(process))
+        } finally {
+            supervisor.stop(process)
+        }
+        assertFalse(NativeProcessCompat.isAlive(process))
+    }
+
+    @Test
     fun rejectsExecutableOutsidePackagedRuntimeDirectory() {
         val nativeDir = temporaryFolder.newFolder("native")
         val privateDir = temporaryFolder.newFolder("private")
