@@ -123,7 +123,7 @@ fun NativeLegacyMigrationScreen(
         ) {
             Text("Import Flutter profile snapshot", style = MaterialTheme.typography.headlineLarge)
             Text(
-                "Choose a JSON file exported by Nexo's Flutter migration exporter. The snapshot is validated without writing; an encrypted, hash-verified backup is created before an atomic Room import. This does not migrate settings or subscriptions, activate VPN, or remove Flutter data.",
+                "Choose a JSON file exported by Nexo's Flutter migration exporter. The snapshot is validated without writing; an encrypted, hash-verified backup is created before an atomic Room import. This does not migrate global settings or separate subscription sources, activate VPN, or remove Flutter data. Per-profile subscription metadata remains inside each encrypted legacy profile.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(enabled = !busy, onClick = {
