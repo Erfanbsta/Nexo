@@ -27,8 +27,8 @@ class NexoAppContainer(context: Context) {
     ).addMigrations(NexoDatabase.MIGRATION_1_2).build()
 
     val profileRepository: ProfileRepository = RoomProfileRepository(database.profileDao(), database)
-    val preferencesRepository = AppPreferencesRepository(appContext)
     val profileSecretStore = ProfileSecretStore()
+    val preferencesRepository = AppPreferencesRepository(appContext, profileSecretStore)
 
     // These are preparation/validation components only. They do not create a VpnService,
     // start Xray traffic, or take ownership of the Flutter tunnel.
