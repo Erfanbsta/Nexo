@@ -8,6 +8,37 @@ import java.io.IOException
  * deliberately does not resolve names or authorize returning answers by itself.
  */
 internal object NativeDnsWire {
+    data class Question(val hostname: String, val type: Int, val end: Int)
+
+    /**
+     * Extracts the single validated question for Android's hostname resolver.
+     * A/AAAA names are restricted to conventional ASCII host labels and made
+     * absolute so Android search domains cannot rewrite the requested name.
+     * Other IN record types remain valid protocol queries but are not resolved
+     * through getAllByName().
+     */
+    fun parseQuestion(message: ByteArray): Question {
+        validateQuery(message)
+        var cursor = 12
+        val labels = ArrayList<String>()
+        while (true) {
+            val length = message[cursor++].toInt() and 0xff
+            if (length == 0) break
+            labels += String(message, cursor, length, Charsets.US_ASCII)
+            cursor += length
+        }
+        val type = u16(message, cursor)
+        val hostname = if (type == TYPE_A || type == TYPE_AAAA) {
+            if (labels.isEmpty() || labels.any { !HOST_LABEL.matches(it) }) {
+                throw IOException("DNS hostname cannot be represented safely by Android's resolver.")
+            }
+            labels.joinToString(".", postfix = ".")
+        } else {
+            ""
+        }
+        return Question(hostname, type, cursor + 4)
+    }
+
     fun validateQuery(message: ByteArray) {
         validateMessageSize(message)
         val flags = u16(message, 2)
@@ -73,6 +104,10 @@ internal object NativeDnsWire {
         }
         return cursor + 4
     }
+
+    private val HOST_LABEL = Regex("[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
+    private const val TYPE_A = 1
+    private const val TYPE_AAAA = 28
 
     private fun u16(bytes: ByteArray, offset: Int): Int =
         ((bytes[offset].toInt() and 0xff) shl 8) or (bytes[offset + 1].toInt() and 0xff)
