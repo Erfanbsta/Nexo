@@ -123,7 +123,7 @@ class NativeXrayConfigAssemblerTest {
             JSONObject(first.json).getJSONArray("inbounds").getJSONObject(0)
                 .getJSONObject("settings").getJSONArray("accounts").getJSONObject(0).getString("pass"),
             JSONObject(second.json).getJSONArray("inbounds").getJSONObject(0)
-                .getJSONObject("settings").getJSONArray(0).getJSONObject(0).getString("pass"),
+                .getJSONObject("settings").getJSONArray("accounts").getJSONObject(0).getString("pass"),
         )
     }
 
