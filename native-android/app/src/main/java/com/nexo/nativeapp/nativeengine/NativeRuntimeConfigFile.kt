@@ -14,11 +14,13 @@ internal class NativeRuntimeConfigFile(
     privateDir: File,
     private val maxConfigBytes: Int = NativeVpnSessionCoordinator.MAX_CONFIG_BYTES,
     private val random: SecureRandom = SecureRandom(),
+    private val fileName: String = XRAY_CONFIG_FILE_NAME,
 ) {
     private val root = privateDir.canonicalFile
 
     init {
         require(maxConfigBytes in 1..NativeVpnSessionCoordinator.MAX_CONFIG_BYTES)
+        require(fileName in ALLOWED_CONFIG_FILE_NAMES) { "Native runtime config filename is not allowed." }
         require(root.isDirectory) { "Private Native runtime directory is unavailable." }
     }
 
@@ -35,8 +37,8 @@ internal class NativeRuntimeConfigFile(
         require(configJson.length <= maxConfigBytes) { "Xray config exceeds the Native engine limit." }
         val bytes = configJson.toByteArray(Charset.forName("UTF-8"))
         require(bytes.size <= maxConfigBytes) { "Xray config exceeds the Native engine limit." }
-        val target = File(root, CONFIG_FILE_NAME).canonicalFile
-        require(target.parentFile == root && target.name == CONFIG_FILE_NAME) {
+        val target = File(root, fileName).canonicalFile
+        require(target.parentFile == root && target.name == fileName) {
             "Native config path escaped its private directory or resolves through a symlink."
         }
         val temporary = createPrivateTemporaryFile()
@@ -81,7 +83,7 @@ internal class NativeRuntimeConfigFile(
 
     fun delete(file: File) {
         val canonical = file.canonicalFile
-        require(canonical.parentFile == root && canonical.name == CONFIG_FILE_NAME) {
+        require(canonical.parentFile == root && canonical.name == fileName) {
             "Refusing to delete a config outside the Native runtime session path."
         }
         if (canonical.exists()) {
@@ -90,7 +92,9 @@ internal class NativeRuntimeConfigFile(
     }
 
     companion object {
-        private const val CONFIG_FILE_NAME = "xray-session.json"
+        const val XRAY_CONFIG_FILE_NAME = "xray-session.json"
+        const val TUN2SOCKS_CONFIG_FILE_NAME = "tun2socks-session.yaml"
+        private val ALLOWED_CONFIG_FILE_NAMES = setOf(XRAY_CONFIG_FILE_NAME, TUN2SOCKS_CONFIG_FILE_NAME)
         private const val MAX_TEMP_FILE_ATTEMPTS = 16
     }
 }
