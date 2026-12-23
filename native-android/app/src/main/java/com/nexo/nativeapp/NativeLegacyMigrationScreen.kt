@@ -219,11 +219,12 @@ fun NativeLegacyMigrationScreen(
                                     backupStore.createVerifiedBackup(bytes, snapshotHash!!)
                                 }
                                 preview = "Encrypted backup verified. Committing the profile batch and migration marker…"
-                                LegacyProfileMigrationExecutor(repository, cipher, backupStore)
-                                    .import(plan, migrationId, snapshotHash!!, userConsent = true, backupId = backupId)
-                                    .also {
-                                        preview = "Migration committed: ${it.importedProfileIds.size} profiles and settings. Verified backup ID: $backupId. Flutter source remains intact."
-                                    }
+                                val imported = withContext(Dispatchers.IO) {
+                                    LegacyProfileMigrationExecutor(repository, cipher, backupStore)
+                                        .import(plan, migrationId, snapshotHash!!, userConsent = true, backupId = backupId)
+                                }
+                                preview = "Migration committed: ${imported.importedProfileIds.size} profiles and settings. Verified backup ID: $backupId. Flutter source remains intact."
+                                imported
                             } finally {
                                 bytes.fill(0)
                             }
