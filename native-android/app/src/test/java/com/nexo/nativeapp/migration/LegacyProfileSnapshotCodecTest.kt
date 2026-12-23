@@ -3,7 +3,6 @@ package com.nexo.nativeapp.migration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import org.junit.Assert.assertFalse
 
 class LegacyProfileSnapshotCodecTest {
     @Test fun decodesFlutterExporterSchemaAndNullableGroupAndSelection() {
