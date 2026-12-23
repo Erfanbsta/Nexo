@@ -4,7 +4,6 @@ import android.net.ConnectivityManager
 import android.net.VpnService
 import java.io.Closeable
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Owns the physical-Network DNS resolver and protected-socket broker as one runtime
@@ -20,7 +19,7 @@ internal class NativeProtectedRuntimeResources private constructor(
     private val resolver: AndroidPhysicalNetworkDnsResolver,
     private val broker: NativeProtectedSocketBroker,
 ) : Closeable {
-    private val closed = AtomicBoolean(false)
+    private val closeOnce = NativeCloseOnce()
 
     val socketName: String
         get() = broker.socketName
@@ -29,20 +28,28 @@ internal class NativeProtectedRuntimeResources private constructor(
     fun awaitProtectionHandshake(timeoutMillis: Long = DEFAULT_HANDSHAKE_TIMEOUT_MILLIS): Boolean =
         !closed.get() && broker.awaitVerified(timeoutMillis)
 
-    /** Closes broker admission/sockets before stopping physical DNS workers. Idempotent. */
+    /**
+     * Closes broker admission/sockets before stopping physical DNS workers, then
+     * waits for both bounded worker sets to terminate. A signalled-but-still-running
+     * broker is not reported as successfully cleaned up to the session owner.
+     */
     override fun close() {
-        if (!closed.compareAndSet(false, true)) return
-        try {
-            broker.close()
-        } finally {
-            resolver.close()
+        closeOnce.close {
+            try {
+                broker.close()
+            } finally {
+                resolver.close()
+            }
+            check(awaitClosed(DEFAULT_CLOSE_TIMEOUT_MILLIS)) {
+                "Native protected-socket or DNS workers did not stop within the cleanup deadline."
+            }
         }
     }
 
     /** Test/service cleanup hook; true only after broker threads and clients are gone. */
     fun awaitClosed(timeoutMillis: Long = DEFAULT_CLOSE_TIMEOUT_MILLIS): Boolean {
         require(timeoutMillis in 0..MAX_CLOSE_TIMEOUT_MILLIS)
-        if (!closed.get()) return false
+        if (!closeOnce.isClosed) return false
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
         if (!broker.awaitClosed(timeoutMillis)) return false
         val remainingNanos = (deadline - System.nanoTime()).coerceAtLeast(0L)
