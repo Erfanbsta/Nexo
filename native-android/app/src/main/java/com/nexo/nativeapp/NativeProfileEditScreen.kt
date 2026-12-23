@@ -39,7 +39,7 @@ fun NativeProfileEditScreen(
         Column(Modifier.padding(horizontal = 24.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Edit profile payload", style = MaterialTheme.typography.headlineLarge)
             Text(profileName, style = MaterialTheme.typography.titleMedium)
-            Text("VLESS/VMess/Trojan/Shadowsocks/SOCKS/Hysteria2 link or raw Xray JSON. The payload is decrypted only for this screen, validated on save, and re-encrypted before persistence. Editing does not activate or change VPN.", style = MaterialTheme.typography.bodyMedium)
+            Text("VLESS/VMess/Trojan/Shadowsocks/SOCKS link or raw Xray JSON. Hysteria2 is not supported yet. The payload is decrypted only for this screen, validated on save, and re-encrypted before persistence. Editing does not activate or change VPN.", style = MaterialTheme.typography.bodyMedium)
             TextField(
                 value = payload,
                 onValueChange = { payload = it.take(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null; status = null },
