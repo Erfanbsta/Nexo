@@ -58,3 +58,48 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+val debugRuntimeClasspath = configurations.named("debugRuntimeClasspath")
+
+/**
+ * Fail the debug build if the pinned Xray runtime AAR is missing a required
+ * executable or geodata asset for any supported device/emulator ABI.
+ *
+ * Gradle dependency verification separately checks the exact AAR/POM hashes.
+ * This task validates archive contents only; it does not prove ELF page
+ * alignment, source provenance, or that the binaries can establish a tunnel.
+ */
+tasks.register("verifyNativeXrayRuntimeArtifact") {
+    group = "verification"
+    description = "Verify the pinned Xray AAR contains all required native binaries and geodata."
+    inputs.files(debugRuntimeClasspath)
+
+    doLast {
+        val expectedAarName = "xray-android-26.11.9-protect1.aar"
+        val aar = debugRuntimeClasspath.get().files.singleOrNull { it.name == expectedAarName }
+            ?: error("Expected exactly one $expectedAarName in debugRuntimeClasspath.")
+
+        val requiredEntries = buildList {
+            listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64").forEach { abi ->
+                add("jni/$abi/libxray.so")
+                add("jni/$abi/libtun2socks.so")
+            }
+            add("assets/geoip.dat")
+            add("assets/geosite.dat")
+        }
+
+        java.util.zip.ZipFile(aar).use { archive ->
+            val missing = requiredEntries.filter { entry ->
+                val item = archive.getEntry(entry)
+                item == null || item.isDirectory || item.size <= 0L
+            }
+            check(missing.isEmpty()) {
+                "Pinned Xray runtime AAR is missing required non-empty entries: ${missing.joinToString()}"
+            }
+        }
+    }
+}
+
+tasks.named("preDebugBuild").configure {
+    dependsOn("verifyNativeXrayRuntimeArtifact")
+}
