@@ -142,6 +142,12 @@ internal class AndroidPhysicalNetworkDnsResolver(
         workers.shutdownNow()
     }
 
+    /** Bounded teardown check for the service-owned resource group. */
+    fun awaitClosed(timeoutMillis: Long): Boolean {
+        require(timeoutMillis in 0..MAX_CLOSE_TIMEOUT_MILLIS)
+        return workers.awaitTermination(timeoutMillis, TimeUnit.MILLISECONDS)
+    }
+
     private fun u16(bytes: ByteArray, offset: Int): Int =
         ((bytes[offset].toInt() and 0xff) shl 8) or (bytes[offset + 1].toInt() and 0xff)
 
@@ -155,5 +161,6 @@ internal class AndroidPhysicalNetworkDnsResolver(
         private const val RECORD_TTL_SECONDS = 60
         private const val DEFAULT_TIMEOUT_MILLIS = 8_000L
         private const val MAX_TIMEOUT_MILLIS = 12_000L
+        private const val MAX_CLOSE_TIMEOUT_MILLIS = 3_000L
     }
 }
