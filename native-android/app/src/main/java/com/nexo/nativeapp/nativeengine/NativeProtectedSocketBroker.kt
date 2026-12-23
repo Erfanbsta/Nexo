@@ -31,6 +31,7 @@ internal class NativeProtectedSocketBroker(
     private val protectFd: (Int) -> Boolean = service::protect,
     private val maxWorkers: Int = DEFAULT_MAX_WORKERS,
     private val socketTimeoutMillis: Int = DEFAULT_SOCKET_TIMEOUT_MILLIS,
+    private val dnsResolver: NativePhysicalNetworkDnsResolver? = null,
 ) : Closeable {
     val socketName: String = "nexo-protect-${UUID.randomUUID()}"
     // Validate constructor inputs before opening the listener or starting threads.
