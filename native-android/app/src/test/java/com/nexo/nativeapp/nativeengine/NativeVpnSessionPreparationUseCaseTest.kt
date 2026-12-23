@@ -83,11 +83,16 @@ class NativeVpnSessionPreparationUseCaseTest {
         val root = createTempDir(prefix = "nexo-native-session-preparation")
         val nativeDir = File(root, "native").apply { mkdirs() }
         File(nativeDir, "libxray.so").apply {
-            writeText("#!/bin/sh\\nif [ \\"\\$1\\" = \\"version\\" ]; then echo \\"Xray 26.11.9\\"; fi\\nexit 0\\n")
+            writeText("""#!/bin/sh
+if [ "$1" = "version" ]; then echo "Xray 26.11.9"; fi
+exit 0
+""")
             check(setExecutable(true))
         }
         File(nativeDir, "libtun2socks.so").apply {
-            writeText("#!/bin/sh\\nexit 0\\n")
+            writeText("""#!/bin/sh
+exit 0
+""")
             check(setExecutable(true))
         }
         val privateDir = File(root, "private").apply { mkdirs() }
