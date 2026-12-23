@@ -70,11 +70,16 @@ class MigrationBackupStore(context: Context, private val cipher: ProfilePayloadC
         val file = backupFile(backupId)
         MigrationBackupLimits.requireEncryptedBackupSize(file.length())
         val restored = cipher.decrypt(file.readText(Charsets.UTF_8))
-        MigrationBackupLimits.requireSnapshotSize(restored.size)
-        require(sha256Hex(restored).equals(expectedSha256, ignoreCase = true)) {
-            "Backup integrity verification failed."
+        try {
+            MigrationBackupLimits.requireSnapshotSize(restored.size)
+            require(sha256Hex(restored).equals(expectedSha256, ignoreCase = true)) {
+                "Backup integrity verification failed."
+            }
+            return restored
+        } catch (failure: Exception) {
+            restored.fill(0)
+            throw failure
         }
-        return restored
     }
 
     private fun sha256Hex(bytes: ByteArray): String =
