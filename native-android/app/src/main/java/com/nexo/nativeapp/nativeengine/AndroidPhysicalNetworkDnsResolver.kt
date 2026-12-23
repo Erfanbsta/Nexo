@@ -43,7 +43,6 @@ internal class AndroidPhysicalNetworkDnsResolver(
     }
 
     override fun resolve(query: ByteArray): ByteArray {
-        NativeDnsWire.validateQuery(query)
         val question = NativeDnsWire.parseQuestion(query)
         val network = networkProvider()
             ?: throw IOException("No eligible physical Internet Network is available.")
