@@ -175,3 +175,6 @@ Batch implementation on this branch and submit one final comprehensive PR for re
 
 - Found and fixed an encrypted-profile capacity mismatch: the parser/resolver allowed 1 MiB plaintext profiles (up to 3 MiB encrypted Base64), while the Room domain contract had capped ciphertext at 32 KiB. This prevented larger otherwise-valid imports from being persisted. The domain limit now matches the parser's shared 3 MiB envelope ceiling.
 - Hardened NativeProfileVault save/load with a 1 MiB plaintext cap, encrypted-envelope cap, and ProfileReference metadata validation. Added regression coverage for accepting the maximum supported payload and rejecting one byte over the limit.
+
+
+- Fixed another JVM-test portability defect in Shadowsocks import validation: SIP002 and legacy credentials no longer use Android `Base64.decode()` from local unit-test code. They now share the bounded pure-Kotlin strict decoder used by VMess, and malformed UTF-8 test fixtures use the JVM Base64 encoder. Added valid SIP002 and legacy Shadowsocks parser cases.
