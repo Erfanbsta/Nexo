@@ -344,7 +344,8 @@ class _NexoHomePageState extends State<NexoHomePage> {
         _showMessage('Could not export the migration snapshot. Check saved profiles and recovery data.');
       }
     } finally {
-      bytes?.fillRange(0, bytes.length, 0);
+      final ownedBytes = bytes;
+      if (ownedBytes != null) ownedBytes.fillRange(0, ownedBytes.length, 0);
     }
   }
 
