@@ -48,28 +48,33 @@ class NativeXrayRuntimeProbe(
             .directory(workingDirectory)
             .redirectErrorStream(true)
             .apply {
-                environment().remove("FLUTTER_VLESS_PROTECT_SOCKET")
-                environment().remove("XRAY_TUN_FD")
-                environment().remove("xray.tun.fd")
+                NativeRuntimeEnvironment.apply(
+                    environment = environment(),
+                    parentEnvironment = System.getenv(),
+                )
             }
             .start()
         val output = ByteArrayOutputStream()
         val overflow = AtomicBoolean(false)
         val reader = Thread({
-            process.inputStream.use { input ->
-                val buffer = ByteArray(1024)
-                var total = 0
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    if (total > MAX_OUTPUT_BYTES) {
-                        overflow.set(true)
-                        NativeProcessCompat.destroyForcibly(process)
-                        break
+            val buffer = ByteArray(1024)
+            try {
+                process.inputStream.use { input ->
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > MAX_OUTPUT_BYTES) {
+                            overflow.set(true)
+                            NativeProcessCompat.destroyForcibly(process)
+                            break
+                        }
+                        synchronized(output) { output.write(buffer, 0, count) }
                     }
-                    synchronized(output) { output.write(buffer, 0, count) }
                 }
+            } finally {
+                buffer.fill(0)
             }
         }, "nexo-xray-version-output-reader").apply { isDaemon = true; start() }
         val waiter = Thread({ process.waitFor() }, "nexo-xray-version-probe")
