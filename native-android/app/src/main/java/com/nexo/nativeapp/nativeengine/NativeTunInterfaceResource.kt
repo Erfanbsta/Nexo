@@ -25,6 +25,14 @@ internal class NativeTunInterfaceResource(
             parcelFileDescriptor.fileDescriptor
         }
 
+    /** Hold descriptor ownership stable across a bounded SCM_RIGHTS transfer. */
+    fun <T> withFileDescriptor(block: (FileDescriptor) -> T): T = synchronized(lock) {
+        check(!closed && parcelFileDescriptor.fileDescriptor.valid()) {
+            "Native TUN descriptor is no longer available."
+        }
+        block(parcelFileDescriptor.fileDescriptor)
+    }
+
     val isClosed: Boolean
         get() = synchronized(lock) { closed }
 
