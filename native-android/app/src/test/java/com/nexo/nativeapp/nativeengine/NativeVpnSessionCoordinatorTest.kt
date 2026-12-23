@@ -243,6 +243,27 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
+    fun callerCancellationDuringDisconnectStillCompletesEngineCleanup() = runTest {
+        val engine = GatedStopEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        coordinator.connect("{}")
+
+        val disconnect = launch { coordinator.disconnect() }
+        runCurrent()
+        assertEquals(1, engine.stops)
+
+        disconnect.cancel()
+        runCurrent()
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnecting, coordinator.state.value)
+
+        engine.allowStop.complete(Unit)
+        disconnect.join()
+
+        assertEquals(1, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    @Test
     fun disconnectWaitsForInFlightStartThenStopsTheSameSession() = runTest {
         val engine = GatedEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
@@ -365,6 +386,22 @@ class NativeVpnSessionCoordinatorTest {
             stops++
             if (stops == 1) error("simulated first cleanup failure")
             allowRetryCleanup.await()
+        }
+    }
+
+    private class GatedStopEngine : NativeVpnEngine {
+        val allowStop = CompletableDeferred<Unit>()
+        var starts = 0
+        var stops = 0
+
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult {
+            starts++
+            return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+        }
+
+        override suspend fun stop() {
+            stops++
+            allowStop.await()
         }
     }
 
