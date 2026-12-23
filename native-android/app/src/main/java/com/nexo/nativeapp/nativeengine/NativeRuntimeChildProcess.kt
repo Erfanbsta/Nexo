@@ -61,9 +61,17 @@ internal class NativeRuntimeChildProcess(
         } catch (failure: Throwable) {
             // Once ProcessBuilder.start() succeeds, every subsequent failure must
             // still reap the child; otherwise a failed adapter startup can orphan it.
-            NativeProcessCompat.destroyForcibly(process)
-            NativeProcessCompat.awaitExit(process, stopTimeoutMillis)
+            val reaped = runCatching {
+                NativeProcessCompat.terminateAndReap(process, stopTimeoutMillis)
+            }.getOrDefault(false)
             if (failure is InterruptedException) Thread.currentThread().interrupt()
+            if (!reaped) {
+                val cleanupFailure = IllegalStateException(
+                    "Native runtime child could not be stopped and reaped after startup failure.",
+                    failure,
+                )
+                throw cleanupFailure
+            }
             throw failure
         }
     }
@@ -75,8 +83,7 @@ internal class NativeRuntimeChildProcess(
         }
         process.destroy()
         if (!NativeProcessCompat.awaitExit(process, stopTimeoutMillis)) {
-            NativeProcessCompat.destroyForcibly(process)
-            if (!NativeProcessCompat.awaitExit(process, stopTimeoutMillis)) {
+            if (!NativeProcessCompat.terminateAndReap(process, stopTimeoutMillis)) {
                 error("Native runtime child could not be stopped and reaped.")
             }
         }
