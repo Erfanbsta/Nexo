@@ -10,8 +10,46 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Test
+import org.json.JSONObject
 
 class NativeProfileEditorTest {
+    @Test
+    fun preservesLegacySubscriptionAndDisplayMetadataWhenEditingMigratedProfile() = runTest {
+        val originalLink = "vless://123e4567-e89b-12d3-a456-426614174000@old.example:443?type=tcp"
+        val original = JSONObject().apply {
+            put("id", "current")
+            put("name", "Current")
+            put("providerName", "Provider name")
+            put("customName", "Current")
+            put("uri", originalLink)
+            put("protocol", "VLESS")
+            put("createdAt", "2026-12-24T00:00:00.000Z")
+            put("subscriptionUrl", "https://sub.example.test/token")
+            put("subscriptionUserAgent", "Nexo/4.1.1")
+            put("groupName", "Work")
+            put("rawInput", originalLink)
+            put("isFavorite", true)
+            put("allowInsecureHttp", false)
+            put("allowInsecureCertificate", true)
+        }.toString()
+        val repository = TestRepository(listOf(ProfileReference("current", "Current", original, 0, "Work")))
+        val cipher = object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = plaintext.decodeToString()
+            override fun decrypt(encoded: String): ByteArray = encoded.toByteArray()
+        }
+        val updatedLink = "vless://123e4567-e89b-12d3-a456-426614174001@new.example:443?type=tcp"
+        NativeProfileEditor(repository, cipher).updatePayload("current", updatedLink)
+        val stored = requireNotNull(repository.savedProfile)
+        val envelope = requireNotNull(NativeLegacyProfilePayloadCodec.decodeOrNull(stored.secretKey))
+        assertEquals(updatedLink, envelope.uri)
+        val metadata = JSONObject(stored.secretKey)
+        assertEquals("https://sub.example.test/token", metadata.getString("subscriptionUrl"))
+        assertEquals("Nexo/4.1.1", metadata.getString("subscriptionUserAgent"))
+        assertEquals("Provider name", metadata.getString("providerName"))
+        assertEquals(true, metadata.getBoolean("isFavorite"))
+        assertEquals(true, metadata.getBoolean("allowInsecureCertificate"))
+    }
+
     @Test
     fun abortsEditWhenAnotherStoredProfileContainsMalformedUtf8() = runTest {
         val current = ProfileReference("current", "Current", "current-ciphertext", 0)
@@ -71,8 +109,9 @@ class NativeProfileEditorTest {
 
     private class TestRepository(private val profiles: List<ProfileReference>) : ProfileRepository {
         var saves = 0
+        var savedProfile: ProfileReference? = null
         override fun observeProfiles(): Flow<List<ProfileReference>> = flowOf(profiles)
-        override suspend fun save(profile: ProfileReference) { saves++ }
+        override suspend fun save(profile: ProfileReference) { saves++; savedProfile = profile }
         override suspend fun remove(id: String) = Unit
         override suspend fun clear() = Unit
         override suspend fun importBatch(profiles: List<ProfileReference>, migrationRecord: MigrationRecordEntity) = Unit
