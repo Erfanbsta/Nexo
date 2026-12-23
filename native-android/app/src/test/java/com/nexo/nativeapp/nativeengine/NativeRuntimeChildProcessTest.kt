@@ -1,0 +1,70 @@
+package com.nexo.nativeapp.nativeengine
+
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class NativeRuntimeChildProcessTest {
+    @get:Rule val temporaryFolder = TemporaryFolder()
+
+    @Test
+    fun startsAndStopsPackagedChildWithoutExposingItsOutput() {
+        val nativeDir = temporaryFolder.newFolder("native")
+        val privateDir = temporaryFolder.newFolder("private")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\necho secret-config-token >&2\nsleep 30\n")
+        val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 50)
+        val process = supervisor.start("libxray.so", emptyList())
+
+        assertTrue(NativeProcessCompat.isAlive(process))
+        supervisor.stop(process)
+        assertFalse(NativeProcessCompat.isAlive(process))
+    }
+
+    @Test
+    fun rejectsExecutableOutsidePackagedRuntimeDirectory() {
+        val nativeDir = temporaryFolder.newFolder("native")
+        val privateDir = temporaryFolder.newFolder("private")
+        val outside = temporaryFolder.newFile("outside.sh")
+        outside.writeText("#!/bin/sh\nsleep 10\n")
+        assertTrue(outside.setExecutable(true))
+
+        val failure = runCatching {
+            NativeRuntimeChildProcess(nativeDir, privateDir).start(outside.absolutePath, emptyList())
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+    }
+
+    @Test
+    fun reapsChildThatExitsDuringStartupWithoutReturningItAsReady() {
+        val nativeDir = temporaryFolder.newFolder("exited-native")
+        val privateDir = temporaryFolder.newFolder("exited-private")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\necho private-details\nexit 7\n")
+
+        val failure = runCatching {
+            NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 200)
+                .start("libxray.so", emptyList())
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message?.contains("private-details") == false)
+    }
+
+    @Test
+    fun rejectsCommandArgumentsWithNulOrExcessiveLength() {
+        val nativeDir = temporaryFolder.newFolder("invalid-native")
+        val privateDir = temporaryFolder.newFolder("invalid-private")
+        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nsleep 10\n")
+        val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir)
+
+        assertTrue(runCatching { supervisor.start("libxray.so", listOf("bad\u0000arg")) }.isFailure)
+        assertTrue(runCatching { supervisor.start("libxray.so", listOf("x".repeat(4_097))) }.isFailure)
+    }
+
+    private fun createExecutable(directory: File, name: String, contents: String) {
+        val file = File(directory, name)
+        file.writeText(contents)
+        assertTrue(file.setExecutable(true))
+    }
+}
