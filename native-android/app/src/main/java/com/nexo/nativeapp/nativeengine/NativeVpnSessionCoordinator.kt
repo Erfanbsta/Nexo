@@ -70,9 +70,14 @@ class NativeVpnSessionCoordinator(
                     activeConfigFingerprint = requestedFingerprint.copyOf()
                     mutableState.value = SessionState.Connected
                 } catch (failure: Throwable) {
-                    withContext(NonCancellable) { runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } } }
+                    val cleanupFailure = withContext(NonCancellable) {
+                        runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }.exceptionOrNull()
+                    }
                     clearActiveConfigFingerprint()
-                    mutableState.value = SessionState.Failed(failure.safeStateMessage())
+                    mutableState.value = SessionState.Failed(
+                        if (cleanupFailure == null) failure.safeStateMessage()
+                        else "Native VPN engine cleanup failed.",
+                    )
                     throw failure
                 }
             }
