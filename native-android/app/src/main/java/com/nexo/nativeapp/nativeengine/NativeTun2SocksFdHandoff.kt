@@ -20,6 +20,7 @@ internal class NativeTun2SocksFdHandoff(
     private val connectTimeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS,
     private val maxAttempts: Int = DEFAULT_MAX_ATTEMPTS,
     private val retryDelayMillis: Long = DEFAULT_RETRY_DELAY_MILLIS,
+    private val socketNamespace: LocalSocketAddress.Namespace = LocalSocketAddress.Namespace.FILESYSTEM,
     private val pause: (Long) -> Unit = { Thread.sleep(it) },
 ) {
     private val root = privateDir.canonicalFile
@@ -51,7 +52,10 @@ internal class NativeTun2SocksFdHandoff(
             val socket = LocalSocket()
             try {
                 socket.connect(
-                    LocalSocketAddress(path.absolutePath, LocalSocketAddress.Namespace.FILESYSTEM),
+                    LocalSocketAddress(
+                        if (socketNamespace == LocalSocketAddress.Namespace.FILESYSTEM) path.absolutePath else path.name,
+                        socketNamespace,
+                    ),
                 )
                 socket.soTimeout = connectTimeoutMillis
                 socket.setFileDescriptorsForSend(arrayOf(descriptor))
