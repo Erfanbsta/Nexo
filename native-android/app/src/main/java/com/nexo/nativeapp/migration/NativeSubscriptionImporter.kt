@@ -34,9 +34,10 @@ class NativeSubscriptionImporter(
                 )
             }
             if (decrypted.size > NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                decrypted.fill(0)
                 throw IllegalStateException("An existing profile payload exceeds the size limit; subscription import was aborted.")
             }
-            try {
+            val storedPayload = try {
                 Charsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
@@ -47,7 +48,10 @@ class NativeSubscriptionImporter(
                     "An existing profile payload is not valid UTF-8; subscription import was aborted.",
                     failure,
                 )
+            } finally {
+                decrypted.fill(0)
             }
+            NativeLegacyProfilePayloadCodec.decodeOrNull(storedPayload)?.uri ?: storedPayload
         }.toSet()
         val incomingPayloads = parsed.map { it.payload }
         require(incomingPayloads.distinct().size == incomingPayloads.size) {
@@ -62,10 +66,16 @@ class NativeSubscriptionImporter(
             "Profile ordering capacity is exhausted."
         }
         val profiles = parsed.mapIndexed { index, item ->
+            val plaintext = item.payload.toByteArray(Charsets.UTF_8)
+            val encrypted = try {
+                cipher.encrypt(plaintext)
+            } finally {
+                plaintext.fill(0)
+            }
             ProfileReference(
                 id = UUID.randomUUID().toString(),
                 displayName = item.displayName,
-                secretKey = cipher.encrypt(item.payload.toByteArray(Charsets.UTF_8)),
+                secretKey = encrypted,
                 sortOrder = startOrder + index,
             )
         }
