@@ -88,6 +88,7 @@ class LegacyProfileMigrationExporter {
       if (uri == null ||
           uri.scheme.toLowerCase() != 'https' ||
           uri.host.isEmpty ||
+          (uri.hasPort && (uri.port < 1 || uri.port > 65535)) ||
           uri.userInfo.isNotEmpty ||
           uri.hasQuery ||
           uri.hasFragment ||
