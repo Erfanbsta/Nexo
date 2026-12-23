@@ -282,7 +282,7 @@ class NativeXrayConfigAssembler(
         private const val TAG_BYTES = 6
         private const val MAX_INPUT_CONFIG_BYTES = 2 * 1024 * 1024
         const val DEFAULT_TUN_MTU = 1500
-        const val MIN_TUN_MTU = 576
+        const val MIN_TUN_MTU = 1280
         const val MAX_TUN_MTU = 9000
         private const val MAX_PORT_ATTEMPTS = 16
         private const val MAX_TAG_ATTEMPTS = 16
