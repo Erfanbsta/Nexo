@@ -11,6 +11,7 @@ import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
 import com.nexo.nativeapp.nativeengine.NativeXrayAssetInstaller
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigAssembler
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigValidator
+import com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase
 import com.nexo.nativeapp.security.ProfileSecretStore
 import java.io.File
 
@@ -40,5 +41,28 @@ class NexoAppContainer(context: Context) {
         nativeProfileConfigResolver,
         nativeXrayConfigAssembler,
         nativeXrayConfigValidator,
+    )
+    val nativeVpnSessionPreparation = NativeVpnSessionPreparationUseCase(
+        selectedProfileId = preferencesRepository.selectedProfileId,
+        blockedApplications = preferencesRepository.blockedApplications,
+        resolver = nativeProfileConfigResolver,
+        assembler = nativeXrayConfigAssembler,
+        validator = nativeXrayConfigValidator,
+    )
+
+    // Launcher objects are inert factories; constructing the app graph does not
+    // start a process or claim the Native VPN tunnel.
+    private val nativeRuntimeProcessSupervisor = NativeRuntimeChildProcess(
+        nativeLibraryDir = File(appContext.applicationInfo.nativeLibraryDir),
+        workingDirectory = appContext.noBackupFilesDir,
+    )
+    val nativeXrayRuntimeLauncher = NativeXrayRuntimeLauncher(
+        processSupervisor = nativeRuntimeProcessSupervisor,
+        assetInstaller = nativeXrayAssetInstaller,
+        configValidator = nativeXrayConfigValidator,
+    )
+    val nativeTun2SocksRuntimeLauncher = NativeTun2SocksRuntimeLauncher(
+        processSupervisor = nativeRuntimeProcessSupervisor,
+        privateDirectory = appContext.noBackupFilesDir,
     )
 }

@@ -17,13 +17,15 @@ class NativeXrayConfigAssembler(
     private val secureRandom: SecureRandom = SecureRandom(),
     private val portAllocator: () -> Int = ::allocateLoopbackPort,
 ) {
-    fun assemble(rawConfig: String): NativeXraySessionConfig {
+    fun assemble(rawConfig: String, mtu: Int = DEFAULT_TUN_MTU): NativeXraySessionConfig {
+        require(mtu in MIN_TUN_MTU..MAX_TUN_MTU) { "TUN MTU is outside the supported safe range." }
         require(rawConfig.isNotBlank()) { "Xray config is empty." }
         require(rawConfig.toByteArray(Charsets.UTF_8).size <= MAX_INPUT_CONFIG_BYTES) {
             "Xray config exceeds the session assembly size limit."
         }
         val config = JSONObject(rawConfig)
-        canonicalize(config, setOf("inbounds", "outbounds", "routing"))
+        canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns"))
+        NativeXrayAddressPoolPolicy.validate(config)
         config.optJSONArray("inbounds")?.let { inbounds ->
             for (index in 0 until inbounds.length()) {
                 inbounds.optJSONObject(index)?.let { canonicalize(it, setOf("tag", "protocol", "listen", "port", "settings")) }
@@ -64,21 +66,38 @@ class NativeXrayConfigAssembler(
             }
         } ?: throw IllegalStateException("A free loopback SOCKS port could not be allocated.")
 
-        val inboundTags = (0 until inbounds.length()).mapNotNull {
-            inbounds.optJSONObject(it)?.opt("tag") as? String
-        }.filter { it.isNotBlank() }.toSet()
+        val inboundTags = mutableSetOf<String>()
+        for (index in 0 until inbounds.length()) {
+            val inbound = inbounds.optJSONObject(index)
+                ?: throw IllegalArgumentException("Xray inbound at index $index is invalid.")
+            require(inbound.optString("protocol").isNotBlank()) {
+                "Xray inbound at index $index has no protocol."
+            }
+            val tag = (inbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
+            require(tag == null || inboundTags.add(tag)) {
+                "Xray inbound tags must be unique."
+            }
+            // Invalid port syntax must not be treated as a free port range.
+            parseInboundPortRange(inbound.opt("port"))
+        }
         val inboundTag = generateUniqueTag(inboundTags)
         val username = randomHex(CREDENTIAL_BYTES)
         val password = randomHex(CREDENTIAL_BYTES)
 
-        // A profile may place a direct/freedom outbound first. The tunnel ingress
-        // must target a proxy outbound when one exists, or its traffic can bypass
-        // the configured proxy despite the VPN interface being active.
-        val defaultOutbound = (0 until outbounds.length())
+        // A profile may place a direct/freedom outbound first. The VPN ingress
+        // must never silently fall back to a direct or block outbound: doing so can
+        // bypass the selected proxy while Android still reports an active VPN.
+        // If there is no proxy-capable outbound, reject this profile fail-closed.
+        val proxyCandidates = (0 until outbounds.length())
             .map { outbounds.optJSONObject(it) ?: throw IllegalArgumentException("Xray outbound at index $it is invalid.") }
-            .firstOrNull { it.optString("protocol").lowercase() !in NON_PROXY_OUTBOUND_PROTOCOLS }
-            ?: outbounds.optJSONObject(0)
-            ?: throw IllegalArgumentException("The first Xray outbound is invalid.")
+            .filter { it.optString("protocol").lowercase() in PROXY_OUTBOUND_PROTOCOLS }
+        val explicitlyNamedProxy = proxyCandidates.singleOrNull {
+            (it.opt("tag") as? String) == DEFAULT_PROXY_OUTBOUND_TAG
+        }
+        val defaultOutbound = explicitlyNamedProxy ?: proxyCandidates.singleOrNull()
+            ?: throw IllegalArgumentException(
+                "Native VPN ingress requires exactly one proxy-capable outbound or an explicit '$DEFAULT_PROXY_OUTBOUND_TAG' tag."
+            )
         val outboundTag = (defaultOutbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
             ?: generateOutboundTag(outbounds).also { defaultOutbound.put("tag", it) }
 
@@ -106,24 +125,63 @@ class NativeXrayConfigAssembler(
             config.opt("routing") is JSONObject -> config.getJSONObject("routing")
             else -> throw IllegalArgumentException("Xray routing section is invalid.")
         }
-        val rules = when {
-            !routing.has("rules") -> JSONArray().also { routing.put("rules", it) }
+        val existingRules = when {
+            !routing.has("rules") -> JSONArray()
             routing.opt("rules") is JSONArray -> routing.getJSONArray("rules")
             else -> throw IllegalArgumentException("Xray routing rules are invalid.")
         }
-        // Xray evaluates routing rules in order. Insert this private SOCKS ingress
-        // route first so broad pre-existing rules (for example, catch-all direct or
-        // block rules) cannot steal traffic forwarded from the VPN's TUN interface.
-        // Existing user rules remain in their original order after this session rule.
+        // JSONArray.put(index, value) replaces an existing element on Android;
+        // build a fresh array so the session rules never erase imported policy.
+        val rules = JSONArray()
+        // Xray evaluates routing rules in order. The virtual-DNS exception must
+        // remain first, but imported profile and user-customized rules must run before
+        // the session's SOCKS catch-all. Otherwise the catch-all would shadow every
+        // custom domain/IP/GeoIP/GeoSite rule and silently disable split routing.
+        // Keep imported rules byte-for-byte and in their original order.
+        // System DNS uses the upstream Android virtual resolver address. Only A/AAAA
+        // are sent to Xray's existing root DNS client; unsupported record types are
+        // refused rather than sent to a public resolver or the physical network.
+        val dnsOutboundTag = generateUniqueOutboundTag(outbounds)
         rules.put(
             0,
             JSONObject()
                 .put("type", "field")
                 .put("inboundTag", JSONArray().put(inboundTag))
+                .put("ip", JSONArray().put("$VIRTUAL_DNS_SERVER/32"))
+                .put("port", "53")
+                .put("network", "tcp,udp")
+                .put("outboundTag", dnsOutboundTag),
+        )
+        for (index in 0 until existingRules.length()) {
+            rules.put(existingRules.get(index))
+        }
+        // Last-resort proxy fallback for the private SOCKS ingress. It must be
+        // after imported routing policy so explicit user choices take precedence.
+        rules.put(
+            JSONObject()
+                .put("type", "field")
+                .put("inboundTag", JSONArray().put(inboundTag))
                 .put("outboundTag", outboundTag),
         )
+        routing.put("rules", rules)
 
-        return NativeXraySessionConfig(config.toString(), port, username, password)
+        outbounds.put(
+            JSONObject()
+                .put("tag", dnsOutboundTag)
+                .put("protocol", "dns")
+                .put(
+                    "settings",
+                    JSONObject().put(
+                        "rules",
+                        JSONArray()
+                            .put(JSONObject().put("action", "hijack").put("qType", "28"))
+                            .put(JSONObject().put("action", "hijack").put("qType", "1"))
+                            .put(JSONObject().put("action", "return").put("rCode", 5)),
+                    ),
+                ),
+        )
+
+        return NativeXraySessionConfig(config.toString(), port, username, password, mtu)
     }
 
     private fun canonicalize(value: JSONObject, fields: Set<String>) {
@@ -140,15 +198,38 @@ class NativeXrayConfigAssembler(
         }
     }
 
-    private fun inboundUsesPort(value: Any?, candidate: Int): Boolean = when (value) {
-        is Number -> value.toInt() == candidate
-        is String -> {
-            val parts = value.split('-')
-            val start = parts.firstOrNull()?.toIntOrNull()
-            val end = parts.getOrNull(1)?.toIntOrNull() ?: start
-            parts.size in 1..2 && start != null && end != null && candidate in minOf(start, end)..maxOf(start, end)
+    private fun inboundUsesPort(value: Any?, candidate: Int): Boolean =
+        parseInboundPortRange(value)?.contains(candidate) == true
+
+    /** Null means the inbound has no port; malformed non-null values are rejected. */
+    private fun parseInboundPortRange(value: Any?): IntRange? {
+        if (value == null || value === JSONObject.NULL) return null
+        val range = when (value) {
+            is Number -> {
+                val port = value.toInt()
+                require(value.toDouble() == port.toDouble() && port in 1..65_535) {
+                    "Xray inbound port is invalid."
+                }
+                port..port
+            }
+            is String -> {
+                require(value.isNotBlank() && value.all { it.isDigit() || it == '-' }) {
+                    "Xray inbound port range is invalid."
+                }
+                val parts = value.split('-')
+                require(parts.size in 1..2 && parts.all { it.isNotEmpty() }) {
+                    "Xray inbound port range is invalid."
+                }
+                val start = parts[0].toIntOrNull()
+                val end = parts.getOrNull(1)?.toIntOrNull() ?: start
+                require(start != null && end != null && start in 1..65_535 && end in start..65_535) {
+                    "Xray inbound port range is invalid."
+                }
+                start..end
+            }
+            else -> throw IllegalArgumentException("Xray inbound port is invalid.")
         }
-        else -> false
+        return range
     }
 
     private fun generateUniqueTag(existing: Set<String>): String {
@@ -157,6 +238,17 @@ class NativeXrayConfigAssembler(
             if (candidate !in existing) return candidate
         }
         throw IllegalStateException("A unique local SOCKS inbound tag could not be generated.")
+    }
+
+    private fun generateUniqueOutboundTag(outbounds: JSONArray): String {
+        val existing = (0 until outbounds.length())
+            .mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }
+            .toSet()
+        repeat(MAX_TAG_ATTEMPTS) {
+            val candidate = "$DNS_OUTBOUND_TAG_PREFIX${randomHex(TAG_BYTES)}"
+            if (candidate !in existing) return candidate
+        }
+        throw IllegalStateException("A unique system DNS outbound tag could not be generated.")
     }
 
     private fun generateOutboundTag(outbounds: JSONArray): String {
@@ -183,12 +275,20 @@ class NativeXrayConfigAssembler(
         private const val LOOPBACK_ADDRESS = "127.0.0.1"
         private const val INBOUND_TAG_PREFIX = "nexo-socks-"
         private const val OUTBOUND_TAG_PREFIX = "nexo-default-"
+        private const val DNS_OUTBOUND_TAG_PREFIX = "nexo-system-dns-"
+        private const val VIRTUAL_DNS_SERVER = "10.0.85.53"
+        private const val DEFAULT_PROXY_OUTBOUND_TAG = "proxy"
         private const val CREDENTIAL_BYTES = 32
         private const val TAG_BYTES = 6
         private const val MAX_INPUT_CONFIG_BYTES = 2 * 1024 * 1024
+        const val DEFAULT_TUN_MTU = 1500
+        const val MIN_TUN_MTU = 1280
+        const val MAX_TUN_MTU = 9000
         private const val MAX_PORT_ATTEMPTS = 16
         private const val MAX_TAG_ATTEMPTS = 16
-        private val NON_PROXY_OUTBOUND_PROTOCOLS = setOf("freedom", "blackhole", "dns", "loopback")
+        private val PROXY_OUTBOUND_PROTOCOLS = setOf(
+            "http", "socks", "vless", "vmess", "trojan", "shadowsocks", "hysteria", "wireguard", "masque",
+        )
         private const val HEX = "0123456789abcdef"
 
         private fun allocateLoopbackPort(): Int =
@@ -202,10 +302,11 @@ class NativeXraySessionConfig internal constructor(
     val localSocksPort: Int,
     private val localSocksUsername: String,
     private val localSocksPassword: String,
+    val mtu: Int,
 ) {
     fun tun2SocksYaml(): String =
         "proxy: 'socks5://$localSocksUsername:$localSocksPassword@127.0.0.1:$localSocksPort'\n" +
-            "mtu: 1500\n" +
+            "mtu: $mtu\n" +
             "loglevel: error\n"
 
     internal fun <T> withSocksCredentials(block: (String, String) -> T): T =

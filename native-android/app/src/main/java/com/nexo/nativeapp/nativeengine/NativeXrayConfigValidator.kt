@@ -127,27 +127,38 @@ class NativeXrayConfigValidator(
                 .directory(workingDirectory)
                 .redirectErrorStream(true)
                 .apply {
-                    environment().remove("FLUTTER_VLESS_PROTECT_SOCKET")
-                    environment().remove("XRAY_TUN_FD")
-                    environment().remove("xray.tun.fd")
-                    environment().putAll(environmentOverrides)
+                    NativeRuntimeEnvironment.apply(
+                        environment = environment(),
+                        parentEnvironment = System.getenv(),
+                        overrides = environmentOverrides,
+                        allowedOverrideKeys = setOf(
+                            NativeXrayAssetInstaller.XRAY_ASSET_ENV,
+                            NativeXrayAssetInstaller.XRAY_ASSET_ENV_ALIAS,
+                        ),
+                    )
                 }
                 .start()
 
             // Drain concurrently so a verbose native process cannot deadlock on a full pipe.
+            val outputExceeded = java.util.concurrent.atomic.AtomicBoolean(false)
             val reader = Thread({
-                process.inputStream.use { stream ->
-                    val buffer = ByteArray(1024)
-                    var consumed = 0
-                    while (true) {
-                        val count = stream.read(buffer)
-                        if (count < 0) break
-                        consumed += count
-                        if (consumed > maxOutputBytes) {
-                            NativeProcessCompat.destroyForcibly(process)
-                            break
+                val buffer = ByteArray(1024)
+                try {
+                    process.inputStream.use { stream ->
+                        var consumed = 0
+                        while (true) {
+                            val count = stream.read(buffer)
+                            if (count < 0) break
+                            consumed += count
+                            if (consumed > maxOutputBytes) {
+                                outputExceeded.set(true)
+                                NativeProcessCompat.destroyForcibly(process)
+                                break
+                            }
                         }
                     }
+                } finally {
+                    buffer.fill(0)
                 }
             }, "nexo-xray-config-validation-output").apply {
                 isDaemon = true
@@ -173,7 +184,10 @@ class NativeXrayConfigValidator(
                     runCatching { reader.join(REAP_TIMEOUT_MILLIS) }
                     return CommandResult(exitCode = -1, timedOut = true)
                 }
-                return CommandResult(exitCode = process.exitValue(), timedOut = false)
+                return CommandResult(
+                    exitCode = if (outputExceeded.get()) -1 else process.exitValue(),
+                    timedOut = false,
+                )
             } catch (interrupted: InterruptedException) {
                 NativeProcessCompat.destroyForcibly(process)
                 runCatching { waiter.join(REAP_TIMEOUT_MILLIS) }

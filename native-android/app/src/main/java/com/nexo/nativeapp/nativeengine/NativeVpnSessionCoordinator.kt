@@ -17,9 +17,9 @@ import java.security.MessageDigest
  * do not connect this coordinator to the Flutter service or instantiate a
  * second Android VpnService. The current production tunnel remains Flutter's.
  *
- * This class coordinates engine calls only; it does not certify TUN readiness
- * or packet flow. A production adapter must return from start() only after the
- * tunnel is actually ready, and must enforce its own process/FD cleanup.
+ * This class accepts Connected only when the adapter explicitly reports
+ * authenticated packet-path readiness. Process launch, protection handshake
+ * and TUN-FD handoff are intermediate states and must never satisfy that gate.
  */
 class NativeVpnSessionCoordinator(
     private val engine: NativeVpnEngine,
@@ -38,6 +38,9 @@ class NativeVpnSessionCoordinator(
 
     suspend fun connect(configJson: String) {
         require(configJson.isNotBlank()) { "Xray config is empty." }
+        // Avoid allocating an encoded copy when even the UTF-16 code-unit
+        // count already exceeds the maximum possible UTF-8 byte budget.
+        require(configJson.length <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
         val configBytes = configJson.toByteArray(Charsets.UTF_8)
         require(configBytes.size <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
         val requestedFingerprint = MessageDigest.getInstance("SHA-256").digest(configBytes)
@@ -59,14 +62,22 @@ class NativeVpnSessionCoordinator(
                 }
                 mutableState.value = SessionState.Connecting
                 try {
-                    withTimeout(startTimeoutMillis) { engine.start(configJson) }
+                    val startResult = withTimeout(startTimeoutMillis) { engine.start(configJson) }
+                    check(startResult == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
+                        "Native transport started but authenticated packet-path readiness was not proven."
+                    }
                     clearActiveConfigFingerprint()
                     activeConfigFingerprint = requestedFingerprint.copyOf()
                     mutableState.value = SessionState.Connected
                 } catch (failure: Throwable) {
-                    withContext(NonCancellable) { runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } } }
+                    val cleanupFailure = withContext(NonCancellable) {
+                        runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }.exceptionOrNull()
+                    }
                     clearActiveConfigFingerprint()
-                    mutableState.value = SessionState.Failed(failure.safeStateMessage())
+                    mutableState.value = SessionState.Failed(
+                        if (cleanupFailure == null) failure.safeStateMessage()
+                        else "Native VPN engine cleanup failed.",
+                    )
                     throw failure
                 }
             }
@@ -77,13 +88,21 @@ class NativeVpnSessionCoordinator(
 
     private suspend fun stopConnectedSession() {
         mutableState.value = SessionState.Disconnecting
+        var stopCompleted = false
         try {
-            withContext(NonCancellable) { withTimeout(stopTimeoutMillis) { engine.stop() } }
+            withContext(NonCancellable) {
+                withTimeout(stopTimeoutMillis) { engine.stop() }
+                stopCompleted = true
+            }
             clearActiveConfigFingerprint()
             mutableState.value = SessionState.Disconnected
         } catch (failure: Throwable) {
             clearActiveConfigFingerprint()
-            mutableState.value = SessionState.Failed(failure.safeStateMessage())
+            mutableState.value = if (failure is kotlinx.coroutines.CancellationException && stopCompleted) {
+                SessionState.Disconnected
+            } else {
+                SessionState.Failed("Native VPN engine cleanup failed.")
+            }
             throw failure
         }
     }
@@ -91,19 +110,43 @@ class NativeVpnSessionCoordinator(
     suspend fun disconnect() = transitionLock.withLock {
         if (mutableState.value == SessionState.Disconnected) return@withLock
         mutableState.value = SessionState.Disconnecting
+        var stopCompleted = false
         try {
-            withContext(NonCancellable) { withTimeout(stopTimeoutMillis) { engine.stop() } }
+            withContext(NonCancellable) {
+                withTimeout(stopTimeoutMillis) { engine.stop() }
+                stopCompleted = true
+            }
             clearActiveConfigFingerprint()
             mutableState.value = SessionState.Disconnected
         } catch (failure: Throwable) {
             clearActiveConfigFingerprint()
-            mutableState.value = SessionState.Failed(failure.safeStateMessage())
+            mutableState.value = if (failure is kotlinx.coroutines.CancellationException && stopCompleted) {
+                SessionState.Disconnected
+            } else {
+                SessionState.Failed("Native VPN engine cleanup failed.")
+            }
             throw failure
         }
     }
 
     private suspend fun cleanupBeforeRetry() {
-        withTimeout(stopTimeoutMillis) { engine.stop() }
+        // A caller cancelling a retry must not interrupt cleanup of the previous
+        // failed runtime. The replacement is still forbidden until stop succeeds.
+        var stopCompleted = false
+        try {
+            withContext(NonCancellable) {
+                withTimeout(stopTimeoutMillis) { engine.stop() }
+                stopCompleted = true
+            }
+        } catch (failure: Throwable) {
+            clearActiveConfigFingerprint()
+            mutableState.value = if (failure is kotlinx.coroutines.CancellationException && stopCompleted) {
+                SessionState.Disconnected
+            } else {
+                SessionState.Failed("Native VPN engine cleanup failed.")
+            }
+            throw failure
+        }
         clearActiveConfigFingerprint()
         mutableState.value = SessionState.Disconnected
     }
@@ -140,10 +183,20 @@ class NativeVpnSessionCoordinator(
 /** Runtime/service adapter contract. A production implementation is still pending. */
 interface NativeVpnEngine {
     /**
-     * Start the sole Native VPN service/runtime and return only when the tunnel
-     * is ready. Must not return success for config validation or process launch
-     * alone, and must support cancellation/cleanup on coordinator timeout.
+     * Start the sole Native VPN service/runtime. Returning AwaitingPacketPathProbe
+     * is deliberately treated as startup failure by the coordinator: the session
+     * is stopped and can never be exposed as Connected until an authenticated
+     * probe has verified traffic through the TUN. Must support cancellation and
+     * cleanup on coordinator timeout.
      */
-    suspend fun start(configJson: String)
+    suspend fun start(configJson: String): StartResult
     suspend fun stop()
+
+    sealed interface StartResult {
+        /** The full packet path was verified using an authenticated end-to-end probe. */
+        data object AuthenticatedPacketPathReady : StartResult
+
+        /** Config/process/FD setup completed, but real traffic is not yet verified. */
+        data object AwaitingPacketPathProbe : StartResult
+    }
 }

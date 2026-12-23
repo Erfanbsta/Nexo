@@ -2,7 +2,6 @@ package com.nexo.nativeapp.nativeengine
 
 import java.io.Closeable
 import java.io.File
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Owns one private per-session Xray config file.
@@ -14,14 +13,18 @@ internal class NativeRuntimeConfigFileResource(
     private val store: NativeRuntimeConfigFile,
     private val file: File,
 ) : Closeable {
-    private val closed = AtomicBoolean(false)
+    private val closeOnce = NativeCloseOnce()
 
     val isClosed: Boolean
-        get() = closed.get()
+        get() = closeOnce.isClosed
+
+    internal fun fileForLaunch(): File {
+        check(!closeOnce.isClosed && file.isFile) { "Native runtime config is no longer available." }
+        return file
+    }
 
     override fun close() {
-        if (!closed.compareAndSet(false, true)) return
-        store.delete(file)
+        closeOnce.close { store.delete(file) }
     }
 
     internal fun existsForTest(): Boolean = file.exists()

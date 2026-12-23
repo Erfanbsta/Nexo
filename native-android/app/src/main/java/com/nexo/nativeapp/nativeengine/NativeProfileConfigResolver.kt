@@ -25,8 +25,11 @@ class NativeProfileConfigResolver(
         } catch (failure: Exception) {
             throw IllegalStateException("Native profile could not be decrypted safely.", failure)
         }
-        require(decrypted.size <= MAX_PROFILE_PAYLOAD_BYTES) {
-            "Native profile payload exceeds the size limit."
+        if (decrypted.size > MAX_PROFILE_PAYLOAD_BYTES) {
+            // The decryptor has already materialized plaintext; clear it before
+            // rejecting an oversized payload so this early exit does not retain it.
+            decrypted.fill(0)
+            throw IllegalArgumentException("Native profile payload exceeds the size limit.")
         }
         // Reject malformed UTF-8 instead of silently replacing bytes with U+FFFD.
         // Replacement decoding can alter credentials or config tokens before validation.
@@ -38,6 +41,10 @@ class NativeProfileConfigResolver(
                 .toString()
         } catch (failure: Exception) {
             throw IllegalStateException("Native profile payload is not valid UTF-8.", failure)
+        } finally {
+            // The cipher-owned plaintext buffer is no longer needed after decoding.
+            // Clear it on both success and malformed-input failure.
+            decrypted.fill(0)
         }
         val raw = payload.trim()
         require(raw.isNotBlank()) { "Native profile payload is empty." }

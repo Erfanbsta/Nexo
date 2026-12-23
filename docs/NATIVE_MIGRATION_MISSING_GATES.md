@@ -1,3 +1,24 @@
+### PR #195 review hardening — 2026-12-23
+
+- All Xray/tun2socks child-process launch paths now share a strict environment builder. The config-test and version-probe subprocesses no longer inherit arbitrary application variables; only Android ELF loader/runtime keys survive, with narrowly approved geodata overrides where needed. Added JVM coverage for inherited-secret removal and invalid overrides.
+- Local Unix-socket connects for both TUN-FD handoff and the protected-socket client now use the actual `LocalSocket.connect(endpoint, timeout)` overload. `SO_TIMEOUT` alone only bounds later reads.
+- The final transport-start commit gate rechecks that the same service-owned protection broker remains open and positively handshaken; an earlier H acknowledgement cannot outlive a broker shutdown and still commit startup.
+- A duplicate/concurrent transport-start attempt no longer rolls back the resource group owned by the first attempt.
+- The dual-stack TUN and Xray/tun2socks MTU policy now rejects values below 1280 bytes when IPv6 is enabled, consistent with RFC 8200. IPv4-only TUN policies may still use the IPv4 minimum.
+- Private config publication now removes a target if post-rename verification fails, avoiding orphaned credential-bearing JSON/YAML. Geodata publication similarly removes a newly created dangling symlink when its target verification fails; a regression test covers that failure.
+- The pinned AAR content check now covers both debug and release runtime classpaths and is attached to the common Android `preBuild` task.
+- Protected broker/DNS worker shutdown now waits for bounded termination before the session resource group can report success; child-process stop uses one total deadline rather than a full graceful timeout plus a second full forced-stop timeout. The TUN-FD handoff retry budget was shortened so its descriptor critical section cannot hold service teardown for the previous 12+ second worst case.
+- The Xray launcher now relies on the config validator's pinned-runtime probe instead of starting a duplicate version-probe subprocess immediately before config-test.
+- Tests have been added but not executed. The consolidated CI pass remains deferred until the review batch is complete; no device testing, merge or release is claimed.
+
+### Coordinator cancellation after successful stop
+
+- Hardened the coordinator's stop, profile-replacement and failed-session retry paths against caller cancellation arriving while a bounded `NonCancellable` stop is in progress. If the engine actually stops successfully before cancellation is re-delivered, the coordinator now preserves `Disconnected` and does not start a replacement; a stop timeout or stop failure remains a cleanup failure. Added virtual-time regressions for explicit disconnect and profile replacement cancellation. Tests are added but remain unexecuted pending the consolidated CI pass.
+
+### Coordinator bounded-stop timeout regressions
+
+- Added virtual-time JVM regressions for a timed-out stop during profile replacement and during explicit disconnect. Both assert that the coordinator exposes the generic cleanup-failure state, and replacement startup is blocked when the previous engine cannot be stopped within its configured deadline. These tests are added but remain unexecuted until the consolidated CI pass.
+
 # Native Migration — Missing Gates and Pre-Phase-1 Audit
 
 **Baseline:** main after PR #193, commit `0af2e49a50f5c413749efec0b6732ef0847553be`  
@@ -50,8 +71,9 @@ These items existed as scattered risks or assumptions, but were not represented 
 ## Baseline observations to keep visible
 
 - Native module is currently a Kotlin/Compose foundation, not a production VPN client.
-- Native manifest currently declares INTERNET and MainActivity only; the real `VpnService`, user consent, foreground notification, revoke and TUN lifecycle are not implemented.
+- Native manifest declares INTERNET/network-state and foreground-service permissions, an exported `VpnService` protected by `BIND_VPN_SERVICE`, and the Android 14+ `systemExempted` foreground-service type/permission. Exported binding is required for Android's system process; ordinary apps remain blocked by the binding permission. The service has guarded foreground, consent, TUN, resource-ownership, protected-broker, Xray/tun2socks and FD-handoff hooks plus an internal rollback transaction. However, `onStartCommand` remains fail-closed: Activity consent-result orchestration and production startup wiring are not enabled, and the transport transaction stops at FD handoff pending authenticated packet-path proof.
 - Native runtime/session abstractions and config tests do not establish a live packet path.
+- Native DataStore persists a validated `native_blocked_applications` set (the Native equivalent of legacy `blockedApps`) with a bounded package count, deterministic ordering, duplicate/malformed-name rejection and protection against excluding Nexo itself. `NativeXrayVpnService` now exposes a suspending preparation adapter that reads the saved set before building the validated full-tunnel configuration; `NativeTunInterfaceConfiguration.applyTo()` applies each entry through Android's `addDisallowedApplication()`. The adapter is not yet invoked from `onStartCommand`, and installed-package resolution plus complete startup/rollback orchestration remain Phase 1 gates.
 - Native app version metadata trails the current Flutter app version.
 - Current README still describes Flutter and `flutter_vless` as the production framework/runtime integration; that description should only be replaced during the final cutover, after the old path is actually removed.
 - No project-level Nexo LICENSE is present. Third-party notices are not a substitute for a project license decision.
@@ -71,3 +93,77 @@ These items existed as scattered risks or assumptions, but were not represented 
 - No profile/storage schema changes or migration execution.
 - No app version or signing changes.
 - No release publishing.
+
+
+### Latest continuation update (2026-12-23 — selected-profile preparation and secret-buffer cleanup)
+- Added `NativeVpnSessionPreparationUseCase` and registered it in `NexoAppContainer`. It reads the selected Native profile ID from DataStore, resolves/decrypts the stored profile, assembles the Xray/tun2socks session configuration using one bounded MTU, and runs the pinned Xray config-test validator. It returns the assembled session only when engine validation succeeds; all other outcomes are typed failures. This is preparation only and does not start a VPN service or claim packet readiness.
+- Hardened `NativeProfileConfigResolver`: decrypted profile byte buffers are now zeroed after strict UTF-8 decoding, on malformed UTF-8, and before rejecting oversized decrypted payloads. Added JVM regression tests for all three cleanup paths.
+- No actual service startup was enabled. Consent/foreground lifecycle, rollback, TUN establishment, child launch, authenticated packet-path readiness and connection UI remain outstanding.
+
+
+### Latest continuation update (2026-12-23 — session snapshot and TUN policy consistency)
+- Refined `NativeVpnSessionPreparationUseCase` to collect the selected profile ID and blocked-app list from a single combined DataStore Flow snapshot. It validates the persisted exclusions again at the preparation boundary and returns a typed failure for corrupt/invalid stored policy.
+- A successful preparation outcome now carries both the validated `NativeXraySessionConfig` and the exact disallowed-application snapshot. The service TUN-policy factory consumes that same snapshot and takes MTU directly from the prepared session config, preventing a profile/preference race or Xray-vs-tun2socks-vs-TUN MTU drift.
+- Added JVM tests for no profile selected, DataStore read failure, malformed persisted split-tunnel policy, and cancellation propagation. These tests are added but have not been executed.
+- Startup remains intentionally unwired from `onStartCommand`; no Native tunnel is activated.
+
+
+### Latest continuation update (2026-12-23 — Native transport startup transaction)
+- Added a single background-thread service transaction that consumes only a successful `NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime` snapshot. It initializes the one session resource owner, starts the protected broker, writes both private configs, launches Xray and waits for the positive H protection handshake, establishes TUN using the same prepared MTU and blocked-app snapshot, starts tun2socks and transfers the TUN FD.
+- Any exception during this transaction closes the service-owned resource group before propagating the failure. The service does not create a second VPN service or alter the Flutter-owned production tunnel.
+- The transaction returns the deliberately explicit `FdHandoffCompleteAwaitingPacketProbe` state. This is not Connected: an authenticated end-to-end packet-path probe and service/coordinator integration are still blocking gates.
+- Added a successful preparation regression test asserting that the engine-validated session config and exact split-tunnel exclusions survive together, including the chosen MTU. The new tests are not yet executed.
+- No service startup was enabled from `onStartCommand`; this transaction is an internal integration boundary pending packet-path readiness and lifecycle/consent wiring.
+
+### Latest continuation update (2026-12-23 — serialized service teardown)
+- Serialized Native VPN service cleanup with foreground/session initialization so concurrent stop, revoke and destroy paths cannot race the service's foreground/session bookkeeping.
+- Teardown now clears stale session-group and protected-broker references after the one-shot owner closes, treats foreground-notification removal failure as an unsuccessful cleanup, and keeps the failure sticky. The service owner remains terminal; this does not enable an unsafe same-instance restart.
+- This is lifecycle hardening only. The start command remains fail-closed, Flutter remains the production tunnel owner, and no CI/device test or release is claimed.
+
+### Latest continuation update (2026-12-23 — dependency-aware teardown)
+- Fixed Native session teardown ordering. Xray must complete its protected-socket handshake before the TUN can be established, but that startup dependency previously meant reverse-registration cleanup could close TUN before Xray.
+- Added identity-checked moveToEnd for an already-owned resource and move the Xray process behind the TUN in the ownership order only after the protection handshake and TUN establishment succeed.
+- Reverse teardown is now: tun2socks child/socket, Xray child, TUN descriptor, private config files, then protected broker/resolver. Added unit coverage for this ordering and for rejecting moves of foreign/closed resources.
+- Hardened tun2socks forwarder close so private socket unlink is attempted even if child shutdown fails; if both operations fail, the second failure is retained as suppressed.
+- These changes do not activate the service or claim packet readiness. CI remains deferred until the implementation batch is complete.
+
+
+### Latest continuation update (2026-12-23 — startup/teardown commit gate)
+- Linearized the final Native transport-startup success decision with service stop/revoke/destroy. Startup still runs off the main thread; a short synchronized commit gate now verifies consent, foreground state, active session identity, accepting resource ownership, and live owned Xray/tun2socks processes before returning the FD-handoff-pending result.
+- This closes the window where teardown could complete during the final FD handoff and the startup caller could nevertheless receive a stale success result. The result still does not mean Connected; authenticated packet-path readiness remains mandatory.
+- Tests have not been run; CI remains deferred until the implementation batch is complete.
+
+
+### Latest continuation update (2026-12-23 — cancellation-safe failed-session retry)
+- A caller cancellation could previously interrupt the coordinator's cleanup attempt before retrying a failed Native session. The coordinator now performs that stop attempt in a bounded NonCancellable section, matching the existing startup-failure and disconnect cleanup guarantees.
+- Added a regression test that cancels a retry while previous-session cleanup is blocked and verifies that cleanup completes and no replacement engine session starts.
+- Test source was added but has not been executed; CI remains intentionally deferred.
+
+
+### Latest continuation update (2026-12-23 — session resource ownership regression coverage)
+- Added JVM regression coverage that moving an already-last resource does not duplicate its ownership/close, and that a rejected late resource whose close fails permanently marks session cleanup unsuccessful.
+- This supplements the dependency-order tests and protects the fail-closed cleanup contract. Tests remain unexecuted pending the planned consolidated CI pass.
+
+
+### Latest continuation update (2026-12-23 — idempotent session resource registration)
+- Made registration identity-idempotent: accidentally adding the exact same resource instance twice no longer creates duplicate ownership entries or double-closes it. A duplicate registration is accepted as the existing ownership rather than closing a still-owned resource.
+- Added a JVM regression test verifying the resource remains open while owned and is closed exactly once at session teardown. Tests remain unexecuted pending consolidated CI.
+
+
+### Latest continuation update (2026-12-23 — coordinator readiness contract)
+- Tightened the `NativeVpnEngine` contract so startup returns an explicit result. The coordinator accepts `Connected` only for `AuthenticatedPacketPathReady`; `AwaitingPacketPathProbe` is treated as a startup failure and triggers bounded cleanup.
+- Added a regression test proving that a successful process/TUN-FD handoff without authenticated packet-path verification cannot leave the coordinator in `Connected`.
+- This is a fail-closed contract, not an implementation of the authenticated probe. No production adapter currently supplies that proof, so service startup remains disabled and Flutter remains the production tunnel owner.
+
+
+### Latest continuation update (2026-12-23 — startup rollback observability)
+- The coordinator now distinguishes a failed startup from a failed rollback in its redacted session state. If engine startup fails and the bounded NonCancellable stop attempt also fails/times out, state reports `Native VPN engine cleanup failed.` rather than implying ordinary startup failure.
+- Added a JVM regression test verifying the stop attempt occurs and the state exposes only the generic cleanup failure, not process/endpoint exception details.
+- This improves failure observability; it does not claim that cleanup succeeded. The session remains Failed and a subsequent retry must complete another bounded stop before replacement startup.
+- Tests remain unexecuted pending the consolidated CI pass.
+
+
+### Latest continuation update (2026-12-23 — stop-failure state accuracy)
+- Coordinator disconnect, replacement-stop and failed-session retry paths now report a redacted cleanup-failure state when the engine cannot stop within the bounded operation, rather than retaining a stale generic startup error.
+- A failed-session retry cannot proceed to a replacement start unless the previous runtime stop succeeds. Added regression coverage for failed stop during replacement and failed stop during retry; fixed the Kotlin JSON fixture escaping during review.
+- Tests remain unexecuted pending consolidated CI.

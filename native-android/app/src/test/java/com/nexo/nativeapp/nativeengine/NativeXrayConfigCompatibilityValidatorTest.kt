@@ -50,6 +50,16 @@ class NativeXrayConfigCompatibilityValidatorTest {
     }
 
     @Test
+    fun rejectsFakeDnsPoolsThatOverlapNativeReservedAddressRanges() {
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"fakedns":{"ipPool":"10.0.85.0/24","poolSize":16}}"""
+        ))
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"fakedns":{"ipPool":"198.18.0.0/15","poolSize":65536}}"""
+        ))
+    }
+
+    @Test
     fun malformedJsonIsLeftForXrayEngineToReject() {
         assertTrue(NativeXrayConfigCompatibilityValidator.isSupported("{"))
     }

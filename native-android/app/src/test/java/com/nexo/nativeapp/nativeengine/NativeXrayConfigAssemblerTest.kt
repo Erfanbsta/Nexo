@@ -8,6 +8,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeXrayConfigAssemblerTest {
+
+    @Test
+    fun tun2SocksYamlUsesTheSameValidatedMtuAsTheSessionPolicy() {
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_324 })
+            .assemble(
+                """{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+                mtu = 1420,
+            )
+
+        assertEquals(1420, assembled.mtu)
+        assertTrue(assembled.tun2SocksYaml().contains("mtu: 1420\n"))
+    }
+
+    @Test
+    fun rejectsMtuOutsideTheSupportedAndroidTunRange() {
+        val assembler = NativeXrayConfigAssembler(portAllocator = { 24_325 })
+        val config = """{"outbounds":[{"tag":"proxy","protocol":"vless"}]}"""
+
+        assertTrue(runCatching { assembler.assemble(config, mtu = 1279) }.isFailure)
+        assertTrue(runCatching { assembler.assemble(config, mtu = 9001) }.isFailure)
+    }
+
     @Test
     fun addsAuthenticatedLoopbackSocksInboundAndRoutesItToDefaultOutbound() {
         val assembled = NativeXrayConfigAssembler(portAllocator = { 24_321 }).assemble(
@@ -19,7 +41,7 @@ class NativeXrayConfigAssemblerTest {
         val account = settings.getJSONArray("accounts").getJSONObject(0)
         val username = account.getString("user")
         val password = account.getString("pass")
-        val rule = config.getJSONObject("routing").getJSONArray("rules").getJSONObject(0)
+        val rule = config.getJSONObject("routing").getJSONArray("rules").getJSONObject(1)
 
         assertEquals("127.0.0.1", inbound.getString("listen"))
         assertEquals(24_321, inbound.getInt("port"))
@@ -36,7 +58,7 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
-    fun sessionRoutePrecedesCatchAllRulesAndPreservesTheirOrder() {
+    fun importedRoutingRulesKeepPriorityBeforeTheNativeSessionFallback() {
         val assembled = NativeXrayConfigAssembler(portAllocator = { 24_322 }).assemble(
             """{
                 "inbounds":[{"tag":"existing","protocol":"socks","port":1080}],
@@ -49,13 +71,15 @@ class NativeXrayConfigAssemblerTest {
         )
         val config = JSONObject(assembled.json)
         val rules = config.getJSONObject("routing").getJSONArray("rules")
-        val sessionRule = rules.getJSONObject(0)
+        val directRule = rules.getJSONObject(1)
+        val blockedRule = rules.getJSONObject(2)
+        val sessionFallback = rules.getJSONObject(3)
         val sessionTag = config.getJSONArray("inbounds").getJSONObject(1).getString("tag")
 
-        assertEquals(sessionTag, sessionRule.getJSONArray("inboundTag").getString(0))
-        assertEquals("proxy", sessionRule.getString("outboundTag"))
-        assertEquals("direct", rules.getJSONObject(1).getString("outboundTag"))
-        assertEquals("blocked.example", rules.getJSONObject(2).getJSONArray("domain").getString(0))
+        assertEquals("direct", directRule.getString("outboundTag"))
+        assertEquals("blocked.example", blockedRule.getJSONArray("domain").getString(0))
+        assertEquals(sessionTag, sessionFallback.getJSONArray("inboundTag").getString(0))
+        assertEquals("proxy", sessionFallback.getString("outboundTag"))
     }
 
     @Test
@@ -73,9 +97,35 @@ class NativeXrayConfigAssemblerTest {
         assertEquals(20_011, assembled.localSocksPort)
         assertEquals(2, config.getJSONArray("inbounds").length())
         assertEquals("existing", config.getJSONArray("inbounds").getJSONObject(0).getString("tag"))
-        assertEquals(2, config.getJSONObject("routing").getJSONArray("rules").length())
+        assertEquals(3, config.getJSONObject("routing").getJSONArray("rules").length())
         assertEquals("example.com", config.getJSONObject("routing").getJSONArray("rules")
             .getJSONObject(1).getJSONArray("domain").getString(0))
+    }
+
+    @Test
+    fun rejectsMalformedOrDuplicateExistingInboundsBeforeAllocatingSessionPort() {
+        val invalidDocuments = listOf(
+            """{"inbounds":[null],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            """{"inbounds":[{"protocol":"socks"},{"protocol":"http"}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            """{"inbounds":[{"tag":"same","protocol":"socks","port":1080},{"tag":"same","protocol":"http","port":8080}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            """{"inbounds":[{"protocol":"socks","port":"1080-"}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            """{"inbounds":[{"protocol":"socks","port":"0-1080"}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            """{"inbounds":[{"protocol":"socks","port":70000}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+        )
+        invalidDocuments.forEach { raw ->
+            assertTrue("Expected invalid inbound document: $raw", runCatching {
+                NativeXrayConfigAssembler(portAllocator = { 24_326 }).assemble(raw)
+            }.isFailure)
+        }
+    }
+
+    @Test
+    fun skipsValidExistingPortRangesAndRejectsMalformedRanges() {
+        val ports = listOf(10_005, 10_011).iterator()
+        val assembled = NativeXrayConfigAssembler(portAllocator = { ports.next() }).assemble(
+            """{"inbounds":[{"protocol":"socks","port":"10000-10010"}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}"""
+        )
+        assertEquals(10_011, assembled.localSocksPort)
     }
 
     @Test
@@ -104,14 +154,84 @@ class NativeXrayConfigAssemblerTest {
     @Test
     fun addsUniqueTagToUntaggedDefaultOutbound() {
         val assembled = NativeXrayConfigAssembler(portAllocator = { 30_001 }).assemble(
-            """{"outbounds":[{"protocol":"freedom"}]}"""
+            """{"outbounds":[{"protocol":"vless"}]}"""
         )
         val config = JSONObject(assembled.json)
         val outboundTag = config.getJSONArray("outbounds").getJSONObject(0).getString("tag")
         val routeTag = config.getJSONObject("routing").getJSONArray("rules")
-            .getJSONObject(0).getString("outboundTag")
+            .getJSONObject(1).getString("outboundTag")
         assertTrue(outboundTag.startsWith("nexo-default-"))
         assertEquals(outboundTag, routeTag)
+    }
+
+    @Test
+    fun rejectsProfilesWithoutAProxyCapableOutboundInsteadOfRoutingDirect() {
+        val directOnly = """{"outbounds":[{"tag":"direct","protocol":"freedom"}]}"""
+        val blockOnly = """{"outbounds":[{"tag":"block","protocol":"blackhole"}]}"""
+
+        assertTrue(runCatching {
+            NativeXrayConfigAssembler(portAllocator = { 31_005 }).assemble(directOnly)
+        }.isFailure)
+        assertTrue(runCatching {
+            NativeXrayConfigAssembler(portAllocator = { 31_006 }).assemble(blockOnly)
+        }.isFailure)
+    }
+
+    @Test
+    fun rejectsUnknownOutboundProtocolsAsNativeVpnProxyCandidates() {
+        val raw = """{"outbounds":[{"tag":"mystery","protocol":"unknown-transport"}]}"""
+        assertTrue(runCatching {
+            NativeXrayConfigAssembler(portAllocator = { 31_009 }).assemble(raw)
+        }.isFailure)
+    }
+
+    @Test
+    fun rejectsAmbiguousProxyOutboundsUnlessTheProfileNamesItsDefaultProxy() {
+        val ambiguous = """{"outbounds":[
+            {"tag":"edge-a","protocol":"vless"},
+            {"tag":"edge-b","protocol":"vmess"},
+            {"tag":"direct","protocol":"freedom"}
+        ]}"""
+        assertTrue(runCatching {
+            NativeXrayConfigAssembler(portAllocator = { 31_007 }).assemble(ambiguous)
+        }.isFailure)
+
+        val explicit = """{"outbounds":[
+            {"tag":"edge-a","protocol":"vless"},
+            {"tag":"proxy","protocol":"vmess"},
+            {"tag":"direct","protocol":"freedom"}
+        ]}"""
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 31_008 }).assemble(explicit)
+        val rule = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules").getJSONObject(1)
+        assertEquals("proxy", rule.getString("outboundTag"))
+    }
+
+    @Test
+    fun routesVirtualSystemDnsThroughRootResolverAndRefusesOtherRecordTypes() {
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_329 }).assemble(
+            """{"dns":{"servers":["9.9.9.9"],"queryStrategy":"UseIP"},"outbounds":[{"tag":"proxy","protocol":"vless"}]}"""
+        )
+        val config = JSONObject(assembled.json)
+        val rules = config.getJSONObject("routing").getJSONArray("rules")
+        val dnsRule = rules.getJSONObject(0)
+        val socksRule = rules.getJSONObject(1)
+        val dnsTag = dnsRule.getString("outboundTag")
+        val dnsOutbound = (0 until config.getJSONArray("outbounds").length())
+            .map { config.getJSONArray("outbounds").getJSONObject(it) }
+            .single { it.optString("tag") == dnsTag }
+        val dnsRules = dnsOutbound.getJSONObject("settings").getJSONArray("rules")
+
+        assertEquals("10.0.85.53/32", dnsRule.getJSONArray("ip").getString(0))
+        assertEquals("53", dnsRule.getString("port"))
+        assertEquals("tcp,udp", dnsRule.getString("network"))
+        assertEquals("proxy", socksRule.getString("outboundTag"))
+        assertEquals("dns", dnsOutbound.getString("protocol"))
+        assertEquals("28", dnsRules.getJSONObject(0).getString("qType"))
+        assertEquals("hijack", dnsRules.getJSONObject(0).getString("action"))
+        assertEquals("1", dnsRules.getJSONObject(1).getString("qType"))
+        assertEquals("hijack", dnsRules.getJSONObject(1).getString("action"))
+        assertEquals(5, dnsRules.getJSONObject(2).getInt("rCode"))
+        assertEquals("9.9.9.9", config.getJSONObject("dns").getJSONArray("servers").getString(0))
     }
 
     @Test
