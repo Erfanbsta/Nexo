@@ -27,12 +27,18 @@ import java.util.concurrent.TimeUnit
  * This broker is not yet wired into a live TUN/runtime path.
  */
 internal class NativeProtectedSocketBroker(
-    private val service: VpnService,
-    private val protectFd: (Int) -> Boolean = service::protect,
+    private val protectFd: (Int) -> Boolean,
     private val maxWorkers: Int = DEFAULT_MAX_WORKERS,
     private val socketTimeoutMillis: Int = DEFAULT_SOCKET_TIMEOUT_MILLIS,
     private val dnsResolver: NativePhysicalNetworkDnsResolver? = null,
 ) : Closeable {
+    /** Production constructor: descriptor protection is delegated to the sole VPN service. */
+    constructor(
+        service: VpnService,
+        maxWorkers: Int = DEFAULT_MAX_WORKERS,
+        socketTimeoutMillis: Int = DEFAULT_SOCKET_TIMEOUT_MILLIS,
+        dnsResolver: NativePhysicalNetworkDnsResolver? = null,
+    ) : this(service::protect, maxWorkers, socketTimeoutMillis, dnsResolver)
     val socketName: String = "nexo-protect-${UUID.randomUUID()}"
     // Validate constructor inputs before opening the listener or starting threads.
     private val validatedMaxWorkers = maxWorkers.also {
