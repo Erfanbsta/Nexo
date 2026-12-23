@@ -84,11 +84,20 @@ internal class NativeRuntimeChildProcess(
 
     private fun drainAndDiscard(stream: InputStream, threadName: String) {
         Thread({
-            stream.use { input ->
-                val buffer = ByteArray(4096)
-                while (runCatching { input.read(buffer) }.getOrDefault(-1) >= 0) {
-                    // Intentionally discard bytes; never log raw runtime output.
+            val buffer = ByteArray(4096)
+            try {
+                stream.use { input ->
+                    while (true) {
+                        // Intentionally discard bytes; never log raw runtime output.
+                        // A failed pipe read ends draining; process cleanup owns the child.
+                        val count = runCatching { input.read(buffer) }.getOrDefault(-1)
+                        if (count < 0) break
+                    }
                 }
+            } finally {
+                // Runtime output may contain profile metadata or credentials. Do not
+                // leave the final pipe chunk resident in a long-lived heap buffer.
+                buffer.fill(0)
             }
         }, threadName).apply {
             isDaemon = true
