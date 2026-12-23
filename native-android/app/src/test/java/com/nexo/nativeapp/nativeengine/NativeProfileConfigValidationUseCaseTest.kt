@@ -10,25 +10,22 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.IOException
 
 class NativeProfileConfigValidationUseCaseTest {
     @Test
     fun mapsEngineAcceptedConfigWithoutClaimingVpnConnected() = runTest {
         val root = createTempDir(prefix = "nexo-config-pipeline")
-        val nativeDir = File(root, "native").apply { mkdirs() }
-        File(nativeDir, "libxray.so").apply {
-            writeText("test executable")
-            setExecutable(true)
-        }
-        val privateDir = File(root, "private").apply { mkdirs() }
-        val validator = NativeXrayConfigValidator(nativeDir, privateDir) { command, _, _, _ ->
+        val validator = validator(root) { command, _, _, _, _ ->
             assertTrue(command.contains("-test"))
             NativeXrayConfigValidator.CommandResult(0, false)
         }
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp"
         val useCase = NativeProfileConfigValidationUseCase(
             NativeProfileConfigResolver(Repo(link), Cipher),
+            NativeXrayConfigAssembler(),
             validator,
         )
         assertEquals(
@@ -40,13 +37,15 @@ class NativeProfileConfigValidationUseCaseTest {
     @Test
     fun mapsEngineRejectedConfigToTypedOutcome() = runTest {
         val root = createTempDir(prefix = "nexo-config-pipeline")
-        val nativeDir = File(root, "native").apply { mkdirs() }
-        File(nativeDir, "libxray.so").apply { writeText("test executable"); setExecutable(true) }
-        val validator = NativeXrayConfigValidator(nativeDir, File(root, "private")) { _, _, _, _ ->
+        val validator = validator(root) { _, _, _, _, _ ->
             NativeXrayConfigValidator.CommandResult(1, false)
         }
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp"
-        val useCase = NativeProfileConfigValidationUseCase(NativeProfileConfigResolver(Repo(link), Cipher), validator)
+        val useCase = NativeProfileConfigValidationUseCase(
+            NativeProfileConfigResolver(Repo(link), Cipher),
+            NativeXrayConfigAssembler(),
+            validator,
+        )
         assertEquals(
             NativeProfileConfigValidationUseCase.Outcome.EngineRejectedConfig,
             useCase.validate("p"),
@@ -56,18 +55,55 @@ class NativeProfileConfigValidationUseCaseTest {
     @Test
     fun unsupportedProtocolReturnsSafeResolutionFailure() = runTest {
         val root = createTempDir(prefix = "nexo-config-pipeline")
-        val nativeDir = File(root, "native").apply { mkdirs() }
-        File(nativeDir, "libxray.so").apply { writeText("test executable"); setExecutable(true) }
-        val validator = NativeXrayConfigValidator(nativeDir, File(root, "private")) { _, _, _, _ ->
+        val validator = validator(root) { _, _, _, _, _ ->
             error("Engine must not run when profile conversion fails")
         }
         val useCase = NativeProfileConfigValidationUseCase(
             NativeProfileConfigResolver(Repo("hysteria2://secret@server.example:443"), Cipher),
+            NativeXrayConfigAssembler(),
             validator,
         )
         assertEquals(
             NativeProfileConfigValidationUseCase.Outcome.ProfileResolutionFailed,
             useCase.validate("p"),
+        )
+    }
+
+    private fun validator(
+        root: File,
+        runner: (List<String>, File, Long, Int, Map<String, String>) -> NativeXrayConfigValidator.CommandResult,
+    ): NativeXrayConfigValidator {
+        val nativeDir = File(root, "native").apply { mkdirs() }
+        File(nativeDir, "libxray.so").apply {
+            writeText("#!/bin/sh\nif [ \"\$1\" = \"version\" ]; then echo \"Xray 26.11.9\"; fi\nexit 0\n")
+            check(setExecutable(true))
+        }
+        File(nativeDir, "libtun2socks.so").apply {
+            writeText("#!/bin/sh\nexit 0\n")
+            check(setExecutable(true))
+        }
+        val privateDir = File(root, "private").apply { mkdirs() }
+        val assetDir = File(root, "assets").apply { mkdirs() }
+        val assets = NativeXrayAssetInstaller(
+            assetDir,
+            NativeXrayAssetInstaller.AssetSource { name ->
+                ByteArrayInputStream(
+                    when (name) {
+                        NativeXrayAssetInstaller.GEOIP_ASSET -> "geoip".toByteArray()
+                        NativeXrayAssetInstaller.GEOSITE_ASSET -> "geosite".toByteArray()
+                        else -> throw IOException("Unexpected asset name")
+                    },
+                )
+            },
+            NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
+        )
+        return NativeXrayConfigValidator(
+            nativeDir,
+            privateDir,
+            assets,
+            commandRunner = NativeXrayConfigValidator.CommandRunner { command, directory, timeout, maxOutput, environment ->
+                runner(command, directory, timeout, maxOutput, environment)
+            },
         )
     }
 

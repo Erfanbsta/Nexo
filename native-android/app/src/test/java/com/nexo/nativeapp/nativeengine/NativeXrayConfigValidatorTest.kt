@@ -153,8 +153,8 @@ class NativeXrayConfigValidatorTest {
     }
 
     private fun validator(
-        runner: NativeXrayConfigValidator.CommandRunner,
         version: String = "26.11.9",
+        runner: NativeXrayConfigValidator.CommandRunner,
     ): NativeXrayConfigValidator {
         val root = createTempDir(prefix = "nexo-xray-validator-test")
         val nativeDir = File(root, "native").apply { mkdirs() }
