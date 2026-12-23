@@ -19,6 +19,9 @@ internal class NativeRuntimeProcessResource(
     val isClosed: Boolean
         get() = closed.get()
 
+    val isAlive: Boolean
+        get() = !closed.get() && NativeProcessCompat.isAlive(process)
+
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         try {
