@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
@@ -22,6 +23,7 @@ import com.nexo.nativeapp.MainActivity
 class NativeXrayVpnService : VpnService() {
     private val resourceOwner = NativeServiceResourceOwner()
     @Volatile private var sessionResourceGroup: NativeVpnSessionResourceGroup? = null
+    @Volatile private var protectedRuntimeResources: NativeProtectedRuntimeResources? = null
     @Volatile private var resourceCleanupSucceeded = true
 
     override fun onCreate() {
@@ -81,6 +83,32 @@ class NativeXrayVpnService : VpnService() {
             return false
         }
         return group.add(resource)
+    }
+
+    /**
+     * Creates and registers the protected broker/resolver pair before TUN creation.
+     * The caller must already have a session group and must invoke this off the main
+     * thread after consent/foreground setup. Xray must later complete the positive H
+     * protection handshake before the runtime is considered ready.
+     */
+    @Synchronized
+    internal fun createAndOwnProtectedRuntimeResources(): NativeProtectedRuntimeResources {
+        check(sessionResourceGroup != null) {
+            "Native VPN session resource group must be installed before the protection broker."
+        }
+        check(protectedRuntimeResources == null) {
+            "Native protection broker was already initialized for this service session."
+        }
+        val connectivity = checkNotNull(getSystemService(ConnectivityManager::class.java)) {
+            "Android connectivity service is unavailable."
+        }
+        val resources = NativeProtectedRuntimeResources.create(this, connectivity)
+        val group = checkNotNull(sessionResourceGroup)
+        check(group.add(resources)) {
+            "Native VPN session is stopping; the protection broker was closed."
+        }
+        protectedRuntimeResources = resources
+        return resources
     }
 
     internal fun establishAndOwnTun(
