@@ -171,3 +171,7 @@ Batch implementation on this branch and submit one final comprehensive PR for re
 - Legacy migration backup hardening: enforced the 16 MiB snapshot cap again at the backup-storage boundary (not only in the JSON decoder), bounded encrypted backup reads before allocation/decryption, restricted backup directory/file permissions to the app owner, synced the encrypted temporary file before atomic publication, and verified restored plaintext size plus SHA-256. Added pure size-limit tests.
 - Legacy migration preflight now bounds profile IDs and display names in addition to group names and payloads. An idempotent retry must match the committed profile count and selected-profile metadata; a retry with a changed plan is rejected rather than reported as already committed. Added regression coverage.
 - These are source-level changes only. The Android Gradle compile/unit-test suite and CI still need to run against the final PR head; no Native VPN/TUN/device acceptance is implied.
+
+
+- Found and fixed an encrypted-profile capacity mismatch: the parser/resolver allowed 1 MiB plaintext profiles (up to 3 MiB encrypted Base64), while the Room domain contract had capped ciphertext at 32 KiB. This prevented larger otherwise-valid imports from being persisted. The domain limit now matches the parser's shared 3 MiB envelope ceiling.
+- Hardened NativeProfileVault save/load with a 1 MiB plaintext cap, encrypted-envelope cap, and ProfileReference metadata validation. Added regression coverage for accepting the maximum supported payload and rejecting one byte over the limit.
