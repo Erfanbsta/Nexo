@@ -40,6 +40,20 @@ class NativeRuntimeConfigFileTest {
     }
 
     @Test
+    fun refusesToOverwriteAnExistingSessionConfigAcrossStoreInstances() {
+        val privateDir = temporaryFolder.newFolder("single-owner")
+        val firstStore = NativeRuntimeConfigFile(privateDir)
+        val secondStore = NativeRuntimeConfigFile(privateDir)
+        val original = """{"outbounds":[{"tag":"first","protocol":"vless"}]}"""
+        val replacement = """{"outbounds":[{"tag":"second","protocol":"vless"}]}"""
+
+        val ownedFile = firstStore.write(original)
+
+        assertTrue(runCatching { secondStore.write(replacement) }.isFailure)
+        assertEquals(original, ownedFile.readText(Charsets.UTF_8))
+    }
+
+    @Test
     fun refusesToDeleteFileOutsideRuntimeSessionDirectory() {
         val privateDir = temporaryFolder.newFolder("runtime")
         val outside = temporaryFolder.newFile("unrelated.json")
