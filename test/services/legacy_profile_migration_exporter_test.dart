@@ -83,6 +83,32 @@ void main() {
     expect(actual, fixture);
   });
 
+  test('rejects unsafe settings before creating a schema v2 snapshot', () async {
+    final exporter = LegacyProfileMigrationExporter(_FakeProfileRepository(
+      ProfileSnapshot(servers: [], selectedServerId: null),
+    ));
+    await expectLater(
+      exporter.exportSnapshot(settings: const {
+        'blockedApplications': ['com.nexo.nexo_vpn'],
+      }),
+      throwsStateError,
+    );
+    await expectLater(
+      exporter.exportSnapshot(settings: const {
+        'dnsMode': 'custom',
+        'customDnsEndpoint': 'https://user:password@dns.example/dns-query',
+        'customDnsBootstrap': '1.1.1.1',
+      }),
+      throwsStateError,
+    );
+    await expectLater(
+      exporter.exportSnapshot(settings: const {
+        'subscriptionUserAgent': 'unsafe\nagent',
+      }),
+      throwsStateError,
+    );
+  });
+
   test('rejects selected profile missing from source snapshot', () async {
     final exporter = LegacyProfileMigrationExporter(_FakeProfileRepository(
       ProfileSnapshot(servers: [], selectedServerId: 'missing')));
