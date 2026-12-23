@@ -25,19 +25,25 @@ class NativeRuntimeChildProcessTest {
     }
 
     @Test
-    fun drainsLargeStdoutAndStderrWithoutBlockingStartup() {
+    fun drainsLargeStdoutAndStderrWithoutBlockingChildProgress() {
         val nativeDir = temporaryFolder.newFolder("chatty-native")
         val privateDir = temporaryFolder.newFolder("chatty-private")
+        val completedMarker = File(privateDir, "output-drain-complete")
         createExecutable(
             nativeDir,
             "libxray.so",
-            "#!/bin/sh\ni=0\nwhile [ \$i -lt 3000 ]; do echo private-output; echo private-error >&2; i=\$((i+1)); done\nsleep 30\n",
+            "#!/bin/sh\ni=0\nwhile [ \$i -lt 10000 ]; do echo private-output; echo private-error >&2; i=\$((i+1)); done\nprintf done > \"\$1\"\nsleep 30\n",
         )
         val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 100)
-        val process = supervisor.start("libxray.so", emptyList())
+        val process = supervisor.start("libxray.so", listOf(completedMarker.absolutePath))
 
         try {
-            assertTrue("child should remain alive after writing beyond pipe capacity", NativeProcessCompat.isAlive(process))
+            val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5)
+            while (!completedMarker.isFile && NativeProcessCompat.isAlive(process) && System.nanoTime() < deadline) {
+                Thread.sleep(10)
+            }
+            assertTrue("child stalled before finishing output because a pipe was not drained", completedMarker.isFile)
+            assertTrue(NativeProcessCompat.isAlive(process))
         } finally {
             supervisor.stop(process)
         }
