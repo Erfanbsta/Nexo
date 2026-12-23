@@ -19,6 +19,7 @@ class NativeTunInterfaceConfigurationTest {
             config.routes.map { "${it.address}/${it.prefixLength}" },
         )
         assertEquals(listOf("10.0.85.53"), config.dnsServers)
+        assertTrue(config.disallowedApplications.isEmpty())
     }
 
     @Test
@@ -37,6 +38,29 @@ class NativeTunInterfaceConfigurationTest {
             dnsServers = listOf("10.64.0.1", "fd00:64::1"),
         )
         assertEquals(config, config.validate())
+    }
+
+    @Test
+    fun carriesValidatedUserSelectedAppsAsVpnExclusions() {
+        val excluded = listOf("com.example.browser", "org.example.messaging")
+        val config = NativeTunInterfaceConfiguration.forXrayFullTunnel(
+            "Nexo Native",
+            disallowedApplications = excluded,
+        )
+
+        assertEquals(excluded, config.disallowedApplications)
+        assertEquals(config, config.validate())
+    }
+
+    @Test
+    fun rejectsInvalidDuplicateSelfAndExcessiveAppExclusions() {
+        val base = validConfig()
+        assertInvalid(base.copy(disallowedApplications = listOf("not a package")))
+        assertInvalid(base.copy(disallowedApplications = listOf("com.nexo.nexo_vpn")))
+        assertInvalid(base.copy(disallowedApplications = listOf("com.example.app", "com.example.app")))
+        assertInvalid(
+            base.copy(disallowedApplications = (0 until 257).map { "com.example.app$it" }),
+        )
     }
 
     @Test
