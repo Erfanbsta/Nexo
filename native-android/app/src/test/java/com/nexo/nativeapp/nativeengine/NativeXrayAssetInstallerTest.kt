@@ -80,6 +80,26 @@ class NativeXrayAssetInstallerTest {
     }
 
     @Test
+    fun removesItsDanglingPublishedSymlinkWhenTargetVerificationFails() {
+        val directory = temporaryFolder.newFolder("invalid-published-link")
+        val installer = NativeXrayAssetInstaller(
+            directory,
+            NativeXrayAssetInstaller.AssetSource { ByteArrayInputStream("bundled".toByteArray()) },
+            NativeXrayAssetInstaller.AtomicPublisher { staged, target ->
+                Files.createSymbolicLink(target.toPath(), staged.toPath().fileName)
+                assertTrue(staged.delete())
+                true
+            },
+        )
+
+        val failure = runCatching { installer.ensureInstalled() }.exceptionOrNull()
+
+        assertTrue(failure is IOException)
+        assertFalse(Files.isSymbolicLink(File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).toPath()))
+        assertEquals(0, requireNotNull(directory.listFiles()).size)
+    }
+
+    @Test
     fun concurrentPublicationPreservesExistingFileAndDeletesStagedCopy() {
         val directory = temporaryFolder.newFolder("racing-assets")
         val publisher = NativeXrayAssetInstaller.AtomicPublisher { _, target ->
