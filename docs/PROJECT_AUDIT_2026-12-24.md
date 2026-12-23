@@ -56,3 +56,12 @@ On `feat/native-completion-main-batch`:
 - Regression tests cover malformed UTF-8 and empty snapshot bytes.
 
 **Validation status:** source changes are committed on the working branch; CI has not yet been run for this branch. The user should review the resulting PR and manually dispatch the Native Foundation workflow at the agreed batch checkpoint. No merge or release was performed.
+
+
+## Phase 6 settings/recovery update — 2026-12-24
+
+- Migration schema v2 now includes supported app-level settings and appearance preferences. Flutter export fails closed if profile or settings reads fail.
+- Native DataStore persists imported settings in one transaction, while legacy engine-specific options are archived verbatim and not activated until a reviewed Xray mapping exists.
+- The Native migration screen can discover existing encrypted backups and export a verified recovery snapshot after explicit confirmation; encrypted backups are retained.
+- Schema v1 remains readable. Schema v2 validation rejects malformed DNS modes, package identifiers, unsafe User-Agent values, invalid appearance settings and oversized engine-options payloads.
+- These changes are on the draft working branch and have not been CI-validated.
