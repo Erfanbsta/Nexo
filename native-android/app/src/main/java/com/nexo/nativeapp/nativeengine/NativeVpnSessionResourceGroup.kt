@@ -1,6 +1,8 @@
 package com.nexo.nativeapp.nativeengine
 
 import java.io.Closeable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Aggregates every resource belonging to one VPN session.
@@ -18,6 +20,7 @@ internal class NativeVpnSessionResourceGroup : Closeable {
     private var closing = false
     private var cleanupFailed = false
     private var pendingRejectedCloses = 0
+    private val closeCompleted = CountDownLatch(1)
 
     fun add(resource: Closeable): Boolean {
         val accepted = synchronized(lock) {
@@ -35,23 +38,52 @@ internal class NativeVpnSessionResourceGroup : Closeable {
 
     override fun close() {
         val owned = synchronized(lock) {
-            if (closed) return
-            closed = true
-            closing = true
-            resources.asReversed().also { resources.clear() }
+            if (closed) null
+            else {
+                closed = true
+                closing = true
+                resources.asReversed().also { resources.clear() }
+            }
         }
+        if (owned == null) {
+            // A concurrent caller must not mistake "close has started" for
+            // "all owned resources have finished closing".
+            awaitCloseCompletion()
+            check(cleanupSucceeded()) {
+                "One or more Native VPN session resources failed or are still pending cleanup."
+            }
+            return
+        }
+
         var succeeded = true
-        owned.forEach { resource ->
-            if (runCatching { resource.close() }.isFailure) succeeded = false
+        try {
+            owned.forEach { resource ->
+                if (runCatching { resource.close() }.isFailure) succeeded = false
+            }
+        } finally {
+            synchronized(lock) {
+                if (!succeeded) cleanupFailed = true
+                closing = false
+            }
+            closeCompleted.countDown()
         }
-        val cleanupSucceeded = synchronized(lock) {
-            if (!succeeded) cleanupFailed = true
-            closing = false
-            !cleanupFailed && pendingRejectedCloses == 0
-        }
-        check(cleanupSucceeded) {
+        check(cleanupSucceeded()) {
             "One or more Native VPN session resources failed or are still pending cleanup."
         }
+    }
+
+    /** Waits for the first close caller without losing the caller's interrupt. */
+    private fun awaitCloseCompletion() {
+        var interrupted = false
+        while (true) {
+            try {
+                closeCompleted.await()
+                break
+            } catch (_: InterruptedException) {
+                interrupted = true
+            }
+        }
+        if (interrupted) Thread.currentThread().interrupt()
     }
 
     /** True only while new work can still be admitted to this session. */
