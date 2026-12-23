@@ -131,7 +131,7 @@ class NativeXrayConfigAssemblerTest {
         val config = JSONObject(assembled.json)
         val outboundTag = config.getJSONArray("outbounds").getJSONObject(0).getString("tag")
         val routeTag = config.getJSONObject("routing").getJSONArray("rules")
-            .getJSONObject(0).getString("outboundTag")
+            .getJSONObject(1).getString("outboundTag")
         assertTrue(outboundTag.startsWith("nexo-default-"))
         assertEquals(outboundTag, routeTag)
     }
