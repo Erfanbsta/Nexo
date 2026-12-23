@@ -40,6 +40,18 @@ class LegacyProfileMigrationExecutorTest {
         assertEquals(2, repo.items.value.size)
     }
 
+    @Test fun rejectsOversizedOrControlCharacterMigrationIds() = runTest {
+        val repo = FakeRepository()
+        for (invalidId in listOf("x".repeat(129), "migration\\n1")) {
+            try {
+                executor(repo).import(plan(), invalidId, HASH, true, "backup-1")
+                fail("Invalid migration id must be rejected")
+            } catch (_: IllegalArgumentException) {}
+        }
+        assertTrue(repo.items.value.isEmpty())
+        assertTrue(repo.records.isEmpty())
+    }
+
     @Test fun batchFailureLeavesNoPartialRowsOrMarker() = runTest {
         val repo = FakeRepository(failBatch = true)
         try { executor(repo).import(plan(), "migration-1", HASH, true, "backup-1"); fail("Expected failure") } catch (_: IllegalStateException) {}
