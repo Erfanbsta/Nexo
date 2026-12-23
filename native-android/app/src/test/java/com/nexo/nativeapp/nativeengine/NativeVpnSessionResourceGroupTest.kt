@@ -45,7 +45,7 @@ class NativeVpnSessionResourceGroupTest {
         group.add(Closeable { later.incrementAndGet() })
         group.add(Closeable { error("simulated close failure") })
 
-        group.close()
+        assertTrue(runCatching { group.close() }.isFailure)
 
         assertEquals(1, later.get())
         assertFalse(group.cleanupSucceeded())
