@@ -230,6 +230,13 @@ class NativeXrayVpnService : VpnService() {
                 sessionConfig = prepared.sessionConfig,
                 disallowedApplications = prepared.disallowedApplications,
             )
+            // Xray must pass its protected-socket handshake before TUN creation.
+            // Reorder ownership only after that gate so reverse teardown stops
+            // tun2socks, then Xray, then closes TUN, and finally releases the broker.
+            val group = checkNotNull(sessionResourceGroup)
+            check(group.moveToEnd(xrayProcess)) {
+                "Native VPN session stopped before Xray teardown ordering was finalized."
+            }
             startAndOwnTun2Socks(
                 configResource = tun2SocksConfig,
                 tunResource = tun,
