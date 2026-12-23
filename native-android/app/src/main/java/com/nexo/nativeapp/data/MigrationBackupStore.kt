@@ -65,21 +65,38 @@ class MigrationBackupStore(context: Context, private val cipher: ProfilePayloadC
             }
         }.getOrDefault(false)
 
-    suspend fun restore(backupId: String, expectedSha256: String): ByteArray {
-        require(expectedSha256.matches(SHA256_PATTERN)) { "Snapshot hash is invalid." }
+    /** Lists only validated backup IDs; callers never receive filesystem paths. */
+    fun listBackupIds(): List<String> =
+        directory.listFiles { file ->
+            file.isFile && file.name.endsWith(".enc") &&
+                file.name.removeSuffix(".enc").matches(UUID_PATTERN)
+        }.orEmpty()
+            .sortedByDescending(File::lastModified)
+            .map { it.name.removeSuffix(".enc") }
+
+    /** Restores and verifies a backup without mutating profiles or deleting the encrypted copy. */
+    suspend fun restoreVerified(backupId: String): Pair<ByteArray, String> {
         val file = backupFile(backupId)
         MigrationBackupLimits.requireEncryptedBackupSize(file.length())
         val restored = cipher.decrypt(file.readText(Charsets.UTF_8))
         try {
             MigrationBackupLimits.requireSnapshotSize(restored.size)
-            require(sha256Hex(restored).equals(expectedSha256, ignoreCase = true)) {
-                "Backup integrity verification failed."
-            }
-            return restored
+            val hash = sha256Hex(restored)
+            return restored to hash
         } catch (failure: Exception) {
             restored.fill(0)
             throw failure
         }
+    }
+
+    suspend fun restore(backupId: String, expectedSha256: String): ByteArray {
+        require(expectedSha256.matches(SHA256_PATTERN)) { "Snapshot hash is invalid." }
+        val (restored, actualHash) = restoreVerified(backupId)
+        if (!actualHash.equals(expectedSha256, ignoreCase = true)) {
+            restored.fill(0)
+            throw IllegalArgumentException("Backup integrity verification failed.")
+        }
+        return restored
     }
 
     private fun sha256Hex(bytes: ByteArray): String =
