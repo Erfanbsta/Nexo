@@ -21,6 +21,14 @@ internal class NativeRuntimeChildProcess(
         require(stopTimeoutMillis in 1..MAX_OPERATION_TIMEOUT_MILLIS)
     }
 
+    /**
+     * Starts a child and immediately returns a closeable session resource.
+     * Register this resource last in NativeVpnSessionResourceGroup so it is
+     * stopped before the TUN and protected broker are released.
+     */
+    fun startOwned(executableName: String, arguments: List<String>): NativeRuntimeProcessResource =
+        NativeRuntimeProcessResource(this, start(executableName, arguments))
+
     fun start(executableName: String, arguments: List<String>): Process {
         require(EXECUTABLE_NAME.matches(executableName)) { "Native runtime executable name is invalid." }
         require(arguments.size <= MAX_ARGUMENT_COUNT) { "Native runtime command has too many arguments." }
