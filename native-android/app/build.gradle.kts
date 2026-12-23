@@ -1,3 +1,5 @@
+import java.util.zip.ZipFile
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -93,7 +95,7 @@ tasks.register("verifyNativeXrayRuntimeArtifact") {
         classpaths.forEach { (name, configuration) ->
             val aar = configuration.files.singleOrNull { it.name == expectedAarName }
                 ?: error("Expected exactly one $expectedAarName in $name.")
-            java.util.zip.ZipFile(aar).use { archive ->
+            ZipFile(aar).use { archive ->
                 val missing = requiredEntries.filter { entry ->
                     val item = archive.getEntry(entry)
                     item == null || item.isDirectory || item.size <= 0L
