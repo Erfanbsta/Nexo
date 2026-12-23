@@ -32,17 +32,20 @@ class ProfileSecretStore(private val alias: String = DEFAULT_ALIAS) : ProfilePay
     }
     override fun decrypt(encoded: String): ByteArray {
         val payload = Base64.decode(encoded, Base64.NO_WRAP)
-        require(payload.size > IV_SIZE) { "Encrypted profile payload is invalid." }
-        val iv = payload.copyOfRange(0, IV_SIZE)
-        val ciphertext = payload.copyOfRange(IV_SIZE, payload.size)
         try {
-            val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_BITS, iv))
-            return cipher.doFinal(ciphertext)
+            require(payload.size > IV_SIZE) { "Encrypted profile payload is invalid." }
+            val iv = payload.copyOfRange(0, IV_SIZE)
+            val ciphertext = payload.copyOfRange(IV_SIZE, payload.size)
+            try {
+                val cipher = Cipher.getInstance(TRANSFORMATION)
+                cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_BITS, iv))
+                return cipher.doFinal(ciphertext)
+            } finally {
+                iv.fill(0)
+                ciphertext.fill(0)
+            }
         } finally {
             payload.fill(0)
-            iv.fill(0)
-            ciphertext.fill(0)
         }
     }
     private fun getOrCreateKey(): SecretKey {
