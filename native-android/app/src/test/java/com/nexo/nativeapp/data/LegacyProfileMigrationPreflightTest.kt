@@ -35,6 +35,19 @@ class LegacyProfileMigrationPreflightTest {
         LegacyProfileMigrationPreflight.prepare(LegacyProfileExportSnapshot(1, "missing", listOf(record())))
     } }
 
+    @Test fun rejectsOversizedProfileIdentifiersAndDisplayNames() {
+        assertThrows(IllegalArgumentException::class.java) {
+            LegacyProfileMigrationPreflight.prepare(
+                LegacyProfileExportSnapshot(1, null, listOf(record(id = "x".repeat(LegacyProfileMigrationPreflight.MAX_PROFILE_ID_LENGTH + 1)))),
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            LegacyProfileMigrationPreflight.prepare(
+                LegacyProfileExportSnapshot(1, null, listOf(record().copy(displayName = "x".repeat(LegacyProfileMigrationPreflight.MAX_DISPLAY_NAME_LENGTH + 1)))),
+            )
+        }
+    }
+
     @Test fun rejectsEmptyPayload() { assertThrows(IllegalArgumentException::class.java) {
         LegacyProfileMigrationPreflight.prepare(
             LegacyProfileExportSnapshot(1, null, listOf(record().copy(payloadJson = " "))),
