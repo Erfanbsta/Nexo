@@ -21,10 +21,10 @@ class NativeProfileExporter(
             "Encrypted profile payload exceeds the export size limit."
         }
         val plaintext = cipher.decrypt(profile.secretKey)
-        require(plaintext.size <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
-            "Decrypted profile payload exceeds the export size limit."
-        }
         try {
+            require(plaintext.size <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                "Decrypted profile payload exceeds the export size limit."
+            }
             val storedPayload = try {
                 Charsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
