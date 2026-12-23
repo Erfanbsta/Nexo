@@ -1,3 +1,14 @@
+### PR #195 review hardening — 2026-12-23
+
+- All Xray/tun2socks child-process launch paths now share a strict environment builder. The config-test and version-probe subprocesses no longer inherit arbitrary application variables; only Android ELF loader/runtime keys survive, with narrowly approved geodata overrides where needed. Added JVM coverage for inherited-secret removal and invalid overrides.
+- Local Unix-socket connects for both TUN-FD handoff and the protected-socket client now use the actual `LocalSocket.connect(endpoint, timeout)` overload. `SO_TIMEOUT` alone only bounds later reads.
+- The final transport-start commit gate rechecks that the same service-owned protection broker remains open and positively handshaken; an earlier H acknowledgement cannot outlive a broker shutdown and still commit startup.
+- A duplicate/concurrent transport-start attempt no longer rolls back the resource group owned by the first attempt.
+- The dual-stack TUN and Xray/tun2socks MTU policy now rejects values below 1280 bytes when IPv6 is enabled, consistent with RFC 8200. IPv4-only TUN policies may still use the IPv4 minimum.
+- Private config publication now removes a target if post-rename verification fails, avoiding orphaned credential-bearing JSON/YAML. Geodata publication similarly removes a newly created dangling symlink when its target verification fails; a regression test covers that failure.
+- The pinned AAR content check now covers both debug and release runtime classpaths and is attached to the common Android `preBuild` task.
+- Tests have been added but not executed. The consolidated CI pass remains deferred until the review batch is complete; no device testing, merge or release is claimed.
+
 ### Coordinator cancellation after successful stop
 
 - Hardened the coordinator's stop, profile-replacement and failed-session retry paths against caller cancellation arriving while a bounded `NonCancellable` stop is in progress. If the engine actually stops successfully before cancellation is re-delivered, the coordinator now preserves `Disconnected` and does not start a replacement; a stop timeout or stop failure remains a cleanup failure. Added virtual-time regressions for explicit disconnect and profile replacement cancellation. Tests are added but remain unexecuted pending the consolidated CI pass.
