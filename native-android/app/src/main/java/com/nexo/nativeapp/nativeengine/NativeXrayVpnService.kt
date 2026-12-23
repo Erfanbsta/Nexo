@@ -443,7 +443,8 @@ class NativeXrayVpnService : VpnService() {
     }
 
     /** False when service-owned cleanup failed or a rejected late resource is still closing. */
-    internal fun resourceCleanupSucceededForTest(): Boolean = resourceCleanupSucceeded
+    internal fun resourceCleanupSucceededForTest(): Boolean =
+        resourceCleanupSucceeded && resourceOwner.cleanupSucceededForTest()
 
     override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
 
