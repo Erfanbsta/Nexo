@@ -190,9 +190,16 @@ internal class NativeProtectedSocketBroker(
         if (!closed) return false
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMillis)
         if (!requests.awaitTermination(timeoutMillis, TimeUnit.MILLISECONDS)) return false
-        val remainingNanos = (deadline - System.nanoTime()).coerceAtLeast(0L)
+        val remainingNanos = deadline - System.nanoTime()
+        if (remainingNanos <= 0L) {
+            return !acceptThread.isAlive && synchronized(admission) { clients.isEmpty() }
+        }
         val remainingMillis = TimeUnit.NANOSECONDS.toMillis(remainingNanos)
-        acceptThread.join(remainingMillis)
+        val remainingSubMillisNanos =
+            (remainingNanos - TimeUnit.MILLISECONDS.toNanos(remainingMillis)).toInt()
+        // Thread.join(0) means wait forever, not "do not wait". Preserve the
+        // caller's deadline even when less than one millisecond remains.
+        acceptThread.join(remainingMillis, remainingSubMillisNanos)
         return !acceptThread.isAlive && synchronized(admission) { clients.isEmpty() }
     }
 
