@@ -1,5 +1,6 @@
 package com.nexo.nativeapp.nativeengine
 
+import com.nexo.nativeapp.data.AppPreferencesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -32,8 +33,13 @@ class NativeVpnSessionPreparationUseCase(
         } catch (_: Exception) {
             return Outcome.PreferenceReadFailed
         }
-        val (selection, excludedApplications) = preferenceSnapshot
+        val (selection, storedExclusions) = preferenceSnapshot
         if (selection.isNullOrBlank()) return Outcome.NoProfileSelected
+        val excludedApplications = try {
+            AppPreferencesRepository.validateBlockedApplications(storedExclusions)
+        } catch (_: IllegalArgumentException) {
+            return Outcome.InvalidSplitTunnelPolicy
+        }
 
         val rawConfig = try {
             resolver.resolveSelected(selection)
@@ -80,6 +86,7 @@ class NativeVpnSessionPreparationUseCase(
         ) : Outcome
         data object PreferenceReadFailed : Outcome
         data object NoProfileSelected : Outcome
+        data object InvalidSplitTunnelPolicy : Outcome
         data object ProfileResolutionFailed : Outcome
         data object InvalidProfileConfig : Outcome
         data object SessionAssemblyFailed : Outcome
