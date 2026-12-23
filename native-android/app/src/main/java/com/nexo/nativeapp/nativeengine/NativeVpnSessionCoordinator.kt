@@ -38,6 +38,9 @@ class NativeVpnSessionCoordinator(
 
     suspend fun connect(configJson: String) {
         require(configJson.isNotBlank()) { "Xray config is empty." }
+        // Avoid allocating an encoded copy when even the UTF-16 code-unit
+        // count already exceeds the maximum possible UTF-8 byte budget.
+        require(configJson.length <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
         val configBytes = configJson.toByteArray(Charsets.UTF_8)
         require(configBytes.size <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
         val requestedFingerprint = MessageDigest.getInstance("SHA-256").digest(configBytes)
