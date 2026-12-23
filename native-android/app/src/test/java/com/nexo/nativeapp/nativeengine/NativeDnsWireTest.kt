@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.nativeengine
 
 import java.io.IOException
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
