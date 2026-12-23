@@ -22,15 +22,34 @@ internal object NativeProcessCompat {
         true
     }
 
-    fun destroyForcibly(process: Process) {
+    /**
+     * Returns true only when the platform's hard-kill primitive was invoked.
+     * On older Android releases destroy() is merely a termination request; callers
+     * must still await exit and report failure if the child ignores that request.
+     */
+    fun destroyForcibly(process: Process): Boolean {
         val method = runCatching {
             Process::class.java.getMethod("destroyForcibly")
         }.getOrNull()
         if (method == null) {
             process.destroy()
-            return
+            return false
         }
-        runCatching { method.invoke(process) }.onFailure { process.destroy() }
+        return runCatching {
+            method.invoke(process)
+            true
+        }.getOrElse {
+            process.destroy()
+            false
+        }
+    }
+
+    /** Requests termination and confirms that the process was actually reaped. */
+    fun terminateAndReap(process: Process, timeoutMillis: Long): Boolean {
+        require(timeoutMillis >= 0)
+        if (!isAlive(process)) return awaitExit(process, timeoutMillis)
+        destroyForcibly(process)
+        return awaitExit(process, timeoutMillis)
     }
 
     fun awaitExit(process: Process, timeoutMillis: Long): Boolean {
