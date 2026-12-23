@@ -17,22 +17,23 @@ class NativeXrayOutboundSelectionTest {
                 ]
             }"""
         )
-        val route = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules").getJSONObject(0)
-        assertEquals("secure-proxy", route.getString("outboundTag"))
+        val rules = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules")
+        assertEquals("secure-proxy", rules.getJSONObject(rules.length() - 1).getString("outboundTag"))
     }
 
     @Test
-    fun fallsBackToFirstOutboundWhenConfigHasNoProxyProtocol() {
-        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_403 }).assemble(
-            """{
-                "outbounds":[
-                    {"tag":"direct","protocol":"freedom"},
-                    {"tag":"block","protocol":"blackhole"}
-                ]
-            }"""
-        )
-        val route = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules").getJSONObject(0)
-        assertEquals("direct", route.getString("outboundTag"))
+    fun rejectsConfigWithoutProxyCapableOutboundInsteadOfSilentlyRoutingDirect() {
+        val result = runCatching {
+            NativeXrayConfigAssembler(portAllocator = { 24_403 }).assemble(
+                """{
+                    "outbounds":[
+                        {"tag":"direct","protocol":"freedom"},
+                        {"tag":"block","protocol":"blackhole"}
+                    ]
+                }"""
+            )
+        }
+        assertEquals(true, result.isFailure)
     }
 
     @Test
@@ -45,8 +46,8 @@ class NativeXrayOutboundSelectionTest {
                 ]
             }"""
         )
-        val route = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules").getJSONObject(0)
-        assertEquals("proxy", route.getString("outboundTag"))
+        val rules = JSONObject(assembled.json).getJSONObject("routing").getJSONArray("rules")
+        assertEquals("proxy", rules.getJSONObject(rules.length() - 1).getString("outboundTag"))
     }
     @Test
     fun rejectsOutboundWithoutProtocol() {
