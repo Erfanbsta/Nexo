@@ -280,7 +280,13 @@ fun NativeLegacyMigrationScreen(
                                         backupStore.restoreVerified(backupIds.first())
                                     }
                                     recoveryBytes = bytes
-                                    saveRecovery.launch("nexo-recovery-${hash.take(12)}.json")
+                                    try {
+                                        saveRecovery.launch("nexo-recovery-${hash.take(12)}.json")
+                                    } catch (failure: Exception) {
+                                        bytes.fill(0)
+                                        recoveryBytes = null
+                                        throw failure
+                                    }
                                 } catch (failure: CancellationException) {
                                     throw failure
                                 } catch (failure: Exception) {
