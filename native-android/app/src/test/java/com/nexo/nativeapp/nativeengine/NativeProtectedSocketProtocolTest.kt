@@ -59,6 +59,36 @@ class NativeProtectedSocketProtocolTest {
     }
 
     @Test
+    fun rejectsTruncatedDnsPayloadAfterValidLengthHeader() {
+        val frame = byteArrayOf(0, 20) + ByteArray(7) { it.toByte() }
+
+        assertTrue(
+            runCatching {
+                NativeProtectedSocketProtocol.readDnsPayload(
+                    DataInputStream(ByteArrayInputStream(frame)),
+                )
+            }.exceptionOrNull() is java.io.EOFException,
+        )
+    }
+
+    @Test
+    fun enforcesExactAncillaryDescriptorCardinalityForEachCommand() {
+        val handshake = NativeProtectedSocketProtocol.Command.HANDSHAKE
+        val protect = NativeProtectedSocketProtocol.Command.PROTECT
+        val dns = NativeProtectedSocketProtocol.Command.DNS
+
+        assertTrue(NativeProtectedSocketProtocol.acceptsDescriptorCount(handshake, 1))
+        assertFalse(NativeProtectedSocketProtocol.acceptsDescriptorCount(handshake, 0))
+        assertFalse(NativeProtectedSocketProtocol.acceptsDescriptorCount(handshake, 2))
+        assertTrue(NativeProtectedSocketProtocol.acceptsDescriptorCount(protect, 1))
+        assertFalse(NativeProtectedSocketProtocol.acceptsDescriptorCount(protect, 0))
+        assertFalse(NativeProtectedSocketProtocol.acceptsDescriptorCount(protect, 2))
+        assertTrue(NativeProtectedSocketProtocol.acceptsDescriptorCount(dns, 0))
+        assertFalse(NativeProtectedSocketProtocol.acceptsDescriptorCount(dns, 1))
+        assertFalse(NativeProtectedSocketProtocol.acceptsDescriptorCount(dns, 2))
+    }
+
+    @Test
     fun onlyExplicitPositiveAckCountsAsProtected() {
         assertTrue(NativeProtectedSocketProtocol.isPositiveProtectionAck('1'.code))
         assertFalse(NativeProtectedSocketProtocol.isPositiveProtectionAck('0'.code))
