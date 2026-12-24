@@ -100,6 +100,7 @@ fun NativeNetworkSettingsScreen(
                             label = { Text("Search apps") },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
+                            enabled = !busy,
                         )
                         if (selected.size >= 256) Text("Maximum of 256 excluded apps reached.", style = MaterialTheme.typography.bodySmall)
                         launchableApps.filter { (packageName, label) ->
@@ -110,6 +111,7 @@ fun NativeNetworkSettingsScreen(
                                 Modifier.fillMaxWidth()
                                     .toggleable(
                                         value = packageName in selected,
+                                        enabled = !busy,
                                         role = Role.Checkbox,
                                         onValueChange = { checked ->
                                             blockedValue = updateExcludedPackageNames(blockedValue, packageName, checked)
@@ -160,7 +162,7 @@ fun NativeNetworkSettingsScreen(
                         )
                     }
                 }
-                Button(onClick = { dnsMenuExpanded = true }) { Text("Choose DNS mode") }
+                Button(enabled = !busy, onClick = { dnsMenuExpanded = true }) { Text("Choose DNS mode") }
             }
             if (dnsValue == "custom") {
                 Text("Custom DoH requires a valid HTTPS resolver URL and numeric bootstrap IP. Validation is applied before Native runtime wiring.", style = MaterialTheme.typography.bodySmall)
