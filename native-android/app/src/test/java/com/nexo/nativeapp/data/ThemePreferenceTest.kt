@@ -36,6 +36,12 @@ class ThemePreferenceTest {
         assertThrows(IllegalArgumentException::class.java) {
             AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", null, true)
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            AppPreferencesRepository.validateCustomDns("https://" + "d".repeat(510), "1.1.1.1", true)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", "1.1.1.1\u0000", true)
+        }
     }
 
     @Test fun nativeRoutingRulesAreOptionalAndBounded() {
