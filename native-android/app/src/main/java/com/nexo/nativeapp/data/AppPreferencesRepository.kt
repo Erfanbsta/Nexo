@@ -73,8 +73,8 @@ class AppPreferencesRepository(
         context.nexoPreferences.edit { it[reduceMotionKey] = enabled }
     }
     suspend fun setTextScaleFactor(scale: Float) {
-        require(scale in 0.8f..1.4f) { "Text scale must be between 80% and 140%." }
-        context.nexoPreferences.edit { it[textScaleKey] = scale }
+        val validated = validateTextScaleFactor(scale)
+        context.nexoPreferences.edit { it[textScaleKey] = validated }
     }
     suspend fun setBlockedApplications(packageNames: List<String>) {
         val validated = validateBlockedApplications(packageNames)
@@ -304,6 +304,13 @@ class AppPreferencesRepository(
         private const val MAX_PACKAGE_NAME_LENGTH = 255
         private const val NEXO_APPLICATION_ID = "com.nexo.nexo_vpn"
         private val PACKAGE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+")
+
+        internal fun validateTextScaleFactor(scale: Float): Float {
+            require(scale.isFinite() && scale in 0.8f..1.4f) {
+                "Text scale must be between 80% and 140%."
+            }
+            return scale
+        }
 
         internal fun validateDnsMode(dnsMode: String?): String? {
             val mode = dnsMode?.trim()?.takeIf(String::isNotEmpty) ?: return null
