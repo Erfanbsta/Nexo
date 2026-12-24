@@ -255,6 +255,13 @@ class MainActivity : ComponentActivity() {
                             NativeSettingsScreen(
                                 preferences = container.preferencesRepository,
                                 onBack = { navController.popBackStack() },
+                                onOpenNetworkSettings = { navController.navigate("network-settings") },
+                            )
+                        }
+                        composable("network-settings") {
+                            NativeNetworkSettingsScreen(
+                                preferences = container.preferencesRepository,
+                                onBack = { navController.popBackStack() },
                             )
                         }
                     }
@@ -581,6 +588,7 @@ private fun NativeSubscriptionImportScreen(
 private fun NativeSettingsScreen(
     preferences: AppPreferencesRepository,
     onBack: () -> Unit,
+    onOpenNetworkSettings: () -> Unit,
 ) {
     val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
@@ -673,6 +681,7 @@ private fun NativeSettingsScreen(
                 "Imported DNS/routing/split-tunnel preferences are preserved but not yet connected to a live Native VPN. Flutter remains the sole active VPN owner until a separately verified cutover.",
                 style = MaterialTheme.typography.bodyMedium,
             )
+            Button(onClick = onOpenNetworkSettings) { Text("Manage DNS, routing and split tunnel") }
             Button(onClick = onBack) { Text("Back") }
         }
     }
