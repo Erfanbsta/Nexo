@@ -17,6 +17,13 @@ android {
         versionName = "4.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    buildTypes {
+        // Keep the Native foundation installable beside the current Flutter app.
+        // The production application ID remains reserved for an explicitly accepted cutover.
+        getByName("debug") {
+            applicationIdSuffix = ".native"
+        }
+    }
     buildFeatures {
         compose = true
         // NativeAboutScreen displays the generated app version constants.
