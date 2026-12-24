@@ -18,13 +18,12 @@ import kotlinx.coroutines.withContext
 import com.nexo.nativeapp.MainActivity
 
 /**
- * Native VPN lifecycle entry point reserved for the future protected Xray adapter.
+ * Sole Native VPN service owner for the protected Xray/tun2socks runtime.
  *
- * The service contains an internal, fail-closed transport startup transaction, but
- * onStartCommand deliberately does not invoke it yet. Foreground/consent orchestration,
- * coordinator/UI wiring and authenticated end-to-end packet-path readiness remain
- * blocking gates. Flutter remains the active tunnel owner until Native traffic is
- * verified and an explicit cutover is accepted.
+ * A service-backed engine adapter and authenticated packet-probe transaction exist,
+ * but onStartCommand deliberately does not activate them. Activity-level consent,
+ * binding and coordinator/UI wiring remain blocking gates. Flutter remains the active
+ * tunnel owner until Native traffic is verified and an explicit cutover is accepted.
  */
 class NativeXrayVpnService : VpnService() {
     private val localBinder = LocalBinder()
