@@ -132,7 +132,7 @@ fun NativeNetworkSettingsScreen(
 }
 
 /** Truncate by encoded byte size without cutting a UTF-16 surrogate pair. */
-private fun String.takeUtf8Bytes(maxBytes: Int): String {
+internal fun String.takeUtf8Bytes(maxBytes: Int): String {
     require(maxBytes >= 0)
     var index = 0
     var byteCount = 0
