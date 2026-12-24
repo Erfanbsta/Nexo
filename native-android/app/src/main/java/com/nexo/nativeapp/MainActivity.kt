@@ -923,15 +923,16 @@ private fun NativeProfileImportScreen(
             Text("Import Native profile", style = MaterialTheme.typography.headlineLarge)
             Text("Paste a supported VLESS, VMess, Trojan, Shadowsocks or SOCKS share link, or raw Xray JSON config. Unsupported formats/options are rejected. The payload is validated and encrypted before Native metadata is saved; import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
             TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            Button(enabled = !importing, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open profile link or Xray JSON file") }
+            Button(enabled = !importing && !loadingClipboard && !scanningQr, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open profile link or Xray JSON file") }
             Button(enabled = !importing && !loadingClipboard && !scanningQr, onClick = {
                 scanningQr = true
-                val options = GmsBarcodeScannerOptions.Builder()
-                    .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                    .enableAutoZoom()
-                    .build()
-                GmsBarcodeScanning.getClient(context, options).startScan()
-                    .addOnSuccessListener { barcode ->
+                try {
+                    val options = GmsBarcodeScannerOptions.Builder()
+                        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                        .enableAutoZoom()
+                        .build()
+                    GmsBarcodeScanning.getClient(context, options).startScan()
+                        .addOnSuccessListener { barcode ->
                         val scannedText = barcode.rawValue?.trim().orEmpty()
                         if (scannedText.isBlank()) {
                             error = "QR code did not contain any text."
@@ -953,10 +954,14 @@ private fun NativeProfileImportScreen(
                         }
                     }
                     .addOnCanceledListener { scanningQr = false }
-                    .addOnFailureListener {
-                        scanningQr = false
-                        error = "QR scanner is unavailable. Check Google Play services, or use clipboard/file import instead."
-                    }
+                        .addOnFailureListener {
+                            scanningQr = false
+                            error = "QR scanner is unavailable. Check Google Play services, or use clipboard/file import instead."
+                        }
+                } catch (_: Exception) {
+                    scanningQr = false
+                    error = "QR scanner could not be started. Use clipboard or file import instead."
+                }
             }) { Text(if (scanningQr) "Opening QR scanner…" else "Scan profile QR code") }
             Button(enabled = !importing && !loadingClipboard && !scanningQr, onClick = {
                 val clipboardText = clipboard.getText()?.text?.trim().orEmpty()
