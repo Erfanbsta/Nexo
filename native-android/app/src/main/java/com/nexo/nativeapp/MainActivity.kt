@@ -166,12 +166,18 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 onRenameProfile = { id, name ->
-                                    val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
-                                    container.profileRepository.save(existing.copy(displayName = name.trim()))
+                                    withContext(Dispatchers.Default) {
+                                        val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
+                                        NativeProfileEditor(container.profileRepository, container.profileSecretStore)
+                                            .updateMetadata(id, name, existing.groupName)
+                                    }
                                 },
                                 onSetProfileGroup = { id, group ->
-                                    val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
-                                    container.profileRepository.save(existing.copy(groupName = group.trim().takeIf { it.isNotEmpty() }))
+                                    withContext(Dispatchers.Default) {
+                                        val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
+                                        NativeProfileEditor(container.profileRepository, container.profileSecretStore)
+                                            .updateMetadata(id, existing.displayName, group)
+                                    }
                                 },
                                 onDeleteProfile = { id ->
                                     container.profileRepository.remove(id)
