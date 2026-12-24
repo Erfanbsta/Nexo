@@ -201,6 +201,11 @@ class NativeVpnConnectionSession(
         // NativeVpnServiceBinding and would make every reconnect fail.
         boundService?.takeIf { serviceAvailable }?.let { return it }
         return withContext(Dispatchers.Main.immediate) {
+            // A previous service-death callback may have failed to unbind at the
+            // platform layer. Retry releasing that stale owner before creating a
+            // new binding; otherwise NativeVpnServiceBinding correctly rejects a
+            // duplicate bind and every reconnect would remain stuck.
+            serviceBinding.unbind()
             suspendCancellableCoroutine { continuation ->
                 val accepted = try {
                     serviceBinding.bind(
