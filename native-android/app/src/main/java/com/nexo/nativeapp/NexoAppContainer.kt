@@ -15,6 +15,7 @@ import com.nexo.nativeapp.nativeengine.NativeXrayAssetInstaller
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigAssembler
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigValidator
 import com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase
+import com.nexo.nativeapp.nativeengine.NativeAuthenticatedPacketPathProbe
 import com.nexo.nativeapp.security.ProfileSecretStore
 import java.io.File
 
@@ -52,6 +53,9 @@ class NexoAppContainer(context: Context) {
         assembler = nativeXrayConfigAssembler,
         validator = nativeXrayConfigValidator,
     )
+
+    // Inert readiness verifier; it performs no network request until verify() is called.
+    val nativeAuthenticatedPacketPathProbe = NativeAuthenticatedPacketPathProbe()
 
     // Launcher objects are inert factories; constructing the app graph does not
     // start a process or claim the Native VPN tunnel.
