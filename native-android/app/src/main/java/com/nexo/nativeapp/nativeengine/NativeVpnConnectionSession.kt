@@ -85,7 +85,17 @@ class NativeVpnConnectionSession(
             mutableState.value = State.Connected
             ConnectResult.Connected
         } catch (cancelled: CancellationException) {
-            mutableState.value = State.Disconnected
+            // The coordinator performs non-cancellable engine rollback when startup
+            // is cancelled. Preserve its failed state if cleanup could not be
+            // confirmed; never report Disconnected merely because the caller left.
+            val coordinatorFailure = coordinator?.state?.value as?
+                NativeVpnSessionCoordinator.SessionState.Failed
+            mutableState.value = when {
+                mutableState.value is State.Failed -> mutableState.value
+                coordinatorFailure != null ->
+                    State.Failed("Native VPN engine cleanup could not be confirmed.")
+                else -> State.Disconnected
+            }
             throw cancelled
         } catch (_: Exception) {
             mutableState.value = State.Failed("Native VPN connection could not be established.")
