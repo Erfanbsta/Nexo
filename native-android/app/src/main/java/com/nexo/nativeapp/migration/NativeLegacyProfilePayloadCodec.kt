@@ -48,7 +48,12 @@ object NativeLegacyProfilePayloadCodec {
         }
         val root = JSONObject(raw)
         require(decodeOrNull(raw) != null) { "Stored legacy profile metadata is invalid." }
+        val previousName = root.optString("name")
         root.put("name", name)
+        if (previousName != name) {
+            // Flutter's copyWith(name: ...) persists a user rename as customName too.
+            root.put("customName", name)
+        }
         root.put("groupName", group ?: JSONObject.NULL)
         return root.toString()
     }
