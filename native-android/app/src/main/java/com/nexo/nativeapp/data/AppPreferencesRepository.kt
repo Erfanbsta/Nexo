@@ -69,6 +69,13 @@ class AppPreferencesRepository(
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.nexoPreferences.edit { it[hapticsKey] = enabled }
     }
+    suspend fun setReduceMotionEnabled(enabled: Boolean) {
+        context.nexoPreferences.edit { it[reduceMotionKey] = enabled }
+    }
+    suspend fun setTextScaleFactor(scale: Float) {
+        require(scale in 0.8f..1.4f) { "Text scale must be between 80% and 140%." }
+        context.nexoPreferences.edit { it[textScaleKey] = scale }
+    }
     suspend fun setBlockedApplications(packageNames: List<String>) {
         val validated = validateBlockedApplications(packageNames)
         context.nexoPreferences.edit { values -> values[blockedApplicationsKey] = validated.toSet() }
