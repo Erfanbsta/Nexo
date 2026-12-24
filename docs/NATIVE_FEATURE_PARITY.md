@@ -140,6 +140,7 @@ The PR-specific entries above are historical implementation notes. The following
 - JVM tests cover first refresh, repeat/no-op refresh, duplicate entries and preservation of an existing renamed/grouped profile.
 - This is intentionally additive refresh, not full source ownership/reconciliation: updates to changed server entries, automatic removal, source-to-profile mapping and last-good snapshot rollback remain open.
 - Subscription parser now enforces the 1 MiB limit in UTF-8 bytes, not UTF-16 character count.
+- Temporary Base64-decoded subscription bytes and bounded HTTP response buffers are zeroed after decoding and on read/decode failure paths. Regression tests also assert that redirects remain disabled and oversized declared responses are rejected before the response body is opened.
 
 
 ## Phase 7 Native clipboard import — 2026-12-24
