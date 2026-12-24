@@ -570,4 +570,21 @@ class NativeVpnConnectionSessionStateRegressionTest {
             stateAfterFailedConnect(NativeVpnConnectionSession.State.Connecting),
         )
     }
+
+    @Test
+    fun disconnectWithoutCoordinatorPreservesExistingFailure() {
+        val failure = NativeVpnConnectionSession.State.Failed(
+            "Native VPN service disconnected.",
+        )
+        assertEquals(failure, stateAfterDisconnectWithoutCoordinator(failure))
+    }
+
+    @Test
+    fun disconnectWithoutCoordinatorCanRemainDisconnectedWhenNoFailureExists() {
+        assertEquals(
+            NativeVpnConnectionSession.State.Disconnected,
+            stateAfterDisconnectWithoutCoordinator(NativeVpnConnectionSession.State.Connecting),
+        )
+    }
+
 }
