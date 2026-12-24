@@ -62,6 +62,22 @@ class NativeVpnSessionPolicyContractTest {
     }
 
     @Test
+    fun replacementUsesTheNewTypedPreparedSessionSnapshot() = runTest {
+        val first = preparedSession("{\\"outbounds\\":[1]}", 1500, listOf("com.example.chat"))
+        val replacement = preparedSession("{\\"outbounds\\":[2]}", 1400, listOf("com.example.mail"))
+        val engine = PreparedAwareEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        coordinator.connect(first)
+        coordinator.connect(replacement)
+
+        assertEquals(2, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(replacement, engine.lastPrepared)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
+    }
+
+    @Test
     fun reorderedSplitTunnelPolicyKeepsTheExistingSession() = runTest {
         val engine = PolicyAwareEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
@@ -85,6 +101,42 @@ class NativeVpnSessionPolicyContractTest {
         assertEquals(2, engine.starts)
         assertEquals(1, engine.stops)
         assertEquals(listOf("com.example.mail"), engine.lastPolicy)
+    }
+
+    private fun preparedSession(
+        json: String,
+        mtu: Int,
+        exclusions: List<String>,
+    ) = NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime(
+        sessionConfig = NativeXraySessionConfig(json, 20_001, "user", "secret", mtu),
+        disallowedApplications = exclusions,
+    )
+
+    private class PreparedAwareEngine : NativeVpnEngine {
+        var starts = 0
+        var stops = 0
+        var lastPrepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime? = null
+
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult =
+            error("Typed prepared-session overload must be used.")
+
+        override suspend fun start(
+            configJson: String,
+            disallowedApplications: List<String>,
+        ): NativeVpnEngine.StartResult =
+            error("Typed prepared-session overload must be used.")
+
+        override suspend fun start(
+            prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
+        ): NativeVpnEngine.StartResult {
+            starts++
+            lastPrepared = prepared
+            return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+        }
+
+        override suspend fun stop() {
+            stops++
+        }
     }
 
     private class PolicyAwareEngine : NativeVpnEngine {
