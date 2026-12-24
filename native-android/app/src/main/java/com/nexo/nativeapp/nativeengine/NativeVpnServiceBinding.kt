@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
+import android.os.Looper
 
 /**
  * Owns exactly one explicit app-to-service binding for NativeXrayVpnService.
@@ -32,7 +33,9 @@ class NativeVpnServiceBinding(context: Context) {
     fun bind(
         onConnected: (NativeXrayVpnService) -> Unit,
         onDisconnected: () -> Unit,
-    ): Boolean = synchronized(lock) {
+    ): Boolean {
+        checkMainThread()
+        return synchronized(lock) {
         check(activeConnection == null) { "Native VPN service is already bound by this owner." }
 
         lateinit var connection: ServiceConnection
@@ -41,6 +44,7 @@ class NativeVpnServiceBinding(context: Context) {
                 if (!isCurrent(connection)) return
                 val service = (binder as? NativeXrayVpnService.LocalBinder)?.getService()
                 if (service == null) {
+                    release(connection, unbindPlatform = true)
                     onDisconnected()
                 } else {
                     onConnected(service)
@@ -82,10 +86,12 @@ class NativeVpnServiceBinding(context: Context) {
             activeConnection = null
             throw failure
         }
+        }
     }
 
     /** Releases this owner's binding. Safe to call repeatedly. */
     fun unbind() {
+        checkMainThread()
         val connection = synchronized(lock) {
             val current = activeConnection ?: return
             activeConnection = null
@@ -95,6 +101,12 @@ class NativeVpnServiceBinding(context: Context) {
         }
         if (connection.second) {
             runCatching { appContext.unbindService(connection.first) }
+        }
+    }
+
+    private fun checkMainThread() {
+        check(Looper.myLooper() == Looper.getMainLooper()) {
+            "Native VPN service binding must be managed from the main thread."
         }
     }
 
