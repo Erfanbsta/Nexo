@@ -154,10 +154,16 @@ class MainActivity : ComponentActivity() {
                                 onValidateProfile = { id -> container.nativeProfileConfigValidation.validate(id) },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
                                 onManageSubscriptionSources = { navController.navigate("subscription-sources") },
-                                onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
+                                onExportProfile = { id ->
+                                    withContext(Dispatchers.Default) {
+                                        NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id)
+                                    }
+                                },
                                 onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
                                 onDuplicateProfile = { id ->
-                                    NativeProfileImporter(container.profileRepository, container.profileSecretStore).duplicateProfile(id)
+                                    withContext(Dispatchers.Default) {
+                                        NativeProfileImporter(container.profileRepository, container.profileSecretStore).duplicateProfile(id)
+                                    }
                                 },
                                 onRenameProfile = { id, name ->
                                     val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
@@ -215,7 +221,11 @@ class MainActivity : ComponentActivity() {
                                     NativeProfileEditScreen(
                                         profileName = profile.displayName,
                                         initialPayload = plaintext,
-                                        onSave = { payload -> NativeProfileEditor(container.profileRepository, container.profileSecretStore).updatePayload(profileId, payload) },
+                                        onSave = { payload ->
+                                            withContext(Dispatchers.Default) {
+                                                NativeProfileEditor(container.profileRepository, container.profileSecretStore).updatePayload(profileId, payload)
+                                            }
+                                        },
                                         onBack = { navController.popBackStack() },
                                     )
                                 }
@@ -648,7 +658,7 @@ private fun NativeSubscriptionImportScreen(
                 result = null
                 scope.launch {
                     try {
-                        val imported = importer.importContent(content)
+                        val imported = withContext(Dispatchers.Default) { importer.importContent(content) }
                         result = "Imported ${imported.size} profiles into Native metadata."
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
@@ -884,7 +894,7 @@ private fun NativeProfileImportScreen(
                 error = null
                 scope.launch {
                     try {
-                        importer.importPayload(link, displayName)
+                        withContext(Dispatchers.Default) { importer.importPayload(link, displayName) }
                         onBack()
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
