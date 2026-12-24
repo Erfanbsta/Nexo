@@ -63,7 +63,9 @@ class NativeVpnConnectionSession(
                 }
             }
 
+            check(!closed) { "Native VPN connection session is closed." }
             val service = bindService()
+            check(!closed) { "Native VPN connection session is closed." }
             check(serviceAvailable) { "Native VPN service disconnected during startup." }
             val prepared = when (val outcome = preparation.prepare()) {
                 is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime -> outcome
@@ -73,6 +75,7 @@ class NativeVpnConnectionSession(
                 }
             }
 
+            check(!closed) { "Native VPN connection session is closed." }
             check(serviceAvailable) { "Native VPN service disconnected during profile preparation." }
             val activeCoordinator = coordinator ?: coordinatorFactory(service).also { coordinator = it }
             activeCoordinator.connect(prepared)
