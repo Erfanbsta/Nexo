@@ -20,7 +20,7 @@ import java.net.SocketTimeoutException
 class NativeAuthenticatedPacketPathProbe(
     private val connectTimeoutMillis: Int = DEFAULT_TIMEOUT_MILLIS,
     private val readTimeoutMillis: Int = DEFAULT_TIMEOUT_MILLIS,
-    private val request: (URL) -> Int = ::executeHttps204Request,
+    private val request: ((URL) -> Int)? = null,
 ) {
     init {
         require(connectTimeoutMillis in 1..MAX_TIMEOUT_MILLIS)
@@ -29,7 +29,7 @@ class NativeAuthenticatedPacketPathProbe(
 
     suspend fun verify(): Result = withContext(Dispatchers.IO) {
         try {
-            val statusCode = request(PROBE_URL)
+            val statusCode = request?.invoke(PROBE_URL) ?: executeHttps204Request(PROBE_URL)
             if (statusCode == EXPECTED_STATUS_CODE) {
                 Result.AuthenticatedPacketPathReady
             } else {
