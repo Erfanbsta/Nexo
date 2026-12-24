@@ -125,6 +125,7 @@ class NativeVpnConnectionSession(
                             if (continuation.isActive) continuation.resume(service)
                         },
                         onDisconnected = {
+                            mutableState.value = State.Failed("Native VPN service disconnected.")
                             if (continuation.isActive) {
                                 continuation.resumeWith(
                                     Result.failure(IllegalStateException("Native VPN service disconnected."))
