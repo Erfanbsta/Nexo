@@ -221,6 +221,49 @@ class AppPreferencesRepository(
             put("textScale", settings.textScale?.toDouble() ?: JSONObject.NULL)
         }
 
+    /**
+     * Persist editable Native DNS/routing/split-tunnel and subscription settings in one
+     * DataStore transaction. Sensitive rule text and User-Agent are encrypted at rest.
+     * This does not apply settings to either VPN engine.
+     */
+    suspend fun saveNativeNetworkPreferences(
+        dnsMode: String?,
+        routingRules: String?,
+        customDnsEndpoint: String?,
+        customDnsBootstrap: String?,
+        blockedApplications: List<String>,
+        subscriptionUserAgent: String?,
+    ) {
+        val dns = dnsMode?.trim()?.takeIf(String::isNotEmpty)?.also {
+            require(it.length <= 64 && it.none(Char::isISOControl)) { "DNS mode is invalid." }
+        }
+        val rules = routingRules?.takeIf(String::isNotBlank)?.also {
+            require(it.toByteArray(Charsets.UTF_8).size <= 64 * 1024) { "Routing rules exceed the 64 KiB limit." }
+            require(it.none { ch -> ch == '\u0000' }) { "Routing rules contain an invalid control character." }
+        }
+        val endpoint = customDnsEndpoint?.trim()?.takeIf(String::isNotEmpty)?.also {
+            require(it.length <= 512 && it.none(Char::isISOControl)) { "Custom DNS endpoint is invalid." }
+        }
+        val bootstrap = customDnsBootstrap?.trim()?.takeIf(String::isNotEmpty)?.also {
+            require(it.length <= 512 && it.none(Char::isISOControl)) { "DNS bootstrap value is invalid." }
+        }
+        val userAgent = subscriptionUserAgent?.trim()?.takeIf(String::isNotEmpty)?.also {
+            require(it.length <= 512 && it.none(Char::isISOControl)) { "Subscription User-Agent is invalid." }
+        }
+        val blocked = validateBlockedApplications(blockedApplications)
+        val encryptedRules = rules?.let(::encryptSetting)
+        val encryptedUserAgent = userAgent?.let(::encryptSetting)
+        val encryptedEndpoint = endpoint?.let(::encryptSetting)
+        context.nexoPreferences.edit { values ->
+            if (dns == null) values.remove(legacyDnsModeKey) else values[legacyDnsModeKey] = dns
+            if (encryptedRules == null) values.remove(legacyRoutingRulesKey) else values[legacyRoutingRulesKey] = encryptedRules
+            if (encryptedUserAgent == null) values.remove(legacySubscriptionUserAgentKey) else values[legacySubscriptionUserAgentKey] = encryptedUserAgent
+            if (encryptedEndpoint == null) values.remove(legacyCustomDnsEndpointKey) else values[legacyCustomDnsEndpointKey] = encryptedEndpoint
+            if (bootstrap == null) values.remove(legacyCustomDnsBootstrapKey) else values[legacyCustomDnsBootstrapKey] = bootstrap
+            values[blockedApplicationsKey] = blocked.toSet()
+        }
+    }
+
     suspend fun selectNativeProfile(profileId: String?) {
         context.nexoPreferences.edit { values ->
             if (profileId.isNullOrBlank()) values.remove(selectedProfileKey)
