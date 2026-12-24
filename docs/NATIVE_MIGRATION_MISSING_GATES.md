@@ -167,3 +167,12 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Coordinator disconnect, replacement-stop and failed-session retry paths now report a redacted cleanup-failure state when the engine cannot stop within the bounded operation, rather than retaining a stale generic startup error.
 - A failed-session retry cannot proceed to a replacement start unless the previous runtime stop succeeds. Added regression coverage for failed stop during replacement and failed stop during retry; fixed the Kotlin JSON fixture escaping during review.
 - Tests remain unexecuted pending consolidated CI.
+
+
+### Latest continuation update (2026-12-24 — service-backed Native engine adapter)
+- Added `NativeXrayVpnEngineAdapter`, which binds one locally-bound `NativeXrayVpnService` to the coordinator contract and requires exact equality with the prepared config and split-tunnel snapshot.
+- Added a local binder for app-owned service binding while preserving Android's system VPN binding path. The service remains inert from `ACTION_START`; no Activity consent/binding/connect flow has been enabled.
+- Added `startRuntimeSession` to compose the existing protected Xray/TUN/tun2socks/FD-handoff transaction with the authenticated HTTPS 204 probe. Probe failure, cancellation, or lost service ownership rolls back the resource group; successful probe is followed by a service-ownership recheck.
+- Added an app-container factory to construct the coordinator only after the UI has bound to the service and obtained a prepared profile snapshot.
+- Added regression coverage for coordinator propagation of the exact prepared config and exclusion list, and for exclusion-order-independent session fingerprints.
+- PR #213 contains these changes stacked on PR #212. GitHub reports the branch is mergeable and 14 commits ahead of its base. CI/tests have not been run; do not treat the adapter as production-ready until the UI consent/bind flow and consolidated automated validation are complete. Flutter remains the only active VPN/TUN owner.
