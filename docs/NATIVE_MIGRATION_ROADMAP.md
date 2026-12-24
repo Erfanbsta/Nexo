@@ -230,3 +230,6 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 
 
 - Migrated Flutter profile rename/group actions now synchronize the encrypted ServerModel envelope with Room metadata, preserving subscription/provider/favorite/security fields and preventing later editor/export metadata mismatches.
+
+
+- Follow-up parity correction: migrated profile rename now updates the Flutter `customName` override consistently, group-only changes preserve a null override, and duplication writes its generated copy label as the new custom-name override while retaining provider metadata.
