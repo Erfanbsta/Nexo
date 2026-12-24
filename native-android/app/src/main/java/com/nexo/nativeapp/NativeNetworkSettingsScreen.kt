@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -35,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /**
@@ -54,17 +57,19 @@ fun NativeNetworkSettingsScreen(
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val launchableApps = remember(context) {
-        runCatching {
-            context.packageManager.queryIntentActivities(
-                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
-                0,
-            ).mapNotNull { resolve ->
-                val packageName = resolve.activityInfo?.packageName ?: return@mapNotNull null
-                if (packageName == context.packageName) return@mapNotNull null
-                packageName to resolve.loadLabel(context.packageManager).toString()
-            }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
-        }.getOrDefault(emptyList())
+    val launchableApps by produceState(initialValue = emptyList<Pair<String, String>>(), context) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                context.packageManager.queryIntentActivities(
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+                    0,
+                ).mapNotNull { resolve ->
+                    val packageName = resolve.activityInfo?.packageName ?: return@mapNotNull null
+                    if (packageName == context.packageName) return@mapNotNull null
+                    packageName to resolve.loadLabel(context.packageManager).toString()
+                }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+            }.getOrDefault(emptyList())
+        }
     }
     var appPickerOpen by remember { mutableStateOf(false) }
     var appSearchQuery by remember { mutableStateOf("") }
@@ -183,14 +188,16 @@ fun NativeNetworkSettingsScreen(
                 scope.launch {
                     try {
                         val packages = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
-                        preferences.saveNativeNetworkPreferences(
-                            dnsMode = dnsValue.trim().takeIf(String::isNotEmpty),
-                            routingRules = rulesValue.takeIf(String::isNotBlank),
-                            customDnsEndpoint = endpointValue.trim().takeIf(String::isNotEmpty),
-                            customDnsBootstrap = bootstrapValue.trim().takeIf(String::isNotEmpty),
-                            blockedApplications = packages,
-                            subscriptionUserAgent = userAgentValue.trim().takeIf(String::isNotEmpty),
-                        )
+                        withContext(Dispatchers.Default) {
+                            preferences.saveNativeNetworkPreferences(
+                                dnsMode = dnsValue.trim().takeIf(String::isNotEmpty),
+                                routingRules = rulesValue.takeIf(String::isNotBlank),
+                                customDnsEndpoint = endpointValue.trim().takeIf(String::isNotEmpty),
+                                customDnsBootstrap = bootstrapValue.trim().takeIf(String::isNotEmpty),
+                                blockedApplications = packages,
+                                subscriptionUserAgent = userAgentValue.trim().takeIf(String::isNotEmpty),
+                            )
+                        }
                         status = "Saved Native settings. They remain inactive until Native VPN integration is accepted."
                     } catch (failure: CancellationException) {
                         throw failure
