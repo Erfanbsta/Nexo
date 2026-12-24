@@ -94,8 +94,6 @@ class NexoAppContainer(context: Context) {
             packetPathProbe = nativeAuthenticatedPacketPathProbe,
         ),
     )
-}
-
 
     /**
      * Creates an inert Activity-owned Native connection session. The session
@@ -114,3 +112,4 @@ class NexoAppContainer(context: Context) {
             },
         )
     }
+}
