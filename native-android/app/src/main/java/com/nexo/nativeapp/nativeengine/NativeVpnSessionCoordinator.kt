@@ -56,7 +56,9 @@ class NativeVpnSessionCoordinator(
         val configBytes = configJson.toByteArray(Charsets.UTF_8)
         require(configBytes.size <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
         val requestedPolicy = disallowedApplications.toList()
-        val policyBytes = requestedPolicy.joinToString("\u0000").toByteArray(Charsets.UTF_8)
+        // Exclusion order has no VPN semantics; canonicalize only the fingerprint so
+        // a reordered preference list does not tear down an otherwise identical session.
+        val policyBytes = requestedPolicy.sorted().joinToString("\u0000").toByteArray(Charsets.UTF_8)
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update(configBytes)
         digest.update(0.toByte())
