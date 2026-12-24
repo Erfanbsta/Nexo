@@ -200,3 +200,11 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Reconnect still retries a stale platform unbind before creating a new binding; cached binder/coordinator references are cleared only after Android accepts release. Startup remains fail-closed and Connected still requires authenticated packet-path proof.
 - No Home-screen connect action, parallel VPN service, Flutter tunnel handoff, Flutter removal, or production cutover is enabled. Flutter remains the sole active production VPN/TUN owner.
 - The tests are source additions only and have not been executed. No Gradle build, CI run, or device test has been performed for this PR; manual Native Android Foundation validation remains required.
+
+### Phase 7 continuation — binding cancellation and failure-state regressions (2026-12-24)
+- Added lifecycle regression tests proving caller cancellation cancels an in-flight service bind and propagates instead of being translated into a platform bind failure.
+- Added a regression test proving an ordinary platform binding exception propagates when session closure has not won the race.
+- Added pure state-transition tests proving cancellation and generic startup failures cannot erase a more specific service-loss or uncertain-cleanup failure.
+- Added coverage for the conservative fallback when a coordinator is unavailable during disconnect.
+- These are source-level test additions only. No Gradle build, unit-test task, CI workflow, or device test was run for this update.
+- The Native service remains inert from ACTION_START; no Home UI connection action, Flutter tunnel handoff, parallel VPN service, or production cutover was introduced.
