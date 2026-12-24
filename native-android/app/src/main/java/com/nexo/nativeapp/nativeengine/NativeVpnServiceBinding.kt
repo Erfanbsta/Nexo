@@ -62,13 +62,20 @@ class NativeVpnServiceBinding(context: Context) {
                 }
 
                 override fun onBindingDied(name: ComponentName?) {
-                    release(connection, unbindPlatform = true)
-                    onDisconnected()
+                    // Android may deliver a queued terminal callback after this
+                    // connection has already been explicitly released/replaced.
+                    // Never let an obsolete connection poison the current session.
+                    if (isCurrent(connection)) {
+                        release(connection, unbindPlatform = true)
+                        onDisconnected()
+                    }
                 }
 
                 override fun onNullBinding(name: ComponentName?) {
-                    release(connection, unbindPlatform = true)
-                    onDisconnected()
+                    if (isCurrent(connection)) {
+                        release(connection, unbindPlatform = true)
+                        onDisconnected()
+                    }
                 }
             }
 
@@ -133,7 +140,9 @@ class NativeVpnServiceBinding(context: Context) {
     }
 
     private fun isCurrent(connection: ServiceConnection): Boolean =
-        synchronized(lock) { activeConnection === connection && isBound }
+        synchronized(lock) {
+            shouldHandleServiceBindingCallback(activeConnection, connection, isBound)
+        }
 
     private fun release(connection: ServiceConnection, unbindPlatform: Boolean) {
         val shouldUnbind = synchronized(lock) {
@@ -154,3 +163,11 @@ class NativeVpnServiceBinding(context: Context) {
         }
     }
 }
+
+
+/** Reject callbacks queued by an obsolete Android ServiceConnection. */
+internal fun shouldHandleServiceBindingCallback(
+    activeConnection: Any?,
+    callbackConnection: Any?,
+    isBound: Boolean,
+): Boolean = isBound && activeConnection === callbackConnection

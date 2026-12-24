@@ -191,3 +191,34 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Added an inert app-container factory so the Activity can obtain this orchestration object without constructing runtime resources or binding the service.
 - Service process death releases the binding and discards the stale coordinator; startup checks the service generation before and after preparation/runtime startup to avoid reporting Connected after service loss. Closing the session is terminal and prevents a late consent result from starting a tunnel.
 - Remaining: ActivityResult/UI integration at the deliberate cutover point, lifecycle/ViewModel ownership and recreation policy, regression tests for orchestration and cancellation, compile/unit validation, and end-to-end traffic acceptance. No CI/device tests have been run.
+
+### Latest continuation update (2026-12-24 — Native connection lifecycle and stale binding callback hardening)
+
+- Consolidated the remaining Phase 7 lifecycle work in PR #218. The Activity-owned connection session now races pending VPN-consent results against permanent closure, avoids launching consent after closure, and bounds service-binding callback waits without converting a caller-owned timeout into a platform binding failure.
+- Added regression tests for consent cancellation, pre-closed sessions, caller-vs-platform binding deadlines, and service-binding callback ownership.
+- Hardened NativeVpnServiceBinding so terminal callbacks (onBindingDied and onNullBinding) are ignored when they belong to a connection that is no longer the active binding. This prevents a queued callback from an obsolete ServiceConnection from incorrectly marking a newer session as disconnected.
+- Reconnect still retries a stale platform unbind before creating a new binding; cached binder/coordinator references are cleared only after Android accepts release. Startup remains fail-closed and Connected still requires authenticated packet-path proof.
+- No Home-screen connect action, parallel VPN service, Flutter tunnel handoff, Flutter removal, or production cutover is enabled. Flutter remains the sole active production VPN/TUN owner.
+- The tests are source additions only and have not been executed. No Gradle build, CI run, or device test has been performed for this PR; manual Native Android Foundation validation remains required.
+
+### Phase 7 continuation — binding cancellation and failure-state regressions (2026-12-24)
+- Added lifecycle regression tests proving caller cancellation cancels an in-flight service bind and propagates instead of being translated into a platform bind failure.
+- Added a regression test proving an ordinary platform binding exception propagates when session closure has not won the race.
+- Added pure state-transition tests proving cancellation and generic startup failures cannot erase a more specific service-loss or uncertain-cleanup failure.
+- Added coverage for the conservative fallback when a coordinator is unavailable during disconnect.
+- These are source-level test additions only. No Gradle build, unit-test task, CI workflow, or device test was run for this update.
+- The Native service remains inert from ACTION_START; no Home UI connection action, Flutter tunnel handoff, parallel VPN service, or production cutover was introduced.
+- Added a timeout-cleanup regression test verifying that expiry of the binding-specific deadline cancels the suspended platform callback wait before returning a safe binding-timeout failure.
+
+### Phase 7 continuation — explicit close outcome and retained binding ownership (2026-12-24)
+- Added `closeAndReport()` with explicit engine-stop and platform-unbind outcomes so Activity disposal can distinguish a clean shutdown from uncertain tunnel cleanup or failed Android binding release.
+- Updated `close()` to throw a safe cleanup failure rather than silently unbinding after coordinator stop failure. A failed engine stop now retains the binding/coordinator references for diagnosis and retry instead of clearing ownership optimistically.
+- Pre-existing service-loss failure with no coordinator is treated as an unconfirmed engine stop during permanent close; this avoids converting a failure state into a false clean shutdown.
+- These changes remain lifecycle foundation only. No Home UI integration or production tunnel ownership switch has been enabled. Source changes and test additions have not been compiled or executed; manual validation is still required.
+
+
+## Phase 7 completion checkpoint — 2026-12-24
+
+**Implementation status: complete in PR #218; validation status: pending.** The Phase 7 lifecycle foundation now includes the single service-binding owner, reconnect/release semantics, typed prepared-session handoff, consent revalidation, authenticated packet-path readiness gate, service-loss detection, cancellation/close races, binding-specific timeout handling, explicit shutdown outcomes, and regression test source for these lifecycle contracts.
+
+The phase is considered implementation-complete only for this lifecycle foundation. The following remain acceptance/cutover gates and are intentionally not counted as unfinished Phase 7 code: running the Native Android Foundation Gradle/unit-test workflow; ActivityResult and Home UI connect/disconnect wiring; ViewModel/recreation policy and user-facing connection UX; installed-device consent/reconnect/traffic/no-leak/endurance validation; switching production VPN ownership from Flutter; and Flutter/Dart/bridge removal. Until those gates are reviewed and accepted, Native connection orchestration remains inert unless explicitly invoked by a caller, and Flutter remains the sole active production VPN/TUN owner. No CI, Gradle build, unit tests, or device tests have been run for PR #218 as of this checkpoint.
