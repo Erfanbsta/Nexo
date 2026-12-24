@@ -17,7 +17,11 @@ android {
         versionName = "4.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        // NativeAboutScreen displays the generated app version constants.
+        buildConfig = true
+    }
     packaging {
         jniLibs {
             // Xray and tun2socks are launched as child executables from nativeLibraryDir,
