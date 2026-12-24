@@ -108,6 +108,58 @@ class NativeSubscriptionFetcherTest {
     }
 
     @Test
+    fun doesNotFollowSubscriptionRedirects() = runBlocking {
+        var followRedirects: Boolean? = null
+        val fetcher = NativeSubscriptionFetcher { url ->
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy(): Boolean = false
+                override fun setInstanceFollowRedirects(follow: Boolean) {
+                    followRedirects = follow
+                }
+                override fun getResponseCode(): Int = HttpURLConnection.HTTP_MOVED_TEMP
+            }
+        }
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { fetcher.fetch("https://example.com/sub.txt?token=private") }
+        }
+
+        assertEquals(false, followRedirects)
+        assertEquals(
+            "Subscription server redirected the request; redirects are not followed.",
+            failure.message,
+        )
+    }
+
+    @Test
+    fun rejectsOversizedDeclaredSubscriptionResponseBeforeReadingBody() = runBlocking {
+        var bodyOpened = false
+        val fetcher = NativeSubscriptionFetcher { url ->
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy(): Boolean = false
+                override fun getResponseCode(): Int = HttpURLConnection.HTTP_OK
+                override fun getContentLengthLong(): Long =
+                    NativeSubscriptionContentParser.MAX_CONTENT_BYTES.toLong() + 1
+                override fun getInputStream(): InputStream {
+                    bodyOpened = true
+                    return ByteArrayInputStream(byteArrayOf(1))
+                }
+            }
+        }
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { fetcher.fetch("https://example.com/sub.txt") }
+        }
+
+        assertEquals(false, bodyOpened)
+        assertEquals("Subscription response is too large (maximum 1 MB).", failure.message)
+    }
+
+    @Test
     fun rejectsMalformedSource() {
         assertThrows(IllegalArgumentException::class.java) {
             NativeSubscriptionFetcher.validateSource("not a url")
