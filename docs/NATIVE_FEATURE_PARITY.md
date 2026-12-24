@@ -94,3 +94,6 @@ The PR-specific entries above are historical implementation notes. The following
 
 
 - Network settings editor hardening: multiline routing/excluded-app text is capped by actual UTF-8 encoded byte size (64 KiB), not UTF-16 character count, and truncation preserves complete Unicode code points. JVM tests cover ASCII/multibyte boundaries and supplementary characters. These remain editor-side safeguards only; runtime semantics and device acceptance are still open.
+
+
+- Custom DNS resolver validation also rejects out-of-range explicit URL ports (outside 1–65535) and accepts the highest valid port; JVM regression coverage added. This is input hardening only, not a live resolver test.
