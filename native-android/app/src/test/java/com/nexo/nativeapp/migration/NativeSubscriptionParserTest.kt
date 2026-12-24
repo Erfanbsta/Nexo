@@ -59,6 +59,15 @@ class NativeSubscriptionParserTest {
     }
 
     @Test
+    fun rejectsContentWhoseUtf8BytesExceedLimitEvenWhenCharacterCountDoesNot() {
+        val multibyteContent = "😀".repeat(300_000)
+        assert(multibyteContent.length < 1024 * 1024)
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionParser.parse(multibyteContent)
+        }
+    }
+
+    @Test
     fun rejectsEmptyAndOversizedContent() {
         assertThrows(IllegalArgumentException::class.java) { NativeSubscriptionParser.parse("  ") }
         assertThrows(IllegalArgumentException::class.java) {
