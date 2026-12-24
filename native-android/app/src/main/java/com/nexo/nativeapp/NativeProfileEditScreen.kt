@@ -47,7 +47,7 @@ fun NativeProfileEditScreen(
             Text("VLESS/VMess/Trojan/Shadowsocks/SOCKS link or raw Xray JSON. Hysteria2 is not supported yet. The payload is decrypted only for this screen, validated on save, and re-encrypted before persistence. Editing does not activate or change VPN.", style = MaterialTheme.typography.bodyMedium)
             TextField(
                 value = payload,
-                onValueChange = { payload = it.take(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null; status = null },
+                onValueChange = { payload = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null; status = null },
                 label = { Text("Profile payload") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 8,
