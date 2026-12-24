@@ -204,67 +204,53 @@ class NativeVpnConnectionSession(
             // new binding; otherwise NativeVpnServiceBinding correctly rejects a
             // duplicate bind and every reconnect would remain stuck.
             serviceBinding.unbind()
-            suspendCancellableCoroutine { continuation ->
-                val accepted = try {
-                    serviceBinding.bind(
-                        onConnected = { service ->
-                            boundService = service
-                            serviceAvailable = true
-                            if (continuation.isActive) continuation.resume(service)
-                        },
-                        onDisconnected = {
-                            // The bound service process is gone; never reuse its adapter.
-                            serviceAvailable = false
-                            boundService = null
-                            coordinator = null
-                            mutableState.value = State.Failed("Native VPN service disconnected.")
-                            if (continuation.isActive) {
-                                continuation.resumeWith(
-                                    Result.failure(IllegalStateException("Native VPN service disconnected."))
-                                )
+            awaitBindingOrClose(closeSignal) {
+                suspendCancellableCoroutine { continuation ->
+                    val accepted = try {
+                        serviceBinding.bind(
+                            onConnected = { service ->
+                                boundService = service
+                                serviceAvailable = true
+                                if (continuation.isActive) continuation.resume(service)
+                            },
+                            onDisconnected = {
+                                // The bound service process is gone; never reuse its adapter.
+                                serviceAvailable = false
+                                boundService = null
+                                coordinator = null
+                                mutableState.value = State.Failed("Native VPN service disconnected.")
+                                if (continuation.isActive) {
+                                    continuation.resumeWith(
+                                        Result.failure(IllegalStateException("Native VPN service disconnected."))
+                                    )
+                                }
+                            },
+                        )
+                    } catch (failure: Exception) {
+                        continuation.resumeWith(Result.failure(failure))
+                        return@suspendCancellableCoroutine
+                    }
+                    if (!accepted && continuation.isActive) {
+                        continuation.resumeWith(
+                            Result.failure(IllegalStateException("Android rejected the Native VPN service binding."))
+                        )
+                    }
+                    continuation.invokeOnCancellation {
+                        // bindService callbacks and unbindService are main-thread APIs.
+                        // Clear the cached binder only when Android confirms unbinding;
+                        // if release fails, retain ownership so a later connect can reuse
+                        // the still-live binding rather than attempting a duplicate bind.
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            val released = runCatching { serviceBinding.unbind() }.isSuccess
+                            if (released) {
+                                boundService = null
+                                serviceAvailable = false
+                                coordinator = null
                             }
-                        },
-                    )
-                } catch (failure: Exception) {
-                    continuation.resumeWith(Result.failure(failure))
-                    return@suspendCancellableCoroutine
-                }
-                if (!accepted && continuation.isActive) {
-                    continuation.resumeWith(
-                        Result.failure(IllegalStateException("Android rejected the Native VPN service binding."))
-                    )
-                }
-                continuation.invokeOnCancellation {
-                    // bindService callbacks and unbindService are main-thread APIs.
-                    // Clear the cached binder only when Android confirms unbinding;
-                    // if release fails, retain ownership so a later connect can reuse
-                    // the still-live binding rather than attempting a duplicate bind.
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        val released = runCatching { serviceBinding.unbind() }.isSuccess
-                        if (released) {
-                            boundService = null
-                            serviceAvailable = false
-                            coordinator = null
                         }
                     }
                 }
-                // Closing while Android has not delivered onServiceConnected must
-                // also release this pending bind and unblock connect(). The lifecycle
-                // close() path retries unbind if this first platform release fails.
-                closeSignal.invokeOnCompletion {
-                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                        val released = runCatching { serviceBinding.unbind() }.isSuccess
-                        if (released) {
-                            boundService = null
-                            serviceAvailable = false
-                            coordinator = null
-                        }
-                        if (continuation.isActive) {
-                            continuation.resumeWith(Result.failure(SessionClosedException()))
-                        }
-                    }
-                }
-            }
+            } ?: throw SessionClosedException()
         }
     }
 
@@ -329,6 +315,31 @@ internal fun stateAfterDisconnectWithoutCoordinator(
 ): NativeVpnConnectionSession.State =
     if (currentState is NativeVpnConnectionSession.State.Failed) currentState
     else NativeVpnConnectionSession.State.Disconnected
+
+
+/**
+ * Races one Android service bind against permanent session closure. The child
+ * bind is cancelled when closure wins, so each attempt releases its callback
+ * without retaining a completion listener on the long-lived close signal.
+ */
+internal suspend fun <T : Any> awaitBindingOrClose(
+    closeSignal: Deferred<Unit>,
+    bind: suspend () -> T,
+): T? = coroutineScope {
+    if (closeSignal.isCompleted) return@coroutineScope null
+    val binding = async { bind() }
+    try {
+        select<T?> {
+            binding.onAwait { it }
+            closeSignal.onAwait {
+                binding.cancel()
+                null
+            }
+        }
+    } finally {
+        if (!binding.isCompleted) binding.cancel()
+    }
+}
 
 
 /**
