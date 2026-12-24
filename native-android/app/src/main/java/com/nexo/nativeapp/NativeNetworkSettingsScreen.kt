@@ -66,7 +66,8 @@ fun NativeNetworkSettingsScreen(
             }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
         }.getOrDefault(emptyList())
     }
-    var appPickerOpen by remember { mutableStateOf(false) }\n    var appSearchQuery by remember { mutableStateOf("") }
+    var appPickerOpen by remember { mutableStateOf(false) }
+    var appSearchQuery by remember { mutableStateOf("") }
     val dnsOptions = listOf("profile" to "Profile default", "cloudflare" to "Cloudflare", "google" to "Google", "quad9" to "Quad9", "custom" to "Custom DoH")
     var dnsValue by remember(dnsMode) { mutableStateOf(dnsOptions.firstOrNull { it.first == dnsMode }?.first ?: "profile") }
     var dnsMenuExpanded by remember { mutableStateOf(false) }
@@ -96,7 +97,10 @@ fun NativeNetworkSettingsScreen(
                             singleLine = true,
                         )
                         if (selected.size >= 256) Text("Maximum of 256 excluded apps reached.", style = MaterialTheme.typography.bodySmall)
-                        launchableApps.filter { (packageName, label) ->\n                            appSearchQuery.isBlank() || label.contains(appSearchQuery, ignoreCase = true) ||\n                                packageName.contains(appSearchQuery, ignoreCase = true)\n                        }.forEach { (packageName, label) ->
+                        launchableApps.filter { (packageName, label) ->
+                            appSearchQuery.isBlank() || label.contains(appSearchQuery, ignoreCase = true) ||
+                                packageName.contains(appSearchQuery, ignoreCase = true)
+                        }.forEach { (packageName, label) ->
                             Row(
                                 Modifier.fillMaxWidth()
                                     .toggleable(
