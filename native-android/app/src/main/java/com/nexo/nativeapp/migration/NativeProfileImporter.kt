@@ -69,6 +69,7 @@ class NativeProfileImporter(
                 JSONObject(storedPayload)
                     .put("id", duplicateId)
                     .put("name", duplicateName)
+                    .put("customName", duplicateName)
                     .toString()
             } else {
                 storedPayload
