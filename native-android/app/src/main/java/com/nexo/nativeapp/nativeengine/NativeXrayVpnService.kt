@@ -525,7 +525,7 @@ class NativeXrayVpnService : VpnService() {
     }
 
     override fun onBind(intent: Intent?): IBinder? =
-        if (intent?.action == SERVICE_INTERFACE) super.onBind(intent) else localBinder
+        if (intent?.action == VpnService.SERVICE_INTERFACE) super.onBind(intent) else localBinder
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
