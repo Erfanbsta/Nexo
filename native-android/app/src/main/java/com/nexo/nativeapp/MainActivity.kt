@@ -1,5 +1,6 @@
 package com.nexo.nativeapp
 
+import com.nexo.nativeapp.tunnel.TunnelTestCard
 import android.os.Bundle
 import android.content.Intent
 import androidx.activity.ComponentActivity
@@ -316,7 +317,7 @@ private fun HomeScreen(
     val profileList by profiles.collectAsState(initial = emptyList())
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Nexo", style = MaterialTheme.typography.headlineLarge)
@@ -325,11 +326,7 @@ private fun HomeScreen(
             migrationRecoveryMessage?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
-            Text(
-                "Native profile management is available, but Native VPN connection is not ready yet. " +
-                    "Your existing Flutter VPN remains the active connection owner until Native tunnel acceptance.",
-                style = MaterialTheme.typography.bodyLarge,
-            )
+            TunnelTestCard()
             Button(onClick = onManageProfiles) { Text("Manage native profiles") }
             Button(onClick = onOpenSettings) { Text("Settings") }
         }

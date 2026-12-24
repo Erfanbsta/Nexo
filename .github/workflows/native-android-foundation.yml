@@ -1,6 +1,9 @@
 name: Nexo Native Android Foundation
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - claude/native-connect-poc
 concurrency:
   group: native-foundation-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -23,6 +26,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.13'
+      - name: Fetch Xray library and build hev-socks5-tunnel
+        run: scripts/prepare_native_engine.sh
       - name: Compile native app
         working-directory: native-android
         run: gradle :app:assembleDebug --no-daemon
@@ -72,3 +77,13 @@ jobs:
                       print(detail[:12000])
           PY
       # Keep the APK on the ephemeral runner only. This workflow is validation, not distribution.
+      - name: Build phone APK (arm64)
+        working-directory: native-android
+        run: gradle :app:assembleDebug -PphoneAbi=arm64-v8a --no-daemon
+      - name: Upload phone APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: Nexo-native-debug-arm64
+          path: native-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 3

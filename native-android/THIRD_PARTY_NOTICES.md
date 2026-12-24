@@ -40,3 +40,10 @@ SOFTWARE.
 ## Separate runtime licensing review remains open
 
 The MIT metadata declared by the Android AAR producer is not sufficient to establish the licensing of every bundled component. Before production acceptance, inventory and verify the exact licenses and notices for Xray Core, tun2socks, GeoIP/GeoSite data, transitive Go modules, native build tools, and any other packaged binary/data asset. Generate an SBOM, record source revisions and per-ABI hashes, review applicable notices/source-offer obligations, and complete CVE review. This document does not declare that audit complete.
+
+## In-process engine (connection proof of concept)
+
+- AndroidLibXrayLite v26.12.22 (https://github.com/2dust/AndroidLibXrayLite), LGPL-3.0. Embeds Xray-core, MPL-2.0.
+- hev-socks5-tunnel 2.21.0 (https://github.com/heiher/hev-socks5-tunnel), MIT.
+
+Both are pinned in scripts/prepare_native_engine.sh. License texts and LGPL obligations must be handled before any release.
