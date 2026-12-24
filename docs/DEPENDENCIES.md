@@ -82,3 +82,12 @@ The pinned `flutter_vless 1.1.8+1` integration reports Xray-core 26.11.9. The up
 - Native Gradle versions and Xray runtime coordinate are recorded as a current CI baseline, not a recommendation to upgrade.
 - Native app version metadata still trails Flutter `4.1.1+30`; keep Native artifacts test-only and resolve version alignment in a dedicated release-readiness change.
 - This document does not represent a full transitive vulnerability scan, SBOM, license audit or device validation.
+
+
+## Native Android-only dependency additions — 2026-12-24
+
+| Dependency | Version | Purpose | Review / verification boundary |
+|---|---:|---|---|
+| `com.google.android.gms:play-services-code-scanner` | 16.1.0 | Google Code Scanner QR-only capture in Native profile import. Delegates scanning to Google Play services; Nexo does not request camera permission. | Official Google ML Kit Code Scanner setup/API and ML Kit Terms of Service reviewed. Unbundled scanner module is requested through manifest metadata. The exact version is explicitly recorded in Gradle dependency-verification trusted-artifact policy; it is **not individually SHA-256 pinned** under the current broad non-Xray trusted-artifact policy. Device availability and first-use module download must be tested. |
+
+Google Code Scanner requires Android API 23+, matching the Native module minSdk. It requires Google Play services; devices without it retain clipboard, file and deep-link import fallbacks. See the official [Google Code Scanner Android documentation](https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner?hl=en) and [ML Kit Terms of Service](https://developers.google.com/ml-kit/terms). This is a targeted dependency review, not a full transitive SBOM/license audit.

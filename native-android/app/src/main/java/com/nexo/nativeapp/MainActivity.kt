@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -45,6 +48,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
@@ -66,6 +72,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 
@@ -151,15 +159,28 @@ class MainActivity : ComponentActivity() {
                                 onValidateProfile = { id -> container.nativeProfileConfigValidation.validate(id) },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
                                 onManageSubscriptionSources = { navController.navigate("subscription-sources") },
-                                onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
+                                onExportProfile = { id ->
+                                    withContext(Dispatchers.Default) {
+                                        NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id)
+                                    }
+                                },
                                 onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
+                                onDuplicateProfile = { id ->
+                                    withContext(Dispatchers.Default) {
+                                        NativeProfileImporter(container.profileRepository, container.profileSecretStore).duplicateProfile(id)
+                                    }
+                                },
                                 onRenameProfile = { id, name ->
-                                    val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
-                                    container.profileRepository.save(existing.copy(displayName = name.trim()))
+                                    withContext(Dispatchers.Default) {
+                                        NativeProfileEditor(container.profileRepository, container.profileSecretStore)
+                                            .rename(id, name)
+                                    }
                                 },
                                 onSetProfileGroup = { id, group ->
-                                    val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
-                                    container.profileRepository.save(existing.copy(groupName = group.trim().takeIf { it.isNotEmpty() }))
+                                    withContext(Dispatchers.Default) {
+                                        NativeProfileEditor(container.profileRepository, container.profileSecretStore)
+                                            .updateGroup(id, group)
+                                    }
                                 },
                                 onDeleteProfile = { id ->
                                     container.profileRepository.remove(id)
@@ -171,9 +192,13 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("import-profile") {
+                            val initialLink = pendingSharedProfileLink.orEmpty()
+                            LaunchedEffect(initialLink) {
+                                if (initialLink.isNotBlank()) pendingSharedProfileLink = null
+                            }
                             NativeProfileImportScreen(
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
-                                initialLink = pendingSharedProfileLink.orEmpty(),
+                                initialLink = initialLink,
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -209,7 +234,11 @@ class MainActivity : ComponentActivity() {
                                     NativeProfileEditScreen(
                                         profileName = profile.displayName,
                                         initialPayload = plaintext,
-                                        onSave = { payload -> NativeProfileEditor(container.profileRepository, container.profileSecretStore).updatePayload(profileId, payload) },
+                                        onSave = { payload ->
+                                            withContext(Dispatchers.Default) {
+                                                NativeProfileEditor(container.profileRepository, container.profileSecretStore).updatePayload(profileId, payload)
+                                            }
+                                        },
                                         onBack = { navController.popBackStack() },
                                     )
                                 }
@@ -242,6 +271,7 @@ class MainActivity : ComponentActivity() {
                                 sources = NativeSubscriptionSourceRepository(this@MainActivity, container.profileSecretStore),
                                 fetcher = NativeSubscriptionFetcher(),
                                 importer = NativeSubscriptionImporter(container.profileRepository, container.profileSecretStore),
+                                subscriptionUserAgent = container.preferencesRepository.migratedSubscriptionUserAgent,
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -255,7 +285,18 @@ class MainActivity : ComponentActivity() {
                             NativeSettingsScreen(
                                 preferences = container.preferencesRepository,
                                 onBack = { navController.popBackStack() },
+                                onOpenNetworkSettings = { navController.navigate("network-settings") },
+                                onOpenAbout = { navController.navigate("about") },
                             )
+                        }
+                        composable("network-settings") {
+                            NativeNetworkSettingsScreen(
+                                preferences = container.preferencesRepository,
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("about") {
+                            NativeAboutScreen(onBack = { navController.popBackStack() })
                         }
                     }
                 }
@@ -307,6 +348,7 @@ private fun NativeProfilesScreen(
     onEditProfile: (String) -> Unit,
     onExportProfile: suspend (String) -> String,
     onMoveProfile: suspend (String, Int) -> Unit,
+    onDuplicateProfile: suspend (String) -> Unit,
     onRenameProfile: suspend (String, String) -> Unit,
     onSetProfileGroup: suspend (String, String) -> Unit,
     onDeleteProfile: suspend (String) -> Unit,
@@ -326,22 +368,41 @@ private fun NativeProfilesScreen(
     var groupError by remember { mutableStateOf<String?>(null) }
     var validationMessage by remember { mutableStateOf<String?>(null) }
     var validatingProfileId by remember { mutableStateOf<String?>(null) }
+    var profileActionError by remember { mutableStateOf<String?>(null) }
+    var profileSearch by remember { mutableStateOf("") }
+    var sortProfilesByName by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
+    val visibleProfiles = remember(profileList, profileSearch, sortProfilesByName) {
+        filterAndSortProfiles(profileList, profileSearch, sortProfilesByName)
+    }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
-            Button(onClick = onImportProfile) { Text("Import VLESS link") }
+            TextField(
+                value = profileSearch,
+                onValueChange = { profileSearch = it.take(120) },
+                label = { Text("Search profiles and groups") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            Button(onClick = { sortProfilesByName = !sortProfilesByName }) {
+                Text(if (sortProfilesByName) "Sort: name (A–Z)" else "Sort: saved order")
+            }
+            Text("Showing ${visibleProfiles.size} of ${profileList.size} profiles", style = MaterialTheme.typography.bodySmall)
+            Button(onClick = onImportProfile) { Text("Import profile link") }
             Button(onClick = onImportSubscription) { Text("Import subscription content") }
             Button(onClick = onManageSubscriptionSources) { Text("Manage HTTPS subscription sources") }
             Button(onClick = onImportLegacySnapshot) { Text("Migrate Flutter profile snapshot") }
             if (profileList.isEmpty()) {
                 Text("No profiles have been imported into Native storage.")
+            } else if (visibleProfiles.isEmpty()) {
+                Text("No profiles match “$profileSearch”.")
             } else {
-                profileList.forEach { profile ->
+                visibleProfiles.forEach { profile ->
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -357,11 +418,34 @@ private fun NativeProfilesScreen(
                             }
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            TextButton(onClick = { scope.launch { onSelectProfile(profile.id) } }) {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try {
+                                        onSelectProfile(profile.id)
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        profileActionError = failure.message ?: "Could not select this profile."
+                                    }
+                                }
+                            }) {
                                 Text(if (selectedId == profile.id) "Selected" else "Select")
                             }
-                            TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move up") }
-                            TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
+                            if (!sortProfilesByName) {
+                                TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move up") }
+                                TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
+                            }
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try {
+                                        onDuplicateProfile(profile.id)
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        profileActionError = failure.message ?: "Could not duplicate this profile."
+                                    }
+                                }
+                            }) { Text("Duplicate") }
                             TextButton(onClick = { onEditProfile(profile.id) }) { Text("Edit config") }
                             TextButton(
                                 enabled = validatingProfileId == null,
@@ -405,7 +489,7 @@ private fun NativeProfilesScreen(
                             ) { Text(if (validatingProfileId == profile.id) "Testing…" else "Test Xray config") }
                             TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }
                             TextButton(onClick = { groupTarget = profile; groupValue = profile.groupName.orEmpty(); groupError = null }) { Text("Group") }
-                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Profile payload copied. It contains sensitive server credentials; share only with trusted recipients." } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export profile") }
+                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Profile payload copied. It contains sensitive server credentials; share only with trusted recipients." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export profile") }
                             TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
                         }
                     }
@@ -428,7 +512,7 @@ private fun NativeProfilesScreen(
             confirmButton = { TextButton(onClick = {
                 val name = renameValue.trim()
                 if (name.isBlank() || name.length > 120) { renameError = "Name must contain 1–120 characters." }
-                else { scope.launch { try { onRenameProfile(profile.id, name); renameTarget = null } catch (failure: Exception) { renameError = failure.message ?: "Rename failed." } } }
+                else { scope.launch { try { onRenameProfile(profile.id, name); renameTarget = null } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { renameError = failure.message ?: "Rename failed." } } }
             }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } },
         )
@@ -441,7 +525,7 @@ private fun NativeProfilesScreen(
             confirmButton = { TextButton(onClick = {
                 val group = groupValue.trim()
                 if (group.length > 120) groupError = "Group name must be at most 120 characters."
-                else { scope.launch { try { onSetProfileGroup(profile.id, group); groupTarget = null } catch (failure: Exception) { groupError = failure.message ?: "Group update failed." } } }
+                else { scope.launch { try { onSetProfileGroup(profile.id, group); groupTarget = null } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { groupError = failure.message ?: "Group update failed." } } }
             }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { groupTarget = null }) { Text("Cancel") } },
         )
@@ -483,12 +567,28 @@ private fun NativeProfilesScreen(
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
-                    scope.launch { onDeleteProfile(profile.id) }
+                    scope.launch {
+                        try {
+                            onDeleteProfile(profile.id)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            profileActionError = failure.message ?: "Could not delete this profile."
+                        }
+                    }
                 }) { Text("Delete") }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
             },
+        )
+    }
+    profileActionError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { profileActionError = null },
+            title = { Text("Profile action failed") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { profileActionError = null }) { Text("OK") } },
         )
     }
 }
@@ -503,31 +603,43 @@ private fun NativeSubscriptionImportScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
+    var loadingFile by remember { mutableStateOf(false) }
+    var loadingClipboard by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val openSubscriptionDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
                 try {
-                    val loaded = context.contentResolver.openInputStream(uri)?.use { input ->
-                        val output = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                                "Subscription file is too large (maximum 1 MB)."
+                    val loaded = withContext(Dispatchers.IO) {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(8192)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                                    "Subscription file is too large (maximum 1 MB)."
+                                }
+                                output.write(buffer, 0, count)
                             }
-                            output.write(buffer, 0, count)
+                            output.toByteArray()
+                        } ?: error("Could not read selected subscription file.")
+                        try {
+                            decodeUtf8Strict(bytes, "Selected subscription file is not valid UTF-8.")
+                        } finally {
+                            bytes.fill(0)
                         }
-                        decodeUtf8Strict(output.toByteArray(), "Selected subscription file is not valid UTF-8.")
-                    } ?: error("Could not read selected subscription file.")
-                    NativeSubscriptionContentParser.parse(loaded)
+                    }
+                    withContext(Dispatchers.Default) { NativeSubscriptionContentParser.parse(loaded) }
                     content = loaded
                     error = null
                     result = null
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
                     error = failure.message ?: "Could not load subscription content."
                 }
@@ -537,7 +649,7 @@ private fun NativeSubscriptionImportScreen(
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Import subscription content", style = MaterialTheme.typography.headlineLarge)
@@ -548,9 +660,31 @@ private fun NativeSubscriptionImportScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(enabled = !importing, onClick = { openSubscriptionDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open subscription file") }
+            Button(enabled = !importing && !loadingClipboard, onClick = {
+                val clipboardText = clipboard.getText()?.text?.trim().orEmpty()
+                if (clipboardText.isBlank()) {
+                    error = "Clipboard is empty."
+                } else {
+                    loadingClipboard = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.Default) { NativeSubscriptionContentParser.parse(clipboardText) }
+                            content = clipboardText
+                            error = null
+                            result = null
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Clipboard does not contain valid subscription content."
+                        } finally {
+                            loadingClipboard = false
+                        }
+                    }
+                }
+            }) { Text(if (loadingClipboard) "Checking clipboard…" else "Paste from clipboard") }
             TextField(
                 value = content,
-                onValueChange = { content = it.take(1024 * 1024); error = null; result = null },
+                onValueChange = { content = it.takeUtf8Bytes(NativeSubscriptionContentParser.MAX_CONTENT_BYTES); error = null; result = null },
                 label = { Text("Subscription content") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 5,
@@ -563,8 +697,10 @@ private fun NativeSubscriptionImportScreen(
                 result = null
                 scope.launch {
                     try {
-                        val imported = importer.importContent(content)
+                        val imported = withContext(Dispatchers.Default) { importer.importContent(content) }
                         result = "Imported ${imported.size} profiles into Native metadata."
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
                     } catch (failure: Exception) {
                         error = failure.message ?: "Subscription content import failed."
                     } finally {
@@ -581,6 +717,8 @@ private fun NativeSubscriptionImportScreen(
 private fun NativeSettingsScreen(
     preferences: AppPreferencesRepository,
     onBack: () -> Unit,
+    onOpenNetworkSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
@@ -592,6 +730,7 @@ private fun NativeSettingsScreen(
     val migratedEngineOptions by preferences.legacyEngineOptionsJson.collectAsState(initial = null)
     val reduceMotion by preferences.reduceMotionEnabled.collectAsState(initial = false)
     val textScale by preferences.textScaleFactor.collectAsState(initial = 1f)
+    var textScaleDraft by remember(textScale) { mutableStateOf(textScale.coerceIn(0.8f, 1.4f)) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var runtimeStatus by remember { mutableStateOf<String?>(null) }
@@ -599,7 +738,7 @@ private fun NativeSettingsScreen(
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Text("Settings", style = MaterialTheme.typography.headlineLarge)
@@ -648,7 +787,30 @@ private fun NativeSettingsScreen(
             Text("Custom DNS: ${if (migratedCustomDns.first.isBlank()) "not set" else "preserved"}", style = MaterialTheme.typography.bodySmall)
             Text("Subscription User-Agent: ${if (migratedUserAgent.isNullOrBlank()) "not set" else "preserved"}", style = MaterialTheme.typography.bodySmall)
             Text("Legacy engine options: ${if (migratedEngineOptions == null) "not imported" else "preserved for reviewed mapping"}", style = MaterialTheme.typography.bodySmall)
-            Text("Reduce motion preference: ${if (reduceMotion) "on" else "off"} (Native animation mapping pending) · Text scale: ${(textScale * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Reduce motion", style = MaterialTheme.typography.titleMedium)
+                    Text("Saved accessibility preference. Native motion effects are minimized where supported.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(
+                    checked = reduceMotion,
+                    onCheckedChange = { enabled -> scope.launch { preferences.setReduceMotionEnabled(enabled) } },
+                )
+            }
+            Text("Text scale: ${(textScaleDraft * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
+            Slider(
+                value = textScaleDraft,
+                onValueChange = { value -> textScaleDraft = (value * 10).toInt() / 10f },
+                onValueChangeFinished = {
+                    scope.launch { preferences.setTextScaleFactor(textScaleDraft) }
+                },
+                valueRange = 0.8f..1.4f,
+                steps = 5,
+            )
             Text("Native runtime diagnostics", style = MaterialTheme.typography.titleMedium)
             Text("This probe runs the APK-packaged Xray binary's version command only. It does not start VPN, TUN, tun2socks, or a connection.", style = MaterialTheme.typography.bodySmall)
             Button(enabled = !runtimeChecking, onClick = {
@@ -673,6 +835,8 @@ private fun NativeSettingsScreen(
                 "Imported DNS/routing/split-tunnel preferences are preserved but not yet connected to a live Native VPN. Flutter remains the sole active VPN owner until a separately verified cutover.",
                 style = MaterialTheme.typography.bodyMedium,
             )
+            Button(onClick = onOpenNetworkSettings) { Text("Manage DNS, routing and split tunnel") }
+            Button(onClick = onOpenAbout) { Text("About Nexo and Native readiness") }
             Button(onClick = onBack) { Text("Back") }
         }
     }
@@ -693,7 +857,7 @@ private fun NexoNativeTheme(
     CompositionLocalProvider(
         LocalDensity provides Density(
             density = currentDensity.density,
-            fontScale = currentDensity.fontScale * textScale.coerceIn(0.9f, 1.3f),
+            fontScale = currentDensity.fontScale * textScale.coerceIn(0.8f, 1.4f),
         ),
     ) {
         MaterialTheme(
@@ -713,54 +877,148 @@ private fun NativeProfileImportScreen(
     var displayName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
+    var loadingFile by remember { mutableStateOf(false) }
+    var loadingClipboard by remember { mutableStateOf(false) }
+    var scanningQr by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val openProfileDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
+                loadingFile = true
                 try {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                        val output = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(4096)
-                        var total = 0
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) { "Selected profile payload is too large (maximum 1 MB)." }
-                            output.write(buffer, 0, count)
+                    val importedText = withContext(Dispatchers.IO) {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = WipingByteArrayOutputStream()
+                            try {
+                                val buffer = ByteArray(4096)
+                                try {
+                                    var total = 0
+                                    while (true) {
+                                        currentCoroutineContext().ensureActive()
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        total += count
+                                        require(total <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                                            "Selected profile payload is too large (maximum 1 MB)."
+                                        }
+                                        output.write(buffer, 0, count)
+                                    }
+                                } finally {
+                                    buffer.fill(0)
+                                }
+                                output.toByteArray()
+                            } finally {
+                                output.wipe()
+                            }
+                        } ?: error("Could not read selected file.")
+                        try {
+                            decodeUtf8Strict(bytes, "Selected profile file is not valid UTF-8.").trim()
+                        } finally {
+                            bytes.fill(0)
                         }
-                        output.toByteArray()
-                    } ?: error("Could not read selected file.")
-                    val importedText = decodeUtf8Strict(bytes, "Selected profile file is not valid UTF-8.").trim()
-                    NativeProfilePayloadParser.parse(importedText)
+                    }
+                    withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(importedText) }
                     link = importedText
                     error = null
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
                     error = failure.message ?: "Could not load profile link from file."
+                } finally {
+                    loadingFile = false
                 }
             }
+        } else {
+            loadingFile = false
         }
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Import Native profile", style = MaterialTheme.typography.headlineLarge)
-            Text("Paste a VLESS share link or raw Xray JSON config. It is validated and encrypted before Native metadata is saved. Import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
-            TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            Button(enabled = !importing, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open profile link or Xray JSON file") }
-            TextField(value = link, onValueChange = { link = it.take(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, label = { Text("VLESS link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            Text("Paste a supported VLESS, VMess, Trojan, Shadowsocks or SOCKS share link, or raw Xray JSON config. Unsupported formats/options are rejected. The payload is validated and encrypted before Native metadata is saved; import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
+            TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr)
+            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text(if (loadingFile) "Loading profile file…" else "Open profile link or Xray JSON file") }
+            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = {
+                scanningQr = true
+                try {
+                    val options = GmsBarcodeScannerOptions.Builder()
+                        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                        .enableAutoZoom()
+                        .build()
+                    GmsBarcodeScanning.getClient(context, options).startScan()
+                        .addOnSuccessListener { barcode ->
+                            val scannedText = barcode.rawValue?.trim().orEmpty()
+                            if (scannedText.isBlank()) {
+                                error = "QR code did not contain any text."
+                                scanningQr = false
+                            } else {
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.Default) {
+                                            NativeProfilePayloadParser.parse(scannedText)
+                                        }
+                                        link = scannedText
+                                        error = null
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        error = failure.message ?: "QR code does not contain a supported profile."
+                                    } finally {
+                                        scanningQr = false
+                                    }
+                                }
+                            }
+                        }
+                        .addOnCanceledListener { scanningQr = false }
+                        .addOnFailureListener {
+                            scanningQr = false
+                            error = "QR scanner is unavailable. Check Google Play services, or use clipboard/file import instead."
+                        }
+                } catch (_: Exception) {
+                    scanningQr = false
+                    error = "QR scanner could not be started. Use clipboard or file import instead."
+                }
+            }) { Text(if (scanningQr) "Opening QR scanner…" else "Scan profile QR code") }
+            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = {
+                val clipboardText = clipboard.getText()?.text?.trim().orEmpty()
+                if (clipboardText.isBlank()) {
+                    error = "Clipboard is empty."
+                } else {
+                    loadingClipboard = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(clipboardText) }
+                            link = clipboardText
+                            error = null
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Clipboard does not contain a supported profile."
+                        } finally {
+                            loadingClipboard = false
+                        }
+                    }
+                }
+            }) { Text(if (loadingClipboard) "Checking clipboard…" else "Paste from clipboard") }
+            TextField(value = link, onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, label = { Text("Profile link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3, enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(enabled = !importing && link.isNotBlank(), onClick = {
+            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr && link.isNotBlank(), onClick = {
+                val payloadToImport = link
+                val nameToImport = displayName
                 importing = true
                 error = null
                 scope.launch {
                     try {
-                        importer.importPayload(link, displayName)
+                        withContext(Dispatchers.Default) { importer.importPayload(payloadToImport, nameToImport) }
                         onBack()
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
                     } catch (failure: Exception) {
                         error = failure.message ?: "Import failed. Please verify the link."
                     } finally {
@@ -768,7 +1026,7 @@ private fun NativeProfileImportScreen(
                     }
                 }
             }) { Text(if (importing) "Importing…" else "Encrypt and import") }
-            Button(onClick = onBack) { Text("Cancel") }
+            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = onBack) { Text("Cancel") }
         }
     }
 }
@@ -782,4 +1040,13 @@ private fun decodeUtf8Strict(bytes: ByteArray, errorMessage: String): String = t
         .toString()
 } catch (failure: Exception) {
     throw IllegalArgumentException(errorMessage, failure)
+}
+
+
+/** Erases the temporary file-import buffer that may contain profile credentials. */
+private class WipingByteArrayOutputStream : java.io.ByteArrayOutputStream() {
+    fun wipe() {
+        buf.fill(0)
+        reset()
+    }
 }

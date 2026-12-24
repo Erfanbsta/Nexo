@@ -36,6 +36,17 @@ class NativeLegacyProfilePayloadCodecTest {
     }
 
     @Test
+    fun groupOnlyUpdatePreservesNullCustomNameOverride() {
+        val raw = JSONObject(fixture(uri = "vless://123e4567-e89b-12d3-a456-426614174000@example.test:443"))
+            .put("customName", JSONObject.NULL)
+            .toString()
+        val updated = JSONObject(NativeLegacyProfilePayloadCodec.replaceMetadata(raw, "Primary", "Personal"))
+        assertEquals("Primary", updated.getString("name"))
+        assertEquals("Personal", updated.getString("groupName"))
+        assertEquals(true, updated.isNull("customName"))
+    }
+
+    @Test
     fun doesNotMisidentifyRawXrayConfigAsLegacyProfile() {
         assertEquals(
             null,

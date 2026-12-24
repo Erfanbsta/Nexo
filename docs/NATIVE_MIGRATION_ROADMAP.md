@@ -26,7 +26,7 @@
 | 4 | VPN lifecycle boundary | Flutter engine-neutral boundary done; plugin remains sole Service/TUN owner |
 | 5 | Native foundation | Kotlin/Compose/Room/DataStore/Keystore shell exists; not parity or production APK |
 | 6 | Profile/data migration | Partial: encrypted vault, versioned DTO/preflight, executor exist; safe end-to-end migration incomplete |
-| 7 | Native UI and feature parity | Not started |
+| 7 | Native UI and feature parity | In progress: PR #222 adds editable network settings, searchable split-tunnel app picker, profile/group search, saved-order/A–Z sorting, safe duplication, synchronized migrated-profile rename/group metadata, clipboard import and scroll/error-state hardening. QR capture is implemented through Google Play services (device acceptance pending); full localization/accessibility and full source-to-profile subscription reconciliation remain incomplete; saved User-Agent is applied to bounded fetches and additive idempotent refresh preserves existing profiles. Phase 4-backed connection/status UI remains blocked |
 | 8 | Security/parity/endurance/device acceptance | Not started |
 | 9 | Flutter removal/native release | Not started; blocked by prior gates |
 
@@ -90,10 +90,10 @@ PR history: phases 0–4 (#139–#159), phase 5 (#160), phase 6 groundwork (#161
 **Gate:** Round-trip tested; verified encrypted backup; atomic/recoverable batch; clear consent/progress/error/retry/restore; opt-in only, no automatic legacy deletion.
 
 ## Phase 7 — Native UI and feature parity
-**Status:** Not started. **PR:** one cohesive feature batch; order by dependency, avoid unrelated redesign.
-1. App shell/navigation/theme/localization/accessibility/settings.
+**Status:** In progress; Native network-settings editor increment is being consolidated into one Phase 7 PR. **PR:** one cohesive feature batch; order by dependency, avoid unrelated redesign.
+1. App shell/navigation/theme/localization/accessibility/settings; profile list now supports search, saved-order/A–Z sorting and safe duplication.
 2. Profile list/detail: create/import/select/rename/duplicate/group/delete/search/sort/selection persistence.
-3. Import/export: VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2; clipboard/file/deep-link and supported QR flows.
+3. Import/export: VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2 where runtime-supported; clipboard/file/deep-link import is implemented for validated formats; Google Code Scanner QR capture is wired with no camera permission, with device acceptance pending.
 4. Subscriptions: add/refresh/User-Agent, bounded redirects/size/time, preserve last good profiles after empty/failing refresh.
 5. Connection/status, permission, connect/disconnect, duration, notification, reconnect/recovery via sole Phase 4 engine.
 6. DNS, domain/IP/CIDR/GeoIP/GeoSite Proxy/Direct/Block, per-app split tunnel, IPv4/IPv6.
@@ -184,3 +184,60 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - VMess import now enforces the converter's 16 KiB link limit before Base64 decoding, preventing large links from passing import checks only to fail later at config resolution. A boundary regression test was added.
 
 - VMess import metadata validation now applies strict ASCII Base64 alphabet/padding checks and a 12 KiB decoded-payload cap before UTF-8/JSON parsing, aligned with the actual config converter. Regression tests cover malformed padding and decoded-size overflow.
+
+## Phase 7 continuation checkpoint — 2026-12-24 (PR #222 candidate)
+
+- Latest main before this batch: `b806536475379a3d9799cb907360b6e7ecd1194c`; Native Foundation and Nexo Android Build both passed on this SHA.
+- This PR adds a Native Network Settings route and editor for migrated DNS mode, custom DNS endpoint/bootstrap, routing rules, split-tunnel package exclusions, and subscription User-Agent.
+- Persistence uses a single DataStore edit transaction; routing rules/custom endpoint/User-Agent are encrypted through the existing Keystore-backed cipher. Package exclusions reuse strict package validation.
+- These settings remain inert with respect to the active Flutter VPN and any Native live connection. No Native connect action is exposed and no second service/TUN owner is created.
+- This is one cohesive implementation increment inside Phase 7, **not a claim that Phase 7 is complete**. Still open: real Xray/TUN startup transaction and authenticated packet flow, engine-backed DNS/routing/split tunnel, QR camera scanner, profile/subscription parity and diagnostics/localization/accessibility. Device acceptance remains deferred and mandatory before cutover.
+- CI/build evidence must be attached from the final PR head after this batch; the branch has not yet been built or unit-tested locally.
+
+
+## Phase 7 UI/settings parity continuation — 2026-12-24 (PR #222)
+
+- Added Native About/readiness details and a clearer non-production boundary for the Native VPN path.
+- DNS mode choices now match Flutter's persisted enum and Native persistence validates supported modes plus custom DoH HTTPS endpoint and numeric bootstrap IP. JVM tests cover invalid cases.
+- Native Settings now includes persisted Reduce Motion and 80%–140% text-scale controls.
+- No Native tunnel start, second service, Flutter VPN ownership change, data deletion or release was introduced. Phase 7 remains in progress; profile/subscription/QR and engine/runtime parity gaps remain.
+
+
+## PR #222 review follow-up — 2026-12-24
+
+- Native text-scale control and Compose density now share the same 80%–140% effective range; the UI no longer offers values that are silently clamped by the theme.
+- Routing-rule validation now rejects all unsafe ISO control characters while preserving normal line breaks and tabs; regression tests cover NUL, low controls, ESC and allowed formatting.
+- These changes are code-reviewed against the current branch; no Gradle build or unit-test execution has been performed on this latest head yet.
+
+- PR #222 follow-up hardening: custom DNS endpoint and bootstrap inputs now have repository-level length caps (512/64 characters) and reject ISO control characters before URI/IP validation. Added JVM regression coverage for oversized endpoints and control-character bootstrap values. This is source-level validation only; latest PR head still needs the manual Gradle/unit-test run.
+
+- PR #222 now includes a searchable launcher-app picker for split-tunnel package exclusions. It is a selection UI only; it does not apply allow/deny policy through `VpnService.Builder`.
+
+
+## Phase 7 additive subscription refresh — 2026-12-24 (PR #222)
+
+- Native subscription source flow now supports an explicit review-then-additive-refresh action.
+- Refresh adds only unseen profiles atomically, reports added/already-present counts, preserves existing profile records, rejects empty/invalid responses without writes and never deletes entries removed upstream.
+- Repeated refresh is idempotent; strict import remains separate and rejects duplicates.
+- This is not full subscription reconciliation: source ownership mapping, in-place update of changed entries, removal policy and last-good snapshot rollback are still not implemented.
+
+
+## Phase 7 clipboard import continuation — 2026-12-24 (PR #222)
+
+- Added validated clipboard paste for Native profile and subscription-content import.
+- Clipboard data is parsed off-main and remains in an editable/review state until the user explicitly imports it.
+- QR camera scanning and Hysteria2 Native runtime support remain outstanding; unsupported formats continue to fail closed.
+
+
+- Migrated Flutter profile rename/group actions now synchronize the encrypted ServerModel envelope with Room metadata, preserving subscription/provider/favorite/security fields and preventing later editor/export metadata mismatches.
+
+
+- Follow-up parity correction: migrated profile rename now updates the Flutter `customName` override consistently, group-only changes preserve a null override, and duplication writes its generated copy label as the new custom-name override while retaining provider metadata.
+
+
+## Phase 7 asynchronous UI race-hardening continuation — 2026-12-25 (PR #222)
+
+- Native profile edit now snapshots its payload before validation/save and locks editing/navigation until completion.
+- Native network settings snapshots all submitted fields before its DataStore transaction and locks the editor/selectors/navigation while saving.
+- Subscription source edits conservatively invalidate reviewed content for that source after every successful edit, preventing stale fetched entries from being imported after URL normalization or source changes.
+- These are parity-quality and data-integrity improvements; they do not close the engine-backed DNS/routing/split-tunnel, source reconciliation, connection UI, or VPN runtime acceptance gates.

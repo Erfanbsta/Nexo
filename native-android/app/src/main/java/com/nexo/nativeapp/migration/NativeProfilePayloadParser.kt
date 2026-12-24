@@ -81,22 +81,26 @@ object NativeProfilePayloadParser {
             } catch (failure: Exception) {
                 throw IllegalArgumentException("VMess link contains invalid or non-canonical Base64.", failure)
             }
-            require(bytes.size in 1..MAX_VMESS_DECODED_BYTES) { "VMess decoded payload is empty or too large." }
-            // Base64 decoding alone does not guarantee valid UTF-8. Replacement decoding
-            // can silently mutate a server address or credential before JSON validation.
-            val decodedText = try {
-                Charsets.UTF_8.newDecoder()
-                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
-                    .decode(java.nio.ByteBuffer.wrap(bytes))
-                    .toString()
-            } catch (failure: Exception) {
-                throw IllegalArgumentException("VMess link payload is not valid UTF-8.", failure)
-            }
             val json = try {
-                JSONObject(decodedText)
-            } catch (failure: Exception) {
-                throw IllegalArgumentException("VMess link payload is not valid JSON.", failure)
+                require(bytes.size in 1..MAX_VMESS_DECODED_BYTES) { "VMess decoded payload is empty or too large." }
+                // Base64 decoding alone does not guarantee valid UTF-8. Replacement decoding
+                // can silently mutate a server address or credential before JSON validation.
+                val decodedText = try {
+                    Charsets.UTF_8.newDecoder()
+                        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                        .decode(java.nio.ByteBuffer.wrap(bytes))
+                        .toString()
+                } catch (failure: Exception) {
+                    throw IllegalArgumentException("VMess link payload is not valid UTF-8.", failure)
+                }
+                try {
+                    JSONObject(decodedText)
+                } catch (failure: Exception) {
+                    throw IllegalArgumentException("VMess link payload is not valid JSON.", failure)
+                }
+            } finally {
+                bytes.fill(0)
             }
             json.also {
                 require(it.optString("add").isNotBlank()) { "VMess link is missing its server address." }
@@ -124,14 +128,23 @@ object NativeProfilePayloadParser {
         return ParsedNativeProfilePayload.GenericShareLink(name, value, scheme)
     }
 
-    private fun strictUtf8(bytes: ByteArray): String = try {
-        Charsets.UTF_8.newDecoder()
-            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
-            .decode(java.nio.ByteBuffer.wrap(bytes))
-            .toString()
-    } catch (failure: Exception) {
-        throw IllegalArgumentException("Shadowsocks credentials are not valid UTF-8.", failure)
+    private fun decodeBase64Utf8(encoded: String): String {
+        val bytes = try {
+            com.nexo.nativeapp.nativeengine.NativeStrictBase64Decoder.decode(encoded)
+        } catch (failure: Exception) {
+            throw IllegalArgumentException("Shadowsocks credentials have invalid Base64.", failure)
+        }
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes))
+                .toString()
+        } catch (failure: Exception) {
+            throw IllegalArgumentException("Shadowsocks credentials are not valid UTF-8.", failure)
+        } finally {
+            bytes.fill(0)
+        }
     }
 
     private fun validateShadowsocks(value: String) {
@@ -140,7 +153,7 @@ object NativeProfilePayloadParser {
         if (uri?.host != null && uri.port in 1..65535 && !uri.rawUserInfo.isNullOrBlank()) {
             val credential = try {
                 val normalized = uri.rawUserInfo.replace('-', '+').replace('_', '/')
-                strictUtf8(com.nexo.nativeapp.nativeengine.NativeStrictBase64Decoder.decode(normalized))
+                decodeBase64Utf8(normalized)
             } catch (failure: Exception) {
                 throw IllegalArgumentException("Shadowsocks link has invalid Base64 or UTF-8 credentials.", failure)
             }
@@ -160,7 +173,7 @@ object NativeProfilePayloadParser {
             "Legacy Shadowsocks link has invalid Base64 padding."
         }
         val decoded = try {
-            strictUtf8(com.nexo.nativeapp.nativeengine.NativeStrictBase64Decoder.decode(normalized))
+            decodeBase64Utf8(normalized)
         } catch (failure: Exception) {
             throw IllegalArgumentException("Shadowsocks link is not valid Base64 or UTF-8.", failure)
         }

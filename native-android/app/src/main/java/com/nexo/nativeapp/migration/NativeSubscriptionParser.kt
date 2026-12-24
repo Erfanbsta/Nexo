@@ -14,7 +14,9 @@ data class ParsedSubscription(val profiles: List<ParsedNativeProfilePayload>)
 object NativeSubscriptionParser {
     fun parse(content: String): ParsedSubscription {
         require(content.isNotBlank()) { "Subscription content is empty." }
-        require(content.length <= MAX_CONTENT_LENGTH) { "Subscription content is too large." }
+        require(content.toByteArray(Charsets.UTF_8).size <= MAX_CONTENT_BYTES) {
+            "Subscription content is too large."
+        }
 
         val decoded = decodeIfBase64(content.trim())
         val entries = decoded.lineSequence()
@@ -58,13 +60,17 @@ object NativeSubscriptionParser {
                 .toString()
         } catch (failure: Exception) {
             throw IllegalArgumentException("Base64 subscription content is not valid UTF-8.", failure)
+        } finally {
+            // Subscription payloads contain credentials. Do not leave the temporary decoded
+            // byte array resident after producing the validated UTF-8 string.
+            bytes.fill(0)
         }
 
         return decoded.takeIf { decodedText -> SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) } } ?: value
     }
 
     private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "hysteria2", "hy2")
-    private const val MAX_CONTENT_LENGTH = 1024 * 1024
+    private const val MAX_CONTENT_BYTES = 1024 * 1024
     private const val MAX_PROFILE_COUNT = 500
     private const val BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-"
 }

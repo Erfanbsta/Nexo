@@ -3,6 +3,7 @@ package com.nexo.nativeapp.migration
 import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeSubscriptionParserTest {
@@ -55,6 +56,15 @@ class NativeSubscriptionParserTest {
     fun rejectsUnsupportedEntriesRatherThanSilentlySkippingThem() {
         assertThrows(IllegalArgumentException::class.java) {
             NativeSubscriptionParser.parse("$first\nunsupported-protocol://entry")
+        }
+    }
+
+    @Test
+    fun rejectsContentWhoseUtf8BytesExceedLimitEvenWhenCharacterCountDoesNot() {
+        val multibyteContent = "😀".repeat(300_000)
+        assertTrue(multibyteContent.length < 1024 * 1024)
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionParser.parse(multibyteContent)
         }
     }
 

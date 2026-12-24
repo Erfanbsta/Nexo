@@ -10,15 +10,34 @@ import java.nio.charset.CodingErrorAction
 import java.util.UUID
 
 /**
- * Validates and encrypts a complete subscription payload before writing it in one repository
- * transaction. No URL fetching, runtime config generation, or VPN activation is performed.
+ * Validates and encrypts subscription entries before writing them in one repository transaction.
+ * Strict import rejects existing entries; safe refresh is additive and never deletes existing data.
+ * No URL fetching, runtime config generation, or VPN activation is performed here.
  */
 class NativeSubscriptionImporter(
     private val repository: ProfileRepository,
     private val cipher: ProfilePayloadCipher,
 ) {
     suspend fun importContent(content: String): List<ProfileReference> =
-        NativeProfileMutationLock.mutex.withLock {
+        importValidatedContent(content, skipExisting = false).profiles
+
+    /**
+     * Safe additive refresh: existing profile payloads are left byte-for-byte untouched,
+     * newly seen entries are appended in one Room transaction, and removed subscription
+     * entries are never deleted automatically.
+     */
+    suspend fun refreshContent(content: String): SubscriptionRefreshResult {
+        val outcome = importValidatedContent(content, skipExisting = true)
+        return SubscriptionRefreshResult(
+            addedProfiles = outcome.profiles,
+            alreadyPresentCount = outcome.alreadyPresentCount,
+        )
+    }
+
+    private suspend fun importValidatedContent(
+        content: String,
+        skipExisting: Boolean,
+    ): ImportOutcome = NativeProfileMutationLock.mutex.withLock {
         val parsed = NativeSubscriptionParser.parse(content).profiles
         val existing = repository.observeProfiles().first()
         val existingPayloads = existing.map { profile ->
@@ -57,15 +76,17 @@ class NativeSubscriptionImporter(
         require(incomingPayloads.distinct().size == incomingPayloads.size) {
             "Subscription contains duplicate profiles."
         }
-        require(incomingPayloads.none { it in existingPayloads }) {
+        val alreadyPresentCount = incomingPayloads.count { it in existingPayloads }
+        require(skipExisting || alreadyPresentCount == 0) {
             "Subscription contains a profile that is already imported."
         }
+        val profilesToAdd = if (skipExisting) parsed.filterNot { it.payload in existingPayloads } else parsed
 
-        val startOrder = (existing.maxOfOrNull { it.sortOrder } ?: -1) + 1
-        require(startOrder >= 0 && parsed.size <= Int.MAX_VALUE - startOrder) {
+        val startOrder = if (profilesToAdd.isEmpty()) 0 else (existing.maxOfOrNull { it.sortOrder } ?: -1) + 1
+        require(startOrder >= 0 && profilesToAdd.size <= Int.MAX_VALUE - startOrder) {
             "Profile ordering capacity is exhausted."
         }
-        val profiles = parsed.mapIndexed { index, item ->
+        val profiles = profilesToAdd.mapIndexed { index, item ->
             val plaintext = item.payload.toByteArray(Charsets.UTF_8)
             val encrypted = try {
                 cipher.encrypt(plaintext)
@@ -80,6 +101,16 @@ class NativeSubscriptionImporter(
             )
         }
         repository.saveBatch(profiles)
-        profiles
+        ImportOutcome(profiles, alreadyPresentCount)
     }
+
+    private data class ImportOutcome(
+        val profiles: List<ProfileReference>,
+        val alreadyPresentCount: Int,
+    )
 }
+
+data class SubscriptionRefreshResult(
+    val addedProfiles: List<ProfileReference>,
+    val alreadyPresentCount: Int,
+)

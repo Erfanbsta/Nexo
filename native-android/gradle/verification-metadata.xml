@@ -6,6 +6,7 @@
     <verify-metadata>true</verify-metadata>
     <verify-signatures>false</verify-signatures>
     <trusted-artifacts>
+      <trust group="com.google.android.gms" name="play-services-code-scanner" version="16.1.0" reason="Pinned Google Code Scanner SDK; official API and ML Kit terms reviewed; delegated scanner UI uses Google Play services."/>
       <trust group="^(?!dev\.tfox\.fluttervless$).*" regex="true" reason="Outside the native Xray runtime verification scope"/>
     </trusted-artifacts>
   </configuration>

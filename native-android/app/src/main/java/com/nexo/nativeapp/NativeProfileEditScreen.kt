@@ -1,6 +1,8 @@
 package com.nexo.nativeapp
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /** Plaintext payload is held only in the editor's transient UI state and encrypted on save. */
@@ -37,26 +41,28 @@ fun NativeProfileEditScreen(
     val scope = rememberCoroutineScope()
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Edit profile payload", style = MaterialTheme.typography.headlineLarge)
             Text(profileName, style = MaterialTheme.typography.titleMedium)
             Text("VLESS/VMess/Trojan/Shadowsocks/SOCKS link or raw Xray JSON. Hysteria2 is not supported yet. The payload is decrypted only for this screen, validated on save, and re-encrypted before persistence. Editing does not activate or change VPN.", style = MaterialTheme.typography.bodyMedium)
             TextField(
                 value = payload,
-                onValueChange = { payload = it.take(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null; status = null },
+                onValueChange = { payload = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null; status = null },
                 label = { Text("Profile payload") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 8,
+                enabled = !saving,
             )
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             Button(enabled = !saving && payload.isNotBlank(), onClick = {
+                val payloadToSave = payload
                 saving = true
                 error = null
                 scope.launch {
                     try {
-                        NativeProfilePayloadParser.parse(payload)
-                        onSave(payload)
+                        withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(payloadToSave) }
+                        onSave(payloadToSave)
                         status = "Validated and saved encrypted. Profile metadata and selected VPN remain unchanged."
                         onBack()
                     } catch (failure: CancellationException) {
@@ -66,7 +72,7 @@ fun NativeProfileEditScreen(
                     } finally { saving = false }
                 }
             }) { Text(if (saving) "Validating and saving…" else "Validate and save encrypted") }
-            Button(onClick = onBack) { Text("Cancel") }
+            Button(enabled = !saving, onClick = onBack) { Text("Cancel") }
         }
     }
 }

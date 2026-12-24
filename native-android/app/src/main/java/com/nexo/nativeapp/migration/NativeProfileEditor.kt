@@ -13,6 +13,88 @@ class NativeProfileEditor(
     private val repository: ProfileRepository,
     private val cipher: ProfilePayloadCipher,
 ) {
+    /** Rename using the latest repository row under the shared profile mutation lock. */
+    suspend fun rename(profileId: String, displayName: String): ProfileReference =
+        NativeProfileMutationLock.mutex.withLock {
+            require(profileId.isNotBlank()) { "Profile ID is required." }
+            val existing = repository.findById(profileId) ?: error("Profile was not found.")
+            updateMetadataLocked(existing, displayName, existing.groupName)
+        }
+
+    /** Change only the group, preserving the latest name and encrypted payload. */
+    suspend fun updateGroup(profileId: String, groupName: String?): ProfileReference =
+        NativeProfileMutationLock.mutex.withLock {
+            require(profileId.isNotBlank()) { "Profile ID is required." }
+            val existing = repository.findById(profileId) ?: error("Profile was not found.")
+            updateMetadataLocked(existing, existing.displayName, groupName)
+        }
+
+    /** Full metadata operation for migration/tests; both values are committed under one lock. */
+    suspend fun updateMetadata(
+        profileId: String,
+        displayName: String,
+        groupName: String?,
+    ): ProfileReference = NativeProfileMutationLock.mutex.withLock {
+        require(profileId.isNotBlank()) { "Profile ID is required." }
+        val existing = repository.findById(profileId) ?: error("Profile was not found.")
+        updateMetadataLocked(existing, displayName, groupName)
+    }
+
+    private suspend fun updateMetadataLocked(
+        existing: ProfileReference,
+        displayName: String,
+        groupName: String?,
+    ): ProfileReference {
+        val name = displayName.trim()
+        val group = groupName?.trim()?.takeIf(String::isNotEmpty)
+        require(name.isNotEmpty() && name.length <= 120) {
+            "Profile name must contain 1–120 characters."
+        }
+        require(group == null || group.length <= 120) {
+            "Profile group must be at most 120 characters."
+        }
+        if (existing.displayName == name && existing.groupName == group) return existing
+        require(existing.secretKey.length <= NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
+            "Stored encrypted profile exceeds the size limit; metadata update was aborted."
+        }
+        val currentBytes = try {
+            cipher.decrypt(existing.secretKey)
+        } catch (failure: Exception) {
+            throw IllegalStateException("Stored profile could not be decrypted safely; metadata update was aborted.", failure)
+        }
+        if (currentBytes.size > NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+            currentBytes.fill(0)
+            throw IllegalStateException("Stored profile payload exceeds the size limit; metadata update was aborted.")
+        }
+        val currentPayload = try {
+            decodeUtf8(currentBytes)
+        } catch (failure: Exception) {
+            throw IllegalStateException("Stored profile payload is not valid UTF-8; metadata update was aborted.", failure)
+        } finally {
+            currentBytes.fill(0)
+        }
+        val legacy = NativeLegacyProfilePayloadCodec.decodeOrNull(currentPayload)
+        val updatedSecret = if (legacy != null) {
+            require(
+                legacy.id == existing.id &&
+                    legacy.displayName == existing.displayName &&
+                    legacy.groupName == existing.groupName
+            ) { "Stored legacy profile metadata does not match its Native profile record." }
+            val updatedPayload = NativeLegacyProfilePayloadCodec.replaceMetadata(currentPayload, name, group)
+            val plaintext = updatedPayload.toByteArray(Charsets.UTF_8)
+            try {
+                cipher.encrypt(plaintext)
+            } finally {
+                plaintext.fill(0)
+            }
+        } else {
+            existing.secretKey
+        }
+        val updated = existing.copy(displayName = name, groupName = group, secretKey = updatedSecret)
+        repository.save(updated)
+        return updated
+    }
+
     suspend fun updatePayload(profileId: String, editedPayload: String): ProfileReference =
         NativeProfileMutationLock.mutex.withLock {
             require(profileId.isNotBlank()) { "Profile ID is required." }

@@ -69,6 +69,13 @@ class AppPreferencesRepository(
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.nexoPreferences.edit { it[hapticsKey] = enabled }
     }
+    suspend fun setReduceMotionEnabled(enabled: Boolean) {
+        context.nexoPreferences.edit { it[reduceMotionKey] = enabled }
+    }
+    suspend fun setTextScaleFactor(scale: Float) {
+        val validated = validateTextScaleFactor(scale)
+        context.nexoPreferences.edit { it[textScaleKey] = validated }
+    }
     suspend fun setBlockedApplications(packageNames: List<String>) {
         val validated = validateBlockedApplications(packageNames)
         context.nexoPreferences.edit { values -> values[blockedApplicationsKey] = validated.toSet() }
@@ -221,6 +228,41 @@ class AppPreferencesRepository(
             put("textScale", settings.textScale?.toDouble() ?: JSONObject.NULL)
         }
 
+    /**
+     * Persist editable Native DNS/routing/split-tunnel and subscription settings in one
+     * DataStore transaction. Sensitive rule text and User-Agent are encrypted at rest.
+     * This does not apply settings to either VPN engine.
+     */
+    suspend fun saveNativeNetworkPreferences(
+        dnsMode: String?,
+        routingRules: String?,
+        customDnsEndpoint: String?,
+        customDnsBootstrap: String?,
+        blockedApplications: List<String>,
+        subscriptionUserAgent: String?,
+    ) {
+        val dns = validateDnsMode(dnsMode)
+        val rules = validateRoutingRules(routingRules)
+        val endpoint = customDnsEndpoint?.trim()?.takeIf(String::isNotEmpty)
+        val bootstrap = customDnsBootstrap?.trim()?.takeIf(String::isNotEmpty)
+        validateCustomDns(endpoint, bootstrap, dns == "custom")
+        val userAgent = subscriptionUserAgent?.trim()?.takeIf(String::isNotEmpty)?.also {
+            require(it.length <= 512 && it.none(Char::isISOControl)) { "Subscription User-Agent is invalid." }
+        }
+        val blocked = validateBlockedApplications(blockedApplications)
+        val encryptedRules = rules?.let(::encryptSetting)
+        val encryptedUserAgent = userAgent?.let(::encryptSetting)
+        val encryptedEndpoint = endpoint?.let(::encryptSetting)
+        context.nexoPreferences.edit { values ->
+            if (dns == null) values.remove(legacyDnsModeKey) else values[legacyDnsModeKey] = dns
+            if (encryptedRules == null) values.remove(legacyRoutingRulesKey) else values[legacyRoutingRulesKey] = encryptedRules
+            if (encryptedUserAgent == null) values.remove(legacySubscriptionUserAgentKey) else values[legacySubscriptionUserAgentKey] = encryptedUserAgent
+            if (encryptedEndpoint == null) values.remove(legacyCustomDnsEndpointKey) else values[legacyCustomDnsEndpointKey] = encryptedEndpoint
+            if (bootstrap == null) values.remove(legacyCustomDnsBootstrapKey) else values[legacyCustomDnsBootstrapKey] = bootstrap
+            values[blockedApplicationsKey] = blocked.toSet()
+        }
+    }
+
     suspend fun selectNativeProfile(profileId: String?) {
         context.nexoPreferences.edit { values ->
             if (profileId.isNullOrBlank()) values.remove(selectedProfileKey)
@@ -262,6 +304,60 @@ class AppPreferencesRepository(
         private const val MAX_PACKAGE_NAME_LENGTH = 255
         private const val NEXO_APPLICATION_ID = "com.nexo.nexo_vpn"
         private val PACKAGE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+")
+
+        internal fun validateTextScaleFactor(scale: Float): Float {
+            require(scale.isFinite() && scale in 0.8f..1.4f) {
+                "Text scale must be between 80% and 140%."
+            }
+            return scale
+        }
+
+        internal fun validateDnsMode(dnsMode: String?): String? {
+            val mode = dnsMode?.trim()?.takeIf(String::isNotEmpty) ?: return null
+            require(mode in setOf("profile", "cloudflare", "google", "quad9", "custom")) {
+                "DNS mode is not supported."
+            }
+            return mode
+        }
+
+        internal fun validateCustomDns(endpoint: String?, bootstrap: String?, required: Boolean) {
+            if (endpoint == null && bootstrap == null && !required) return
+            require(endpoint != null && bootstrap != null) {
+                "Custom DNS requires both an HTTPS resolver URL and a bootstrap IP."
+            }
+            val resolver = requireNotNull(endpoint)
+            val ipAddress = requireNotNull(bootstrap)
+            require(resolver.length <= 512 && ipAddress.length <= 64) {
+                "Custom DNS endpoint or bootstrap exceeds the supported length."
+            }
+            require(resolver.none(Char::isISOControl) && ipAddress.none(Char::isISOControl)) {
+                "Custom DNS endpoint or bootstrap contains invalid control characters."
+            }
+            val uri = runCatching { java.net.URI(resolver) }.getOrNull()
+            require(uri != null && uri.scheme.equals("https", ignoreCase = true) &&
+                !uri.host.isNullOrBlank() && (uri.port == -1 || uri.port in 1..65535) &&
+                uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null) {
+                "Custom DNS endpoint must be a valid HTTPS URL without credentials, query, or fragment."
+            }
+            val validIpv4 = ipAddress.split(".").let { parts ->
+                parts.size == 4 && parts.all { part -> part.isNotEmpty() && part.all(Char::isDigit) &&
+                    part.toIntOrNull()?.let { it in 0..255 } == true }
+            }
+            val validIpv6 = ipAddress.contains(":") && ipAddress.all { it in "0123456789abcdefABCDEF:." } &&
+                runCatching { java.net.InetAddress.getByName(ipAddress).address.size == 16 }.getOrDefault(false)
+            require(validIpv4 || validIpv6) { "Custom DNS bootstrap must be a numeric IPv4 or IPv6 address." }
+        }
+
+        internal fun validateRoutingRules(routingRules: String?): String? {
+            val rules = routingRules?.takeIf(String::isNotBlank) ?: return null
+            require(rules.toByteArray(Charsets.UTF_8).size <= 64 * 1024) {
+                "Routing rules exceed the 64 KiB limit."
+            }
+            require(rules.none { it.isISOControl() && it !in listOf('\n', '\r', '\t') }) {
+                "Routing rules contain an invalid control character."
+            }
+            return rules
+        }
 
         fun validateBlockedApplications(packageNames: List<String>): List<String> {
             require(packageNames.size <= MAX_BLOCKED_APPLICATIONS) {

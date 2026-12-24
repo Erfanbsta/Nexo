@@ -17,7 +17,8 @@ object NativeVmessConfigConverter {
         val encoded = raw.substringAfter("://").trim()
         require(encoded.isNotBlank()) { "VMess link has no encoded profile." }
         val bytes = NativeStrictBase64Decoder.decode(encoded)
-        require(bytes.size in 1..MAX_DECODED_JSON_BYTES) { "VMess decoded profile is empty or too large." }
+        try {
+            require(bytes.size in 1..MAX_DECODED_JSON_BYTES) { "VMess decoded profile is empty or too large." }
         val decodedJson = try {
             Charsets.UTF_8.newDecoder()
                 .onMalformedInput(CodingErrorAction.REPORT)
@@ -100,5 +101,10 @@ object NativeVmessConfigConverter {
             .put("routing", JSONObject().put("domainStrategy", "AsIs")
                 .put("rules", JSONArray().put(JSONObject().put("type", "field").put("outboundTag", "proxy").put("network", "tcp,udp"))))
             .toString()
+        } finally {
+            // The decoded VMess JSON contains server credentials; clear the temporary bytes
+            // even when any validation or conversion step rejects the profile.
+            bytes.fill(0)
+        }
     }
 }

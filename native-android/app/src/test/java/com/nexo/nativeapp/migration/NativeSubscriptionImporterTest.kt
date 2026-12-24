@@ -50,6 +50,51 @@ class NativeSubscriptionImporterTest {
     }
 
     @Test
+    fun additiveRefreshAddsOnlyNewProfilesAndPreservesExistingMetadata() = runBlocking {
+        val existingLink = "vless://123e4567-e89b-12d3-a456-426614174000@one.example:443?type=tcp#One"
+        val newLink = "vless://123e4567-e89b-12d3-a456-426614174001@two.example:443?type=tcp#Two"
+        val existing = NativeProfileImporter(repository, cipher).importVlessLink(existingLink)
+        val preserved = existing.copy(groupName = "Favorites", displayName = "My renamed server")
+        repository.save(preserved)
+        val content = "$existingLink\n$newLink"
+        val importer = NativeSubscriptionImporter(repository, cipher)
+
+        val firstRefresh = importer.refreshContent(content)
+        assertEquals(1, firstRefresh.addedProfiles.size)
+        assertEquals(1, firstRefresh.alreadyPresentCount)
+        assertEquals("Two", firstRefresh.addedProfiles.single().displayName)
+        assertEquals(2, repository.observeProfiles().first().size)
+        assertEquals(preserved, repository.findById(existing.id))
+
+        val secondRefresh = importer.refreshContent(content)
+        assertTrue(secondRefresh.addedProfiles.isEmpty())
+        assertEquals(2, secondRefresh.alreadyPresentCount)
+        assertEquals(2, repository.observeProfiles().first().size)
+        assertEquals(preserved, repository.findById(existing.id))
+    }
+
+    @Test
+    fun emptyAdditiveRefreshFailsWithoutDeletingLastGoodProfiles(): Unit = runBlocking {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174030@stable.example:443?type=tcp#Stable"
+        val existing = NativeProfileImporter(repository, cipher).importVlessLink(link)
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { NativeSubscriptionImporter(repository, cipher).refreshContent("") }
+        }
+        assertEquals("Subscription content is empty.", failure.message)
+        assertEquals(listOf(existing), repository.observeProfiles().first())
+    }
+
+    @Test
+    fun additiveRefreshStillRejectsDuplicateEntriesWithinOneSubscription(): Unit = runBlocking {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174020@same.example:443?type=tcp#Same"
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { NativeSubscriptionImporter(repository, cipher).refreshContent("$link\n$link") }
+        }
+        assertEquals("Subscription contains duplicate profile links.", failure.message)
+        assertTrue(repository.observeProfiles().first().isEmpty())
+    }
+
+    @Test
     fun rejectsSubscriptionLinkAlreadyStoredInsideMigratedProfileEnvelope(): Unit = runBlocking {
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@legacy.example:443?type=tcp#Legacy"
         val envelope = org.json.JSONObject().apply {
