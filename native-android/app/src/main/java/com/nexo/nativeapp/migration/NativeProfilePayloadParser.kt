@@ -81,7 +81,7 @@ object NativeProfilePayloadParser {
             } catch (failure: Exception) {
                 throw IllegalArgumentException("VMess link contains invalid or non-canonical Base64.", failure)
             }
-            try {
+            val json = try {
                 require(bytes.size in 1..MAX_VMESS_DECODED_BYTES) { "VMess decoded payload is empty or too large." }
                 // Base64 decoding alone does not guarantee valid UTF-8. Replacement decoding
                 // can silently mutate a server address or credential before JSON validation.
