@@ -61,3 +61,14 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 
 - Flutter schema v2 includes global DNS, routing, split-tunnel package exclusions, custom DNS settings, subscription User-Agent, theme, haptics, reduce-motion, text scaling and the complete legacy engine-options map.
 - Native stores the portable values in DataStore and retains engine-options JSON for a reviewed mapping. These values are preserved, not yet applied to a live Native VPN service.
+
+
+## Current status after Phase 6 — 2026-12-24
+
+The PR-specific entries above are historical implementation notes. The following is the current acceptance boundary on `main` after PRs #207, #208 and #210:
+
+- Legacy migration is implemented and automated validation passed. Schema-v2 settings are preserved in Native storage, but DNS/routing and legacy engine options are not activated in a live Native VPN.
+- Native profile/subscription management and config conversion are implemented for the explicitly supported formats; unsupported formats/options must continue to fail closed rather than be silently altered.
+- Xray and tun2socks packaging, process controllers, protected-socket broker and TUN handoff components exist with JVM/packaging verification. They are not yet wired into a complete production `VpnService` startup transaction.
+- `NativeXrayVpnService.ACTION_START` intentionally stops. Flutter remains the only active VPN/TUN owner. No Native connect action, parallel service or Flutter removal is permitted until authenticated packet flow, service lifecycle, DNS/routing, reconnect and no-leak behavior are accepted.
+- Device tests remain deferred during implementation, but are mandatory before production cutover.
