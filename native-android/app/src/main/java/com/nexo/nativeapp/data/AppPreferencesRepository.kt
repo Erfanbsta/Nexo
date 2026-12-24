@@ -311,17 +311,19 @@ class AppPreferencesRepository(
             require(endpoint != null && bootstrap != null) {
                 "Custom DNS requires both an HTTPS resolver URL and a bootstrap IP."
             }
-            val uri = runCatching { java.net.URI(endpoint) }.getOrNull()
+            val resolver = requireNotNull(endpoint)
+            val ipAddress = requireNotNull(bootstrap)
+            val uri = runCatching { java.net.URI(resolver) }.getOrNull()
             require(uri != null && uri.scheme.equals("https", ignoreCase = true) &&
                 !uri.host.isNullOrBlank() && uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null) {
                 "Custom DNS endpoint must be a valid HTTPS URL without credentials, query, or fragment."
             }
-            val validIpv4 = bootstrap.split(".").let { parts ->
+            val validIpv4 = ipAddress.split(".").let { parts ->
                 parts.size == 4 && parts.all { part -> part.isNotEmpty() && part.all(Char::isDigit) &&
                     part.toIntOrNull()?.let { it in 0..255 } == true }
             }
-            val validIpv6 = bootstrap.contains(":") && bootstrap.all { it in "0123456789abcdefABCDEF:." } &&
-                runCatching { java.net.InetAddress.getByName(bootstrap).address.size == 16 }.getOrDefault(false)
+            val validIpv6 = ipAddress.contains(":") && ipAddress.all { it in "0123456789abcdefABCDEF:." } &&
+                runCatching { java.net.InetAddress.getByName(ipAddress).address.size == 16 }.getOrDefault(false)
             require(validIpv4 || validIpv6) { "Custom DNS bootstrap must be a numeric IPv4 or IPv6 address." }
         }
 
