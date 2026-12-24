@@ -85,10 +85,18 @@ class NativeVpnConnectionSession(
             mutableState.value = State.Connected
             ConnectResult.Connected
         } catch (cancelled: CancellationException) {
-            mutableState.value = State.Disconnected
+            // The coordinator performs non-cancellable engine rollback when startup
+            // is cancelled. Preserve its failed state if cleanup could not be
+            // confirmed; never report Disconnected merely because the caller left.
+            mutableState.value = stateAfterCancelledConnect(
+                currentState = mutableState.value,
+                coordinatorState = coordinator?.state?.value,
+            )
             throw cancelled
         } catch (_: Exception) {
-            mutableState.value = State.Failed("Native VPN connection could not be established.")
+            // A binder callback may already have recorded the more useful service-loss
+            // state immediately before this coroutine observes the failed ownership check.
+            mutableState.value = stateAfterFailedConnect(mutableState.value)
             ConnectResult.StartFailed
         }
     }
@@ -199,3 +207,26 @@ class NativeVpnConnectionSession(
         ) : ConnectResult
     }
 }
+
+
+/**
+ * Cancellation is not proof that rollback succeeded. Preserve service-loss or
+ * engine-cleanup failures instead of presenting a potentially live tunnel as stopped.
+ */
+internal fun stateAfterCancelledConnect(
+    currentState: NativeVpnConnectionSession.State,
+    coordinatorState: NativeVpnSessionCoordinator.SessionState?,
+): NativeVpnConnectionSession.State = when {
+    currentState is NativeVpnConnectionSession.State.Failed -> currentState
+    coordinatorState is NativeVpnSessionCoordinator.SessionState.Failed ->
+        NativeVpnConnectionSession.State.Failed("Native VPN engine cleanup could not be confirmed.")
+    else -> NativeVpnConnectionSession.State.Disconnected
+}
+
+
+/** Preserve an asynchronous service-loss failure instead of overwriting it generically. */
+internal fun stateAfterFailedConnect(
+    currentState: NativeVpnConnectionSession.State,
+): NativeVpnConnectionSession.State =
+    if (currentState is NativeVpnConnectionSession.State.Failed) currentState
+    else NativeVpnConnectionSession.State.Failed("Native VPN connection could not be established.")
