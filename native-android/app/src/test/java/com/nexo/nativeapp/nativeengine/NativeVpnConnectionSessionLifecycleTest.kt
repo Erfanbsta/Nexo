@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -264,5 +265,27 @@ class NativeVpnConnectionSessionFailureStateTest {
         val failure = NativeVpnConnectionSession.State.Failed("cleanup uncertain")
 
         assertEquals(failure, stateAfterDisconnectWithoutCoordinator(failure))
+    }
+}
+
+class NativeVpnBindingTimeoutCleanupTest {
+    @Test
+    fun platformBindingDeadlineCancelsThePendingCallbackWait() = runTest {
+        var bindWaitCancelled = false
+
+        try {
+            awaitServiceBinding(1) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    bindWaitCancelled = true
+                }
+            }
+            fail("Expected the binding-specific deadline to expire")
+        } catch (failure: IllegalStateException) {
+            assertEquals("Native VPN service binding timed out.", failure.message)
+        }
+
+        assertTrue(bindWaitCancelled)
     }
 }
