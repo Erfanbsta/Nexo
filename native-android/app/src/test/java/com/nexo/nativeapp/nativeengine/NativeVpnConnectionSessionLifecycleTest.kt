@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.TimeoutCancellationException
@@ -126,5 +127,54 @@ class NativeVpnConsentCloseRaceTest {
         request.cancelAndJoin()
 
         assertEquals(true, consentCancelled)
+    }
+}
+
+
+class NativeVpnBindingCloseRaceTest {
+    @Test
+    fun sessionCloseCancelsPendingServiceBinding() = runTest {
+        val closeSignal = CompletableDeferred<Unit>()
+        var bindingCancelled = false
+        val request = async {
+            awaitBindingOrClose(closeSignal) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    bindingCancelled = true
+                }
+            }
+        }
+
+        runCurrent()
+        closeSignal.complete(Unit)
+
+        assertEquals(null, request.await())
+        assertEquals(true, bindingCancelled)
+    }
+
+    @Test
+    fun successfulBindingResultWinsBeforeSessionClose() = runTest {
+        val closeSignal = CompletableDeferred<Unit>()
+
+        val service = awaitBindingOrClose(closeSignal) { "bound-service" }
+
+        assertEquals("bound-service", service)
+        assertEquals(false, closeSignal.isCompleted)
+    }
+
+    @Test
+    fun preClosedSessionDoesNotStartServiceBinding() = runTest {
+        val closeSignal = CompletableDeferred<Unit>()
+        closeSignal.complete(Unit)
+        var bindingStarted = false
+
+        val service = awaitBindingOrClose(closeSignal) {
+            bindingStarted = true
+            "bound-service"
+        }
+
+        assertEquals(null, service)
+        assertEquals(false, bindingStarted)
     }
 }
