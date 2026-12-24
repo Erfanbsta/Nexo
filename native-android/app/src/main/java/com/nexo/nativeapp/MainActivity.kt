@@ -154,6 +154,9 @@ class MainActivity : ComponentActivity() {
                                 onManageSubscriptionSources = { navController.navigate("subscription-sources") },
                                 onExportProfile = { id -> NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id) },
                                 onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
+                                onDuplicateProfile = { id ->
+                                    NativeProfileImporter(container.profileRepository, container.profileSecretStore).duplicateProfile(id)
+                                },
                                 onRenameProfile = { id, name ->
                                     val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
                                     container.profileRepository.save(existing.copy(displayName = name.trim()))
@@ -319,6 +322,7 @@ private fun NativeProfilesScreen(
     onEditProfile: (String) -> Unit,
     onExportProfile: suspend (String) -> String,
     onMoveProfile: suspend (String, Int) -> Unit,
+    onDuplicateProfile: suspend (String) -> Unit,
     onRenameProfile: suspend (String, String) -> Unit,
     onSetProfileGroup: suspend (String, String) -> Unit,
     onDeleteProfile: suspend (String) -> Unit,
@@ -405,6 +409,17 @@ private fun NativeProfilesScreen(
                                 TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move up") }
                                 TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
                             }
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try {
+                                        onDuplicateProfile(profile.id)
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        profileActionError = failure.message ?: "Could not duplicate this profile."
+                                    }
+                                }
+                            }) { Text("Duplicate") }
                             TextButton(onClick = { onEditProfile(profile.id) }) { Text("Edit config") }
                             TextButton(
                                 enabled = validatingProfileId == null,
