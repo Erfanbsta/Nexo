@@ -55,7 +55,6 @@ fun NativeSubscriptionSourcesScreen(
     var editTarget by remember { mutableStateOf<String?>(null) }
     var editName by remember { mutableStateOf("") }
     var editUrl by remember { mutableStateOf("") }
-    var editOriginalUrl by remember { mutableStateOf("") }
     var editError by remember { mutableStateOf<String?>(null) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -131,7 +130,6 @@ fun NativeSubscriptionSourcesScreen(
                                 editTarget = source.id
                                 editName = source.displayName
                                 editUrl = sources.getUrl(source.id)
-                                editOriginalUrl = editUrl
                                 editError = null
                             } catch (failure: CancellationException) { throw failure }
                             catch (failure: Exception) { status = failure.message ?: "Could not open source details." }
@@ -209,7 +207,7 @@ fun NativeSubscriptionSourcesScreen(
                 scope.launch {
                     try {
                         sources.update(id, nameToSave, urlToSave)
-                        if (fetchedSourceId == id && editOriginalUrl != urlToSave.trim()) {
+                        if (fetchedSourceId == id) {
                             fetchedContent = ""
                             fetchedSourceId = null
                         }
