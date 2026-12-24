@@ -27,7 +27,7 @@ import com.nexo.nativeapp.MainActivity
  */
 class NativeXrayVpnService : VpnService() {
     private val localBinder = LocalBinder()
-    private val resourceOwner = NativeServiceResourceOwner()
+    @Volatile private var resourceOwner = NativeServiceResourceOwner()
     @Volatile private var sessionResourceGroup: NativeVpnSessionResourceGroup? = null
     @Volatile private var protectedRuntimeResources: NativeProtectedRuntimeResources? = null
     @Volatile private var resourceCleanupSucceeded = true
@@ -360,10 +360,9 @@ class NativeXrayVpnService : VpnService() {
 
     /** Idempotent adapter stop entry point; never leaves the foreground service running. */
     internal fun stopRuntimeSession() {
-        check(closeProtectedResources()) {
+        check(closeProtectedResources(allowNextSession = true)) {
             "Native VPN service resources could not be cleaned up."
         }
-        stopSelf()
     }
 
     /**
@@ -493,8 +492,9 @@ class NativeXrayVpnService : VpnService() {
      * cannot accidentally make a stopped service instance reusable.
      */
     @Synchronized
-    private fun closeProtectedResources(): Boolean {
-        val ownerClosed = runCatching { resourceOwner.close() }.getOrDefault(false)
+    private fun closeProtectedResources(allowNextSession: Boolean = false): Boolean {
+        val currentOwner = resourceOwner
+        val ownerClosed = runCatching { currentOwner.close() }.getOrDefault(false)
         sessionResourceGroup = null
         protectedRuntimeResources = null
         runtimeTransportCommitted = false
@@ -508,6 +508,12 @@ class NativeXrayVpnService : VpnService() {
 
         resourceCleanupSucceeded =
             ownerClosed && foregroundStopped && resourceCleanupSucceeded
+        // The resource owner is terminal after close. A clean coordinator stop may
+        // install a fresh owner for the next explicitly requested session while the
+        // same bound service remains alive. Revoke/destroy paths never opt into reuse.
+        if (allowNextSession && resourceCleanupSucceeded) {
+            resourceOwner = NativeServiceResourceOwner()
+        }
         return resourceCleanupSucceeded
     }
 
