@@ -20,7 +20,7 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 ## Completion policy
 
 - "Partial" means working code for the explicitly named increment only; it does not imply parity.
-- No Native VPN connect action should be exposed until a real Xray runtime and single-owner TUN handoff are implemented and verified.
+- No Native VPN connect action should be exposed until Activity-owned consent/binding is wired and the service-owned Xray/TUN transaction passes end-to-end device acceptance.
 - Flutter and its data remain intact until all parity and migration acceptance gates pass.
 - The Native Foundation workflow produces a debug/test artifact only. It is not a release workflow.
 
@@ -69,8 +69,8 @@ The PR-specific entries above are historical implementation notes. The following
 
 - Legacy migration is implemented and automated validation passed. Schema-v2 settings are preserved in Native storage, but DNS/routing and legacy engine options are not activated in a live Native VPN.
 - Native profile/subscription management and config conversion are implemented for the explicitly supported formats; unsupported formats/options must continue to fail closed rather than be silently altered.
-- Xray and tun2socks packaging, process controllers, protected-socket broker and TUN handoff components exist with JVM/packaging verification. They are not yet wired into a complete production `VpnService` startup transaction.
-- `NativeXrayVpnService.ACTION_START` intentionally stops. Flutter remains the only active VPN/TUN owner. No Native connect action, parallel service or Flutter removal is permitted until authenticated packet flow, service lifecycle, DNS/routing, reconnect and no-leak behavior are accepted.
+- Xray/tun2socks packaging, protected-socket broker, service-owned resource group, TUN establishment, FD handoff and authenticated packet-path probe are composed in a source-level `NativeXrayVpnService` startup transaction and typed engine adapter. The Activity-owned consent/binding/connect/disconnect flow is not yet wired into the Native UI.
+- `NativeXrayVpnService.ACTION_START` intentionally fails closed; only an explicit locally-bound session path can invoke the internal transaction. Flutter remains the sole active production VPN/TUN owner. No parallel service or Flutter removal is permitted until authenticated packet flow, service lifecycle, DNS/routing, reconnect and no-leak behavior are accepted.
 - Device tests remain deferred during implementation, but are mandatory before production cutover.
 
 ## Phase 7 Native network-settings increment — 2026-12-24
