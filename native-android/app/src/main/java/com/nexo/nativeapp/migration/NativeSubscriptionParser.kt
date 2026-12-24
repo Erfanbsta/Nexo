@@ -60,6 +60,10 @@ object NativeSubscriptionParser {
                 .toString()
         } catch (failure: Exception) {
             throw IllegalArgumentException("Base64 subscription content is not valid UTF-8.", failure)
+        } finally {
+            // Subscription payloads contain credentials. Do not leave the temporary decoded
+            // byte array resident after producing the validated UTF-8 string.
+            bytes.fill(0)
         }
 
         return decoded.takeIf { decodedText -> SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) } } ?: value
