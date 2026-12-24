@@ -9,25 +9,31 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
+import android.os.Binder
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import com.nexo.nativeapp.MainActivity
 
 /**
- * Native VPN lifecycle entry point reserved for the future protected Xray adapter.
+ * Sole Native VPN service owner for the protected Xray/tun2socks runtime.
  *
- * The service contains an internal, fail-closed transport startup transaction, but
- * onStartCommand deliberately does not invoke it yet. Foreground/consent orchestration,
- * coordinator/UI wiring and authenticated end-to-end packet-path readiness remain
- * blocking gates. Flutter remains the active tunnel owner until Native traffic is
- * verified and an explicit cutover is accepted.
+ * A service-backed engine adapter and authenticated packet-probe transaction exist,
+ * but onStartCommand deliberately does not activate them. Activity-level consent,
+ * binding and coordinator/UI wiring remain blocking gates. Flutter remains the active
+ * tunnel owner until Native traffic is verified and an explicit cutover is accepted.
  */
 class NativeXrayVpnService : VpnService() {
-    private val resourceOwner = NativeServiceResourceOwner()
+    private val localBinder = LocalBinder()
+    @Volatile private var resourceOwner = NativeServiceResourceOwner()
     @Volatile private var sessionResourceGroup: NativeVpnSessionResourceGroup? = null
     @Volatile private var protectedRuntimeResources: NativeProtectedRuntimeResources? = null
     @Volatile private var resourceCleanupSucceeded = true
     @Volatile private var foregroundStarted = false
+    @Volatile private var runtimeTransportCommitted = false
+    @Volatile private var serviceTerminated = false
 
     override fun onCreate() {
         super.onCreate()
@@ -37,12 +43,14 @@ class NativeXrayVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                serviceTerminated = true
                 closeProtectedResources()
                 stopSelf(startId)
             }
             ACTION_START -> {
-                // Fail closed until consent, TUN ownership and the runtime adapter
-                // are implemented together. Never create a partial/orphan tunnel.
+                // Fail closed until the Activity uses the consent/bind/coordinator
+                // path. Never create a partial/orphan tunnel from an implicit command.
+                serviceTerminated = true
                 closeProtectedResources()
                 stopSelf(startId)
             }
@@ -58,6 +66,7 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     internal fun enterForegroundForNativeSession() {
+        check(!serviceTerminated) { "Native VPN service is no longer available." }
         check(!foregroundStarted) { "Native VPN service is already in the foreground." }
         check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
         val notification = buildForegroundNotification()
@@ -281,7 +290,7 @@ class NativeXrayVpnService : VpnService() {
         val protectionReady = protectedRuntimeResources?.let { protection ->
             group.owns(protection) && protection.awaitProtectionHandshake(timeoutMillis = 1L)
         } ?: false
-        return foregroundStarted &&
+        val committed = foregroundStarted &&
             VpnService.prepare(this) == null &&
             sessionResourceGroup === group &&
             group.isAccepting &&
@@ -291,11 +300,73 @@ class NativeXrayVpnService : VpnService() {
             xrayProcess.isAlive &&
             group.owns(forwarder) &&
             forwarder.isAlive
+        runtimeTransportCommitted = committed
+        return committed
     }
+
+    /** Re-checks service ownership after the HTTPS probe, which may take several seconds. */
+    @Synchronized
+    private fun isRuntimeTransportCommitted(): Boolean =
+        runtimeTransportCommitted &&
+            foregroundStarted &&
+            VpnService.prepare(this) == null &&
+            sessionResourceGroup?.isAccepting == true
 
     internal enum class TransportStartupResult {
         /** Never map this state to Connected; only the packet-path probe can do that. */
         FdHandoffCompleteAwaitingPacketProbe,
+    }
+
+    /**
+     * Complete one service-owned startup transaction and prove real traffic before
+     * returning a readiness result. Foreground entry must already have happened on
+     * the main thread; all process, TUN and HTTPS work is kept off the main thread.
+     *
+     * Any failed probe or cancellation rolls back the entire service-owned resource
+     * group. This is the only safe composition point for transport + packet proof;
+     * callers must still serialize it through NativeVpnSessionCoordinator.
+     */
+    internal suspend fun startRuntimeSession(
+        sessionName: String,
+        prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
+        xrayLauncher: NativeXrayRuntimeLauncher,
+        tun2SocksLauncher: NativeTun2SocksRuntimeLauncher,
+        packetPathProbe: NativeAuthenticatedPacketPathProbe,
+    ): NativeVpnEngine.StartResult {
+        try {
+            withContext(Dispatchers.IO) {
+                startRuntimeTransport(
+                    sessionName = sessionName,
+                    prepared = prepared,
+                    xrayLauncher = xrayLauncher,
+                    tun2SocksLauncher = tun2SocksLauncher,
+                )
+            }
+            val readiness = packetPathProbe.verifyEngineReadiness()
+            if (readiness != NativeVpnEngine.StartResult.AuthenticatedPacketPathReady ||
+                !isRuntimeTransportCommitted()
+            ) {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    check(closeProtectedResources()) {
+                        "Native VPN resources could not be rolled back after packet-path verification failed."
+                    }
+                }
+                return NativeVpnEngine.StartResult.AwaitingPacketPathProbe
+            }
+            return readiness
+        } catch (failure: Throwable) {
+            withContext(NonCancellable + Dispatchers.IO) {
+                runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
+            }
+            throw failure
+        }
+    }
+
+    /** Idempotent adapter stop entry point; never leaves the foreground service running. */
+    internal fun stopRuntimeSession() {
+        check(closeProtectedResources(allowNextSession = true)) {
+            "Native VPN service resources could not be cleaned up."
+        }
     }
 
     /**
@@ -409,26 +480,30 @@ class NativeXrayVpnService : VpnService() {
     }
 
     override fun onRevoke() {
+        serviceTerminated = true
         closeProtectedResources()
         stopSelf()
         super.onRevoke()
     }
 
     override fun onDestroy() {
+        serviceTerminated = true
         closeProtectedResources()
         super.onDestroy()
     }
 
     /**
      * Serializes stop/revoke/destroy cleanup with foreground/session initialization.
-     * The service owner is intentionally one-shot, so clearing these references
-     * cannot accidentally make a stopped service instance reusable.
+     * Each resource owner is one-shot per session. Only a successful explicit
+     * coordinator stop may install a fresh owner; revoke/destroy remain terminal.
      */
     @Synchronized
-    private fun closeProtectedResources(): Boolean {
-        val ownerClosed = runCatching { resourceOwner.close() }.getOrDefault(false)
+    private fun closeProtectedResources(allowNextSession: Boolean = false): Boolean {
+        val currentOwner = resourceOwner
+        val ownerClosed = runCatching { currentOwner.close() }.getOrDefault(false)
         sessionResourceGroup = null
         protectedRuntimeResources = null
+        runtimeTransportCommitted = false
 
         val foregroundStopped = if (foregroundStarted) {
             runCatching { stopForeground(true) }.isSuccess
@@ -439,6 +514,12 @@ class NativeXrayVpnService : VpnService() {
 
         resourceCleanupSucceeded =
             ownerClosed && foregroundStopped && resourceCleanupSucceeded
+        // The resource owner is terminal after close. A clean coordinator stop may
+        // install a fresh owner for the next explicitly requested session while the
+        // same bound service remains alive. Revoke/destroy paths never opt into reuse.
+        if (allowNextSession && !serviceTerminated && resourceCleanupSucceeded) {
+            resourceOwner = NativeServiceResourceOwner()
+        }
         return resourceCleanupSucceeded
     }
 
@@ -446,7 +527,17 @@ class NativeXrayVpnService : VpnService() {
     internal fun resourceCleanupSucceededForTest(): Boolean =
         resourceCleanupSucceeded && resourceOwner.cleanupSucceededForTest()
 
-    override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
+    /**
+     * Local binding lets the UI own this exact service instance while coordinating
+     * VPN consent and NativeVpnSessionCoordinator. Android's system VPN binding is
+     * still delegated to VpnService unchanged.
+     */
+    inner class LocalBinder : Binder() {
+        fun getService(): NativeXrayVpnService = this@NativeXrayVpnService
+    }
+
+    override fun onBind(intent: Intent?): IBinder? =
+        if (intent?.action == VpnService.SERVICE_INTERFACE) super.onBind(intent) else localBinder
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
