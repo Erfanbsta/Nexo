@@ -256,6 +256,7 @@ class MainActivity : ComponentActivity() {
                                 preferences = container.preferencesRepository,
                                 onBack = { navController.popBackStack() },
                                 onOpenNetworkSettings = { navController.navigate("network-settings") },
+                                onOpenAbout = { navController.navigate("about") },
                             )
                         }
                         composable("network-settings") {
@@ -263,6 +264,9 @@ class MainActivity : ComponentActivity() {
                                 preferences = container.preferencesRepository,
                                 onBack = { navController.popBackStack() },
                             )
+                        }
+                        composable("about") {
+                            NativeAboutScreen(onBack = { navController.popBackStack() })
                         }
                     }
                 }
@@ -589,6 +593,7 @@ private fun NativeSettingsScreen(
     preferences: AppPreferencesRepository,
     onBack: () -> Unit,
     onOpenNetworkSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
 ) {
     val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
@@ -682,6 +687,7 @@ private fun NativeSettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(onClick = onOpenNetworkSettings) { Text("Manage DNS, routing and split tunnel") }
+            Button(onClick = onOpenAbout) { Text("About Nexo and Native readiness") }
             Button(onClick = onBack) { Text("Back") }
         }
     }
