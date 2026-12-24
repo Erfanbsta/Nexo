@@ -135,7 +135,7 @@ The PR-specific entries above are historical implementation notes. The following
 ## Phase 7 Native additive subscription refresh — 2026-12-24
 
 - Added an explicit safe-refresh action after a user reviews fetched subscription content. It appends only previously unseen profiles in a single Room transaction.
-- Repeated refreshes are idempotent; existing encrypted payloads, profile IDs, names, groups and user metadata are left untouched. Profiles missing from a later subscription are never automatically deleted.
+- Repeated refreshes are idempotent; existing encrypted payloads, profile IDs, names, groups and user metadata are left untouched. Empty/invalid refreshes fail before writes, preserving last-good profiles. Profiles missing from a later subscription are never automatically deleted.
 - Strict manual import remains available and still rejects any entry already present.
 - JVM tests cover first refresh, repeat/no-op refresh, duplicate entries and preservation of an existing renamed/grouped profile.
 - This is intentionally additive refresh, not full source ownership/reconciliation: updates to changed server entries, automatic removal, source-to-profile mapping and last-good snapshot rollback remain open.
