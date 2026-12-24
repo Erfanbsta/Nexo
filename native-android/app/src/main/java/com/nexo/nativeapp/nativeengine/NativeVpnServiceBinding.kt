@@ -138,13 +138,19 @@ class NativeVpnServiceBinding(context: Context) {
     private fun release(connection: ServiceConnection, unbindPlatform: Boolean) {
         val shouldUnbind = synchronized(lock) {
             if (activeConnection !== connection) return
-            activeConnection = null
-            val wasBound = isBound
-            isBound = false
-            unbindPlatform && wasBound
+            unbindPlatform && isBound
         }
-        if (shouldUnbind) {
-            runCatching { appContext.unbindService(connection) }
+        // A failed platform release must remain visible to the lifecycle owner.
+        // Keep the connection marked as owned so close()/unbind() can retry it.
+        val released = !shouldUnbind ||
+            runCatching { appContext.unbindService(connection) }.isSuccess
+        if (released) {
+            synchronized(lock) {
+                if (activeConnection === connection) {
+                    activeConnection = null
+                    isBound = false
+                }
+            }
         }
     }
 }
