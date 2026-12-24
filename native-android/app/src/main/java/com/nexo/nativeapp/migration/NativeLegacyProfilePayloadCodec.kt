@@ -36,6 +36,23 @@ object NativeLegacyProfilePayloadCodec {
         return NativeLegacyProfilePayload(id, name, group, uri, protocol)
     }
 
+    /** Update the Flutter envelope's display/group fields without discarding provider or subscription metadata. */
+    fun replaceMetadata(raw: String, displayName: String, groupName: String?): String {
+        val name = displayName.trim()
+        val group = groupName?.trim()?.takeIf(String::isNotEmpty)
+        require(name.isNotEmpty() && name.length <= 120) {
+            "Profile name must contain 1–120 characters."
+        }
+        require(group == null || group.length <= 120) {
+            "Profile group must be at most 120 characters."
+        }
+        val root = JSONObject(raw)
+        require(decodeOrNull(raw) != null) { "Stored legacy profile metadata is invalid." }
+        root.put("name", name)
+        root.put("groupName", group ?: JSONObject.NULL)
+        return root.toString()
+    }
+
     /** Update only the connection URI/protocol, preserving all other legacy metadata. */
     fun replaceUri(raw: String, updatedUri: String): String {
         require(updatedUri.isNotBlank()) { "Updated profile URI must not be empty." }
