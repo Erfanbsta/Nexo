@@ -93,7 +93,7 @@ PR history: phases 0–4 (#139–#159), phase 5 (#160), phase 6 groundwork (#161
 **Status:** In progress; Native network-settings editor increment is being consolidated into one Phase 7 PR. **PR:** one cohesive feature batch; order by dependency, avoid unrelated redesign.
 1. App shell/navigation/theme/localization/accessibility/settings; profile list now supports search, saved-order/A–Z sorting and safe duplication.
 2. Profile list/detail: create/import/select/rename/duplicate/group/delete/search/sort/selection persistence.
-3. Import/export: VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2; clipboard/file/deep-link and supported QR flows.
+3. Import/export: VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2 where runtime-supported; clipboard/file/deep-link import is implemented for validated formats, camera QR scan remains pending.
 4. Subscriptions: add/refresh/User-Agent, bounded redirects/size/time, preserve last good profiles after empty/failing refresh.
 5. Connection/status, permission, connect/disconnect, duration, notification, reconnect/recovery via sole Phase 4 engine.
 6. DNS, domain/IP/CIDR/GeoIP/GeoSite Proxy/Direct/Block, per-app split tunnel, IPv4/IPv6.
@@ -220,3 +220,10 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - Refresh adds only unseen profiles atomically, reports added/already-present counts, preserves existing profile records, rejects empty/invalid responses without writes and never deletes entries removed upstream.
 - Repeated refresh is idempotent; strict import remains separate and rejects duplicates.
 - This is not full subscription reconciliation: source ownership mapping, in-place update of changed entries, removal policy and last-good snapshot rollback are still not implemented.
+
+
+## Phase 7 clipboard import continuation — 2026-12-24 (PR #222)
+
+- Added validated clipboard paste for Native profile and subscription-content import.
+- Clipboard data is parsed off-main and remains in an editable/review state until the user explicitly imports it.
+- QR camera scanning and Hysteria2 Native runtime support remain outstanding; unsupported formats continue to fail closed.
