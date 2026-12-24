@@ -4,17 +4,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Binds the coordinator contract to one locally-bound NativeXrayVpnService
- * instance. The Android service start/bind and VPN-consent UI flow remain the
- * caller's responsibility; this adapter never creates a second VpnService.
+ * Binds the coordinator contract to one locally-bound NativeXrayVpnService.
+ * The same bound service can own successive sessions after a clean coordinator
+ * stop; its one-shot resource owner is replaced only after successful cleanup.
  *
- * The prepared object is immutable session input captured before service startup.
- * Requiring exact equality prevents a stale adapter from applying a newer profile
- * config with an older MTU or split-tunnel policy snapshot.
+ * This adapter accepts the typed prepared snapshot so MTU and split-tunnel policy
+ * cannot be lost while switching profiles or replacing a session.
  */
 internal class NativeXrayVpnEngineAdapter(
     private val service: NativeXrayVpnService,
-    private val prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
     private val sessionName: String,
     private val xrayLauncher: NativeXrayRuntimeLauncher,
     private val tun2SocksLauncher: NativeTun2SocksRuntimeLauncher,
@@ -25,24 +23,18 @@ internal class NativeXrayVpnEngineAdapter(
         require(sessionName.isNotBlank()) { "Native VPN session name is required." }
     }
 
-    override suspend fun start(configJson: String): NativeVpnEngine.StartResult {
-        require(prepared.disallowedApplications.isEmpty()) {
-            "Native VPN adapter requires the prepared split-tunnel policy overload."
-        }
-        return start(configJson, emptyList())
-    }
+    override suspend fun start(configJson: String): NativeVpnEngine.StartResult =
+        error("Native service startup requires a typed prepared session snapshot.")
 
     override suspend fun start(
         configJson: String,
         disallowedApplications: List<String>,
-    ): NativeVpnEngine.StartResult {
-        require(configJson == prepared.sessionConfig.json) {
-            "Native VPN adapter received a config different from its prepared snapshot."
-        }
-        require(disallowedApplications == prepared.disallowedApplications) {
-            "Native VPN adapter received a split-tunnel policy different from its prepared snapshot."
-        }
+    ): NativeVpnEngine.StartResult =
+        error("Native service startup requires a typed prepared session snapshot.")
 
+    override suspend fun start(
+        prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
+    ): NativeVpnEngine.StartResult {
         // Android requires foreground entry from the main thread. The expensive
         // process/TUN/probe transaction is moved to Dispatchers.IO by the service.
         withContext(Dispatchers.Main.immediate) {
