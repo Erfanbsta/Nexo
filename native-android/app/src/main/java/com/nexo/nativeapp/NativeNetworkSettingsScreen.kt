@@ -221,10 +221,10 @@ internal fun updateExcludedPackageNames(currentText: String, packageName: String
     require(maxCount >= 0)
     val packages = currentText.lineSequence().map(String::trim).filter(String::isNotEmpty).toMutableSet()
     if (checked) {
-        if (packageName !in packages && packages.size >= maxCount) return packages.sorted().joinToString("\\n")
+        if (packageName !in packages && packages.size >= maxCount) return packages.sorted().joinToString("\n")
         packages.add(packageName)
     } else {
         packages.remove(packageName)
     }
-    return packages.sorted().joinToString("\\n")
+    return packages.sorted().joinToString("\n")
 }
