@@ -11,7 +11,7 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.nexo.nexo_vpn"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 35
         versionCode = 29
         versionName = "4.0.0"

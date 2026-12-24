@@ -27,7 +27,7 @@ git -C "$work/jni" submodule update -q --init --recursive
   NDK_PROJECT_PATH="$work" \
   APP_BUILD_SCRIPT="$work/jni/Android.mk" \
   NDK_APPLICATION_MK="$work/jni/Application.mk" \
-  APP_PLATFORM=android-23 \
+  APP_PLATFORM=android-24 \
   APP_MODULES=hev-socks5-tunnel \
   NDK_LIBS_OUT="$app/hev-jni" \
   NDK_OUT="$work/obj" \
