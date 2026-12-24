@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -20,7 +19,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.selects.onAwait
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
@@ -90,13 +89,12 @@ class NativeVpnConnectionSession(
             if (closed) return@withLock ConnectResult.SessionClosed
             // Android normally delivers ServiceConnection callbacks promptly, but
             // a missing callback must not hold the lifecycle transition lock forever.
-            val service = try {
-                withTimeout(BIND_SERVICE_TIMEOUT_MILLIS) { bindService() }
-            } catch (_: TimeoutCancellationException) {
-                // Translate only this timeout. Engine startup has its own timeout
-                // and must not be mislabeled as a ServiceConnection callback timeout.
-                throw ServiceBindingTimeoutException()
-            }
+            // withTimeoutOrNull catches only this timeout. Catching
+            // TimeoutCancellationException directly would also swallow a timeout
+            // inherited from the caller and misreport it as a binding failure.
+            val service = withTimeoutOrNull(BIND_SERVICE_TIMEOUT_MILLIS) {
+                bindService()
+            } ?: throw ServiceBindingTimeoutException()
             if (closed) return@withLock ConnectResult.SessionClosed
             check(serviceAvailable) { "Native VPN service disconnected during startup." }
             val prepared = when (val outcome = preparation.prepare()) {
