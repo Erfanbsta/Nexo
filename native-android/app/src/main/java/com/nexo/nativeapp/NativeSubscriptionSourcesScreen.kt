@@ -79,8 +79,9 @@ fun NativeSubscriptionSourcesScreen(
                         sourceUrl = ""
                         sourceName = ""
                         status = "Subscription source saved encrypted."
-                    } catch (failure: CancellationException) { throw failure }
-                    catch (failure: Exception) {
+                    } catch (failure: CancellationException) {
+                        throw failure
+                    } catch (failure: Exception) {
                         status = failure.message ?: "Could not save subscription source."
                     } finally { busy = false }
                 }
@@ -99,8 +100,9 @@ fun NativeSubscriptionSourcesScreen(
                                 fetchedContent = fetcher.fetch(url, userAgent)
                                 sources.recordFetchResult(source.id, true, "Fetched and validated; review before import")
                                 status = "Fetched and validated content. Review below before importing."
-                            } catch (failure: CancellationException) { throw failure }
-                    catch (failure: Exception) {
+                            } catch (failure: CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
                                 val message = failure.message ?: "Subscription fetch failed."
                                 try {
                                     sources.recordFetchResult(source.id, false, message)
