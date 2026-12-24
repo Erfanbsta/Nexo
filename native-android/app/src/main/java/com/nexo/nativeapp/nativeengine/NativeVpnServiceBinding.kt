@@ -52,7 +52,12 @@ class NativeVpnServiceBinding(context: Context) {
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
-                if (isCurrent(connection)) onDisconnected()
+                if (isCurrent(connection)) {
+                    // The service process died. Drop this binding so an explicit
+                    // later connect can create a fresh service/coordinator pair.
+                    release(connection, unbindPlatform = true)
+                    onDisconnected()
+                }
             }
 
             override fun onBindingDied(name: ComponentName?) {
