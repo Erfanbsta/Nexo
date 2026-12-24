@@ -66,7 +66,7 @@ fun NativeNetworkSettingsScreen(
             }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
         }.getOrDefault(emptyList())
     }
-    var appPickerOpen by remember { mutableStateOf(false) }
+    var appPickerOpen by remember { mutableStateOf(false) }\n    var appSearchQuery by remember { mutableStateOf("") }
     val dnsOptions = listOf("profile" to "Profile default", "cloudflare" to "Cloudflare", "google" to "Google", "quad9" to "Quad9", "custom" to "Custom DoH")
     var dnsValue by remember(dnsMode) { mutableStateOf(dnsOptions.firstOrNull { it.first == dnsMode }?.first ?: "profile") }
     var dnsMenuExpanded by remember { mutableStateOf(false) }
@@ -88,7 +88,7 @@ fun NativeNetworkSettingsScreen(
                     Text("No launchable apps could be listed. You can still enter package names manually.")
                 } else {
                     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                        launchableApps.forEach { (packageName, label) ->
+                        launchableApps.filter { (packageName, label) ->\n                            appSearchQuery.isBlank() || label.contains(appSearchQuery, ignoreCase = true) ||\n                                packageName.contains(appSearchQuery, ignoreCase = true)\n                        }.forEach { (packageName, label) ->
                             Row(
                                 Modifier.fillMaxWidth()
                                     .toggleable(
@@ -158,7 +158,7 @@ fun NativeNetworkSettingsScreen(
             Text("Split tunnel", style = MaterialTheme.typography.titleMedium)
             Text("Package names excluded from the VPN, one Android package per line. Native validates the package-name format and maximum count.", style = MaterialTheme.typography.bodySmall)
             TextField(blockedValue, { blockedValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Excluded applications (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
-            Button(onClick = { appPickerOpen = true }) { Text("Choose installed apps") }
+            Button(onClick = { appSearchQuery = ""; appPickerOpen = true }) { Text("Choose installed apps") }
             Text("${blockedValue.lineSequence().count { it.isNotBlank() }} selected package entries", style = MaterialTheme.typography.bodySmall)
 
             Text("Subscription", style = MaterialTheme.typography.titleMedium)
