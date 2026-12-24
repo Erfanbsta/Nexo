@@ -176,3 +176,9 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Added an app-container factory to construct the coordinator after the UI binds to the service; each `connect(prepared)` passes the current typed profile/MTU/exclusion snapshot, allowing safe profile replacement without rebuilding the coordinator.
 - Added regression coverage for coordinator propagation of the exact prepared config and exclusion list, and for exclusion-order-independent session fingerprints.
 - PR #213 contains these changes stacked on PR #212. GitHub reports the branch is mergeable and 14 commits ahead of its base. CI/tests have not been run; do not treat the adapter as production-ready until the UI consent/bind flow and consolidated automated validation are complete. Flutter remains the only active VPN/TUN owner.
+
+
+### Latest continuation update (2026-12-24 — explicit Native service binding owner)
+- Added `NativeVpnServiceBinding`, a single-owner helper that explicitly binds the Activity/app process to the exact `NativeXrayVpnService` instance and resolves its local binder without changing Android's system VPN binding path.
+- The helper rejects duplicate bindings, handles transient disconnection, binding death and null binding, and supports idempotent unbind. It does not request VPN consent, enter foreground, start a tunnel or change Flutter's active VPN ownership.
+- This closes only the low-level binding utility gap. ActivityResult-based VPN consent, lifecycle-scoped binding ownership, preparation/coordinator invocation, connect/disconnect UI and automated validation remain outstanding. PR #214 is stacked on #213 (which is stacked on #212); review in dependency order. No CI or device tests have been run.
