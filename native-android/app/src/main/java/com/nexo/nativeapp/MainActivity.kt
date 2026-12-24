@@ -192,9 +192,13 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                         composable("import-profile") {
+                            val initialLink = pendingSharedProfileLink.orEmpty()
+                            LaunchedEffect(initialLink) {
+                                if (initialLink.isNotBlank()) pendingSharedProfileLink = null
+                            }
                             NativeProfileImportScreen(
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
-                                initialLink = pendingSharedProfileLink.orEmpty(),
+                                initialLink = initialLink,
                                 onBack = { navController.popBackStack() },
                             )
                         }
