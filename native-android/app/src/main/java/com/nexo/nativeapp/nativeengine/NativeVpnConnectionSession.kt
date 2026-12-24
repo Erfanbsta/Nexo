@@ -125,6 +125,8 @@ class NativeVpnConnectionSession(
                             if (continuation.isActive) continuation.resume(service)
                         },
                         onDisconnected = {
+                            // The bound service process is gone; never reuse its adapter.
+                            coordinator = null
                             mutableState.value = State.Failed("Native VPN service disconnected.")
                             if (continuation.isActive) {
                                 continuation.resumeWith(
