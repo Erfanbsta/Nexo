@@ -104,7 +104,10 @@ class NativeVpnConnectionSession(
     suspend fun disconnect() = transitionLock.withLock {
         val activeCoordinator = coordinator
         if (activeCoordinator == null) {
-            mutableState.value = State.Disconnected
+            // A missing coordinator can mean the service process died. Do not turn
+            // an already-recorded failure into a clean disconnect without an engine
+            // instance that can confirm resource teardown.
+            mutableState.value = stateAfterDisconnectWithoutCoordinator(mutableState.value)
             return@withLock
         }
         mutableState.value = State.Disconnecting
@@ -230,3 +233,11 @@ internal fun stateAfterFailedConnect(
 ): NativeVpnConnectionSession.State =
     if (currentState is NativeVpnConnectionSession.State.Failed) currentState
     else NativeVpnConnectionSession.State.Failed("Native VPN connection could not be established.")
+
+
+/** Do not claim a clean disconnect when no engine owner remains to confirm teardown. */
+internal fun stateAfterDisconnectWithoutCoordinator(
+    currentState: NativeVpnConnectionSession.State,
+): NativeVpnConnectionSession.State =
+    if (currentState is NativeVpnConnectionSession.State.Failed) currentState
+    else NativeVpnConnectionSession.State.Disconnected
