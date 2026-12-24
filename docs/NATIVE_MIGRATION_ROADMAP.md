@@ -191,7 +191,7 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - This PR adds a Native Network Settings route and editor for migrated DNS mode, custom DNS endpoint/bootstrap, routing rules, split-tunnel package exclusions, and subscription User-Agent.
 - Persistence uses a single DataStore edit transaction; routing rules/custom endpoint/User-Agent are encrypted through the existing Keystore-backed cipher. Package exclusions reuse strict package validation.
 - These settings remain inert with respect to the active Flutter VPN and any Native live connection. No Native connect action is exposed and no second service/TUN owner is created.
-- This is one cohesive implementation increment inside Phase 7, **not a claim that Phase 7 is complete**. Still open: real Xray/TUN startup transaction and authenticated packet flow, engine-backed DNS/routing/split tunnel, installed-app picker, QR camera scanner, profile/subscription parity and diagnostics/localization/accessibility. Device acceptance remains deferred and mandatory before cutover.
+- This is one cohesive implementation increment inside Phase 7, **not a claim that Phase 7 is complete**. Still open: real Xray/TUN startup transaction and authenticated packet flow, engine-backed DNS/routing/split tunnel, QR camera scanner, profile/subscription parity and diagnostics/localization/accessibility. Device acceptance remains deferred and mandatory before cutover.
 - CI/build evidence must be attached from the final PR head after this batch; the branch has not yet been built or unit-tested locally.
 
 
@@ -210,3 +210,5 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - These changes are code-reviewed against the current branch; no Gradle build or unit-test execution has been performed on this latest head yet.
 
 - PR #222 follow-up hardening: custom DNS endpoint and bootstrap inputs now have repository-level length caps (512/64 characters) and reject ISO control characters before URI/IP validation. Added JVM regression coverage for oversized endpoints and control-character bootstrap values. This is source-level validation only; latest PR head still needs the manual Gradle/unit-test run.
+
+- PR #222 now includes a searchable launcher-app picker for split-tunnel package exclusions. It is a selection UI only; it does not apply allow/deny policy through `VpnService.Builder`.
