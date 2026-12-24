@@ -91,7 +91,7 @@ PR history: phases 0–4 (#139–#159), phase 5 (#160), phase 6 groundwork (#161
 
 ## Phase 7 — Native UI and feature parity
 **Status:** In progress; Native network-settings editor increment is being consolidated into one Phase 7 PR. **PR:** one cohesive feature batch; order by dependency, avoid unrelated redesign.
-1. App shell/navigation/theme/localization/accessibility/settings; profile list now has case-insensitive search and saved-order/A–Z presentation sorting.
+1. App shell/navigation/theme/localization/accessibility/settings; profile list now supports search, saved-order/A–Z sorting and safe duplication.
 2. Profile list/detail: create/import/select/rename/duplicate/group/delete/search/sort/selection persistence.
 3. Import/export: VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2; clipboard/file/deep-link and supported QR flows.
 4. Subscriptions: add/refresh/User-Agent, bounded redirects/size/time, preserve last good profiles after empty/failing refresh.
