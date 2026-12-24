@@ -6,7 +6,7 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 |---|---|---|
 | Home dashboard and connection control (`nexo_home_page.dart`) | Partial: Native home shows stored profile count and links to profile/settings routes | Native connection UI, actual runtime status, connect/disconnect, latency, traffic and errors are absent; no fake connect control |
 | Profile list, selection and metadata | Partial: Room-backed list, metadata-only selection, reorder, rename/group/delete/duplicate, case-insensitive search across profile names/groups, saved-order or A–Z presentation sorting, encrypted VLESS link import/export, SAF plain-text link file prefill | Protocol config conversion, all formats, QR/file/share import, editor, active-engine selection, safe data parity |
-| QR scan (`qr_code_scanner_page.dart`) | Partial: Android supported-profile deep-link entry is registered and validated; profile import supports validated clipboard and bounded text/Xray JSON file input with explicit user confirmation; no camera scan UI | Camera permission, QR reader, scan UI and camera/device test coverage |
+| QR scan (`qr_code_scanner_page.dart`) | Partial: Native profile import now invokes Google Code Scanner for QR-only scans, validates the returned payload before showing it for user confirmation, and retains clipboard/file/deep-link fallbacks; no app camera permission is requested | Device test on Google Play services and non-Play-services devices; scanner availability/module-download failure UX; complete camera/QR parity review |
 | Settings root (`settings_root.dart`) | Partial | Real setting-by-setting inventory/port and persisted behavior required |
 | Appearance (`appearance_page.dart`) | Partial: Native System/Light/Dark theme and haptics | Full palette, language/localization, settings parity and accessibility review |
 | DNS (`dns_page.dart`) | Partial: Native screen now edits/persists legacy DNS mode, custom endpoint and bootstrap values; sensitive fields are encrypted at rest where applicable | Engine config mapping, validation against selected runtime, live DNS behavior and leak tests remain pending |
@@ -156,3 +156,12 @@ The PR-specific entries above are historical implementation notes. The following
 - Provider/custom name, URI, subscription URL/User-Agent, creation metadata, favorite and security flags remain preserved.
 - The editor verifies the stored envelope still matches its Room identity/name/group before mutation; malformed or inconsistent payloads fail closed.
 - Regression tests cover rename/group synchronization and preservation of the other legacy fields.
+
+
+## Phase 7 Native QR scanner — 2026-12-24
+
+- Added Google Code Scanner 16.1.0 with QR-only format selection and auto-zoom. The scanner is delegated to Google Play services, so Nexo does not request camera permission or implement a custom camera pipeline.
+- Install-time metadata requests the unbundled `barcode_ui` module; first-use download may still occur on devices where the module is not present.
+- Scanned text is validated with the same strict Native profile parser and only placed into the import editor. The user must still confirm encrypted import; scanning never connects or changes the active VPN.
+- Devices without compatible Google Play services or with scanner-module failures receive a fallback message and can use clipboard, file or deep-link import.
+- Physical-device verification remains pending; QR UI is implemented but device acceptance is not claimed.
