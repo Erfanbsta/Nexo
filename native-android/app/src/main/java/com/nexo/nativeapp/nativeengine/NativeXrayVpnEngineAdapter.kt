@@ -1,5 +1,8 @@
 package com.nexo.nativeapp.nativeengine
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
 /**
  * Binds the coordinator contract to one already-started NativeXrayVpnService
  * instance. The Android service start/bind and VPN-consent UI flow remain the
