@@ -62,6 +62,21 @@ class NativeVpnSessionPolicyContractTest {
     }
 
     @Test
+    fun changedPreparedTunMtuRestartsTheExistingSession() = runTest {
+        val first = preparedSession("{}", 1500, listOf("com.example.chat"))
+        val replacement = preparedSession("{}", 1400, listOf("com.example.chat"))
+        val engine = PreparedAwareEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        coordinator.connect(first)
+        coordinator.connect(replacement)
+
+        assertEquals(2, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(replacement, engine.lastPrepared)
+    }
+
+    @Test
     fun replacementUsesTheNewTypedPreparedSessionSnapshot() = runTest {
         val first = preparedSession("{\"outbounds\":[1]}", 1500, listOf("com.example.chat"))
         val replacement = preparedSession("{\"outbounds\":[2]}", 1400, listOf("com.example.mail"))
