@@ -590,8 +590,10 @@ private fun NativeSubscriptionImportScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
+    var loadingClipboard by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val openSubscriptionDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -644,6 +646,28 @@ private fun NativeSubscriptionImportScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(enabled = !importing, onClick = { openSubscriptionDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open subscription file") }
+            Button(enabled = !importing && !loadingClipboard, onClick = {
+                val clipboardText = clipboard.getText()?.text?.trim().orEmpty()
+                if (clipboardText.isBlank()) {
+                    error = "Clipboard is empty."
+                } else {
+                    loadingClipboard = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.Default) { NativeSubscriptionContentParser.parse(clipboardText) }
+                            content = clipboardText
+                            error = null
+                            result = null
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Clipboard does not contain valid subscription content."
+                        } finally {
+                            loadingClipboard = false
+                        }
+                    }
+                }
+            }) { Text(if (loadingClipboard) "Checking clipboard…" else "Paste from clipboard") }
             TextField(
                 value = content,
                 onValueChange = { content = it.takeUtf8Bytes(NativeSubscriptionContentParser.MAX_CONTENT_BYTES); error = null; result = null },
@@ -839,8 +863,10 @@ private fun NativeProfileImportScreen(
     var displayName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
+    var loadingClipboard by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val openProfileDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
@@ -888,6 +914,27 @@ private fun NativeProfileImportScreen(
             Text("Paste a supported VLESS, VMess, Trojan, Shadowsocks or SOCKS share link, or raw Xray JSON config. Unsupported formats/options are rejected. The payload is validated and encrypted before Native metadata is saved; import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
             TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(enabled = !importing, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open profile link or Xray JSON file") }
+            Button(enabled = !importing && !loadingClipboard, onClick = {
+                val clipboardText = clipboard.getText()?.text?.trim().orEmpty()
+                if (clipboardText.isBlank()) {
+                    error = "Clipboard is empty."
+                } else {
+                    loadingClipboard = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(clipboardText) }
+                            link = clipboardText
+                            error = null
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "Clipboard does not contain a supported profile."
+                        } finally {
+                            loadingClipboard = false
+                        }
+                    }
+                }
+            }) { Text(if (loadingClipboard) "Checking clipboard…" else "Paste from clipboard") }
             TextField(value = link, onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, label = { Text("Profile link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(enabled = !importing && link.isNotBlank(), onClick = {
