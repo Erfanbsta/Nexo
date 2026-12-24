@@ -16,6 +16,10 @@ import java.nio.charset.CodingErrorAction
 
 private val Context.nativeSubscriptionSources by preferencesDataStore(name = "nexo_native_subscription_sources")
 
+/** Fetch metadata describes one exact endpoint and must not survive an endpoint change. */
+internal fun subscriptionFetchMetadataIsStale(previousUrl: String, updatedUrl: String): Boolean =
+    previousUrl != updatedUrl
+
 /** Metadata for a saved subscription source. URL is never exposed in this model. */
 data class NativeSubscriptionSource(
     val id: String,
@@ -123,7 +127,7 @@ class NativeSubscriptionSourceRepository(
             prefs[nameKey(id)] = name
             prefs[urlKey(id)] = encryptedUrl
             // A previous fetch result belongs to the previous URL, not the renamed/updated source.
-            if (previousUrl != url) {
+            if (subscriptionFetchMetadataIsStale(previousUrl, url)) {
                 prefs.remove(fetchTimeKey(id))
                 prefs.remove(fetchStatusKey(id))
             }
