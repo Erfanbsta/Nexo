@@ -48,6 +48,40 @@ class NativeSubscriptionFetcherTest {
     }
 
     @Test
+    fun validatesAndNormalizesSubscriptionUserAgent() {
+        assertEquals("Nexo/Custom", NativeSubscriptionFetcher.validateUserAgent("  Nexo/Custom  "))
+        assertEquals("Nexo-Native-Subscription", NativeSubscriptionFetcher.validateUserAgent(null))
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionFetcher.validateUserAgent("agent\\nInjected: yes")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionFetcher.validateUserAgent("x".repeat(513))
+        }
+    }
+
+    @Test
+    fun sendsConfiguredUserAgentWithHttpsRequest(): Unit = runBlocking {
+        var capturedUserAgent: String? = null
+        val content = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443#Test"
+        val fetcher = NativeSubscriptionFetcher { url ->
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy(): Boolean = false
+                override fun getResponseCode(): Int = HttpURLConnection.HTTP_OK
+                override fun setRequestProperty(key: String?, value: String?) {
+                    if (key.equals("User-Agent", ignoreCase = true)) capturedUserAgent = value
+                }
+                override fun getInputStream(): InputStream = ByteArrayInputStream(content.toByteArray())
+            }
+        }
+
+        fetcher.fetch("https://example.com/sub.txt", "Nexo/Custom")
+
+        assertEquals("Nexo/Custom", capturedUserAgent)
+    }
+
+    @Test
     fun acceptsHttpsSourceWithOptionalPort443() {
         assertEquals("https", NativeSubscriptionFetcher.validateSource("https://example.com/sub.txt").protocol)
         assertEquals(443, NativeSubscriptionFetcher.validateSource("https://example.com:443/sub.txt").port)
