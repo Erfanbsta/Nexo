@@ -1,0 +1,108 @@
+package com.nexo.nativeapp
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.nexo.nativeapp.data.AppPreferencesRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+/**
+ * Editable Native copy of portable DNS/routing/split-tunnel preferences.
+ * Settings are persisted safely but intentionally not applied to the active Flutter VPN
+ * or a Native tunnel until the Native runtime acceptance/cutover gate is complete.
+ */
+@Composable
+fun NativeNetworkSettingsScreen(
+    preferences: AppPreferencesRepository,
+    onBack: () -> Unit,
+) {
+    val dnsMode by preferences.migratedDnsMode.collectAsState(initial = null)
+    val routingRules by preferences.migratedRoutingRules.collectAsState(initial = null)
+    val customDns by preferences.migratedCustomDns.collectAsState(initial = "" to "")
+    val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
+    val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
+    val scope = rememberCoroutineScope()
+    var dnsValue by remember(dnsMode) { mutableStateOf(dnsMode.orEmpty()) }
+    var rulesValue by remember(routingRules) { mutableStateOf(routingRules.orEmpty()) }
+    var endpointValue by remember(customDns.first) { mutableStateOf(customDns.first) }
+    var bootstrapValue by remember(customDns.second) { mutableStateOf(customDns.second) }
+    var blockedValue by remember(blockedApps) { mutableStateOf(blockedApps.joinToString("\n")) }
+    var userAgentValue by remember(userAgent) { mutableStateOf(userAgent.orEmpty()) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("Native network settings", style = MaterialTheme.typography.headlineLarge)
+            Text(
+                "These values are stored in Native preferences and can be edited before migration acceptance. " +
+                    "They do not currently change the active Flutter VPN or configure a live Native tunnel.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text("DNS", style = MaterialTheme.typography.titleMedium)
+            TextField(dnsValue, { dnsValue = it.take(64) }, label = { Text("DNS mode (legacy value)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            TextField(endpointValue, { endpointValue = it.take(512) }, label = { Text("Custom DNS endpoint") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            TextField(bootstrapValue, { bootstrapValue = it.take(512) }, label = { Text("DNS bootstrap / resolver") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+
+            Text("Routing rules", style = MaterialTheme.typography.titleMedium)
+            Text("Keep one rule per line. Values are encrypted at rest; engine syntax is not applied until reviewed against the Native Xray runtime.", style = MaterialTheme.typography.bodySmall)
+            TextField(rulesValue, { rulesValue = it.take(64 * 1024) }, label = { Text("Domain / IP / CIDR rules") }, modifier = Modifier.fillMaxWidth(), minLines = 5)
+
+            Text("Split tunnel", style = MaterialTheme.typography.titleMedium)
+            Text("Package names excluded from the VPN, one Android package per line. Native validates the package-name format and maximum count.", style = MaterialTheme.typography.bodySmall)
+            TextField(blockedValue, { blockedValue = it.take(64 * 1024) }, label = { Text("Excluded applications") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
+
+            Text("Subscription", style = MaterialTheme.typography.titleMedium)
+            TextField(userAgentValue, { userAgentValue = it.take(512) }, label = { Text("Subscription User-Agent") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+
+            status?.let { Text(it, color = if (it.startsWith("Saved")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
+            Button(enabled = !busy, onClick = {
+                busy = true
+                status = null
+                scope.launch {
+                    try {
+                        val packages = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+                        preferences.saveNativeNetworkPreferences(
+                            dnsMode = dnsValue.trim().takeIf(String::isNotEmpty),
+                            routingRules = rulesValue.takeIf(String::isNotBlank),
+                            customDnsEndpoint = endpointValue.trim().takeIf(String::isNotEmpty),
+                            customDnsBootstrap = bootstrapValue.trim().takeIf(String::isNotEmpty),
+                            blockedApplications = packages,
+                            subscriptionUserAgent = userAgentValue.trim().takeIf(String::isNotEmpty),
+                        )
+                        status = "Saved Native settings. They remain inactive until Native VPN integration is accepted."
+                    } catch (failure: CancellationException) {
+                        throw failure
+                    } catch (failure: Exception) {
+                        status = failure.message ?: "Could not save Native settings."
+                    } finally {
+                        busy = false
+                    }
+                }
+            }) { Text(if (busy) "Saving…" else "Save Native network settings") }
+            Button(onClick = onBack) { Text("Back") }
+        }
+    }
+}
