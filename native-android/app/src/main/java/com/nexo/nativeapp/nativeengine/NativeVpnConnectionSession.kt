@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
@@ -19,6 +20,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.selects.onAwait
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.resume
 
 /**
@@ -86,7 +88,9 @@ class NativeVpnConnectionSession(
             }
 
             if (closed) return@withLock ConnectResult.SessionClosed
-            val service = bindService()
+            // Android normally delivers ServiceConnection callbacks promptly, but
+            // a missing callback must not hold the lifecycle transition lock forever.
+            val service = withTimeout(BIND_SERVICE_TIMEOUT_MILLIS) { bindService() }
             if (closed) return@withLock ConnectResult.SessionClosed
             check(serviceAvailable) { "Native VPN service disconnected during startup." }
             val prepared = when (val outcome = preparation.prepare()) {
@@ -106,6 +110,11 @@ class NativeVpnConnectionSession(
             }
             mutableState.value = State.Connected
             ConnectResult.Connected
+        } catch (_: TimeoutCancellationException) {
+            mutableState.value = NativeVpnConnectionSession.State.Failed(
+                "Native VPN service binding timed out.",
+            )
+            ConnectResult.StartFailed
         } catch (cancelled: CancellationException) {
             // The coordinator performs non-cancellable engine rollback when startup
             // is cancelled. Preserve its failed state if cleanup could not be
@@ -323,5 +332,7 @@ internal suspend fun awaitConsentOrClose(
     }
 }
 
+
+private const val BIND_SERVICE_TIMEOUT_MILLIS = 15_000L
 
 private class SessionClosedException : IllegalStateException("Native VPN connection session is closed.")
