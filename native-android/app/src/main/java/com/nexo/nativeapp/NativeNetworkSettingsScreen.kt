@@ -5,6 +5,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -43,6 +53,20 @@ fun NativeNetworkSettingsScreen(
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val launchableApps = remember(context) {
+        runCatching {
+            context.packageManager.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+                0,
+            ).mapNotNull { resolve ->
+                val packageName = resolve.activityInfo?.packageName ?: return@mapNotNull null
+                if (packageName == context.packageName) return@mapNotNull null
+                packageName to resolve.loadLabel(context.packageManager).toString()
+            }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+        }.getOrDefault(emptyList())
+    }
+    var appPickerOpen by remember { mutableStateOf(false) }
     val dnsOptions = listOf("profile" to "Profile default", "cloudflare" to "Cloudflare", "google" to "Google", "quad9" to "Quad9", "custom" to "Custom DoH")
     var dnsValue by remember(dnsMode) { mutableStateOf(dnsOptions.firstOrNull { it.first == dnsMode }?.first ?: "profile") }
     var dnsMenuExpanded by remember { mutableStateOf(false) }
@@ -53,6 +77,43 @@ fun NativeNetworkSettingsScreen(
     var userAgentValue by remember(userAgent) { mutableStateOf(userAgent.orEmpty()) }
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+
+    if (appPickerOpen) {
+        val selected = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toSet()
+        AlertDialog(
+            onDismissRequest = { appPickerOpen = false },
+            title = { Text("Exclude installed apps") },
+            text = {
+                if (launchableApps.isEmpty()) {
+                    Text("No launchable apps could be listed. You can still enter package names manually.")
+                } else {
+                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                        launchableApps.forEach { (packageName, label) ->
+                            Row(
+                                Modifier.fillMaxWidth().clickable {
+                                    val current = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toMutableSet()
+                                    if (packageName in current) current.remove(packageName) else if (current.size < 256) current.add(packageName)
+                                    blockedValue = current.sorted().joinToString("\\n")
+                                }.padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(checked = packageName in selected, onCheckedChange = { checked ->
+                                    val current = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toMutableSet()
+                                    if (checked && current.size < 256) current.add(packageName) else if (!checked) current.remove(packageName)
+                                    blockedValue = current.sorted().joinToString("\\n")
+                                })
+                                Column(Modifier.weight(1f)) {
+                                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                                    Text(packageName, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { appPickerOpen = false }) { Text("Done") } },
+        )
+    }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -97,6 +158,8 @@ fun NativeNetworkSettingsScreen(
             Text("Split tunnel", style = MaterialTheme.typography.titleMedium)
             Text("Package names excluded from the VPN, one Android package per line. Native validates the package-name format and maximum count.", style = MaterialTheme.typography.bodySmall)
             TextField(blockedValue, { blockedValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Excluded applications (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
+            Button(onClick = { appPickerOpen = true }) { Text("Choose installed apps") }
+            Text("${blockedValue.lineSequence().count { it.isNotBlank() }} selected package entries", style = MaterialTheme.typography.bodySmall)
 
             Text("Subscription", style = MaterialTheme.typography.titleMedium)
             TextField(userAgentValue, { userAgentValue = it.take(512) }, label = { Text("Subscription User-Agent") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
