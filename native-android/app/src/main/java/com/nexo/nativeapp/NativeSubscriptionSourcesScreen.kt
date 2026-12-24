@@ -48,12 +48,14 @@ fun NativeSubscriptionSourcesScreen(
     var sourceName by remember { mutableStateOf("") }
     var sourceUrl by remember { mutableStateOf("") }
     var fetchedContent by remember { mutableStateOf("") }
+    var fetchedSourceId by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
     var editTarget by remember { mutableStateOf<String?>(null) }
     var editName by remember { mutableStateOf("") }
     var editUrl by remember { mutableStateOf("") }
+    var editOriginalUrl by remember { mutableStateOf("") }
     var editError by remember { mutableStateOf<String?>(null) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -94,11 +96,14 @@ fun NativeSubscriptionSourcesScreen(
                         busy = true
                         status = null
                         fetchedContent = ""
+                        fetchedSourceId = null
                         scope.launch {
                             try {
                                 val url = sources.getUrl(source.id)
-                                fetchedContent = fetcher.fetch(url, userAgent)
+                                val content = fetcher.fetch(url, userAgent)
                                 sources.recordFetchResult(source.id, true, "Fetched and validated; review before import")
+                                fetchedContent = content
+                                fetchedSourceId = source.id
                                 status = "Fetched and validated content. Review below before importing."
                             } catch (failure: CancellationException) {
                                 throw failure
@@ -111,6 +116,8 @@ fun NativeSubscriptionSourcesScreen(
                                 } catch (_: Exception) {
                                     // Preserve the original fetch failure without exposing URL-bearing storage errors.
                                 }
+                                fetchedContent = ""
+                                fetchedSourceId = null
                                 status = message
                             } finally { busy = false }
                         }
@@ -122,6 +129,7 @@ fun NativeSubscriptionSourcesScreen(
                                 editTarget = source.id
                                 editName = source.displayName
                                 editUrl = sources.getUrl(source.id)
+                                editOriginalUrl = editUrl
                                 editError = null
                             } catch (failure: CancellationException) { throw failure }
                             catch (failure: Exception) { status = failure.message ?: "Could not open source details." }
@@ -134,7 +142,7 @@ fun NativeSubscriptionSourcesScreen(
                 source.lastFetchAtMillis?.let { Text("Last fetch: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))}", style = MaterialTheme.typography.labelSmall) }
             }
 
-            if (fetchedContent.isNotBlank()) {
+            if (fetchedContent.isNotBlank() && fetchedSourceId != null) {
                 Text("Fetched content review", style = MaterialTheme.typography.titleMedium)
                 Text("Review the fetched entries below. Safe refresh adds only previously unseen profiles; existing profiles and metadata remain untouched, and removed entries are not deleted automatically.")
                 TextField(
@@ -152,6 +160,7 @@ fun NativeSubscriptionSourcesScreen(
                             val result = withContext(Dispatchers.Default) { importer.refreshContent(fetchedContent) }
                             status = "Added ${result.addedProfiles.size} new profiles; kept ${result.alreadyPresentCount} existing profiles unchanged. Removed entries are never deleted automatically."
                             fetchedContent = ""
+                            fetchedSourceId = null
                         } catch (failure: CancellationException) { throw failure }
                         catch (failure: Exception) {
                             status = failure.message ?: "Subscription refresh failed."
@@ -166,6 +175,7 @@ fun NativeSubscriptionSourcesScreen(
                             val count = withContext(Dispatchers.Default) { importer.importContent(fetchedContent).size }
                             status = "Imported $count profiles. Existing profiles and Flutter VPN were not modified."
                             fetchedContent = ""
+                            fetchedSourceId = null
                         } catch (failure: CancellationException) { throw failure }
                         catch (failure: Exception) {
                             status = failure.message ?: "Import failed."
@@ -192,6 +202,10 @@ fun NativeSubscriptionSourcesScreen(
                 scope.launch {
                     try {
                         sources.update(id, editName, editUrl)
+                        if (fetchedSourceId == id && editOriginalUrl != editUrl.trim()) {
+                            fetchedContent = ""
+                            fetchedSourceId = null
+                        }
                         status = "Subscription source updated."
                         editTarget = null
                     } catch (failure: CancellationException) { throw failure }
@@ -215,6 +229,10 @@ fun NativeSubscriptionSourcesScreen(
                     scope.launch {
                         try {
                             sources.remove(id)
+                            if (fetchedSourceId == id) {
+                                fetchedContent = ""
+                                fetchedSourceId = null
+                            }
                             status = "Source deleted. Imported profiles were kept."
                         } catch (cancelled: CancellationException) {
                             throw cancelled
