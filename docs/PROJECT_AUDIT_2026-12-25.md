@@ -32,7 +32,8 @@
 
 - Apply `.native` application ID suffix to Native debug builds, preserving the production application ID for a future approved cutover.
 - Add a JVM regression test asserting the debug APK's application ID.
-- Remove the unreferenced legacy `NativeXrayProcessController` implementation.
+- Remove the superseded unreferenced Xray/tun2socks controller prototype stack and its obsolete tests.
+- Refresh the runtime-contract, broker-protocol and feature-parity documentation to match the service-owned source path.
 - Keep the existing safety boundary, Flutter production path, migration sources and POC tooling intact.
 
 ## Remaining acceptance gates
