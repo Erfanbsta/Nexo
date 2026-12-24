@@ -88,6 +88,14 @@ fun NativeNetworkSettingsScreen(
                     Text("No launchable apps could be listed. You can still enter package names manually.")
                 } else {
                     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                        TextField(
+                            value = appSearchQuery,
+                            onValueChange = { appSearchQuery = it.take(100) },
+                            label = { Text("Search apps") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+                        if (selected.size >= 256) Text("Maximum of 256 excluded apps reached.", style = MaterialTheme.typography.bodySmall)
                         launchableApps.filter { (packageName, label) ->\n                            appSearchQuery.isBlank() || label.contains(appSearchQuery, ignoreCase = true) ||\n                                packageName.contains(appSearchQuery, ignoreCase = true)\n                        }.forEach { (packageName, label) ->
                             Row(
                                 Modifier.fillMaxWidth()
