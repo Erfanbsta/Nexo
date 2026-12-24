@@ -26,9 +26,8 @@ class NativeVpnServiceBinding(context: Context) {
      * Starts an explicit local binding. Returns false if Android rejects it.
      * A second simultaneous binding through this owner is rejected.
      *
-     * [onDisconnected] is also invoked for binding death or a null binding;
-     * a transient process disconnection may later be followed by
-     * [onConnected] if Android reconnects the same binding.
+     * A service process death, binding death, or null binding releases this
+     * owner so a later explicit connect can establish a fresh binding.
      */
     fun bind(
         onConnected: (NativeXrayVpnService) -> Unit,
@@ -36,61 +35,71 @@ class NativeVpnServiceBinding(context: Context) {
     ): Boolean {
         checkMainThread()
         return synchronized(lock) {
-        check(activeConnection == null) { "Native VPN service is already bound by this owner." }
+            check(activeConnection == null) {
+                "Native VPN service is already bound by this owner."
+            }
 
-        lateinit var connection: ServiceConnection
-        connection = object : ServiceConnection {
-            override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                if (!isCurrent(connection)) return
-                val service = (binder as? NativeXrayVpnService.LocalBinder)?.getService()
-                if (service == null) {
+            lateinit var connection: ServiceConnection
+            connection = object : ServiceConnection {
+                override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+                    if (!isCurrent(connection)) return
+                    val service = (binder as? NativeXrayVpnService.LocalBinder)?.getService()
+                    if (service == null) {
+                        release(connection, unbindPlatform = true)
+                        onDisconnected()
+                    } else {
+                        onConnected(service)
+                    }
+                }
+
+                override fun onServiceDisconnected(name: ComponentName?) {
+                    if (isCurrent(connection)) {
+                        // The service process died. Drop this binding so an explicit
+                        // later connect can create a fresh service/coordinator pair.
+                        release(connection, unbindPlatform = true)
+                        onDisconnected()
+                    }
+                }
+
+                override fun onBindingDied(name: ComponentName?) {
                     release(connection, unbindPlatform = true)
                     onDisconnected()
-                } else {
-                    onConnected(service)
+                }
+
+                override fun onNullBinding(name: ComponentName?) {
+                    release(connection, unbindPlatform = true)
+                    onDisconnected()
                 }
             }
 
-            override fun onServiceDisconnected(name: ComponentName?) {
-                if (isCurrent(connection)) {
-                    // The service process died. Drop this binding so an explicit
-                    // later connect can create a fresh service/coordinator pair.
-                    release(connection, unbindPlatform = true)
-                    onDisconnected()
+            activeConnection = connection
+            // Mark ownership before bindService so an unusually fast callback
+            // cannot be discarded as stale before the call returns.
+            isBound = true
+            try {
+                val accepted = appContext.bindService(
+                    Intent(appContext, NativeXrayVpnService::class.java),
+                    connection,
+                    Context.BIND_AUTO_CREATE,
+                )
+                if (!accepted && activeConnection === connection) {
+                    activeConnection = null
+                    isBound = false
                 }
+                accepted
+            } catch (failure: SecurityException) {
+                if (activeConnection === connection) {
+                    activeConnection = null
+                    isBound = false
+                }
+                throw failure
+            } catch (failure: RuntimeException) {
+                if (activeConnection === connection) {
+                    activeConnection = null
+                    isBound = false
+                }
+                throw failure
             }
-
-            override fun onBindingDied(name: ComponentName?) {
-                release(connection, unbindPlatform = true)
-                onDisconnected()
-            }
-
-            override fun onNullBinding(name: ComponentName?) {
-                release(connection, unbindPlatform = true)
-                onDisconnected()
-            }
-        }
-
-        activeConnection = connection
-        try {
-            val accepted = appContext.bindService(
-                Intent(appContext, NativeXrayVpnService::class.java),
-                connection,
-                Context.BIND_AUTO_CREATE,
-            )
-            if (accepted) {
-                isBound = true
-            } else {
-                activeConnection = null
-            }
-            accepted
-        } catch (failure: SecurityException) {
-            activeConnection = null
-            throw failure
-        } catch (failure: RuntimeException) {
-            activeConnection = null
-            throw failure
-        }
         }
     }
 
