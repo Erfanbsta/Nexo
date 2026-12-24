@@ -933,27 +933,29 @@ private fun NativeProfileImportScreen(
                         .build()
                     GmsBarcodeScanning.getClient(context, options).startScan()
                         .addOnSuccessListener { barcode ->
-                        val scannedText = barcode.rawValue?.trim().orEmpty()
-                        if (scannedText.isBlank()) {
-                            error = "QR code did not contain any text."
-                            scanningQr = false
-                        } else {
-                            scope.launch {
-                                try {
-                                    withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(scannedText) }
-                                    link = scannedText
-                                    error = null
-                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                    throw cancelled
-                                } catch (failure: Exception) {
-                                    error = failure.message ?: "QR code does not contain a supported profile."
-                                } finally {
-                                    scanningQr = false
+                            val scannedText = barcode.rawValue?.trim().orEmpty()
+                            if (scannedText.isBlank()) {
+                                error = "QR code did not contain any text."
+                                scanningQr = false
+                            } else {
+                                scope.launch {
+                                    try {
+                                        withContext(Dispatchers.Default) {
+                                            NativeProfilePayloadParser.parse(scannedText)
+                                        }
+                                        link = scannedText
+                                        error = null
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        error = failure.message ?: "QR code does not contain a supported profile."
+                                    } finally {
+                                        scanningQr = false
+                                    }
                                 }
                             }
                         }
-                    }
-                    .addOnCanceledListener { scanningQr = false }
+                        .addOnCanceledListener { scanningQr = false }
                         .addOnFailureListener {
                             scanningQr = false
                             error = "QR scanner is unavailable. Check Google Play services, or use clipboard/file import instead."
