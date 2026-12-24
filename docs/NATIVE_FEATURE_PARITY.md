@@ -9,9 +9,9 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 | QR scan (`qr_code_scanner_page.dart`) | Partial: Android `vless://` deep-link entry is registered and validated; no camera scan UI; selected plain-text VLESS link file is bounded to 16 KB and requires user-confirmed import | Camera permission, QR reader, scan UI and camera/device test coverage |
 | Settings root (`settings_root.dart`) | Partial | Real setting-by-setting inventory/port and persisted behavior required |
 | Appearance (`appearance_page.dart`) | Partial: Native System/Light/Dark theme and haptics | Full palette, language/localization, settings parity and accessibility review |
-| DNS (`dns_page.dart`) | Not implemented | Port DNS models/options, Xray config mapping, actual runtime and leak/routing tests |
-| Routing (`routing_page.dart`) | Not implemented | Rules UI/domain, validated config generation and engine acceptance |
-| Split tunneling (`split_tunnel_page.dart`) | Not implemented | Android package selection, allow/deny semantics, VPN builder integration and device tests |
+| DNS (`dns_page.dart`) | Partial: Native screen now edits/persists legacy DNS mode, custom endpoint and bootstrap values; sensitive fields are encrypted at rest where applicable | Engine config mapping, validation against selected runtime, live DNS behavior and leak tests remain pending |
+| Routing (`routing_page.dart`) | Partial: Native multiline routing-rule editor with bounded input and encrypted persistence | Rule model/parser, validated Xray config generation, GeoIP/GeoSite semantics and engine acceptance remain pending |
+| Split tunneling (`split_tunnel_page.dart`) | Partial: Native package-exclusion editor, strict package-name validation and bounded list persistence | Installed-app picker, allow/deny semantics, VpnService.Builder integration and device tests remain pending |
 | Subscriptions (`subscriptions_page.dart`) | Bounded newline/Base64 multi-protocol share-link parser and UI for already-downloaded content; source URLs encrypted in Native DataStore with add/edit/delete, bounded HTTPS fetch, review-before-import and persistent fetch status; bounded SAF file import (1 MB), duplicate/invalid-entry checks and atomic encrypted import. URL/source management, secure fetching, refresh/status, transactional profile reconciliation preserving user metadata still absent | URL/source management, secure fetch, timeouts/cancellation, refresh/status, transactional profile reconciliation, preserving user metadata |
 | About/version (`about_page.dart`) | Not implemented | Native app version, runtime/build provenance, licenses and diagnostics |
 | Existing Flutter VPN service/TUN owner | Intentionally remains current production owner | Native Xray runtime, supported Xray-to-TUN handoff, one-owner lifecycle, foreground service, routes/DNS/IPv4/IPv6, recovery and real-device no-leak proof |
@@ -72,3 +72,10 @@ The PR-specific entries above are historical implementation notes. The following
 - Xray and tun2socks packaging, process controllers, protected-socket broker and TUN handoff components exist with JVM/packaging verification. They are not yet wired into a complete production `VpnService` startup transaction.
 - `NativeXrayVpnService.ACTION_START` intentionally stops. Flutter remains the only active VPN/TUN owner. No Native connect action, parallel service or Flutter removal is permitted until authenticated packet flow, service lifecycle, DNS/routing, reconnect and no-leak behavior are accepted.
 - Device tests remain deferred during implementation, but are mandatory before production cutover.
+
+## Phase 7 Native network-settings increment — 2026-12-24
+
+- Added a navigable Native Network Settings screen for DNS mode/custom endpoint/bootstrap, multiline routing rules, split-tunnel package exclusions and subscription User-Agent.
+- All values persist in one DataStore transaction; routing rules, custom DNS endpoint and User-Agent use the existing Keystore-backed encryption helper. Package names are validated against the repository's existing allowlist contract and count/length bounds.
+- The screen explicitly states that these preferences are Native-preparation state only. They do not modify Flutter's active tunnel and are not applied to a live Native VPN engine.
+- This closes a Native editing/persistence UI gap, but **does not complete Phase 7**: runtime wiring, app picker, DNS/routing rule semantics, full profile/subscription/connection UI parity, QR camera scanning and live traffic acceptance remain open.
