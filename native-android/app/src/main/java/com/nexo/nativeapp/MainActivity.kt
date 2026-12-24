@@ -72,6 +72,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 
@@ -881,19 +883,28 @@ private fun NativeProfileImportScreen(
                 try {
                     val importedText = withContext(Dispatchers.IO) {
                         val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                            val output = java.io.ByteArrayOutputStream()
-                            val buffer = ByteArray(4096)
-                            var total = 0
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                require(total <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
-                                    "Selected profile payload is too large (maximum 1 MB)."
+                            val output = WipingByteArrayOutputStream()
+                            try {
+                                val buffer = ByteArray(4096)
+                                try {
+                                    var total = 0
+                                    while (true) {
+                                        currentCoroutineContext().ensureActive()
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        total += count
+                                        require(total <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                                            "Selected profile payload is too large (maximum 1 MB)."
+                                        }
+                                        output.write(buffer, 0, count)
+                                    }
+                                } finally {
+                                    buffer.fill(0)
                                 }
-                                output.write(buffer, 0, count)
+                                output.toByteArray()
+                            } finally {
+                                output.wipe()
                             }
-                            output.toByteArray()
                         } ?: error("Could not read selected file.")
                         try {
                             decodeUtf8Strict(bytes, "Selected profile file is not valid UTF-8.").trim()
@@ -1016,4 +1027,13 @@ private fun decodeUtf8Strict(bytes: ByteArray, errorMessage: String): String = t
         .toString()
 } catch (failure: Exception) {
     throw IllegalArgumentException(errorMessage, failure)
+}
+
+
+/** Erases the temporary file-import buffer that may contain profile credentials. */
+private class WipingByteArrayOutputStream : java.io.ByteArrayOutputStream() {
+    fun wipe() {
+        buf.fill(0)
+        reset()
+    }
 }
