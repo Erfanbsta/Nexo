@@ -678,7 +678,7 @@ private fun NativeSettingsScreen(
             }
             Text("Text scale: ${(textScale.coerceIn(0.8f, 1.4f) * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
             Slider(
-                value = textScale.coerceIn(0.9f, 1.3f),
+                value = textScale.coerceIn(0.8f, 1.4f),
                 onValueChange = { value -> scope.launch { preferences.setTextScaleFactor((value * 10).toInt() / 10f) } },
                 valueRange = 0.8f..1.4f,
                 steps = 5,
