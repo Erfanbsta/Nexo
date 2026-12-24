@@ -33,6 +33,7 @@ class NativeXrayVpnService : VpnService() {
     @Volatile private var protectedRuntimeResources: NativeProtectedRuntimeResources? = null
     @Volatile private var resourceCleanupSucceeded = true
     @Volatile private var foregroundStarted = false
+    @Volatile private var runtimeTransportCommitted = false
 
     override fun onCreate() {
         super.onCreate()
@@ -286,7 +287,7 @@ class NativeXrayVpnService : VpnService() {
         val protectionReady = protectedRuntimeResources?.let { protection ->
             group.owns(protection) && protection.awaitProtectionHandshake(timeoutMillis = 1L)
         } ?: false
-        return foregroundStarted &&
+        val committed = foregroundStarted &&
             VpnService.prepare(this) == null &&
             sessionResourceGroup === group &&
             group.isAccepting &&
@@ -296,7 +297,17 @@ class NativeXrayVpnService : VpnService() {
             xrayProcess.isAlive &&
             group.owns(forwarder) &&
             forwarder.isAlive
+        runtimeTransportCommitted = committed
+        return committed
     }
+
+    /** Re-checks service ownership after the HTTPS probe, which may take several seconds. */
+    @Synchronized
+    private fun isRuntimeTransportCommitted(): Boolean =
+        runtimeTransportCommitted &&
+            foregroundStarted &&
+            VpnService.prepare(this) == null &&
+            sessionResourceGroup?.isAccepting == true
 
     internal enum class TransportStartupResult {
         /** Never map this state to Connected; only the packet-path probe can do that. */
@@ -329,12 +340,15 @@ class NativeXrayVpnService : VpnService() {
                 )
             }
             val readiness = packetPathProbe.verifyEngineReadiness()
-            if (readiness != NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
+            if (readiness != NativeVpnEngine.StartResult.AuthenticatedPacketPathReady ||
+                !isRuntimeTransportCommitted()
+            ) {
                 withContext(NonCancellable + Dispatchers.IO) {
                     check(closeProtectedResources()) {
                         "Native VPN resources could not be rolled back after packet-path verification failed."
                     }
                 }
+                return NativeVpnEngine.StartResult.AwaitingPacketPathProbe
             }
             return readiness
         } catch (failure: Throwable) {
@@ -484,6 +498,7 @@ class NativeXrayVpnService : VpnService() {
         val ownerClosed = runCatching { resourceOwner.close() }.getOrDefault(false)
         sessionResourceGroup = null
         protectedRuntimeResources = null
+        runtimeTransportCommitted = false
 
         val foregroundStopped = if (foregroundStarted) {
             runCatching { stopForeground(true) }.isSuccess
