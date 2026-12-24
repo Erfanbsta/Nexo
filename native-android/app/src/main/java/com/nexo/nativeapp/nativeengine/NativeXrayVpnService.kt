@@ -11,6 +11,9 @@ import android.net.VpnService
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import com.nexo.nativeapp.MainActivity
 
 /**
@@ -296,6 +299,56 @@ class NativeXrayVpnService : VpnService() {
     internal enum class TransportStartupResult {
         /** Never map this state to Connected; only the packet-path probe can do that. */
         FdHandoffCompleteAwaitingPacketProbe,
+    }
+
+    /**
+     * Complete one service-owned startup transaction and prove real traffic before
+     * returning a readiness result. Foreground entry must already have happened on
+     * the main thread; all process, TUN and HTTPS work is kept off the main thread.
+     *
+     * Any failed probe or cancellation rolls back the entire service-owned resource
+     * group. This is the only safe composition point for transport + packet proof;
+     * callers must still serialize it through NativeVpnSessionCoordinator.
+     */
+    internal suspend fun startRuntimeSession(
+        sessionName: String,
+        prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
+        xrayLauncher: NativeXrayRuntimeLauncher,
+        tun2SocksLauncher: NativeTun2SocksRuntimeLauncher,
+        packetPathProbe: NativeAuthenticatedPacketPathProbe,
+    ): NativeVpnEngine.StartResult {
+        try {
+            withContext(Dispatchers.IO) {
+                startRuntimeTransport(
+                    sessionName = sessionName,
+                    prepared = prepared,
+                    xrayLauncher = xrayLauncher,
+                    tun2SocksLauncher = tun2SocksLauncher,
+                )
+            }
+            val readiness = packetPathProbe.verifyEngineReadiness()
+            if (readiness != NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
+                withContext(NonCancellable + Dispatchers.IO) {
+                    check(closeProtectedResources()) {
+                        "Native VPN resources could not be rolled back after packet-path verification failed."
+                    }
+                }
+            }
+            return readiness
+        } catch (failure: Throwable) {
+            withContext(NonCancellable + Dispatchers.IO) {
+                runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
+            }
+            throw failure
+        }
+    }
+
+    /** Idempotent adapter stop entry point; never leaves the foreground service running. */
+    internal fun stopRuntimeSession() {
+        check(closeProtectedResources()) {
+            "Native VPN service resources could not be cleaned up."
+        }
+        stopSelf()
     }
 
     /**
