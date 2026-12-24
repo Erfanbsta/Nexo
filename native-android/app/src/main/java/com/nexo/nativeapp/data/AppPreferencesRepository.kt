@@ -339,7 +339,9 @@ class AppPreferencesRepository(
             require(rules.toByteArray(Charsets.UTF_8).size <= 64 * 1024) {
                 "Routing rules exceed the 64 KiB limit."
             }
-            require(rules.none { it == '\u0000' }) { "Routing rules contain an invalid control character." }
+            require(rules.none { it.isISOControl() && it !in listOf('\n', '\r', '\t') }) {
+                "Routing rules contain an invalid control character."
+            }
             return rules
         }
 
