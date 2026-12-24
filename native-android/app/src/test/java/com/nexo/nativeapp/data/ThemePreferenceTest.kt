@@ -3,6 +3,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 class ThemePreferenceTest {
+    @Test fun textScaleSupportsUiRangeAndRejectsOutOfRangeValues() {
+        assertEquals(0.8f, AppPreferencesRepository.validateTextScaleFactor(0.8f))
+        assertEquals(1.0f, AppPreferencesRepository.validateTextScaleFactor(1.0f))
+        assertEquals(1.4f, AppPreferencesRepository.validateTextScaleFactor(1.4f))
+        listOf(0.79f, 1.41f, Float.NaN, Float.POSITIVE_INFINITY).forEach { value ->
+            assertThrows(IllegalArgumentException::class.java) {
+                AppPreferencesRepository.validateTextScaleFactor(value)
+            }
+        }
+    }
+
     @Test fun preferencesSupportSystemLightAndDarkModes() {
         assertEquals(3, ThemePreference.entries.size)
         assertEquals(ThemePreference.SYSTEM, ThemePreference.valueOf("SYSTEM"))
