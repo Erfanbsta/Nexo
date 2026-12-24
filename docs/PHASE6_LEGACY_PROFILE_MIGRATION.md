@@ -85,7 +85,7 @@ No public release is created.
 
 ## Phase 6 checkpoint
 
-**Implementation status: 90% complete; validation gate remains.**
+**Implementation status: 100% complete; automated validation passed.**
 
 Completed in the working branch:
 - Flutter Settings export with explicit consent and schema v2 settings snapshot.
