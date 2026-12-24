@@ -338,6 +338,7 @@ private fun NativeProfilesScreen(
     var groupError by remember { mutableStateOf<String?>(null) }
     var validationMessage by remember { mutableStateOf<String?>(null) }
     var validatingProfileId by remember { mutableStateOf<String?>(null) }
+    var profileActionError by remember { mutableStateOf<String?>(null) }
     var profileSearch by remember { mutableStateOf("") }
     var sortProfilesByName by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
@@ -387,7 +388,17 @@ private fun NativeProfilesScreen(
                             }
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            TextButton(onClick = { scope.launch { onSelectProfile(profile.id) } }) {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try {
+                                        onSelectProfile(profile.id)
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        profileActionError = failure.message ?: "Could not select this profile."
+                                    }
+                                }
+                            }) {
                                 Text(if (selectedId == profile.id) "Selected" else "Select")
                             }
                             if (!sortProfilesByName) {
@@ -515,12 +526,28 @@ private fun NativeProfilesScreen(
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
-                    scope.launch { onDeleteProfile(profile.id) }
+                    scope.launch {
+                        try {
+                            onDeleteProfile(profile.id)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            profileActionError = failure.message ?: "Could not delete this profile."
+                        }
+                    }
                 }) { Text("Delete") }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
             },
+        )
+    }
+    profileActionError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { profileActionError = null },
+            title = { Text("Profile action failed") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { profileActionError = null }) { Text("OK") } },
         )
     }
 }
