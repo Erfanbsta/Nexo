@@ -33,7 +33,8 @@ class ThemePreferenceTest {
     }
 
     @Test fun customDnsRequiresHttpsAndNumericBootstrap() {
-        AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", "1.1.1.1", true)\n        AppPreferencesRepository.validateCustomDns("https://dns.example:65535/dns-query", "1.1.1.1", true)
+        AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", "1.1.1.1", true)
+        AppPreferencesRepository.validateCustomDns("https://dns.example:65535/dns-query", "1.1.1.1", true)
         AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", "2001:4860:4860::8888", true)
         assertThrows(IllegalArgumentException::class.java) {
             AppPreferencesRepository.validateCustomDns("http://dns.example/dns-query", "1.1.1.1", true)
@@ -67,7 +68,7 @@ class ThemePreferenceTest {
     @Test fun nativeRoutingRulesRejectUnsafeControlCharactersButAllowLineFormatting() {
         assertEquals("domain:example.com\ngeoip:private", AppPreferencesRepository.validateRoutingRules("domain:example.com\ngeoip:private"))
         assertEquals("domain:example.com\t# note", AppPreferencesRepository.validateRoutingRules("domain:example.com\t# note"))
-        listOf('\\u0000', '\\u0001', '\\u0007', '\\u001b').forEach { control ->
+        listOf('\u0000', '\u0001', '\u0007', '\u001b').forEach { control ->
             assertThrows(IllegalArgumentException::class.java) {
                 AppPreferencesRepository.validateRoutingRules("domain:example.com${control}")
             }
