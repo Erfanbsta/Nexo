@@ -70,14 +70,16 @@ fun NativeSubscriptionSourcesScreen(
                     "safe refresh only adds new profiles and never changes the active VPN.",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            TextField(sourceName, { sourceName = it.take(120) }, label = { Text("Source name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            TextField(sourceUrl, { sourceUrl = it.take(2048); status = null }, label = { Text("HTTPS subscription URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            TextField(sourceName, { sourceName = it.take(120) }, label = { Text("Source name") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+            TextField(sourceUrl, { sourceUrl = it.take(2048); status = null }, label = { Text("HTTPS subscription URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
             Button(enabled = !busy && sourceName.isNotBlank() && sourceUrl.isNotBlank(), onClick = {
+                val nameToSave = sourceName
+                val urlToSave = sourceUrl
                 busy = true
                 status = null
                 scope.launch {
                     try {
-                        sources.add(sourceUrl, sourceName)
+                        sources.add(urlToSave, nameToSave)
                         sourceUrl = ""
                         sourceName = ""
                         status = "Subscription source saved encrypted."
@@ -151,13 +153,15 @@ fun NativeSubscriptionSourcesScreen(
                     label = { Text("Review content (1 MB maximum)") },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4,
+                    enabled = !busy,
                 )
                 Button(enabled = !busy, onClick = {
+                    val contentToRefresh = fetchedContent
                     busy = true
                     status = null
                     scope.launch {
                         try {
-                            val result = withContext(Dispatchers.Default) { importer.refreshContent(fetchedContent) }
+                            val result = withContext(Dispatchers.Default) { importer.refreshContent(contentToRefresh) }
                             status = "Added ${result.addedProfiles.size} new profiles; kept ${result.alreadyPresentCount} existing profiles unchanged. Removed entries are never deleted automatically."
                             fetchedContent = ""
                             fetchedSourceId = null
@@ -168,11 +172,12 @@ fun NativeSubscriptionSourcesScreen(
                     }
                 }) { Text(if (busy) "Refreshing…" else "Refresh: add new profiles only") }
                 Button(enabled = !busy, onClick = {
+                    val contentToImport = fetchedContent
                     busy = true
                     status = null
                     scope.launch {
                         try {
-                            val count = withContext(Dispatchers.Default) { importer.importContent(fetchedContent).size }
+                            val count = withContext(Dispatchers.Default) { importer.importContent(contentToImport).size }
                             status = "Imported $count profiles. Existing profiles and Flutter VPN were not modified."
                             fetchedContent = ""
                             fetchedSourceId = null
@@ -184,7 +189,7 @@ fun NativeSubscriptionSourcesScreen(
                 }) { Text(if (busy) "Working…" else "Import reviewed content (strict)") }
             }
             status?.let { Text(it, color = if (it.contains("failed", true) || it.contains("Could not", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
-            Button(onClick = onBack) { Text("Back") }
+            Button(enabled = !busy, onClick = onBack) { Text("Back") }
         }
     }
 
@@ -193,16 +198,18 @@ fun NativeSubscriptionSourcesScreen(
             onDismissRequest = { editTarget = null },
             title = { Text("Edit subscription source") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextField(editName, { editName = it.take(120) }, label = { Text("Source name") }, singleLine = true)
-                TextField(editUrl, { editUrl = it.take(2048) }, label = { Text("HTTPS URL (encrypted at rest)") }, singleLine = true)
+                TextField(editName, { editName = it.take(120) }, label = { Text("Source name") }, singleLine = true, enabled = !busy)
+                TextField(editUrl, { editUrl = it.take(2048) }, label = { Text("HTTPS URL (encrypted at rest)") }, singleLine = true, enabled = !busy)
                 editError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             } },
             confirmButton = { TextButton(enabled = !busy, onClick = {
+                val nameToSave = editName
+                val urlToSave = editUrl
                 busy = true
                 scope.launch {
                     try {
-                        sources.update(id, editName, editUrl)
-                        if (fetchedSourceId == id && editOriginalUrl != editUrl.trim()) {
+                        sources.update(id, nameToSave, urlToSave)
+                        if (fetchedSourceId == id && editOriginalUrl != urlToSave.trim()) {
                             fetchedContent = ""
                             fetchedSourceId = null
                         }
