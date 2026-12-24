@@ -208,3 +208,5 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - Native text-scale control and Compose density now share the same 80%–140% effective range; the UI no longer offers values that are silently clamped by the theme.
 - Routing-rule validation now rejects all unsafe ISO control characters while preserving normal line breaks and tabs; regression tests cover NUL, low controls, ESC and allowed formatting.
 - These changes are code-reviewed against the current branch; no Gradle build or unit-test execution has been performed on this latest head yet.
+
+- PR #222 follow-up hardening: custom DNS endpoint and bootstrap inputs now have repository-level length caps (512/64 characters) and reject ISO control characters before URI/IP validation. Added JVM regression coverage for oversized endpoints and control-character bootstrap values. This is source-level validation only; latest PR head still needs the manual Gradle/unit-test run.
