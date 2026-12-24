@@ -65,7 +65,7 @@ fun NativeSubscriptionSourcesScreen(
             Text(
                 "Source URLs are encrypted with Android Keystore before DataStore persistence. " +
                     "Fetch is HTTPS-only and bounded. Fetched profiles are shown for review; " +
-                    "nothing is imported or connected until you press Import.",
+                    "safe refresh only adds new profiles and never changes the active VPN.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             TextField(sourceName, { sourceName = it.take(120) }, label = { Text("Source name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
