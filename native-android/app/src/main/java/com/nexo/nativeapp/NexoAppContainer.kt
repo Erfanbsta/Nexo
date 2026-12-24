@@ -16,6 +16,9 @@ import com.nexo.nativeapp.nativeengine.NativeXrayConfigAssembler
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigValidator
 import com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase
 import com.nexo.nativeapp.nativeengine.NativeAuthenticatedPacketPathProbe
+import com.nexo.nativeapp.nativeengine.NativeVpnSessionCoordinator
+import com.nexo.nativeapp.nativeengine.NativeXrayVpnEngineAdapter
+import com.nexo.nativeapp.nativeengine.NativeXrayVpnService
 import com.nexo.nativeapp.security.ProfileSecretStore
 import java.io.File
 
@@ -71,5 +74,25 @@ class NexoAppContainer(context: Context) {
     internal val nativeTun2SocksRuntimeLauncher = NativeTun2SocksRuntimeLauncher(
         processSupervisor = nativeRuntimeProcessSupervisor,
         privateDirectory = appContext.noBackupFilesDir,
+    )
+
+    /**
+     * Creates a coordinator only after the UI has obtained VPN consent and bound
+     * to the single NativeXrayVpnService instance. Construction is inert: no service,
+     * process, TUN or network request is started until connect() is explicitly called.
+     */
+    internal fun createNativeVpnSessionCoordinator(
+        service: NativeXrayVpnService,
+        prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
+        sessionName: String,
+    ): NativeVpnSessionCoordinator = NativeVpnSessionCoordinator(
+        NativeXrayVpnEngineAdapter(
+            service = service,
+            prepared = prepared,
+            sessionName = sessionName,
+            xrayLauncher = nativeXrayRuntimeLauncher,
+            tun2SocksLauncher = nativeTun2SocksRuntimeLauncher,
+            packetPathProbe = nativeAuthenticatedPacketPathProbe,
+        ),
     )
 }
