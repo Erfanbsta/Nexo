@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.withLock
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.UUID
+import org.json.JSONObject
 
 /**
  * Validates a Native profile payload, encrypts its full contents with the injected cipher,
@@ -27,6 +28,71 @@ class NativeProfileImporter(
         val parsed = NativeProfilePayloadParser.parse(rawPayload, displayName)
         return importValidatedPayload(parsed.payload, parsed.displayName)
     }
+
+    /**
+     * Duplicates an existing profile without exposing plaintext outside this repository layer.
+     * Flutter ServerModel envelopes receive a fresh ID/name while all other metadata is retained.
+     */
+    suspend fun duplicateProfile(profileId: String): ProfileReference =
+        NativeProfileMutationLock.mutex.withLock {
+            require(profileId.isNotBlank()) { "Profile ID is required." }
+            val existingProfiles = repository.observeProfiles().first()
+            val source = existingProfiles.firstOrNull { it.id == profileId }
+                ?: throw IllegalArgumentException("Profile was not found.")
+            require(source.secretKey.length <= NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
+                "Encrypted profile payload exceeds the duplicate size limit."
+            }
+            val decrypted = cipher.decrypt(source.secretKey)
+            val storedPayload = try {
+                require(decrypted.size <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                    "Profile payload exceeds the duplicate size limit."
+                }
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(decrypted))
+                    .toString()
+            } finally {
+                decrypted.fill(0)
+            }
+
+            val duplicateId = UUID.randomUUID().toString()
+            require(existingProfiles.none { it.id == duplicateId }) { "Could not allocate a unique profile ID." }
+            val duplicateName = "Copy of ${source.displayName}".take(120)
+            val legacy = NativeLegacyProfilePayloadCodec.decodeOrNull(storedPayload)
+            val duplicatePayload = if (legacy != null) {
+                require(
+                    legacy.id == source.id &&
+                        legacy.displayName == source.displayName &&
+                        legacy.groupName == source.groupName
+                ) { "Stored legacy profile metadata does not match its Native profile record." }
+                JSONObject(storedPayload)
+                    .put("id", duplicateId)
+                    .put("name", duplicateName)
+                    .toString()
+            } else {
+                storedPayload
+            }
+            NativeProfilePayloadParser.parse(legacy?.uri ?: duplicatePayload, duplicateName)
+
+            val maxSortOrder = existingProfiles.maxOfOrNull { it.sortOrder } ?: -1
+            require(maxSortOrder in -1 until Int.MAX_VALUE) { "Profile ordering capacity is exhausted." }
+            val plaintext = duplicatePayload.toByteArray(Charsets.UTF_8)
+            val encryptedPayload = try {
+                cipher.encrypt(plaintext)
+            } finally {
+                plaintext.fill(0)
+            }
+            val duplicate = ProfileReference(
+                id = duplicateId,
+                displayName = duplicateName,
+                secretKey = encryptedPayload,
+                sortOrder = maxSortOrder + 1,
+                groupName = source.groupName,
+            )
+            repository.save(duplicate)
+            duplicate
+        }
 
     private suspend fun importValidatedPayload(payload: String, name: String): ProfileReference =
         NativeProfileMutationLock.mutex.withLock {
