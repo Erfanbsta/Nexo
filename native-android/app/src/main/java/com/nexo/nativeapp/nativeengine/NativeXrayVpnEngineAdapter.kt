@@ -4,7 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Binds the coordinator contract to one already-started NativeXrayVpnService
+ * Binds the coordinator contract to one locally-bound NativeXrayVpnService
  * instance. The Android service start/bind and VPN-consent UI flow remain the
  * caller's responsibility; this adapter never creates a second VpnService.
  *
