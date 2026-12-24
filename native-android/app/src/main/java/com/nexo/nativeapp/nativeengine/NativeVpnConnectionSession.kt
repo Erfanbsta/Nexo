@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
@@ -34,6 +39,9 @@ class NativeVpnConnectionSession(
     private val appContext = context.applicationContext
     private val serviceBinding = NativeVpnServiceBinding(appContext)
     private val transitionLock = Mutex()
+    // close() completes this before waiting for the transition lock, so a connect
+    // suspended in an external Activity Result callback can always unwind.
+    private val closeSignal = CompletableDeferred<Unit>()
     private val mutableState = MutableStateFlow<State>(State.Disconnected)
     // Binder callbacks run on Android's main thread while connect/disconnect may
     // execute on an Activity coroutine dispatcher.
@@ -59,7 +67,13 @@ class NativeVpnConnectionSession(
         try {
             val consentIntent = VpnService.prepare(appContext)
             if (consentIntent != null) {
-                val accepted = requestConsent(consentIntent)
+                val accepted = awaitConsentOrClose(
+                    requestConsent = { requestConsent(consentIntent) },
+                    closeSignal = closeSignal,
+                ) ?: run {
+                    mutableState.value = State.Disconnected
+                    return@withLock ConnectResult.SessionClosed
+                }
                 if (!accepted || VpnService.prepare(appContext) != null) {
                     mutableState.value = State.Disconnected
                     return@withLock ConnectResult.ConsentRequired
@@ -133,6 +147,7 @@ class NativeVpnConnectionSession(
      */
     suspend fun close() {
         closed = true
+        closeSignal.complete(Unit)
         withContext(NonCancellable) {
             disconnect()
             withContext(Dispatchers.Main.immediate) {
@@ -222,6 +237,7 @@ class NativeVpnConnectionSession(
         data object AlreadyConnected : ConnectResult
         data object ConsentRequired : ConnectResult
         data object StartFailed : ConnectResult
+        data object SessionClosed : ConnectResult
         data class PreparationFailed(
             val reason: NativeVpnSessionPreparationUseCase.Outcome,
         ) : ConnectResult
