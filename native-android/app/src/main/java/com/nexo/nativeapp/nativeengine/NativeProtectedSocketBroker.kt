@@ -24,7 +24,9 @@ import java.util.concurrent.TimeUnit
  * DNS command D is accepted only when an explicitly owned physical-Network resolver
  * is injected; missing resolver or any invalid request fails closed.
  *
- * This broker is not yet wired into a live TUN/runtime path.
+ * The service-owned startup transaction registers this broker through
+ * NativeProtectedRuntimeResources. Activity consent/binding/connect UI and
+ * physical-device traffic acceptance remain outstanding.
  */
 internal class NativeProtectedSocketBroker(
     private val protectFd: (Int) -> Boolean,

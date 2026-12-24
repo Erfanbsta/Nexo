@@ -201,3 +201,12 @@ This section supersedes earlier branch-specific and pre-merge status notes above
 - Current production ownership is unchanged: Flutter remains the sole active VPN/TUN owner. Native `ACTION_START` still deliberately fails closed. Do not expose a Native connect action or create a second VPN service until the full authenticated packet path and service lifecycle are integrated and verified.
 - Next development target is Native runtime/service integration, followed by DNS/routing/split-tunnel activation and remaining feature parity. Keep version/update compatibility, Room schema snapshots, supply-chain provenance, SBOM/CVE/license review and real-device no-leak acceptance as explicit gates.
 - Do not remove Flutter or publish a release as part of these implementation PRs.
+
+
+## Repository consolidation — 2026-12-25
+
+- The current `NativeXrayVpnService` source now contains the service-owned startup transaction: protected runtime resources, Xray launch and H handshake, TUN establishment, tun2socks launch, FD handoff, packet-path probe, rollback and stop ownership. The typed adapter and coordinator require authenticated packet-path readiness before Connected.
+- The Activity-owned consent/bind/connect/disconnect flow is still not wired into the Native UI. `ACTION_START` remains fail-closed, and Flutter remains the only active production VPN/TUN owner. Source-level service composition is not device acceptance.
+- Removed the superseded, unreferenced controller stack (`NativeXrayProcessController`, `NativeXrayEngineRuntime`, `NativeXraySocketProtector`, `NativeTun2SocksController` and their obsolete interfaces/tests). The active implementation is `NativeXrayRuntimeLauncher`, `NativeTun2SocksRuntimeLauncher`, `NativeProtectedRuntimeResources` and `NativeTun2SocksFdHandoff`.
+- Native Debug builds now use `com.nexo.nexo_vpn.native` so they can be installed alongside Flutter without replacing the production app. The release application ID remains unchanged.
+- The source-level build/test workflow has not yet been rerun on the consolidated PR head. Physical-device traffic, DNS, IPv4/IPv6, routing, network handover, stop/revoke and no-leak acceptance remain outstanding.
