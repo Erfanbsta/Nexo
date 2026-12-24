@@ -182,9 +182,15 @@ class NativeVpnConnectionSession(
                 }
                 continuation.invokeOnCancellation {
                     // bindService callbacks and unbindService are main-thread APIs.
-                    if (continuation.isCancelled) {
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            serviceBinding.unbind()
+                    // Clear the cached binder only when Android confirms unbinding;
+                    // if release fails, retain ownership so a later connect can reuse
+                    // the still-live binding rather than attempting a duplicate bind.
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        val released = runCatching { serviceBinding.unbind() }.isSuccess
+                        if (released) {
+                            boundService = null
+                            serviceAvailable = false
+                            coordinator = null
                         }
                     }
                 }
