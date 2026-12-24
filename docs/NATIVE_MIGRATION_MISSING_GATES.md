@@ -215,3 +215,10 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Updated `close()` to throw a safe cleanup failure rather than silently unbinding after coordinator stop failure. A failed engine stop now retains the binding/coordinator references for diagnosis and retry instead of clearing ownership optimistically.
 - Pre-existing service-loss failure with no coordinator is treated as an unconfirmed engine stop during permanent close; this avoids converting a failure state into a false clean shutdown.
 - These changes remain lifecycle foundation only. No Home UI integration or production tunnel ownership switch has been enabled. Source changes and test additions have not been compiled or executed; manual validation is still required.
+
+
+## Phase 7 completion checkpoint — 2026-12-24
+
+**Implementation status: complete in PR #218; validation status: pending.** The Phase 7 lifecycle foundation now includes the single service-binding owner, reconnect/release semantics, typed prepared-session handoff, consent revalidation, authenticated packet-path readiness gate, service-loss detection, cancellation/close races, binding-specific timeout handling, explicit shutdown outcomes, and regression test source for these lifecycle contracts.
+
+The phase is considered implementation-complete only for this lifecycle foundation. The following remain acceptance/cutover gates and are intentionally not counted as unfinished Phase 7 code: running the Native Android Foundation Gradle/unit-test workflow; ActivityResult and Home UI connect/disconnect wiring; ViewModel/recreation policy and user-facing connection UX; installed-device consent/reconnect/traffic/no-leak/endurance validation; switching production VPN ownership from Flutter; and Flutter/Dart/bridge removal. Until those gates are reviewed and accepted, Native connection orchestration remains inert unless explicitly invoked by a caller, and Flutter remains the sole active production VPN/TUN owner. No CI, Gradle build, unit tests, or device tests have been run for PR #218 as of this checkpoint.
