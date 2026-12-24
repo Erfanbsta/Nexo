@@ -79,6 +79,9 @@ class NativeProfileImporter(
             require(maxSortOrder in -1 until Int.MAX_VALUE) { "Profile ordering capacity is exhausted." }
             val plaintext = duplicatePayload.toByteArray(Charsets.UTF_8)
             val encryptedPayload = try {
+                require(plaintext.size <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                    "Duplicated profile payload exceeds the size limit."
+                }
                 cipher.encrypt(plaintext)
             } finally {
                 plaintext.fill(0)
