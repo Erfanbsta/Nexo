@@ -92,11 +92,11 @@ fun NativeNetworkSettingsScreen(
 
             Text("Routing rules", style = MaterialTheme.typography.titleMedium)
             Text("Keep one rule per line. Values are encrypted at rest; engine syntax is not applied until reviewed against the Native Xray runtime.", style = MaterialTheme.typography.bodySmall)
-            TextField(rulesValue, { rulesValue = it.take(64 * 1024) }, label = { Text("Domain / IP / CIDR rules") }, modifier = Modifier.fillMaxWidth(), minLines = 5)
+            TextField(rulesValue, { rulesValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Domain / IP / CIDR rules (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 5)
 
             Text("Split tunnel", style = MaterialTheme.typography.titleMedium)
             Text("Package names excluded from the VPN, one Android package per line. Native validates the package-name format and maximum count.", style = MaterialTheme.typography.bodySmall)
-            TextField(blockedValue, { blockedValue = it.take(64 * 1024) }, label = { Text("Excluded applications") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
+            TextField(blockedValue, { blockedValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Excluded applications (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
 
             Text("Subscription", style = MaterialTheme.typography.titleMedium)
             TextField(userAgentValue, { userAgentValue = it.take(512) }, label = { Text("Subscription User-Agent") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -129,4 +129,25 @@ fun NativeNetworkSettingsScreen(
             Button(onClick = onBack) { Text("Back") }
         }
     }
+}
+
+/** Truncate by encoded byte size without cutting a UTF-16 surrogate pair. */
+private fun String.takeUtf8Bytes(maxBytes: Int): String {
+    require(maxBytes >= 0)
+    var index = 0
+    var byteCount = 0
+    while (index < length) {
+        val codePoint = codePointAt(index)
+        val charCount = Character.charCount(codePoint)
+        val encodedBytes = when {
+            codePoint <= 0x7F -> 1
+            codePoint <= 0x7FF -> 2
+            codePoint <= 0xFFFF -> 3
+            else -> 4
+        }
+        if (byteCount + encodedBytes > maxBytes) break
+        byteCount += encodedBytes
+        index += charCount
+    }
+    return substring(0, index)
 }
