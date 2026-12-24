@@ -62,33 +62,42 @@ class NativeSubscriptionFetcher(
                     throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
                 }
 
-                val output = ByteArrayOutputStream()
-                activeConnection.inputStream.use { input ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    var total = 0
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        if (total > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                            throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
-                        }
-                        output.write(buffer, 0, count)
-                    }
-                }
-                val bytes = output.toByteArray()
-                if (bytes.isEmpty()) throw SafeFetchFailure("Subscription response is empty.")
+                val output = WipingByteArrayOutputStream()
                 try {
-                    StandardCharsets.UTF_8.newDecoder()
-                        .onMalformedInput(CodingErrorAction.REPORT)
-                        .onUnmappableCharacter(CodingErrorAction.REPORT)
-                        .decode(ByteBuffer.wrap(bytes))
-                        .toString()
-                } catch (failure: Exception) {
-                    throw SafeFetchFailure("Subscription response is not valid UTF-8.", failure)
+                    activeConnection.inputStream.use { input ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        try {
+                            var total = 0
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                if (total > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                                    throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                        } finally {
+                            buffer.fill(0)
+                        }
+                    }
+                    val bytes = output.toByteArray()
+                    if (bytes.isEmpty()) throw SafeFetchFailure("Subscription response is empty.")
+                    try {
+                        StandardCharsets.UTF_8.newDecoder()
+                            .onMalformedInput(CodingErrorAction.REPORT)
+                            .onUnmappableCharacter(CodingErrorAction.REPORT)
+                            .decode(ByteBuffer.wrap(bytes))
+                            .toString()
+                    } catch (failure: Exception) {
+                        throw SafeFetchFailure("Subscription response is not valid UTF-8.", failure)
+                    } finally {
+                        bytes.fill(0)
+                    }
                 } finally {
-                    bytes.fill(0)
+                    // The bounded stream's backing buffer contains subscription credentials.
+                    output.wipe()
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -154,5 +163,14 @@ class NativeSubscriptionFetcher(
         private const val MAX_URL_LENGTH = 2048
         private const val MAX_USER_AGENT_LENGTH = 512
         private const val DEFAULT_USER_AGENT = "Nexo-Native-Subscription"
+    }
+}
+
+
+/** ByteArrayOutputStream that can erase its internal credential-bearing buffer. */
+private class WipingByteArrayOutputStream : ByteArrayOutputStream() {
+    fun wipe() {
+        buf.fill(0)
+        reset()
     }
 }
