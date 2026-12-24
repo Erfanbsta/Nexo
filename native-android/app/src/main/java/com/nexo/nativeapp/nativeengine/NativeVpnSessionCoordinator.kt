@@ -46,9 +46,20 @@ class NativeVpnSessionCoordinator(
      * rebuild or re-read split-tunnel preferences during startup.
      */
     suspend fun connect(prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime) =
-        connect(prepared.sessionConfig.json, prepared.disallowedApplications)
+        connectInternal(
+            configJson = prepared.sessionConfig.json,
+            disallowedApplications = prepared.disallowedApplications,
+            preparedSession = prepared,
+        )
 
-    suspend fun connect(configJson: String, disallowedApplications: List<String>) {
+    suspend fun connect(configJson: String, disallowedApplications: List<String>) =
+        connectInternal(configJson, disallowedApplications, preparedSession = null)
+
+    private suspend fun connectInternal(
+        configJson: String,
+        disallowedApplications: List<String>,
+        preparedSession: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime?,
+    ) {
         require(configJson.isNotBlank()) { "Xray config is empty." }
         // Avoid allocating an encoded copy when even the UTF-16 code-unit
         // count already exceeds the maximum possible UTF-8 byte budget.
@@ -86,7 +97,10 @@ class NativeVpnSessionCoordinator(
                 currentCoroutineContext().ensureActive()
                 mutableState.value = SessionState.Connecting
                 try {
-                    val startResult = withTimeout(startTimeoutMillis) { engine.start(configJson, requestedPolicy) }
+                    val startResult = withTimeout(startTimeoutMillis) {
+                        if (preparedSession != null) engine.start(preparedSession)
+                        else engine.start(configJson, requestedPolicy)
+                    }
                     check(startResult == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
                         "Native transport started but authenticated packet-path readiness was not proven."
                     }
@@ -226,6 +240,11 @@ interface NativeVpnEngine {
         }
         return start(configJson)
     }
+
+    /** Preserves typed MTU/config metadata for adapters that establish the Android TUN. */
+    suspend fun start(
+        prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
+    ): StartResult = start(prepared.sessionConfig.json, prepared.disallowedApplications)
 
     suspend fun stop()
 
