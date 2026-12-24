@@ -33,6 +33,7 @@ class NativeXrayVpnService : VpnService() {
     @Volatile private var resourceCleanupSucceeded = true
     @Volatile private var foregroundStarted = false
     @Volatile private var runtimeTransportCommitted = false
+    @Volatile private var serviceTerminated = false
 
     override fun onCreate() {
         super.onCreate()
@@ -63,6 +64,7 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     internal fun enterForegroundForNativeSession() {
+        check(!serviceTerminated) { "Native VPN service is no longer available." }
         check(!foregroundStarted) { "Native VPN service is already in the foreground." }
         check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
         val notification = buildForegroundNotification()
@@ -476,12 +478,14 @@ class NativeXrayVpnService : VpnService() {
     }
 
     override fun onRevoke() {
+        serviceTerminated = true
         closeProtectedResources()
         stopSelf()
         super.onRevoke()
     }
 
     override fun onDestroy() {
+        serviceTerminated = true
         closeProtectedResources()
         super.onDestroy()
     }
@@ -511,7 +515,7 @@ class NativeXrayVpnService : VpnService() {
         // The resource owner is terminal after close. A clean coordinator stop may
         // install a fresh owner for the next explicitly requested session while the
         // same bound service remains alive. Revoke/destroy paths never opt into reuse.
-        if (allowNextSession && resourceCleanupSucceeded) {
+        if (allowNextSession && !serviceTerminated && resourceCleanupSucceeded) {
             resourceOwner = NativeServiceResourceOwner()
         }
         return resourceCleanupSucceeded
