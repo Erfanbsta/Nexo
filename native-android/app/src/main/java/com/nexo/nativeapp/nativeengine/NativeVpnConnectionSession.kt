@@ -115,6 +115,9 @@ class NativeVpnConnectionSession(
                 coordinatorState = coordinator?.state?.value,
             )
             throw cancelled
+        } catch (_: SessionClosedException) {
+            mutableState.value = State.Disconnected
+            ConnectResult.SessionClosed
         } catch (_: Exception) {
             // A binder callback may already have recorded the more useful service-loss
             // state immediately before this coroutine observes the failed ownership check.
@@ -214,6 +217,22 @@ class NativeVpnConnectionSession(
                         }
                     }
                 }
+                // Closing while Android has not delivered onServiceConnected must
+                // also release this pending bind and unblock connect(). The lifecycle
+                // close() path retries unbind if this first platform release fails.
+                closeSignal.invokeOnCompletion {
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        val released = runCatching { serviceBinding.unbind() }.isSuccess
+                        if (released) {
+                            boundService = null
+                            serviceAvailable = false
+                            coordinator = null
+                        }
+                        if (continuation.isActive) {
+                            continuation.resumeWith(Result.failure(SessionClosedException()))
+                        }
+                    }
+                }
             }
         }
     }
@@ -303,3 +322,6 @@ internal suspend fun awaitConsentOrClose(
         if (!consent.isCompleted) consent.cancel()
     }
 }
+
+
+private class SessionClosedException : IllegalStateException("Native VPN connection session is closed.")
