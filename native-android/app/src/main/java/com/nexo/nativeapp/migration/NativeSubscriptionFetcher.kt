@@ -102,11 +102,12 @@ class NativeSubscriptionFetcher(
             connection?.let { runCatching { it.disconnect() } }
         }
 
+        content
+        }
         // Parser failures describe the content, not the transport URL. Keep them separate
         // from network exceptions so transport details can never leak query credentials.
         withContext(Dispatchers.Default) { NativeSubscriptionContentParser.parse(content) }
-        }
-        content
+        return content
     }
 
     private class SafeFetchFailure(message: String, cause: Throwable? = null) :
