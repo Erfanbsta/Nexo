@@ -17,6 +17,7 @@ import com.nexo.nativeapp.nativeengine.NativeXrayConfigValidator
 import com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase
 import com.nexo.nativeapp.nativeengine.NativeAuthenticatedPacketPathProbe
 import com.nexo.nativeapp.nativeengine.NativeVpnSessionCoordinator
+import com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession
 import com.nexo.nativeapp.nativeengine.NativeXrayVpnEngineAdapter
 import com.nexo.nativeapp.nativeengine.NativeXrayVpnService
 import com.nexo.nativeapp.security.ProfileSecretStore
@@ -94,3 +95,22 @@ class NexoAppContainer(context: Context) {
         ),
     )
 }
+
+
+    /**
+     * Creates an inert Activity-owned Native connection session. The session
+     * does not request consent, bind the service, or start a tunnel until the
+     * caller explicitly invokes connect() with an ActivityResult consent launcher.
+     */
+    internal fun createNativeVpnConnectionSession(
+        sessionName: String = "Nexo Native VPN",
+    ): NativeVpnConnectionSession {
+        require(sessionName.isNotBlank())
+        return NativeVpnConnectionSession(
+            context = appContext,
+            preparation = nativeVpnSessionPreparation,
+            coordinatorFactory = { service ->
+                createNativeVpnSessionCoordinator(service, sessionName)
+            },
+        )
+    }
