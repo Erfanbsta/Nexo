@@ -112,7 +112,7 @@ The PR-specific entries above are historical implementation notes. The following
 ## Phase 7 Native profile duplication increment — 2026-12-24
 
 - Added a profile-list Duplicate action. It creates a new profile ID and appends it to saved order without changing the original or starting a VPN session.
-- For migrated Flutter ServerModel envelopes, duplication rewrites only the envelope ID/name and preserves provider/custom name, subscription metadata, group, favorite flags, security options, and original connection URI.
+- For migrated Flutter ServerModel envelopes, duplication rewrites the envelope ID/name and sets the duplicate's customName to the new copy label, while preserving provider name, subscription metadata, group, favorite flags, security options, and original connection URI.
 - The operation decrypts only inside the importer, uses strict UTF-8 decoding, validates the duplicated connection payload, enforces the existing payload size limit, encrypts before persistence, and serializes through the existing profile mutation lock.
 - JVM tests cover ordinary link duplication, legacy metadata preservation, and unknown profile IDs.
 
@@ -165,3 +165,7 @@ The PR-specific entries above are historical implementation notes. The following
 - Scanned text is validated with the same strict Native profile parser and only placed into the import editor. The user must still confirm encrypted import; scanning never connects or changes the active VPN.
 - Devices without compatible Google Play services or with scanner-module failures receive a fallback message and can use clipboard, file or deep-link import.
 - Physical-device verification remains pending; QR UI is implemented but device acceptance is not claimed.
+
+
+- Duplicate migrated profiles now set the new Flutter `customName` override to the duplicate label, matching Flutter's `ServerModel.copyWith(name: ...)` semantics while retaining the original provider name and other metadata.
+- Rename updates also keep `name` and `customName` aligned; group-only changes preserve a null custom-name override.
