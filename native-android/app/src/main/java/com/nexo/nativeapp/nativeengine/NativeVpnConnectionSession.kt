@@ -36,6 +36,7 @@ class NativeVpnConnectionSession(
     private val transitionLock = Mutex()
     private val mutableState = MutableStateFlow<State>(State.Disconnected)
     private var coordinator: NativeVpnSessionCoordinator? = null
+    @Volatile private var serviceAvailable = false
 
     val state: StateFlow<State> = mutableState.asStateFlow()
 
@@ -61,6 +62,7 @@ class NativeVpnConnectionSession(
             }
 
             val service = bindService()
+            check(serviceAvailable) { "Native VPN service disconnected during startup." }
             val prepared = when (val outcome = preparation.prepare()) {
                 is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime -> outcome
                 else -> {
@@ -69,8 +71,12 @@ class NativeVpnConnectionSession(
                 }
             }
 
+            check(serviceAvailable) { "Native VPN service disconnected during profile preparation." }
             val activeCoordinator = coordinator ?: coordinatorFactory(service).also { coordinator = it }
             activeCoordinator.connect(prepared)
+            check(serviceAvailable && coordinator === activeCoordinator) {
+                "Native VPN service disconnected during session startup."
+            }
             mutableState.value = State.Connected
             ConnectResult.Connected
         } catch (cancelled: CancellationException) {
@@ -122,10 +128,12 @@ class NativeVpnConnectionSession(
                 val accepted = try {
                     serviceBinding.bind(
                         onConnected = { service ->
+                            serviceAvailable = true
                             if (continuation.isActive) continuation.resume(service)
                         },
                         onDisconnected = {
                             // The bound service process is gone; never reuse its adapter.
+                            serviceAvailable = false
                             coordinator = null
                             mutableState.value = State.Failed("Native VPN service disconnected.")
                             if (continuation.isActive) {
