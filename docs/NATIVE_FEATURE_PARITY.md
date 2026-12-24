@@ -174,3 +174,11 @@ The PR-specific entries above are historical implementation notes. The following
 
 - Duplicate migrated profiles now set the new Flutter `customName` override to the duplicate label, matching Flutter's `ServerModel.copyWith(name: ...)` semantics while retaining the original provider name and other metadata.
 - Rename updates also keep `name` and `customName` aligned; group-only changes preserve a null custom-name override.
+
+
+## Phase 7 asynchronous UI operation hardening — 2026-12-25
+
+- Native profile payload editing now snapshots the exact payload at save time, validates and persists that immutable snapshot, disables editing while saving, and prevents Cancel navigation from racing with the save.
+- Native network-settings persistence now snapshots DNS/routing/DNS endpoint/bootstrap/split-tunnel/User-Agent values before starting the transaction. The form, app picker, selectors and Back navigation are disabled while the transaction is active, avoiding mixed or misleading UI state.
+- Subscription-source edit now clears the currently reviewed content for that source after any successful edit, not only when the raw URL text differs. The repository validates/canonicalizes the endpoint; clearing conservatively avoids retaining content if equivalent URL spellings normalize to a changed endpoint.
+- These changes only serialize UI state and prevent stale review/import operations. They do not activate DNS/routing/split tunnel or change VPN ownership.
