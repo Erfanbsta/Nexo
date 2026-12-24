@@ -134,7 +134,7 @@ fun NativeSubscriptionSourcesScreen(
 
             if (fetchedContent.isNotBlank()) {
                 Text("Fetched content review", style = MaterialTheme.typography.titleMedium)
-                Text("Review the fetched entries below. Content is validated again before import.")
+                Text("Review the fetched entries below. Safe refresh adds only previously unseen profiles; existing profiles and metadata remain untouched, and removed entries are not deleted automatically.")
                 TextField(
                     value = fetchedContent,
                     onValueChange = { fetchedContent = it.takeUtf8Bytes(com.nexo.nativeapp.migration.NativeSubscriptionContentParser.MAX_CONTENT_BYTES) },
@@ -142,6 +142,20 @@ fun NativeSubscriptionSourcesScreen(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4,
                 )
+                Button(enabled = !busy, onClick = {
+                    busy = true
+                    status = null
+                    scope.launch {
+                        try {
+                            val result = withContext(Dispatchers.Default) { importer.refreshContent(fetchedContent) }
+                            status = "Added ${result.addedProfiles.size} new profiles; kept ${result.alreadyPresentCount} existing profiles unchanged. Removed entries are never deleted automatically."
+                            fetchedContent = ""
+                        } catch (failure: CancellationException) { throw failure }
+                        catch (failure: Exception) {
+                            status = failure.message ?: "Subscription refresh failed."
+                        } finally { busy = false }
+                    }
+                }) { Text(if (busy) "Refreshing…" else "Refresh: add new profiles only") }
                 Button(enabled = !busy, onClick = {
                     busy = true
                     status = null
@@ -155,7 +169,7 @@ fun NativeSubscriptionSourcesScreen(
                             status = failure.message ?: "Import failed."
                         } finally { busy = false }
                     }
-                }) { Text(if (busy) "Working…" else "Import reviewed content") }
+                }) { Text(if (busy) "Working…" else "Import reviewed content (strict)") }
             }
             status?.let { Text(it, color = if (it.contains("failed", true) || it.contains("Could not", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
             Button(onClick = onBack) { Text("Back") }
