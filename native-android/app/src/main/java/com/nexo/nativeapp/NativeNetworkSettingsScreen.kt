@@ -88,7 +88,7 @@ fun NativeNetworkSettingsScreen(
                 Text("Custom DoH requires a valid HTTPS resolver URL and numeric bootstrap IP. Validation is applied before Native runtime wiring.", style = MaterialTheme.typography.bodySmall)
             }
             TextField(endpointValue, { endpointValue = it.take(512) }, label = { Text("Custom DNS endpoint") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            TextField(bootstrapValue, { bootstrapValue = it.take(512) }, label = { Text("DNS bootstrap / resolver") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            TextField(bootstrapValue, { bootstrapValue = it.take(64) }, label = { Text("DNS bootstrap IP (max 64 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
 
             Text("Routing rules", style = MaterialTheme.typography.titleMedium)
             Text("Keep one rule per line. Values are encrypted at rest; engine syntax is not applied until reviewed against the Native Xray runtime.", style = MaterialTheme.typography.bodySmall)
