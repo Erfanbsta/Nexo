@@ -26,7 +26,7 @@
 | 4 | VPN lifecycle boundary | Flutter engine-neutral boundary done; plugin remains sole Service/TUN owner |
 | 5 | Native foundation | Kotlin/Compose/Room/DataStore/Keystore shell exists; not parity or production APK |
 | 6 | Profile/data migration | Partial: encrypted vault, versioned DTO/preflight, executor exist; safe end-to-end migration incomplete |
-| 7 | Native UI and feature parity | In progress: PR #222 adds editable network settings, searchable split-tunnel app picker, profile/group search and presentation sorting. QR camera scanning, full localization/accessibility, subscription reconciliation and Phase 4-backed connection/status UI remain incomplete |
+| 7 | Native UI and feature parity | In progress: PR #222 adds editable network settings, searchable split-tunnel app picker, profile/group search, saved-order/A–Z sorting, safe duplication and scroll/error-state hardening. QR camera scanning, full localization/accessibility, subscription reconciliation and Phase 4-backed connection/status UI remain incomplete |
 | 8 | Security/parity/endurance/device acceptance | Not started |
 | 9 | Flutter removal/native release | Not started; blocked by prior gates |
 
