@@ -51,6 +51,48 @@ class NativeProfileEditorTest {
     }
 
     @Test
+    fun renameAndGroupUpdateKeepLegacyEnvelopeInSyncAndPreserveOtherMetadata() = runTest {
+        val originalLink = "trojan://secret@example.test:443#Original"
+        val envelope = JSONObject().apply {
+            put("id", "current")
+            put("name", "Current")
+            put("providerName", "Provider")
+            put("customName", "Friendly")
+            put("uri", originalLink)
+            put("protocol", "TROJAN")
+            put("createdAt", "2026-12-24T00:00:00.000Z")
+            put("subscriptionUrl", "https://sub.example.test/token")
+            put("subscriptionUserAgent", "Nexo/4.1.1")
+            put("groupName", "Work")
+            put("rawInput", originalLink)
+            put("isFavorite", true)
+            put("allowInsecureHttp", false)
+            put("allowInsecureCertificate", true)
+        }.toString()
+        val repository = TestRepository(listOf(ProfileReference("current", "Current", envelope, 0, "Work")))
+        val cipher = object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = plaintext.decodeToString()
+            override fun decrypt(encoded: String): ByteArray = encoded.toByteArray()
+        }
+
+        val updated = NativeProfileEditor(repository, cipher)
+            .updateMetadata("current", "Renamed", "Personal")
+
+        assertEquals("Renamed", updated.displayName)
+        assertEquals("Personal", updated.groupName)
+        val storedEnvelope = JSONObject(updated.secretKey)
+        assertEquals("Renamed", storedEnvelope.getString("name"))
+        assertEquals("Personal", storedEnvelope.getString("groupName"))
+        assertEquals(originalLink, storedEnvelope.getString("uri"))
+        assertEquals("Provider", storedEnvelope.getString("providerName"))
+        assertEquals("Friendly", storedEnvelope.getString("customName"))
+        assertEquals("https://sub.example.test/token", storedEnvelope.getString("subscriptionUrl"))
+        assertEquals("Nexo/4.1.1", storedEnvelope.getString("subscriptionUserAgent"))
+        assertEquals(true, storedEnvelope.getBoolean("isFavorite"))
+        assertEquals(true, storedEnvelope.getBoolean("allowInsecureCertificate"))
+    }
+
+    @Test
     fun abortsEditWhenAnotherStoredProfileContainsMalformedUtf8() = runTest {
         val current = ProfileReference("current", "Current", "current-ciphertext", 0)
         val other = ProfileReference("other", "Other", "invalid-utf8-ciphertext", 1)
