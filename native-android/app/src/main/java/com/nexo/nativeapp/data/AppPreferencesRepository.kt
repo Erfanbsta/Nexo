@@ -335,7 +335,7 @@ class AppPreferencesRepository(
             }
             val uri = runCatching { java.net.URI(resolver) }.getOrNull()
             require(uri != null && uri.scheme.equals("https", ignoreCase = true) &&
-                !uri.host.isNullOrBlank() && uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null) {
+                !uri.host.isNullOrBlank() && (uri.port == -1 || uri.port in 1..65535) &&\n                uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null) {
                 "Custom DNS endpoint must be a valid HTTPS URL without credentials, query, or fragment."
             }
             val validIpv4 = ipAddress.split(".").let { parts ->
