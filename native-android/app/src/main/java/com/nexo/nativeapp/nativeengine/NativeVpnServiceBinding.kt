@@ -62,13 +62,20 @@ class NativeVpnServiceBinding(context: Context) {
                 }
 
                 override fun onBindingDied(name: ComponentName?) {
-                    release(connection, unbindPlatform = true)
-                    onDisconnected()
+                    // Android may deliver a queued terminal callback after this
+                    // connection has already been explicitly released/replaced.
+                    // Never let an obsolete connection poison the current session.
+                    if (isCurrent(connection)) {
+                        release(connection, unbindPlatform = true)
+                        onDisconnected()
+                    }
                 }
 
                 override fun onNullBinding(name: ComponentName?) {
-                    release(connection, unbindPlatform = true)
-                    onDisconnected()
+                    if (isCurrent(connection)) {
+                        release(connection, unbindPlatform = true)
+                        onDisconnected()
+                    }
                 }
             }
 
