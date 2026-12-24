@@ -37,6 +37,7 @@ class NativeVpnConnectionSession(
     private val mutableState = MutableStateFlow<State>(State.Disconnected)
     private var coordinator: NativeVpnSessionCoordinator? = null
     @Volatile private var serviceAvailable = false
+    @Volatile private var closed = false
 
     val state: StateFlow<State> = mutableState.asStateFlow()
 
@@ -48,6 +49,7 @@ class NativeVpnConnectionSession(
     suspend fun connect(
         requestConsent: suspend (Intent) -> Boolean,
     ): ConnectResult = transitionLock.withLock {
+        check(!closed) { "Native VPN connection session is closed." }
         if (mutableState.value == State.Connected) return@withLock ConnectResult.AlreadyConnected
         mutableState.value = State.Connecting
 
@@ -113,12 +115,14 @@ class NativeVpnConnectionSession(
      * released. A failed stop deliberately prevents silent unbinding.
      */
     suspend fun close() {
+        closed = true
         withContext(NonCancellable) {
             disconnect()
             withContext(Dispatchers.Main.immediate) {
                 serviceBinding.unbind()
             }
             coordinator = null
+            serviceAvailable = false
         }
     }
 
