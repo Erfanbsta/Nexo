@@ -32,7 +32,8 @@
 
 - Apply `.native` application ID suffix to Native debug builds, preserving the production application ID for a future approved cutover.
 - Add a JVM regression test asserting the debug APK's application ID.
-- Keep the existing safety boundary and legacy files intact; no unreferenced production data, migration path or runtime code is deleted.
+- Remove the unreferenced legacy `NativeXrayProcessController` implementation.
+- Keep the existing safety boundary, Flutter production path, migration sources and POC tooling intact.
 
 ## Remaining acceptance gates
 
