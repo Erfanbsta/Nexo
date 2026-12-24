@@ -48,6 +48,21 @@ class NativeAuthenticatedPacketPathProbe(
         }
     }
 
+    /**
+     * Adapts probe output to the coordinator's strict engine contract.
+     * Every non-success outcome remains unready; the coordinator will stop the
+     * partially started engine instead of exposing a Connected state.
+     */
+    suspend fun verifyEngineReadiness(): NativeVpnEngine.StartResult =
+        when (verify()) {
+            Result.AuthenticatedPacketPathReady ->
+                NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+            is Result.UnverifiedHttpResponse,
+            Result.TimedOut,
+            Result.Unavailable ->
+                NativeVpnEngine.StartResult.AwaitingPacketPathProbe
+        }
+
     private fun executeHttps204Request(url: URL): Int {
         require(url.protocol == "https" && url.host == PROBE_HOST) {
             "Packet probe endpoint must use the pinned HTTPS host."
