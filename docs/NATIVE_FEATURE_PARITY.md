@@ -6,7 +6,7 @@ Source inventory: current Flutter screens under `lib/screens/` and `lib/screens/
 |---|---|---|
 | Home dashboard and connection control (`nexo_home_page.dart`) | Partial: Native home shows stored profile count and links to profile/settings routes | Native connection UI, actual runtime status, connect/disconnect, latency, traffic and errors are absent; no fake connect control |
 | Profile list, selection and metadata | Partial: Room-backed list, metadata-only selection, reorder, rename/group/delete/duplicate, case-insensitive search across profile names/groups, saved-order or A–Z presentation sorting, encrypted VLESS link import/export, SAF plain-text link file prefill | Protocol config conversion, all formats, QR/file/share import, editor, active-engine selection, safe data parity |
-| QR scan (`qr_code_scanner_page.dart`) | Partial: Android `vless://` deep-link entry is registered and validated; no camera scan UI; selected plain-text VLESS link file is bounded to 16 KB and requires user-confirmed import | Camera permission, QR reader, scan UI and camera/device test coverage |
+| QR scan (`qr_code_scanner_page.dart`) | Partial: Android supported-profile deep-link entry is registered and validated; profile import supports validated clipboard and bounded text/Xray JSON file input with explicit user confirmation; no camera scan UI | Camera permission, QR reader, scan UI and camera/device test coverage |
 | Settings root (`settings_root.dart`) | Partial | Real setting-by-setting inventory/port and persisted behavior required |
 | Appearance (`appearance_page.dart`) | Partial: Native System/Light/Dark theme and haptics | Full palette, language/localization, settings parity and accessibility review |
 | DNS (`dns_page.dart`) | Partial: Native screen now edits/persists legacy DNS mode, custom endpoint and bootstrap values; sensitive fields are encrypted at rest where applicable | Engine config mapping, validation against selected runtime, live DNS behavior and leak tests remain pending |
@@ -140,3 +140,11 @@ The PR-specific entries above are historical implementation notes. The following
 - JVM tests cover first refresh, repeat/no-op refresh, duplicate entries and preservation of an existing renamed/grouped profile.
 - This is intentionally additive refresh, not full source ownership/reconciliation: updates to changed server entries, automatic removal, source-to-profile mapping and last-good snapshot rollback remain open.
 - Subscription parser now enforces the 1 MiB limit in UTF-8 bytes, not UTF-16 character count.
+
+
+## Phase 7 Native clipboard import — 2026-12-24
+
+- Native profile import now has a Paste from clipboard action that validates the candidate payload off the main thread before placing it in the editor.
+- Native subscription-content import similarly validates clipboard content before loading it into the review screen.
+- Empty/unsupported clipboard content is rejected with an explicit error; neither action imports until the user confirms the separate import action.
+- Clipboard input follows the same strict payload/content byte caps as file and text input.
