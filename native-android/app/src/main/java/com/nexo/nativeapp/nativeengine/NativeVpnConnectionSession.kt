@@ -169,16 +169,12 @@ class NativeVpnConnectionSession(
      * released. A failed stop deliberately prevents silent unbinding.
      */
     suspend fun close() {
-        closed = true
-        closeSignal.complete(Unit)
-        withContext(NonCancellable) {
-            disconnect()
-            withContext(Dispatchers.Main.immediate) {
-                serviceBinding.unbind()
-            }
-            coordinator = null
-            boundService = null
-            serviceAvailable = false
+        when (closeAndReport()) {
+            CloseResult.Closed -> Unit
+            CloseResult.EngineStopFailed ->
+                throw IllegalStateException("Native VPN engine cleanup could not be confirmed.")
+            CloseResult.ServiceUnbindFailed ->
+                throw IllegalStateException("Native VPN service binding release could not be confirmed.")
         }
     }
 
@@ -191,6 +187,9 @@ class NativeVpnConnectionSession(
         closed = true
         closeSignal.complete(Unit)
         return withContext(NonCancellable) {
+            if (coordinator == null && mutableState.value is State.Failed) {
+                return@withContext CloseResult.EngineStopFailed
+            }
             val stopSucceeded = runCatching { disconnect() }.isSuccess
             if (!stopSucceeded) return@withContext CloseResult.EngineStopFailed
             val bindingReleased = runCatching {
