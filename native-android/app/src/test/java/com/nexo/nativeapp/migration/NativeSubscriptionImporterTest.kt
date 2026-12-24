@@ -79,7 +79,7 @@ class NativeSubscriptionImporterTest {
         val failure = assertThrows(IllegalArgumentException::class.java) {
             runBlocking { NativeSubscriptionImporter(repository, cipher).refreshContent("$link\n$link") }
         }
-        assertEquals("Subscription contains duplicate profiles.", failure.message)
+        assertEquals("Subscription contains duplicate profile links.", failure.message)
         assertTrue(repository.observeProfiles().first().isEmpty())
     }
 
