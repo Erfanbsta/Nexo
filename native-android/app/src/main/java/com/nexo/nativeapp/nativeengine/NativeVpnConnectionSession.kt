@@ -182,6 +182,36 @@ class NativeVpnConnectionSession(
         }
     }
 
+    /**
+     * Permanently disposes the Activity-owned session without hiding a teardown
+     * failure. The close signal always wins over an in-flight consent/bind wait,
+     * but a failed coordinator stop leaves the Android binding owned and retryable.
+     */
+    internal suspend fun closeAndReport(): CloseResult {
+        closed = true
+        closeSignal.complete(Unit)
+        return withContext(NonCancellable) {
+            val stopSucceeded = runCatching { disconnect() }.isSuccess
+            if (!stopSucceeded) return@withContext CloseResult.EngineStopFailed
+            val bindingReleased = runCatching {
+                withContext(Dispatchers.Main.immediate) {
+                    serviceBinding.unbind()
+                }
+            }.isSuccess
+            if (!bindingReleased) return@withContext CloseResult.ServiceUnbindFailed
+            coordinator = null
+            boundService = null
+            serviceAvailable = false
+            CloseResult.Closed
+        }
+    }
+
+    internal enum class CloseResult {
+        Closed,
+        EngineStopFailed,
+        ServiceUnbindFailed,
+    }
+
     private suspend fun releaseServiceBindingAfterFailedBind() {
         withContext(NonCancellable + Dispatchers.Main.immediate) {
             val released = runCatching { serviceBinding.unbind() }.isSuccess
