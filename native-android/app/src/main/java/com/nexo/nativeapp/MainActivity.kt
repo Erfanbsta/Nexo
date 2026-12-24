@@ -877,6 +877,7 @@ private fun NativeProfileImportScreen(
     var displayName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
+    var loadingFile by remember { mutableStateOf(false) }
     var loadingClipboard by remember { mutableStateOf(false) }
     var scanningQr by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
