@@ -57,7 +57,7 @@ fun NativeNetworkSettingsScreen(
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val launchableApps by produceState(initialValue = emptyList<Pair<String, String>>(), context) {
+    val launchableApps by produceState(initialValue = emptyList<Pair<String, String>>(), key1 = context) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 context.packageManager.queryIntentActivities(
