@@ -170,16 +170,14 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onRenameProfile = { id, name ->
                                     withContext(Dispatchers.Default) {
-                                        val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
                                         NativeProfileEditor(container.profileRepository, container.profileSecretStore)
-                                            .updateMetadata(id, name, existing.groupName)
+                                            .rename(id, name)
                                     }
                                 },
                                 onSetProfileGroup = { id, group ->
                                     withContext(Dispatchers.Default) {
-                                        val existing = container.profileRepository.findById(id) ?: error("Profile was not found.")
                                         NativeProfileEditor(container.profileRepository, container.profileSecretStore)
-                                            .updateMetadata(id, existing.displayName, group)
+                                            .updateGroup(id, group)
                                     }
                                 },
                                 onDeleteProfile = { id ->
