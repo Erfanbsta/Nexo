@@ -1,7 +1,7 @@
 # Native Completion Phase — Single-PR Scope and Acceptance Plan
 
-**Status:** In progress; this document defines the consolidated phase and does not claim implementation or acceptance is complete.  
-**Target branch:** `feat/native-completion-main-batch` (fresh branch from latest merged `main`; earlier target branch was stale)  
+**Status:** Implementation in progress; this historical plan is superseded by the post-Phase-6 checkpoint at the end of this document.  
+**Target:** Continue from the current `main`; do not reuse historical feature branches.  
 **Goal:** Complete the remaining native Android implementation as one cohesive phase/PR, avoiding a sequence of partial feature PRs. The phase may use internal commits on this branch, but the user reviews and merges one final PR.
 
 ## Non-negotiable constraints
@@ -19,7 +19,7 @@
 
 - Native Kotlin/Compose entry point is a foundation/demo shell, not the production Nexo UI.
 - Room profile metadata repository, encrypted profile payload vault, DataStore preferences, and Keystore-backed cipher primitives exist.
-- Phase 6 migration core has versioned export DTO/preflight, consent/backup safeguards, encrypted import, transactional batch insertion, idempotence marker, and tests. Production migration UX and end-to-end handoff are not complete.
+- Phase 6 migration UX and schema-v2 implementation are merged and automated validation passed. Real installed-app handoff remains a deferred acceptance gate.
 - Native Xray packaging/process proof is not equivalent to a working VPN. No accepted native TUN packet flow exists.
 - Flutter remains production source of truth and current VPN engine/service owner.
 - Native feature parity, complete migration, operational diagnostics, security/endurance and final device acceptance remain outstanding.
@@ -189,3 +189,15 @@ Batch implementation on this branch and submit one final comprehensive PR for re
 
 
 - Final migration-boundary review found that legacy preflight limits (IDs/names/groups) were wider than the Native Room `ProfileReference` contract. Aligned them to the actual persistence limits (ID 128 chars, display/group names 120 chars), and made `LegacyProfileMigrationExecutor` re-run side-effect-free preflight validation at the persistence boundary before writes. Added tests for oversized group names and plans that bypass preflight. This still does not enable or perform automatic migration; explicit consent and verified encrypted backup remain mandatory.
+
+
+## Post-Phase-6 checkpoint — 2026-12-24
+
+This section supersedes earlier branch-specific and pre-merge status notes above.
+
+- PR #207 and the follow-up PR #208 are merged. Native Foundation run #240 passed Native unit tests and packaged Xray/tun2socks verification.
+- Nexo Android Build run #568 passed Flutter analysis, all Flutter tests and APK builds. The run failed only at artifact upload because the GitHub Actions storage quota was exhausted. PR #210 is now merged and validation-only manual runs skip artifact upload.
+- Phase 6 implementation is complete. A real installed-app file handoff/restart and device acceptance remain deferred gates; they do not imply unfinished migration source implementation.
+- Current production ownership is unchanged: Flutter remains the sole active VPN/TUN owner. Native `ACTION_START` still deliberately fails closed. Do not expose a Native connect action or create a second VPN service until the full authenticated packet path and service lifecycle are integrated and verified.
+- Next development target is Native runtime/service integration, followed by DNS/routing/split-tunnel activation and remaining feature parity. Keep version/update compatibility, Room schema snapshots, supply-chain provenance, SBOM/CVE/license review and real-device no-leak acceptance as explicit gates.
+- Do not remove Flutter or publish a release as part of these implementation PRs.
