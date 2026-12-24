@@ -43,12 +43,14 @@ class NativeXrayVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                serviceTerminated = true
                 closeProtectedResources()
                 stopSelf(startId)
             }
             ACTION_START -> {
-                // Fail closed until consent, TUN ownership and the runtime adapter
-                // are implemented together. Never create a partial/orphan tunnel.
+                // Fail closed until the Activity uses the consent/bind/coordinator
+                // path. Never create a partial/orphan tunnel from an implicit command.
+                serviceTerminated = true
                 closeProtectedResources()
                 stopSelf(startId)
             }
