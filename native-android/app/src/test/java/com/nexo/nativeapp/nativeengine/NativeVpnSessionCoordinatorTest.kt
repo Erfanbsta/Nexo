@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Test
@@ -587,6 +588,31 @@ class NativeVpnConnectionSessionStateRegressionTest {
         )
     }
 
+}
+
+
+class NativeVpnServiceBindingTimeoutTest {
+    @Test
+    fun bindingDeadlineIsReportedAsBindingFailure() = runTest {
+        try {
+            awaitServiceBinding(1) { awaitCancellation() }
+            fail("Expected the binding-specific deadline to expire")
+        } catch (failure: IllegalStateException) {
+            assertEquals("Native VPN service binding timed out.", failure.message)
+        }
+    }
+
+    @Test
+    fun callerDeadlineIsNotTranslatedIntoBindingFailure() = runTest {
+        try {
+            withTimeout(1) {
+                awaitServiceBinding(15_000) { awaitCancellation() }
+            }
+            fail("Expected the caller deadline to propagate")
+        } catch (_: TimeoutCancellationException) {
+            // The caller owns this deadline; it is not a platform bind failure.
+        }
+    }
 }
 
 
