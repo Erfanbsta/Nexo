@@ -37,6 +37,7 @@ class NativeVpnConnectionSession(
     private val mutableState = MutableStateFlow<State>(State.Disconnected)
     private var coordinator: NativeVpnSessionCoordinator? = null
     @Volatile private var serviceAvailable = false
+    @Volatile private var boundService: NativeXrayVpnService? = null
     @Volatile private var closed = false
 
     val state: StateFlow<State> = mutableState.asStateFlow()
@@ -136,22 +137,29 @@ class NativeVpnConnectionSession(
                 serviceBinding.unbind()
             }
             coordinator = null
+            boundService = null
             serviceAvailable = false
         }
     }
 
-    private suspend fun bindService(): NativeXrayVpnService =
-        withContext(Dispatchers.Main.immediate) {
+    private suspend fun bindService(): NativeXrayVpnService {
+        // Keep and reuse the existing Android binding across disconnect/retry cycles.
+        // Calling bindService again for the same lifecycle owner is rejected by
+        // NativeVpnServiceBinding and would make every reconnect fail.
+        boundService?.takeIf { serviceAvailable }?.let { return it }
+        return withContext(Dispatchers.Main.immediate) {
             suspendCancellableCoroutine { continuation ->
                 val accepted = try {
                     serviceBinding.bind(
                         onConnected = { service ->
+                            boundService = service
                             serviceAvailable = true
                             if (continuation.isActive) continuation.resume(service)
                         },
                         onDisconnected = {
                             // The bound service process is gone; never reuse its adapter.
                             serviceAvailable = false
+                            boundService = null
                             coordinator = null
                             mutableState.value = State.Failed("Native VPN service disconnected.")
                             if (continuation.isActive) {
@@ -180,6 +188,7 @@ class NativeVpnConnectionSession(
                 }
             }
         }
+    }
 
     private fun NativeVpnSessionPreparationUseCase.Outcome.safeMessage(): String = when (this) {
         NativeVpnSessionPreparationUseCase.Outcome.NoProfileSelected ->
