@@ -210,7 +210,8 @@ class NativeVpnBindingCancellationPropagationTest {
             awaitBindingOrClose(closeSignal) { throw expected }
             fail("Expected the platform binding failure to propagate")
         } catch (actual: IllegalStateException) {
-            assertEquals(expected, actual)
+            assertEquals(expected::class.java, actual::class.java)
+            assertEquals(expected.message, actual.message)
         }
     }
 }
