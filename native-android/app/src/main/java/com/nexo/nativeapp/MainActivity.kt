@@ -369,7 +369,7 @@ private fun NativeProfilesScreen(
                 Text(if (sortProfilesByName) "Sort: name (A–Z)" else "Sort: saved order")
             }
             Text("Showing ${visibleProfiles.size} of ${profileList.size} profiles", style = MaterialTheme.typography.bodySmall)
-            Button(onClick = onImportProfile) { Text("Import VLESS link") }
+            Button(onClick = onImportProfile) { Text("Import profile link") }
             Button(onClick = onImportSubscription) { Text("Import subscription content") }
             Button(onClick = onManageSubscriptionSources) { Text("Manage HTTPS subscription sources") }
             Button(onClick = onImportLegacySnapshot) { Text("Migrate Flutter profile snapshot") }
@@ -823,23 +823,33 @@ private fun NativeProfileImportScreen(
         if (uri != null) {
             scope.launch {
                 try {
-                    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                        val output = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(4096)
-                        var total = 0
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) { "Selected profile payload is too large (maximum 1 MB)." }
-                            output.write(buffer, 0, count)
+                    val importedText = withContext(Dispatchers.IO) {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(4096)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                                    "Selected profile payload is too large (maximum 1 MB)."
+                                }
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("Could not read selected file.")
+                        try {
+                            decodeUtf8Strict(bytes, "Selected profile file is not valid UTF-8.").trim()
+                        } finally {
+                            bytes.fill(0)
                         }
-                        output.toByteArray()
-                    } ?: error("Could not read selected file.")
-                    val importedText = decodeUtf8Strict(bytes, "Selected profile file is not valid UTF-8.").trim()
+                    }
                     NativeProfilePayloadParser.parse(importedText)
                     link = importedText
                     error = null
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
                     error = failure.message ?: "Could not load profile link from file."
                 }
@@ -849,14 +859,14 @@ private fun NativeProfileImportScreen(
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Import Native profile", style = MaterialTheme.typography.headlineLarge)
-            Text("Paste a VLESS share link or raw Xray JSON config. It is validated and encrypted before Native metadata is saved. Import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
+            Text("Paste a supported VLESS, VMess, Trojan, Shadowsocks or SOCKS share link, or raw Xray JSON config. Unsupported formats/options are rejected. The payload is validated and encrypted before Native metadata is saved; import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
             TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Button(enabled = !importing, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open profile link or Xray JSON file") }
-            TextField(value = link, onValueChange = { link = it.take(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, label = { Text("VLESS link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            TextField(value = link, onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, label = { Text("Profile link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(enabled = !importing && link.isNotBlank(), onClick = {
                 importing = true
@@ -865,6 +875,8 @@ private fun NativeProfileImportScreen(
                     try {
                         importer.importPayload(link, displayName)
                         onBack()
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
                     } catch (failure: Exception) {
                         error = failure.message ?: "Import failed. Please verify the link."
                     } finally {
