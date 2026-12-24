@@ -45,7 +45,7 @@ object NativeShadowsocksConfigConverter {
             try { java.util.Base64.getDecoder().decode(decoded) } catch (_: IllegalArgumentException) { null }
         }
         return bytes?.let { byteArray ->
-            val strict = try {
+            try {
                 Charsets.UTF_8.newDecoder()
                     .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
                     .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
@@ -53,8 +53,10 @@ object NativeShadowsocksConfigConverter {
                     .toString()
             } catch (failure: Exception) {
                 throw IllegalArgumentException("Shadowsocks credentials are not valid UTF-8.", failure)
+            } finally {
+                // Clear the temporary decoded method/password bytes on both success and failure.
+                byteArray.fill(0)
             }
-            strict
         } ?: decoded
     }
 
