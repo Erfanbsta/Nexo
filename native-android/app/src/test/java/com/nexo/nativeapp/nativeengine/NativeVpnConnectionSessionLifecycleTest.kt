@@ -178,3 +178,91 @@ class NativeVpnBindingCloseRaceTest {
         assertEquals(false, bindingStarted)
     }
 }
+
+class NativeVpnBindingCancellationPropagationTest {
+    @Test
+    fun callerCancellationCancelsPendingBindingAndPropagates() = runTest {
+        val closeSignal = CompletableDeferred<Unit>()
+        var bindingCancelled = false
+        val request = launch {
+            awaitBindingOrClose(closeSignal) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    bindingCancelled = true
+                }
+            }
+        }
+
+        runCurrent()
+        request.cancelAndJoin()
+
+        assertEquals(true, bindingCancelled)
+    }
+
+    @Test
+    fun bindingFailurePropagatesWhenSessionRemainsOpen() = runTest {
+        val closeSignal = CompletableDeferred<Unit>()
+        val expected = IllegalStateException("simulated bind failure")
+
+        try {
+            awaitBindingOrClose(closeSignal) { throw expected }
+            fail("Expected the platform binding failure to propagate")
+        } catch (actual: IllegalStateException) {
+            assertEquals(expected, actual)
+        }
+    }
+}
+
+class NativeVpnConnectionSessionFailureStateTest {
+    @Test
+    fun cancelledConnectPreservesExistingServiceFailure() {
+        val failure = NativeVpnConnectionSession.State.Failed("service lost")
+
+        assertEquals(
+            failure,
+            stateAfterCancelledConnect(
+                currentState = failure,
+                coordinatorState = NativeVpnSessionCoordinator.SessionState.Disconnected,
+            ),
+        )
+    }
+
+    @Test
+    fun cancelledConnectReportsCleanupFailureWhenCoordinatorCannotStop() {
+        assertEquals(
+            NativeVpnConnectionSession.State.Failed(
+                "Native VPN engine cleanup could not be confirmed.",
+            ),
+            stateAfterCancelledConnect(
+                currentState = NativeVpnConnectionSession.State.Connecting,
+                coordinatorState = NativeVpnSessionCoordinator.SessionState.Failed("cleanup failed"),
+            ),
+        )
+    }
+
+    @Test
+    fun ordinaryCancellationReturnsToDisconnectedOnlyWhenNoFailureExists() {
+        assertEquals(
+            NativeVpnConnectionSession.State.Disconnected,
+            stateAfterCancelledConnect(
+                currentState = NativeVpnConnectionSession.State.Connecting,
+                coordinatorState = NativeVpnSessionCoordinator.SessionState.Disconnected,
+            ),
+        )
+    }
+
+    @Test
+    fun failedConnectDoesNotOverwriteMoreSpecificServiceFailure() {
+        val failure = NativeVpnConnectionSession.State.Failed("service disconnected")
+
+        assertEquals(failure, stateAfterFailedConnect(failure))
+    }
+
+    @Test
+    fun missingCoordinatorDoesNotEraseAnExistingFailure() {
+        val failure = NativeVpnConnectionSession.State.Failed("cleanup uncertain")
+
+        assertEquals(failure, stateAfterDisconnectWithoutCoordinator(failure))
+    }
+}
