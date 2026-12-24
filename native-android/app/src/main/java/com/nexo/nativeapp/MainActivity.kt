@@ -676,12 +676,12 @@ private fun NativeSettingsScreen(
                     onCheckedChange = { enabled -> scope.launch { preferences.setReduceMotionEnabled(enabled) } },
                 )
             }
-            Text("Text scale: ${(textScale.coerceIn(0.9f, 1.3f) * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
+            Text("Text scale: ${(textScale.coerceIn(0.8f, 1.4f) * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
             Slider(
                 value = textScale.coerceIn(0.9f, 1.3f),
                 onValueChange = { value -> scope.launch { preferences.setTextScaleFactor((value * 10).toInt() / 10f) } },
-                valueRange = 0.9f..1.3f,
-                steps = 3,
+                valueRange = 0.8f..1.4f,
+                steps = 5,
             )
             Text("Native runtime diagnostics", style = MaterialTheme.typography.titleMedium)
             Text("This probe runs the APK-packaged Xray binary's version command only. It does not start VPN, TUN, tun2socks, or a connection.", style = MaterialTheme.typography.bodySmall)
