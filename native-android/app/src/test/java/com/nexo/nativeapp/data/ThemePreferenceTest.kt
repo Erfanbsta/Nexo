@@ -128,3 +128,24 @@ class NativeNetworkInputLimitTest {
         }
     }
 }
+
+
+class SplitTunnelSelectionTest {
+    @Test fun selectingAndRemovingPackagesProducesSortedUniqueLines() {
+        assertEquals(
+            "com.alpha.app\\norg.beta.app",
+            com.nexo.nativeapp.updateExcludedPackageNames("org.beta.app", "com.alpha.app", true),
+        )
+        assertEquals(
+            "org.beta.app",
+            com.nexo.nativeapp.updateExcludedPackageNames("org.beta.app\\ncom.alpha.app", "com.alpha.app", false),
+        )
+    }
+
+    @Test fun selectionLimitDoesNotDropExistingEntries() {
+        assertEquals(
+            "com.one.app",
+            com.nexo.nativeapp.updateExcludedPackageNames("com.one.app", "com.two.app", true, maxCount = 1),
+        )
+    }
+}
