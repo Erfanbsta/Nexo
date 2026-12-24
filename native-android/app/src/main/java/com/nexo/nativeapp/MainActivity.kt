@@ -606,6 +606,7 @@ private fun NativeSettingsScreen(
     val migratedEngineOptions by preferences.legacyEngineOptionsJson.collectAsState(initial = null)
     val reduceMotion by preferences.reduceMotionEnabled.collectAsState(initial = false)
     val textScale by preferences.textScaleFactor.collectAsState(initial = 1f)
+    var textScaleDraft by remember(textScale) { mutableStateOf(textScale.coerceIn(0.8f, 1.4f)) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var runtimeStatus by remember { mutableStateOf<String?>(null) }
@@ -676,10 +677,13 @@ private fun NativeSettingsScreen(
                     onCheckedChange = { enabled -> scope.launch { preferences.setReduceMotionEnabled(enabled) } },
                 )
             }
-            Text("Text scale: ${(textScale.coerceIn(0.8f, 1.4f) * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
+            Text("Text scale: ${(textScaleDraft * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
             Slider(
-                value = textScale.coerceIn(0.8f, 1.4f),
-                onValueChange = { value -> scope.launch { preferences.setTextScaleFactor((value * 10).toInt() / 10f) } },
+                value = textScaleDraft,
+                onValueChange = { value -> textScaleDraft = (value * 10).toInt() / 10f },
+                onValueChangeFinished = {
+                    scope.launch { preferences.setTextScaleFactor(textScaleDraft) }
+                },
                 valueRange = 0.8f..1.4f,
                 steps = 5,
             )
