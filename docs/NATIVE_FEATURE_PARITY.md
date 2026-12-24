@@ -148,3 +148,11 @@ The PR-specific entries above are historical implementation notes. The following
 - Native subscription-content import similarly validates clipboard content before loading it into the review screen.
 - Empty/unsupported clipboard content is rejected with an explicit error; neither action imports until the user confirms the separate import action.
 - Clipboard input follows the same strict payload/content byte caps as file and text input.
+
+
+## Phase 7 Native migrated-profile metadata consistency — 2026-12-24
+
+- Native rename and group-edit actions now update both the Room profile metadata and the encrypted Flutter ServerModel envelope in one profile-row save.
+- Provider/custom name, URI, subscription URL/User-Agent, creation metadata, favorite and security flags remain preserved.
+- The editor verifies the stored envelope still matches its Room identity/name/group before mutation; malformed or inconsistent payloads fail closed.
+- Regression tests cover rename/group synchronization and preservation of the other legacy fields.
