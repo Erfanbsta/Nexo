@@ -208,3 +208,4 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Added coverage for the conservative fallback when a coordinator is unavailable during disconnect.
 - These are source-level test additions only. No Gradle build, unit-test task, CI workflow, or device test was run for this update.
 - The Native service remains inert from ACTION_START; no Home UI connection action, Flutter tunnel handoff, parallel VPN service, or production cutover was introduced.
+- Added a timeout-cleanup regression test verifying that expiry of the binding-specific deadline cancels the suspended platform callback wait before returning a safe binding-timeout failure.
