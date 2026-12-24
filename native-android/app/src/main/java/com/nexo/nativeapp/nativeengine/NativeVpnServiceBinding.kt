@@ -103,18 +103,26 @@ class NativeVpnServiceBinding(context: Context) {
         }
     }
 
-    /** Releases this owner's binding. Safe to call repeatedly. */
+    /**
+     * Releases this owner's binding. State is cleared only after Android accepts
+     * the unbind, so a failed release remains retryable by the lifecycle owner.
+     */
     fun unbind() {
         checkMainThread()
         val connection = synchronized(lock) {
             val current = activeConnection ?: return
-            activeConnection = null
-            val shouldUnbind = isBound
-            isBound = false
-            current to shouldUnbind
+            current to isBound
         }
         if (connection.second) {
-            runCatching { appContext.unbindService(connection.first) }
+            // Do not swallow IllegalArgumentException or platform failures here:
+            // close() must not claim the binding was released when it was not.
+            appContext.unbindService(connection.first)
+        }
+        synchronized(lock) {
+            if (activeConnection === connection.first) {
+                activeConnection = null
+                isBound = false
+            }
         }
     }
 
@@ -130,13 +138,19 @@ class NativeVpnServiceBinding(context: Context) {
     private fun release(connection: ServiceConnection, unbindPlatform: Boolean) {
         val shouldUnbind = synchronized(lock) {
             if (activeConnection !== connection) return
-            activeConnection = null
-            val wasBound = isBound
-            isBound = false
-            unbindPlatform && wasBound
+            unbindPlatform && isBound
         }
-        if (shouldUnbind) {
-            runCatching { appContext.unbindService(connection) }
+        // A failed platform release must remain visible to the lifecycle owner.
+        // Keep the connection marked as owned so close()/unbind() can retry it.
+        val released = !shouldUnbind ||
+            runCatching { appContext.unbindService(connection) }.isSuccess
+        if (released) {
+            synchronized(lock) {
+                if (activeConnection === connection) {
+                    activeConnection = null
+                    isBound = false
+                }
+            }
         }
     }
 }
