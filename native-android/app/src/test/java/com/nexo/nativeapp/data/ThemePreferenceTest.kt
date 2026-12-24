@@ -2,6 +2,7 @@ package com.nexo.nativeapp.data
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import com.nexo.nativeapp.takeUtf8Bytes
 class ThemePreferenceTest {
     @Test fun textScaleSupportsUiRangeAndRejectsOutOfRangeValues() {
         assertEquals(0.8f, AppPreferencesRepository.validateTextScaleFactor(0.8f))
@@ -112,28 +113,28 @@ class NativeNetworkInputLimitTest {
     @Test fun profileEditorLimitCountsUtf8BytesRatherThanUtf16Characters() {
         val maxBytes = com.nexo.nativeapp.migration.NativeProfilePayloadParser.MAX_PAYLOAD_BYTES
         val multibyte = "é".repeat(maxBytes / 2 + 8)
-        val limited = com.nexo.nativeapp.takeUtf8Bytes(multibyte, maxBytes)
+        val limited = multibyte.takeUtf8Bytes(maxBytes)
         assertEquals(maxBytes, limited.toByteArray(Charsets.UTF_8).size)
         assertEquals("é".repeat(maxBytes / 2), limited)
     }
 
     @Test fun routingEditorLimitCountsUtf8BytesRatherThanUtf16Characters() {
         val ascii = "a".repeat(64 * 1024)
-        assertEquals(ascii, com.nexo.nativeapp.takeUtf8Bytes(ascii, 64 * 1024))
-        assertEquals("é".repeat(32 * 1024), com.nexo.nativeapp.takeUtf8Bytes("é".repeat(32 * 1024), 64 * 1024))
-        assertEquals("é".repeat(32 * 1024 - 1), com.nexo.nativeapp.takeUtf8Bytes("é".repeat(32 * 1024), 64 * 1024 - 1))
+        assertEquals(ascii, ascii.takeUtf8Bytes(64 * 1024))
+        assertEquals("é".repeat(32 * 1024), "é".repeat(32 * 1024).takeUtf8Bytes(64 * 1024))
+        assertEquals("é".repeat(32 * 1024 - 1), "é".repeat(32 * 1024).takeUtf8Bytes(64 * 1024 - 1))
     }
 
     @Test fun inputLimitNeverSplitsSupplementaryUnicodeCharacters() {
         val text = "x😀y"
-        assertEquals("x", com.nexo.nativeapp.takeUtf8Bytes(text, 2))
-        assertEquals("x😀", com.nexo.nativeapp.takeUtf8Bytes(text, 5))
-        assertEquals(text, com.nexo.nativeapp.takeUtf8Bytes(text, 6))
+        assertEquals("x", text.takeUtf8Bytes(2))
+        assertEquals("x😀", text.takeUtf8Bytes(5))
+        assertEquals(text, text.takeUtf8Bytes(6))
     }
 
     @Test fun inputLimitRejectsNegativeCapacity() {
         assertThrows(IllegalArgumentException::class.java) {
-            com.nexo.nativeapp.takeUtf8Bytes("test", -1)
+            "test".takeUtf8Bytes(-1)
         }
     }
 }
