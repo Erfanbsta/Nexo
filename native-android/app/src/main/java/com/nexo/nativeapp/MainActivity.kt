@@ -603,6 +603,7 @@ private fun NativeSubscriptionImportScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
+    var loadingFile by remember { mutableStateOf(false) }
     var loadingClipboard by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -884,6 +885,7 @@ private fun NativeProfileImportScreen(
     val openProfileDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
+                loadingFile = true
                 try {
                     val importedText = withContext(Dispatchers.IO) {
                         val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
@@ -923,8 +925,12 @@ private fun NativeProfileImportScreen(
                     throw cancelled
                 } catch (failure: Exception) {
                     error = failure.message ?: "Could not load profile link from file."
+                } finally {
+                    loadingFile = false
                 }
             }
+        } else {
+            loadingFile = false
         }
     }
 
@@ -935,9 +941,9 @@ private fun NativeProfileImportScreen(
         ) {
             Text("Import Native profile", style = MaterialTheme.typography.headlineLarge)
             Text("Paste a supported VLESS, VMess, Trojan, Shadowsocks or SOCKS share link, or raw Xray JSON config. Unsupported formats/options are rejected. The payload is validated and encrypted before Native metadata is saved; import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
-            TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            Button(enabled = !importing && !loadingClipboard && !scanningQr, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open profile link or Xray JSON file") }
-            Button(enabled = !importing && !loadingClipboard && !scanningQr, onClick = {
+            TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr)
+            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text(if (loadingFile) "Loading profile file…" else "Open profile link or Xray JSON file") }
+            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = {
                 scanningQr = true
                 try {
                     val options = GmsBarcodeScannerOptions.Builder()
@@ -978,7 +984,7 @@ private fun NativeProfileImportScreen(
                     error = "QR scanner could not be started. Use clipboard or file import instead."
                 }
             }) { Text(if (scanningQr) "Opening QR scanner…" else "Scan profile QR code") }
-            Button(enabled = !importing && !loadingClipboard && !scanningQr, onClick = {
+            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = {
                 val clipboardText = clipboard.getText()?.text?.trim().orEmpty()
                 if (clipboardText.isBlank()) {
                     error = "Clipboard is empty."
@@ -999,14 +1005,16 @@ private fun NativeProfileImportScreen(
                     }
                 }
             }) { Text(if (loadingClipboard) "Checking clipboard…" else "Paste from clipboard") }
-            TextField(value = link, onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, label = { Text("Profile link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            TextField(value = link, onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, label = { Text("Profile link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3, enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(enabled = !importing && !loadingClipboard && !scanningQr && link.isNotBlank(), onClick = {
+            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr && link.isNotBlank(), onClick = {
+                val payloadToImport = link
+                val nameToImport = displayName
                 importing = true
                 error = null
                 scope.launch {
                     try {
-                        withContext(Dispatchers.Default) { importer.importPayload(link, displayName) }
+                        withContext(Dispatchers.Default) { importer.importPayload(payloadToImport, nameToImport) }
                         onBack()
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
