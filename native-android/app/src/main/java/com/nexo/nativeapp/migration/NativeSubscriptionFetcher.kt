@@ -25,85 +25,85 @@ class NativeSubscriptionFetcher(
 ) {
     suspend fun fetch(source: String, userAgent: String? = null): String {
         val content = withContext(Dispatchers.IO) {
-        val url = validateSource(source)
-        val requestUserAgent = validateUserAgent(userAgent)
-        var connection: HttpURLConnection? = null
-        val responseContent = try {
-            currentCoroutineContext().ensureActive()
-            val activeConnection = try {
-                connectionFactory(url)
+            val url = validateSource(source)
+            val requestUserAgent = validateUserAgent(userAgent)
+            var connection: HttpURLConnection? = null
+            val responseContent = try {
+                currentCoroutineContext().ensureActive()
+                val activeConnection = try {
+                    connectionFactory(url)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    throw IOException("Subscription fetch failed. Check the source URL and network connection.")
+                }
+                connection = activeConnection
+                activeConnection.requestMethod = "GET"
+                activeConnection.connectTimeout = CONNECT_TIMEOUT_MS
+                activeConnection.readTimeout = READ_TIMEOUT_MS
+                activeConnection.instanceFollowRedirects = false
+                activeConnection.useCaches = false
+                activeConnection.setRequestProperty("Accept", "text/plain, application/octet-stream")
+                activeConnection.setRequestProperty("User-Agent", requestUserAgent)
+
+                val status = activeConnection.responseCode
+                if (status != HttpURLConnection.HTTP_OK) {
+                    throw SafeFetchFailure(
+                        if (status in 300..399) {
+                            "Subscription server redirected the request; redirects are not followed."
+                        } else {
+                            "Subscription fetch failed with HTTP status $status."
+                        }
+                    )
+                }
+
+                val declaredLength = activeConnection.contentLengthLong
+                if (declaredLength > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                    throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
+                }
+
+                val output = ByteArrayOutputStream()
+                activeConnection.inputStream.use { input ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var total = 0
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                            throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                }
+                val bytes = output.toByteArray()
+                if (bytes.isEmpty()) throw SafeFetchFailure("Subscription response is empty.")
+                try {
+                    StandardCharsets.UTF_8.newDecoder()
+                        .onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT)
+                        .decode(ByteBuffer.wrap(bytes))
+                        .toString()
+                } catch (failure: Exception) {
+                    throw SafeFetchFailure("Subscription response is not valid UTF-8.", failure)
+                } finally {
+                    bytes.fill(0)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (safeFailure: SafeFetchFailure) {
+                throw safeFailure
             } catch (_: Exception) {
+                // Platform/network exceptions may include the complete source URL, including
+                // query tokens. Never expose or persist those exception messages.
                 throw IOException("Subscription fetch failed. Check the source URL and network connection.")
-            }
-            connection = activeConnection
-            activeConnection.requestMethod = "GET"
-            activeConnection.connectTimeout = CONNECT_TIMEOUT_MS
-            activeConnection.readTimeout = READ_TIMEOUT_MS
-            activeConnection.instanceFollowRedirects = false
-            activeConnection.useCaches = false
-            activeConnection.setRequestProperty("Accept", "text/plain, application/octet-stream")
-            activeConnection.setRequestProperty("User-Agent", requestUserAgent)
-
-            val status = activeConnection.responseCode
-            if (status != HttpURLConnection.HTTP_OK) {
-                throw SafeFetchFailure(
-                    if (status in 300..399) {
-                        "Subscription server redirected the request; redirects are not followed."
-                    } else {
-                        "Subscription fetch failed with HTTP status $status."
-                    }
-                )
-            }
-
-            val declaredLength = activeConnection.contentLengthLong
-            if (declaredLength > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
-            }
-
-            val output = ByteArrayOutputStream()
-            activeConnection.inputStream.use { input ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                var total = 0
-                while (true) {
-                    currentCoroutineContext().ensureActive()
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    if (total > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                        throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
-                    }
-                    output.write(buffer, 0, count)
-                }
-            }
-            val bytes = output.toByteArray()
-            if (bytes.isEmpty()) throw SafeFetchFailure("Subscription response is empty.")
-            try {
-                StandardCharsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(bytes))
-                    .toString()
-            } catch (failure: Exception) {
-                throw SafeFetchFailure("Subscription response is not valid UTF-8.", failure)
             } finally {
-                bytes.fill(0)
+                connection?.let { runCatching { it.disconnect() } }
             }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (safeFailure: SafeFetchFailure) {
-            throw safeFailure
-        } catch (_: Exception) {
-            // Platform/network exceptions may include the complete source URL, including
-            // query tokens. Never expose or persist those exception messages.
-            throw IOException("Subscription fetch failed. Check the source URL and network connection.")
-        } finally {
-            connection?.let { runCatching { it.disconnect() } }
+            responseContent
         }
 
-        responseContent
-        }
         // Parser failures describe the content, not the transport URL. Keep them separate
         // from network exceptions so transport details can never leak query credentials.
         withContext(Dispatchers.Default) { NativeSubscriptionContentParser.parse(content) }
