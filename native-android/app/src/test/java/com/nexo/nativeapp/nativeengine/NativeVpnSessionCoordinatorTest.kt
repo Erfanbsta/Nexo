@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.nativeengine
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -587,4 +588,56 @@ class NativeVpnConnectionSessionStateRegressionTest {
         )
     }
 
+}
+
+
+class NativeVpnConsentCloseRaceTest {
+    @Test
+    fun sessionCloseCancelsPendingConsentRequest() = runTest {
+        val closeSignal = CompletableDeferred<Unit>()
+        var consentCancelled = false
+        val request = launch {
+            awaitConsentOrClose(
+                requestConsent = {
+                    try {
+                        kotlinx.coroutines.awaitCancellation()
+                    } finally {
+                        consentCancelled = true
+                    }
+                },
+                closeSignal = closeSignal,
+            )
+        }
+
+        runCurrent()
+        closeSignal.complete(Unit)
+        request.join()
+
+        assertEquals(true, consentCancelled)
+    }
+
+    @Test
+    fun consentResultWinsWhenReturnedBeforeSessionClose() = runTest {
+        val closeSignal = CompletableDeferred<Unit>()
+        val accepted = awaitConsentOrClose(
+            requestConsent = { true },
+            closeSignal = closeSignal,
+        )
+
+        assertEquals(true, accepted)
+        assertEquals(false, closeSignal.isCompleted)
+    }
+
+    @Test
+    fun sessionCloseReturnsClosedOutcomeInsteadOfWaitingForConsent() = runTest {
+        val closeSignal = CompletableDeferred<Unit>()
+        closeSignal.complete(Unit)
+
+        val result = awaitConsentOrClose(
+            requestConsent = { kotlinx.coroutines.awaitCancellation() },
+            closeSignal = closeSignal,
+        )
+
+        assertEquals(null, result)
+    }
 }
