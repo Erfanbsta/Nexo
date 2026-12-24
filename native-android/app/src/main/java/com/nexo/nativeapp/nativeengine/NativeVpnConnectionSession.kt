@@ -274,3 +274,27 @@ internal fun stateAfterDisconnectWithoutCoordinator(
 ): NativeVpnConnectionSession.State =
     if (currentState is NativeVpnConnectionSession.State.Failed) currentState
     else NativeVpnConnectionSession.State.Disconnected
+
+
+/**
+ * Races an Activity Result consent request against permanent session closure.
+ * The external request is cancelled when close wins, preventing close() from
+ * waiting forever for an Activity callback that can no longer arrive.
+ */
+internal suspend fun awaitConsentOrClose(
+    requestConsent: suspend () -> Boolean,
+    closeSignal: Deferred<Unit>,
+): Boolean? = coroutineScope {
+    val consent = async { requestConsent() }
+    try {
+        select<Boolean?> {
+            consent.onAwait { it }
+            closeSignal.onAwait {
+                consent.cancel()
+                null
+            }
+        }
+    } finally {
+        if (!consent.isCompleted) consent.cancel()
+    }
+}
