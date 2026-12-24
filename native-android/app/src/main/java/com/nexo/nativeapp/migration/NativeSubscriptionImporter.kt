@@ -10,8 +10,9 @@ import java.nio.charset.CodingErrorAction
 import java.util.UUID
 
 /**
- * Validates and encrypts a complete subscription payload before writing it in one repository
- * transaction. No URL fetching, runtime config generation, or VPN activation is performed.
+ * Validates and encrypts subscription entries before writing them in one repository transaction.
+ * Strict import rejects existing entries; safe refresh is additive and never deletes existing data.
+ * No URL fetching, runtime config generation, or VPN activation is performed here.
  */
 class NativeSubscriptionImporter(
     private val repository: ProfileRepository,
