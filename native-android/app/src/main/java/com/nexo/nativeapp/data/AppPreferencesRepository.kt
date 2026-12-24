@@ -237,10 +237,7 @@ class AppPreferencesRepository(
         val dns = dnsMode?.trim()?.takeIf(String::isNotEmpty)?.also {
             require(it.length <= 64 && it.none(Char::isISOControl)) { "DNS mode is invalid." }
         }
-        val rules = routingRules?.takeIf(String::isNotBlank)?.also {
-            require(it.toByteArray(Charsets.UTF_8).size <= 64 * 1024) { "Routing rules exceed the 64 KiB limit." }
-            require(it.none { ch -> ch == '\u0000' }) { "Routing rules contain an invalid control character." }
-        }
+        val rules = validateRoutingRules(routingRules)
         val endpoint = customDnsEndpoint?.trim()?.takeIf(String::isNotEmpty)?.also {
             require(it.length <= 512 && it.none(Char::isISOControl)) { "Custom DNS endpoint is invalid." }
         }
@@ -305,6 +302,15 @@ class AppPreferencesRepository(
         private const val MAX_PACKAGE_NAME_LENGTH = 255
         private const val NEXO_APPLICATION_ID = "com.nexo.nexo_vpn"
         private val PACKAGE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+")
+
+        internal fun validateRoutingRules(routingRules: String?): String? {
+            val rules = routingRules?.takeIf(String::isNotBlank) ?: return null
+            require(rules.toByteArray(Charsets.UTF_8).size <= 64 * 1024) {
+                "Routing rules exceed the 64 KiB limit."
+            }
+            require(rules.none { it == '\u0000' }) { "Routing rules contain an invalid control character." }
+            return rules
+        }
 
         fun validateBlockedApplications(packageNames: List<String>): List<String> {
             require(packageNames.size <= MAX_BLOCKED_APPLICATIONS) {
