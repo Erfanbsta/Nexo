@@ -99,7 +99,7 @@ fun NativeNetworkSettingsScreen(
                                 Checkbox(checked = packageName in selected, onCheckedChange = { checked ->
                                     val current = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toMutableSet()
                                     if (checked && current.size < 256) current.add(packageName) else if (!checked) current.remove(packageName)
-                                    blockedValue = current.sorted().joinToString("\\n")
+                                    blockedValue = current.sorted().joinToString("\n")
                                 })
                                 Column(Modifier.weight(1f)) {
                                     Text(label, style = MaterialTheme.typography.bodyMedium)
