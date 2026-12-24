@@ -117,6 +117,10 @@ class NativeVpnConnectionSession(
             mutableState.value = State.Connected
             ConnectResult.Connected
         } catch (_: ServiceBindingTimeoutException) {
+            // Complete the platform unbind before releasing the transition lock.
+            // Otherwise an immediate retry could race the cancellation handler's
+            // posted cleanup and be rejected as a duplicate binding.
+            releaseServiceBindingAfterFailedBind()
             mutableState.value = stateAfterBindingTimeout()
             ConnectResult.StartFailed
         } catch (cancelled: CancellationException) {
@@ -177,6 +181,17 @@ class NativeVpnConnectionSession(
             coordinator = null
             boundService = null
             serviceAvailable = false
+        }
+    }
+
+    private suspend fun releaseServiceBindingAfterFailedBind() {
+        withContext(NonCancellable + Dispatchers.Main.immediate) {
+            val released = runCatching { serviceBinding.unbind() }.isSuccess
+            if (released) {
+                boundService = null
+                serviceAvailable = false
+                coordinator = null
+            }
         }
     }
 
