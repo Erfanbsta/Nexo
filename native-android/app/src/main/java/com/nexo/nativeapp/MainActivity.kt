@@ -342,14 +342,7 @@ private fun NativeProfilesScreen(
     var sortProfilesByName by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val visibleProfiles = remember(profileList, profileSearch, sortProfilesByName) {
-        val query = profileSearch.trim()
-        val matching = profileList.filter { profile ->
-            query.isBlank() ||
-                profile.displayName.contains(query, ignoreCase = true) ||
-                profile.groupName.orEmpty().contains(query, ignoreCase = true)
-        }
-        if (sortProfilesByName) matching.sortedBy { it.displayName.lowercase() }
-        else matching.sortedBy { it.sortOrder }
+        filterAndSortProfiles(profileList, profileSearch, sortProfilesByName)
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
