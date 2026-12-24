@@ -90,7 +90,13 @@ class NativeVpnConnectionSession(
             if (closed) return@withLock ConnectResult.SessionClosed
             // Android normally delivers ServiceConnection callbacks promptly, but
             // a missing callback must not hold the lifecycle transition lock forever.
-            val service = withTimeout(BIND_SERVICE_TIMEOUT_MILLIS) { bindService() }
+            val service = try {
+                withTimeout(BIND_SERVICE_TIMEOUT_MILLIS) { bindService() }
+            } catch (_: TimeoutCancellationException) {
+                // Translate only this timeout. Engine startup has its own timeout
+                // and must not be mislabeled as a ServiceConnection callback timeout.
+                throw ServiceBindingTimeoutException()
+            }
             if (closed) return@withLock ConnectResult.SessionClosed
             check(serviceAvailable) { "Native VPN service disconnected during startup." }
             val prepared = when (val outcome = preparation.prepare()) {
@@ -110,7 +116,7 @@ class NativeVpnConnectionSession(
             }
             mutableState.value = State.Connected
             ConnectResult.Connected
-        } catch (_: TimeoutCancellationException) {
+        } catch (_: ServiceBindingTimeoutException) {
             mutableState.value = stateAfterBindingTimeout()
             ConnectResult.StartFailed
         } catch (cancelled: CancellationException) {
@@ -336,5 +342,8 @@ private const val BIND_SERVICE_TIMEOUT_MILLIS = 15_000L
 /** Keep platform binding timeouts distinguishable from caller cancellation. */
 internal fun stateAfterBindingTimeout(): NativeVpnConnectionSession.State =
     NativeVpnConnectionSession.State.Failed("Native VPN service binding timed out.")
+
+private class ServiceBindingTimeoutException :
+    IllegalStateException("Native VPN service binding timed out.")
 
 private class SessionClosedException : IllegalStateException("Native VPN connection session is closed.")
