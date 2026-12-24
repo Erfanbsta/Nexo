@@ -217,6 +217,6 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 ## Phase 7 additive subscription refresh — 2026-12-24 (PR #222)
 
 - Native subscription source flow now supports an explicit review-then-additive-refresh action.
-- Refresh adds only unseen profiles atomically, reports added/already-present counts, preserves existing profile records and never deletes entries removed upstream.
+- Refresh adds only unseen profiles atomically, reports added/already-present counts, preserves existing profile records, rejects empty/invalid responses without writes and never deletes entries removed upstream.
 - Repeated refresh is idempotent; strict import remains separate and rejects duplicates.
 - This is not full subscription reconciliation: source ownership mapping, in-place update of changed entries, removal policy and last-good snapshot rollback are still not implemented.
