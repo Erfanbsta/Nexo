@@ -77,18 +77,16 @@ class NexoAppContainer(context: Context) {
     )
 
     /**
-     * Creates a coordinator only after the UI has obtained VPN consent and bound
-     * to the single NativeXrayVpnService instance. Construction is inert: no service,
-     * process, TUN or network request is started until connect() is explicitly called.
+     * Creates a coordinator after the UI has obtained VPN consent and bound to the
+     * single NativeXrayVpnService instance. Each connect(prepared) supplies a fresh
+     * typed profile/policy snapshot; construction itself is completely inert.
      */
     internal fun createNativeVpnSessionCoordinator(
         service: NativeXrayVpnService,
-        prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
         sessionName: String,
     ): NativeVpnSessionCoordinator = NativeVpnSessionCoordinator(
         NativeXrayVpnEngineAdapter(
             service = service,
-            prepared = prepared,
             sessionName = sessionName,
             xrayLauncher = nativeXrayRuntimeLauncher,
             tun2SocksLauncher = nativeTun2SocksRuntimeLauncher,
