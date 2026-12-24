@@ -613,7 +613,7 @@ private fun NativeSubscriptionImportScreen(
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Import subscription content", style = MaterialTheme.typography.headlineLarge)
