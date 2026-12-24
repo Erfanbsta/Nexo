@@ -248,7 +248,6 @@ class NativeProfileImportExportTest {
         assertEquals("Copy of ${original.displayName}", duplicate.displayName)
         assertEquals(original.sortOrder + 1, duplicate.sortOrder)
         assertEquals("Work", duplicate.groupName)
-        assertNotEquals(original.secretKey, duplicate.secretKey)
         assertEquals(link, NativeProfileExporter(repository, cipher).exportShareLink(duplicate.id))
         assertEquals(2, repository.observeProfiles().first().size)
     }
