@@ -115,3 +115,10 @@ The PR-specific entries above are historical implementation notes. The following
 - For migrated Flutter ServerModel envelopes, duplication rewrites only the envelope ID/name and preserves provider/custom name, subscription metadata, group, favorite flags, security options, and original connection URI.
 - The operation decrypts only inside the importer, uses strict UTF-8 decoding, validates the duplicated connection payload, enforces the existing payload size limit, encrypts before persistence, and serializes through the existing profile mutation lock.
 - JVM tests cover ordinary link duplication, legacy metadata preservation, and unknown profile IDs.
+
+
+## Phase 7 Native layout/accessibility hardening — 2026-12-24
+
+- Long Native profile, settings, profile-edit, subscription-source/import, and Flutter-migration screens now use vertical scrolling so controls remain reachable on shorter displays and with enlarged text.
+- Profile selection, duplication, deletion, reordering, rename, group updates and export now preserve coroutine cancellation; selection/deletion/duplication failures are surfaced in the UI instead of escaping the screen coroutine.
+- This is layout/error-state hardening, not a completed accessibility or localization audit.
