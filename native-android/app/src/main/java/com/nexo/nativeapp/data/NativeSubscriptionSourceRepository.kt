@@ -111,6 +111,9 @@ class NativeSubscriptionSourceRepository(
         context.nativeSubscriptionSources.edit { prefs ->
             val current = prefs[idsKey].orEmpty()
             require(id in current) { "Subscription source was not found." }
+            val previousEncrypted = prefs[urlKey(id)]
+                ?: error("Saved subscription URL is missing; repair or remove that source first.")
+            val previousUrl = decodeStoredUrl(previousEncrypted)
             current.filter { it != id }.forEach { otherId ->
                 val otherEncrypted = prefs[urlKey(otherId)]
                     ?: error("Saved subscription source data is incomplete; repair or remove it first.")
@@ -119,6 +122,11 @@ class NativeSubscriptionSourceRepository(
             }
             prefs[nameKey(id)] = name
             prefs[urlKey(id)] = encryptedUrl
+            // A previous fetch result belongs to the previous URL, not the renamed/updated source.
+            if (previousUrl != url) {
+                prefs.remove(fetchTimeKey(id))
+                prefs.remove(fetchStatusKey(id))
+            }
         }
     }
 
