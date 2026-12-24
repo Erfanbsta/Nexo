@@ -51,16 +51,18 @@ fun NativeProfileEditScreen(
                 label = { Text("Profile payload") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 8,
+                enabled = !saving,
             )
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             Button(enabled = !saving && payload.isNotBlank(), onClick = {
+                val payloadToSave = payload
                 saving = true
                 error = null
                 scope.launch {
                     try {
-                        withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(payload) }
-                        onSave(payload)
+                        withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(payloadToSave) }
+                        onSave(payloadToSave)
                         status = "Validated and saved encrypted. Profile metadata and selected VPN remain unchanged."
                         onBack()
                     } catch (failure: CancellationException) {
@@ -70,7 +72,7 @@ fun NativeProfileEditScreen(
                     } finally { saving = false }
                 }
             }) { Text(if (saving) "Validating and saving…" else "Validate and save encrypted") }
-            Button(onClick = onBack) { Text("Cancel") }
+            Button(enabled = !saving, onClick = onBack) { Text("Cancel") }
         }
     }
 }
