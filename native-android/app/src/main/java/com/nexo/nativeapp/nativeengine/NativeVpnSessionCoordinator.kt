@@ -55,8 +55,15 @@ class NativeVpnSessionCoordinator(
         require(configJson.length <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
         val configBytes = configJson.toByteArray(Charsets.UTF_8)
         require(configBytes.size <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
-        val requestedFingerprint = MessageDigest.getInstance("SHA-256").digest(configBytes)
+        val requestedPolicy = disallowedApplications.toList()
+        val policyBytes = requestedPolicy.joinToString("\u0000").toByteArray(Charsets.UTF_8)
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.update(configBytes)
+        digest.update(0)
+        digest.update(policyBytes)
+        val requestedFingerprint = digest.digest()
         configBytes.fill(0)
+        policyBytes.fill(0)
         try {
             transitionLock.withLock {
                 when (mutableState.value) {
@@ -77,7 +84,7 @@ class NativeVpnSessionCoordinator(
                 currentCoroutineContext().ensureActive()
                 mutableState.value = SessionState.Connecting
                 try {
-                    val startResult = withTimeout(startTimeoutMillis) { engine.start(configJson, disallowedApplications) }
+                    val startResult = withTimeout(startTimeoutMillis) { engine.start(configJson, requestedPolicy) }
                     check(startResult == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
                         "Native transport started but authenticated packet-path readiness was not proven."
                     }
