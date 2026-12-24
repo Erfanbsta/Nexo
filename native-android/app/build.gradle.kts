@@ -46,6 +46,8 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.2.0")
     implementation("androidx.room:room-runtime:2.8.5")
     implementation("androidx.room:room-ktx:2.8.5")
+    // Native service adapter dispatches foreground entry onto Android main looper.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     // Exact Xray Android runtime identified by the locked Flutter integration; strict hashes live in gradle/verification-metadata.xml.
     implementation("dev.tfox.fluttervless:xray-android:26.11.9-protect1")
     ksp("androidx.room:room-compiler:2.8.5")

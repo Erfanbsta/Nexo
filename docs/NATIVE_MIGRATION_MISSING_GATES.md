@@ -167,3 +167,27 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Coordinator disconnect, replacement-stop and failed-session retry paths now report a redacted cleanup-failure state when the engine cannot stop within the bounded operation, rather than retaining a stale generic startup error.
 - A failed-session retry cannot proceed to a replacement start unless the previous runtime stop succeeds. Added regression coverage for failed stop during replacement and failed stop during retry; fixed the Kotlin JSON fixture escaping during review.
 - Tests remain unexecuted pending consolidated CI.
+
+
+### Latest continuation update (2026-12-24 — service-backed Native engine adapter)
+- Added `NativeXrayVpnEngineAdapter`, which binds one locally-bound `NativeXrayVpnService` to the coordinator contract and requires exact equality with the prepared config and split-tunnel snapshot.
+- Added a local binder for app-owned service binding while preserving Android's system VPN binding path. The service remains inert from `ACTION_START`; no Activity consent/binding/connect flow has been enabled.
+- Added `startRuntimeSession` to compose the existing protected Xray/TUN/tun2socks/FD-handoff transaction with the authenticated HTTPS 204 probe. Probe failure, cancellation, or lost service ownership rolls back the resource group; successful probe is followed by a service-ownership recheck.
+- Added an app-container factory to construct the coordinator after the UI binds to the service; each `connect(prepared)` passes the current typed profile/MTU/exclusion snapshot, allowing safe profile replacement without rebuilding the coordinator.
+- Added regression coverage for coordinator propagation of the exact prepared config and exclusion list, and for exclusion-order-independent session fingerprints.
+- PR #213 contains these changes stacked on PR #212. GitHub reports the branch is mergeable and 14 commits ahead of its base. CI/tests have not been run; do not treat the adapter as production-ready until the UI consent/bind flow and consolidated automated validation are complete. Flutter remains the only active VPN/TUN owner.
+
+
+### Latest continuation update (2026-12-24 — explicit Native service binding owner)
+- Added `NativeVpnServiceBinding`, a single-owner helper that explicitly binds the Activity/app process to the exact `NativeXrayVpnService` instance and resolves its local binder without changing Android's system VPN binding path.
+- The helper rejects duplicate bindings, handles transient disconnection, binding death and null binding, and supports idempotent unbind. It does not request VPN consent, enter foreground, start a tunnel or change Flutter's active VPN ownership.
+- This closes only the low-level binding utility gap. ActivityResult-based VPN consent, lifecycle-scoped binding ownership, preparation/coordinator invocation, connect/disconnect UI and automated validation remain outstanding. PR #214 is stacked on #213 (which is stacked on #212); review in dependency order. No CI or device tests have been run.
+
+
+### Native consent and connection-session orchestration groundwork (2026-12-24)
+- Added `NativeVpnConnectionSession` as an inert Activity-owned orchestration boundary. It requests consent only through a caller-supplied Activity result launcher, independently re-checks `VpnService.prepare()`, binds to the exact local Native service, prepares the selected profile/policy snapshot, and delegates startup to the authenticated-readiness-gated coordinator.
+- Exposes explicit connection state and typed preparation/start outcomes. A service loss is surfaced as a failed state; cleanup failure prevents the lifecycle owner from silently releasing the service binding.
+- This is not wired into the Home screen or enabled as a second active VPN owner. Flutter remains the only active tunnel owner. A product-level Native cutover must still be explicitly planned and must not overlap Flutter's active tunnel.
+- Added an inert app-container factory so the Activity can obtain this orchestration object without constructing runtime resources or binding the service.
+- Service process death releases the binding and discards the stale coordinator; startup checks the service generation before and after preparation/runtime startup to avoid reporting Connected after service loss. Closing the session is terminal and prevents a late consent result from starting a tunnel.
+- Remaining: ActivityResult/UI integration at the deliberate cutover point, lifecycle/ViewModel ownership and recreation policy, regression tests for orchestration and cancellation, compile/unit validation, and end-to-end traffic acceptance. No CI/device tests have been run.

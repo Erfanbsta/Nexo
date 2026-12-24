@@ -38,15 +38,50 @@ class NativeVpnSessionCoordinator(
         require(stopTimeoutMillis in 1..MAX_OPERATION_TIMEOUT_MILLIS)
     }
 
-    suspend fun connect(configJson: String) {
+    suspend fun connect(configJson: String) = connect(configJson, emptyList())
+
+    /**
+     * Starts from the exact prepared policy snapshot. The excluded-app list is
+     * passed alongside the assembled JSON so a service adapter cannot silently
+     * rebuild or re-read split-tunnel preferences during startup.
+     */
+    suspend fun connect(prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime) =
+        connectInternal(
+            configJson = prepared.sessionConfig.json,
+            disallowedApplications = prepared.disallowedApplications,
+            preparedSession = prepared,
+        )
+
+    suspend fun connect(configJson: String, disallowedApplications: List<String>) =
+        connectInternal(configJson, disallowedApplications, preparedSession = null)
+
+    private suspend fun connectInternal(
+        configJson: String,
+        disallowedApplications: List<String>,
+        preparedSession: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime?,
+    ) {
         require(configJson.isNotBlank()) { "Xray config is empty." }
         // Avoid allocating an encoded copy when even the UTF-16 code-unit
         // count already exceeds the maximum possible UTF-8 byte budget.
         require(configJson.length <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
         val configBytes = configJson.toByteArray(Charsets.UTF_8)
         require(configBytes.size <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
-        val requestedFingerprint = MessageDigest.getInstance("SHA-256").digest(configBytes)
+        val requestedPolicy = disallowedApplications.toList()
+        // Exclusion order has no VPN semantics; canonicalize only the fingerprint so
+        // a reordered preference list does not tear down an otherwise identical session.
+        val policyBytes = requestedPolicy.sorted().joinToString("\u0000").toByteArray(Charsets.UTF_8)
+        val digest = MessageDigest.getInstance("SHA-256")
+        val sessionMetadataBytes = preparedSession?.sessionConfig?.mtu
+            ?.toString()?.toByteArray(Charsets.UTF_8) ?: byteArrayOf()
+        digest.update(configBytes)
+        digest.update(0.toByte())
+        digest.update(policyBytes)
+        digest.update(0.toByte())
+        digest.update(sessionMetadataBytes)
+        val requestedFingerprint = digest.digest()
         configBytes.fill(0)
+        policyBytes.fill(0)
+        sessionMetadataBytes.fill(0)
         try {
             transitionLock.withLock {
                 when (mutableState.value) {
@@ -67,7 +102,10 @@ class NativeVpnSessionCoordinator(
                 currentCoroutineContext().ensureActive()
                 mutableState.value = SessionState.Connecting
                 try {
-                    val startResult = withTimeout(startTimeoutMillis) { engine.start(configJson) }
+                    val startResult = withTimeout(startTimeoutMillis) {
+                        if (preparedSession != null) engine.start(preparedSession)
+                        else engine.start(configJson, requestedPolicy)
+                    }
                     check(startResult == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
                         "Native transport started but authenticated packet-path readiness was not proven."
                     }
@@ -195,6 +233,24 @@ interface NativeVpnEngine {
      * cleanup on coordinator timeout.
      */
     suspend fun start(configJson: String): StartResult
+
+    /**
+     * Starts with the exact split-tunnel policy snapshot captured during profile
+     * preparation. Legacy adapters may handle only an empty policy; they must fail
+     * closed rather than silently dropping non-empty exclusions.
+     */
+    suspend fun start(configJson: String, disallowedApplications: List<String>): StartResult {
+        require(disallowedApplications.isEmpty()) {
+            "This Native VPN adapter cannot apply split-tunnel exclusions."
+        }
+        return start(configJson)
+    }
+
+    /** Preserves typed MTU/config metadata for adapters that establish the Android TUN. */
+    suspend fun start(
+        prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
+    ): StartResult = start(prepared.sessionConfig.json, prepared.disallowedApplications)
+
     suspend fun stop()
 
     sealed interface StartResult {

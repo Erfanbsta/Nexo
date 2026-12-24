@@ -16,6 +16,10 @@ import com.nexo.nativeapp.nativeengine.NativeXrayConfigAssembler
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigValidator
 import com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase
 import com.nexo.nativeapp.nativeengine.NativeAuthenticatedPacketPathProbe
+import com.nexo.nativeapp.nativeengine.NativeVpnSessionCoordinator
+import com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession
+import com.nexo.nativeapp.nativeengine.NativeXrayVpnEngineAdapter
+import com.nexo.nativeapp.nativeengine.NativeXrayVpnService
 import com.nexo.nativeapp.security.ProfileSecretStore
 import java.io.File
 
@@ -72,4 +76,40 @@ class NexoAppContainer(context: Context) {
         processSupervisor = nativeRuntimeProcessSupervisor,
         privateDirectory = appContext.noBackupFilesDir,
     )
+
+    /**
+     * Creates a coordinator after the UI has obtained VPN consent and bound to the
+     * single NativeXrayVpnService instance. Each connect(prepared) supplies a fresh
+     * typed profile/policy snapshot; construction itself is completely inert.
+     */
+    internal fun createNativeVpnSessionCoordinator(
+        service: NativeXrayVpnService,
+        sessionName: String,
+    ): NativeVpnSessionCoordinator = NativeVpnSessionCoordinator(
+        NativeXrayVpnEngineAdapter(
+            service = service,
+            sessionName = sessionName,
+            xrayLauncher = nativeXrayRuntimeLauncher,
+            tun2SocksLauncher = nativeTun2SocksRuntimeLauncher,
+            packetPathProbe = nativeAuthenticatedPacketPathProbe,
+        ),
+    )
+
+    /**
+     * Creates an inert Activity-owned Native connection session. The session
+     * does not request consent, bind the service, or start a tunnel until the
+     * caller explicitly invokes connect() with an ActivityResult consent launcher.
+     */
+    internal fun createNativeVpnConnectionSession(
+        sessionName: String = "Nexo Native VPN",
+    ): NativeVpnConnectionSession {
+        require(sessionName.isNotBlank())
+        return NativeVpnConnectionSession(
+            context = appContext,
+            preparation = nativeVpnSessionPreparation,
+            coordinatorFactory = { service ->
+                createNativeVpnSessionCoordinator(service, sessionName)
+            },
+        )
+    }
 }
