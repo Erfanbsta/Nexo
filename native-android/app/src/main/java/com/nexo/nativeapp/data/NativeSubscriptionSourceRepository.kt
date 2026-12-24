@@ -135,14 +135,47 @@ class NativeSubscriptionSourceRepository(
     }
 
     suspend fun updateUrl(id: String, sourceUrl: String) {
-        val currentName = sources.first().firstOrNull { it.id == id }?.displayName
-            ?: error("Subscription source was not found.")
-        update(id, currentName, sourceUrl)
+        require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
+        val url = NativeSubscriptionFetcher.validateSource(sourceUrl).toExternalForm()
+        val plaintextUrl = url.toByteArray(Charsets.UTF_8)
+        val encryptedUrl = try {
+            cipher.encrypt(plaintextUrl)
+        } finally {
+            plaintextUrl.fill(0)
+        }
+        context.nativeSubscriptionSources.edit { prefs ->
+            val current = prefs[idsKey].orEmpty()
+            require(id in current) { "Subscription source was not found." }
+            val previousEncrypted = prefs[urlKey(id)]
+                ?: error("Saved subscription URL is missing; repair or remove that source first.")
+            val previousUrl = decodeStoredUrl(previousEncrypted)
+            current.filter { it != id }.forEach { otherId ->
+                val otherEncrypted = prefs[urlKey(otherId)]
+                    ?: error("Saved subscription source data is incomplete; repair or remove it first.")
+                require(decodeStoredUrl(otherEncrypted) != url) {
+                    "This subscription URL is already saved."
+                }
+            }
+            prefs[urlKey(id)] = encryptedUrl
+            if (subscriptionFetchMetadataIsStale(previousUrl, url)) {
+                prefs.remove(fetchTimeKey(id))
+                prefs.remove(fetchStatusKey(id))
+            }
+        }
     }
 
     suspend fun rename(id: String, displayName: String) {
-        val currentUrl = getUrl(id)
-        update(id, displayName, currentUrl)
+        require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
+        val name = displayName.trim()
+        require(name.isNotEmpty() && name.length <= MAX_NAME_LENGTH) {
+            "Subscription name must contain 1–120 characters."
+        }
+        // Keep the update inside one DataStore transaction; never read an old URL and
+        // write it back later, which could undo a concurrent endpoint change.
+        context.nativeSubscriptionSources.edit { prefs ->
+            require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
+            prefs[nameKey(id)] = name
+        }
     }
 
     suspend fun remove(id: String) {
