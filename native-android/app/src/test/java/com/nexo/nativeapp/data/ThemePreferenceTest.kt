@@ -47,9 +47,13 @@ class ThemePreferenceTest {
         }
     }
 
-    @Test fun nativeRoutingRulesRejectNullControlCharacters() {
-        assertThrows(IllegalArgumentException::class.java) {
-            AppPreferencesRepository.validateRoutingRules("domain:example.com\u0000")
+    @Test fun nativeRoutingRulesRejectUnsafeControlCharactersButAllowLineFormatting() {
+        assertEquals("domain:example.com\\ngeoip:private", AppPreferencesRepository.validateRoutingRules("domain:example.com\\ngeoip:private"))
+        assertEquals("domain:example.com\\t# note", AppPreferencesRepository.validateRoutingRules("domain:example.com\\t# note"))
+        listOf('\\u0000', '\\u0001', '\\u0007', '\\u001b').forEach { control ->
+            assertThrows(IllegalArgumentException::class.java) {
+                AppPreferencesRepository.validateRoutingRules("domain:example.com${control}")
+            }
         }
     }
 
