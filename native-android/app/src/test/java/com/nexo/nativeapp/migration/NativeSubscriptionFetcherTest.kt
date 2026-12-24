@@ -52,7 +52,7 @@ class NativeSubscriptionFetcherTest {
         assertEquals("Nexo/Custom", NativeSubscriptionFetcher.validateUserAgent("  Nexo/Custom  "))
         assertEquals("Nexo-Native-Subscription", NativeSubscriptionFetcher.validateUserAgent(null))
         assertThrows(IllegalArgumentException::class.java) {
-            NativeSubscriptionFetcher.validateUserAgent("agent\\nInjected: yes")
+            NativeSubscriptionFetcher.validateUserAgent("agent\nInjected: yes")
         }
         assertThrows(IllegalArgumentException::class.java) {
             NativeSubscriptionFetcher.validateUserAgent("x".repeat(513))
