@@ -28,7 +28,7 @@ class NativeSubscriptionFetcher(
         val url = validateSource(source)
         val requestUserAgent = validateUserAgent(userAgent)
         var connection: HttpURLConnection? = null
-        val content = try {
+        val responseContent = try {
             currentCoroutineContext().ensureActive()
             val activeConnection = try {
                 connectionFactory(url)
@@ -102,7 +102,7 @@ class NativeSubscriptionFetcher(
             connection?.let { runCatching { it.disconnect() } }
         }
 
-        content
+        responseContent
         }
         // Parser failures describe the content, not the transport URL. Keep them separate
         // from network exceptions so transport details can never leak query credentials.
