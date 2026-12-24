@@ -79,3 +79,11 @@ The PR-specific entries above are historical implementation notes. The following
 - All values persist in one DataStore transaction; routing rules, custom DNS endpoint and User-Agent use the existing Keystore-backed encryption helper. Package names are validated against the repository's existing allowlist contract and count/length bounds.
 - The screen explicitly states that these preferences are Native-preparation state only. They do not modify Flutter's active tunnel and are not applied to a live Native VPN engine.
 - This closes a Native editing/persistence UI gap, but **does not complete Phase 7**: runtime wiring, app picker, DNS/routing rule semantics, full profile/subscription/connection UI parity, QR camera scanning and live traffic acceptance remain open.
+
+
+## Phase 7 Native About/readiness increment — 2026-12-24
+
+- Added a Native About/readiness route with app version/code and Android API/release details.
+- The page explicitly reports that Native VPN is not production-ready, identifies the missing Xray-to-TUN/authenticated traffic/DNS-routing/reconnect/no-leak acceptance, and confirms Flutter remains the only active tunnel owner.
+- DNS mode editing now uses the supported legacy resolver choices (`profile`, `cloudflare`, `google`, `quad9`, `custom`) instead of accepting arbitrary strings. Custom DoH setup remains preparatory and is not activated against a live VPN.
+- This improves settings parity and reduces malformed DNS-mode values; it does not close Phase 7 runtime or device acceptance gates.
