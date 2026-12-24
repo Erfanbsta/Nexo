@@ -18,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -661,7 +662,27 @@ private fun NativeSettingsScreen(
             Text("Custom DNS: ${if (migratedCustomDns.first.isBlank()) "not set" else "preserved"}", style = MaterialTheme.typography.bodySmall)
             Text("Subscription User-Agent: ${if (migratedUserAgent.isNullOrBlank()) "not set" else "preserved"}", style = MaterialTheme.typography.bodySmall)
             Text("Legacy engine options: ${if (migratedEngineOptions == null) "not imported" else "preserved for reviewed mapping"}", style = MaterialTheme.typography.bodySmall)
-            Text("Reduce motion preference: ${if (reduceMotion) "on" else "off"} (Native animation mapping pending) · Text scale: ${(textScale * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Reduce motion", style = MaterialTheme.typography.titleMedium)
+                    Text("Saved accessibility preference. Native motion effects are minimized where supported.", style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(
+                    checked = reduceMotion,
+                    onCheckedChange = { enabled -> scope.launch { preferences.setReduceMotionEnabled(enabled) } },
+                )
+            }
+            Text("Text scale: ${(textScale * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
+            Slider(
+                value = textScale.coerceIn(0.8f, 1.4f),
+                onValueChange = { value -> scope.launch { preferences.setTextScaleFactor((value * 10).toInt() / 10f) } },
+                valueRange = 0.8f..1.4f,
+                steps = 5,
+            )
             Text("Native runtime diagnostics", style = MaterialTheme.typography.titleMedium)
             Text("This probe runs the APK-packaged Xray binary's version command only. It does not start VPN, TUN, tun2socks, or a connection.", style = MaterialTheme.typography.bodySmall)
             Button(enabled = !runtimeChecking, onClick = {
