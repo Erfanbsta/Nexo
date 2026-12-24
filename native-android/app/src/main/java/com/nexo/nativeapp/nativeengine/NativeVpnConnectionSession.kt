@@ -1,0 +1,183 @@
+package com.nexo.nativeapp.nativeengine
+
+import android.content.Context
+import android.content.Intent
+import android.net.VpnService
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
+
+/**
+ * Activity-owned orchestration boundary for Native VPN consent, service binding,
+ * profile preparation and authenticated session startup.
+ *
+ * The Activity supplies the platform consent launcher. This class independently
+ * re-checks VpnService.prepare() after the result, so a caller cannot accidentally
+ * proceed merely because an activity-result callback returned RESULT_OK.
+ *
+ * Constructing this object is inert. No consent prompt, service binding, process
+ * launch or tunnel ownership change occurs until [connect] is explicitly called.
+ */
+class NativeVpnConnectionSession(
+    context: Context,
+    private val preparation: NativeVpnSessionPreparationUseCase,
+    private val coordinatorFactory: (NativeXrayVpnService) -> NativeVpnSessionCoordinator,
+) {
+    private val appContext = context.applicationContext
+    private val serviceBinding = NativeVpnServiceBinding(appContext)
+    private val transitionLock = Mutex()
+    private val mutableState = MutableStateFlow<State>(State.Disconnected)
+    private var coordinator: NativeVpnSessionCoordinator? = null
+
+    val state: StateFlow<State> = mutableState.asStateFlow()
+
+    /**
+     * [requestConsent] must launch the supplied Android VPN consent Intent and
+     * return true only for an accepted activity result. Consent is revalidated
+     * against the OS before any service binding or runtime startup.
+     */
+    suspend fun connect(
+        requestConsent: suspend (Intent) -> Boolean,
+    ): ConnectResult = transitionLock.withLock {
+        if (mutableState.value == State.Connected) return@withLock ConnectResult.AlreadyConnected
+        mutableState.value = State.Connecting
+
+        try {
+            val consentIntent = VpnService.prepare(appContext)
+            if (consentIntent != null) {
+                val accepted = requestConsent(consentIntent)
+                if (!accepted || VpnService.prepare(appContext) != null) {
+                    mutableState.value = State.Disconnected
+                    return@withLock ConnectResult.ConsentRequired
+                }
+            }
+
+            val service = bindService()
+            val prepared = when (val outcome = preparation.prepare()) {
+                is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime -> outcome
+                else -> {
+                    mutableState.value = State.Failed(outcome.safeMessage())
+                    return@withLock ConnectResult.PreparationFailed(outcome)
+                }
+            }
+
+            val activeCoordinator = coordinator ?: coordinatorFactory(service).also { coordinator = it }
+            activeCoordinator.connect(prepared)
+            mutableState.value = State.Connected
+            ConnectResult.Connected
+        } catch (cancelled: CancellationException) {
+            mutableState.value = State.Disconnected
+            throw cancelled
+        } catch (_: Exception) {
+            mutableState.value = State.Failed("Native VPN connection could not be established.")
+            ConnectResult.StartFailed
+        }
+    }
+
+    suspend fun disconnect() = transitionLock.withLock {
+        val activeCoordinator = coordinator
+        if (activeCoordinator == null) {
+            mutableState.value = State.Disconnected
+            return@withLock
+        }
+        mutableState.value = State.Disconnecting
+        try {
+            activeCoordinator.disconnect()
+            mutableState.value = State.Disconnected
+        } catch (cancelled: CancellationException) {
+            mutableState.value = State.Failed("Native VPN disconnection was cancelled.")
+            throw cancelled
+        } catch (_: Exception) {
+            mutableState.value = State.Failed("Native VPN cleanup could not be confirmed.")
+            throw IllegalStateException("Native VPN cleanup could not be confirmed.")
+        }
+    }
+
+    /**
+     * Call when the Activity/lifecycle owner is permanently disposing this
+     * session. A connected tunnel is stopped before the service binding is
+     * released. A failed stop deliberately prevents silent unbinding.
+     */
+    suspend fun close() {
+        withContext(NonCancellable) {
+            disconnect()
+            withContext(Dispatchers.Main.immediate) {
+                serviceBinding.unbind()
+            }
+            coordinator = null
+        }
+    }
+
+    private suspend fun bindService(): NativeXrayVpnService =
+        withContext(Dispatchers.Main.immediate) {
+            suspendCancellableCoroutine { continuation ->
+                val accepted = try {
+                    serviceBinding.bind(
+                        onConnected = { service ->
+                            if (continuation.isActive) continuation.resume(service)
+                        },
+                        onDisconnected = {
+                            if (continuation.isActive) {
+                                continuation.resumeWith(
+                                    Result.failure(IllegalStateException("Native VPN service disconnected."))
+                                )
+                            }
+                        },
+                    )
+                } catch (failure: Exception) {
+                    continuation.resumeWith(Result.failure(failure))
+                    return@suspendCancellableCoroutine
+                }
+                if (!accepted && continuation.isActive) {
+                    continuation.resumeWith(
+                        Result.failure(IllegalStateException("Android rejected the Native VPN service binding."))
+                    )
+                }
+                continuation.invokeOnCancellation {
+                    // bindService callbacks and unbindService are main-thread APIs.
+                    if (continuation.isCancelled) {
+                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            serviceBinding.unbind()
+                        }
+                    }
+                }
+            }
+        }
+
+    private fun NativeVpnSessionPreparationUseCase.Outcome.safeMessage(): String = when (this) {
+        NativeVpnSessionPreparationUseCase.Outcome.NoProfileSelected ->
+            "Select a Native profile before connecting."
+        NativeVpnSessionPreparationUseCase.Outcome.InvalidSplitTunnelPolicy ->
+            "The saved split-tunnel policy is invalid."
+        NativeVpnSessionPreparationUseCase.Outcome.RuntimeUnavailable,
+        NativeVpnSessionPreparationUseCase.Outcome.RuntimeAssetsUnavailable ->
+            "The Native VPN runtime is unavailable."
+        else -> "The selected Native profile could not be prepared."
+    }
+
+    sealed interface State {
+        data object Disconnected : State
+        data object Connecting : State
+        data object Connected : State
+        data object Disconnecting : State
+        data class Failed(val message: String) : State
+    }
+
+    sealed interface ConnectResult {
+        data object Connected : ConnectResult
+        data object AlreadyConnected : ConnectResult
+        data object ConsentRequired : ConnectResult
+        data object StartFailed : ConnectResult
+        data class PreparationFailed(
+            val reason: NativeVpnSessionPreparationUseCase.Outcome,
+        ) : ConnectResult
+    }
+}
