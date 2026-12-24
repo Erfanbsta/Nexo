@@ -342,6 +342,9 @@ internal suspend fun awaitConsentOrClose(
     requestConsent: suspend () -> Boolean,
     closeSignal: Deferred<Unit>,
 ): Boolean? = coroutineScope {
+    // Do not launch an Activity Result request when lifecycle closure already won.
+    // This also makes the pre-closed case deterministic for undispatched callers.
+    if (closeSignal.isCompleted) return@coroutineScope null
     val consent = async { requestConsent() }
     try {
         select<Boolean?> {
