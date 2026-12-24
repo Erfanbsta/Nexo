@@ -191,3 +191,12 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Added an inert app-container factory so the Activity can obtain this orchestration object without constructing runtime resources or binding the service.
 - Service process death releases the binding and discards the stale coordinator; startup checks the service generation before and after preparation/runtime startup to avoid reporting Connected after service loss. Closing the session is terminal and prevents a late consent result from starting a tunnel.
 - Remaining: ActivityResult/UI integration at the deliberate cutover point, lifecycle/ViewModel ownership and recreation policy, regression tests for orchestration and cancellation, compile/unit validation, and end-to-end traffic acceptance. No CI/device tests have been run.
+
+### Latest continuation update (2026-12-24 — Native connection lifecycle and stale binding callback hardening)
+
+- Consolidated the remaining Phase 7 lifecycle work in PR #218. The Activity-owned connection session now races pending VPN-consent results against permanent closure, avoids launching consent after closure, and bounds service-binding callback waits without converting a caller-owned timeout into a platform binding failure.
+- Added regression tests for consent cancellation, pre-closed sessions, caller-vs-platform binding deadlines, and service-binding callback ownership.
+- Hardened NativeVpnServiceBinding so terminal callbacks (onBindingDied and onNullBinding) are ignored when they belong to a connection that is no longer the active binding. This prevents a queued callback from an obsolete ServiceConnection from incorrectly marking a newer session as disconnected.
+- Reconnect still retries a stale platform unbind before creating a new binding; cached binder/coordinator references are cleared only after Android accepts release. Startup remains fail-closed and Connected still requires authenticated packet-path proof.
+- No Home-screen connect action, parallel VPN service, Flutter tunnel handoff, Flutter removal, or production cutover is enabled. Flutter remains the sole active production VPN/TUN owner.
+- The tests are source additions only and have not been executed. No Gradle build, CI run, or device test has been performed for this PR; manual Native Android Foundation validation remains required.
