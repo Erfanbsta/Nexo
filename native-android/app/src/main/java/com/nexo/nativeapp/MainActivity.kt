@@ -132,7 +132,11 @@ class MainActivity : ComponentActivity() {
                         composable("home") {
                             HomeScreen(
                                 profiles = container.profileRepository.observeProfiles(),
+                                selectedProfileId = container.preferencesRepository.selectedProfileId,
                                 onManageProfiles = { navController.navigate("profiles") },
+                                onImportProfile = { navController.navigate("import-profile") },
+                                onManageSubscriptions = { navController.navigate("subscription-sources") },
+                                onMigrateLegacyData = { navController.navigate("legacy-migration") },
                                 onOpenSettings = { navController.navigate("settings") },
                                 migrationRecoveryMessage = migrationRecoveryMessage,
                             )
@@ -267,29 +271,49 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun HomeScreen(
     profiles: Flow<List<ProfileReference>>,
+    selectedProfileId: Flow<String?>,
     onManageProfiles: () -> Unit,
+    onImportProfile: () -> Unit,
+    onManageSubscriptions: () -> Unit,
+    onMigrateLegacyData: () -> Unit,
     onOpenSettings: () -> Unit,
     migrationRecoveryMessage: String?,
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
+    val selectedId by selectedProfileId.collectAsState(initial = null)
+    val selectedProfile = profileList.firstOrNull { it.id == selectedId }
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text("Nexo", style = MaterialTheme.typography.headlineLarge)
-            Text("Native Android migration", style = MaterialTheme.typography.titleMedium)
-            Text("Saved native profiles: ${profileList.size}", style = MaterialTheme.typography.titleMedium)
+            Text("Native Android", style = MaterialTheme.typography.titleMedium)
+            Text("Profiles", style = MaterialTheme.typography.titleSmall)
+            Text("${profileList.size} saved native profile(s)", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                selectedProfile?.displayName?.let { "Selected profile: $it" }
+                    ?: "No Native profile selected",
+                style = MaterialTheme.typography.bodyMedium,
+            )
             migrationRecoveryMessage?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
+            Text("Connection", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Native profile management is available, but Native VPN connection is not ready yet. " +
-                    "Your existing Flutter VPN remains the active connection owner until Native tunnel acceptance.",
-                style = MaterialTheme.typography.bodyLarge,
+                "Native VPN connection is not enabled from this dashboard. Your existing Flutter VPN remains the active connection owner until Native traffic, lifecycle, and device acceptance gates are completed.",
+                style = MaterialTheme.typography.bodyMedium,
             )
-            Button(onClick = onManageProfiles) { Text("Manage native profiles") }
-            Button(onClick = onOpenSettings) { Text("Settings") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onManageProfiles) { Text("Profiles") }
+                Button(onClick = onImportProfile) { Text("Import profile") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onManageSubscriptions) { Text("Subscriptions") }
+                Button(onClick = onMigrateLegacyData) { Text("Migrate data") }
+            }
+            Button(onClick = onOpenSettings) { Text("Settings & diagnostics") }
         }
     }
 }
