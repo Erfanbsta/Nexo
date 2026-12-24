@@ -193,3 +193,11 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - These settings remain inert with respect to the active Flutter VPN and any Native live connection. No Native connect action is exposed and no second service/TUN owner is created.
 - This is one cohesive implementation increment inside Phase 7, **not a claim that Phase 7 is complete**. Still open: real Xray/TUN startup transaction and authenticated packet flow, engine-backed DNS/routing/split tunnel, installed-app picker, QR camera scanner, profile/subscription parity and diagnostics/localization/accessibility. Device acceptance remains deferred and mandatory before cutover.
 - CI/build evidence must be attached from the final PR head after this batch; the branch has not yet been built or unit-tested locally.
+
+
+## Phase 7 UI/settings parity continuation — 2026-12-24 (PR #222)
+
+- Added Native About/readiness details and a clearer non-production boundary for the Native VPN path.
+- DNS mode choices now match Flutter's persisted enum and Native persistence validates supported modes plus custom DoH HTTPS endpoint and numeric bootstrap IP. JVM tests cover invalid cases.
+- Native Settings now includes persisted Reduce Motion and 80%–140% text-scale controls.
+- No Native tunnel start, second service, Flutter VPN ownership change, data deletion or release was introduced. Phase 7 remains in progress; profile/subscription/QR and engine/runtime parity gaps remain.
