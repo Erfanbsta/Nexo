@@ -182,3 +182,10 @@ These items existed as scattered risks or assumptions, but were not represented 
 - Added `NativeVpnServiceBinding`, a single-owner helper that explicitly binds the Activity/app process to the exact `NativeXrayVpnService` instance and resolves its local binder without changing Android's system VPN binding path.
 - The helper rejects duplicate bindings, handles transient disconnection, binding death and null binding, and supports idempotent unbind. It does not request VPN consent, enter foreground, start a tunnel or change Flutter's active VPN ownership.
 - This closes only the low-level binding utility gap. ActivityResult-based VPN consent, lifecycle-scoped binding ownership, preparation/coordinator invocation, connect/disconnect UI and automated validation remain outstanding. PR #214 is stacked on #213 (which is stacked on #212); review in dependency order. No CI or device tests have been run.
+
+
+### Native consent and connection-session orchestration groundwork (2026-12-24)
+- Added `NativeVpnConnectionSession` as an inert Activity-owned orchestration boundary. It requests consent only through a caller-supplied Activity result launcher, independently re-checks `VpnService.prepare()`, binds to the exact local Native service, prepares the selected profile/policy snapshot, and delegates startup to the authenticated-readiness-gated coordinator.
+- Exposes explicit connection state and typed preparation/start outcomes. A service loss is surfaced as a failed state; cleanup failure prevents the lifecycle owner from silently releasing the service binding.
+- This is not wired into the Home screen or enabled as a second active VPN owner. Flutter remains the only active tunnel owner. A product-level Native cutover must still be explicitly planned and must not overlap Flutter's active tunnel.
+- Remaining: ActivityResult/UI integration at the deliberate cutover point, lifecycle/ViewModel ownership and recreation policy, regression tests for orchestration and cancellation, compile/unit validation, and end-to-end traffic acceptance. No CI/device tests have been run.
