@@ -23,8 +23,10 @@ import java.nio.charset.StandardCharsets
 class NativeSubscriptionFetcher(
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) {
-    suspend fun fetch(source: String): String = withContext(Dispatchers.IO) {
+    suspend fun fetch(source: String, userAgent: String? = null): String {
+        val content = withContext(Dispatchers.IO) {
         val url = validateSource(source)
+        val requestUserAgent = validateUserAgent(userAgent)
         var connection: HttpURLConnection? = null
         val content = try {
             currentCoroutineContext().ensureActive()
@@ -42,7 +44,7 @@ class NativeSubscriptionFetcher(
             activeConnection.instanceFollowRedirects = false
             activeConnection.useCaches = false
             activeConnection.setRequestProperty("Accept", "text/plain, application/octet-stream")
-            activeConnection.setRequestProperty("User-Agent", "Nexo-Native-Subscription")
+            activeConnection.setRequestProperty("User-Agent", requestUserAgent)
 
             val status = activeConnection.responseCode
             if (status != HttpURLConnection.HTTP_OK) {
@@ -85,6 +87,8 @@ class NativeSubscriptionFetcher(
                     .toString()
             } catch (failure: Exception) {
                 throw SafeFetchFailure("Subscription response is not valid UTF-8.", failure)
+            } finally {
+                bytes.fill(0)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -100,7 +104,8 @@ class NativeSubscriptionFetcher(
 
         // Parser failures describe the content, not the transport URL. Keep them separate
         // from network exceptions so transport details can never leak query credentials.
-        NativeSubscriptionContentParser.parse(content)
+        withContext(Dispatchers.Default) { NativeSubscriptionContentParser.parse(content) }
+        }
         content
     }
 
@@ -110,6 +115,14 @@ class NativeSubscriptionFetcher(
     companion object {
         const val CONNECT_TIMEOUT_MS = 10_000
         const val READ_TIMEOUT_MS = 15_000
+
+        internal fun validateUserAgent(userAgent: String?): String {
+            val value = userAgent?.trim()?.takeIf(String::isNotEmpty) ?: DEFAULT_USER_AGENT
+            require(value.length <= MAX_USER_AGENT_LENGTH && value.none(Char::isISOControl)) {
+                "Subscription User-Agent is invalid."
+            }
+            return value
+        }
 
         fun validateSource(source: String): URL {
             val normalizedSource = source.trim()
@@ -138,5 +151,7 @@ class NativeSubscriptionFetcher(
         }
 
         private const val MAX_URL_LENGTH = 2048
+        private const val MAX_USER_AGENT_LENGTH = 512
+        private const val DEFAULT_USER_AGENT = "Nexo-Native-Subscription"
     }
 }
