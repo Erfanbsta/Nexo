@@ -109,6 +109,14 @@ class ThemePreferenceTest {
 
 
 class NativeNetworkInputLimitTest {
+    @Test fun profileEditorLimitCountsUtf8BytesRatherThanUtf16Characters() {
+        val maxBytes = com.nexo.nativeapp.migration.NativeProfilePayloadParser.MAX_PAYLOAD_BYTES
+        val multibyte = "é".repeat(maxBytes / 2 + 8)
+        val limited = com.nexo.nativeapp.takeUtf8Bytes(multibyte, maxBytes)
+        assertEquals(maxBytes, limited.toByteArray(Charsets.UTF_8).size)
+        assertEquals("é".repeat(maxBytes / 2), limited)
+    }
+
     @Test fun routingEditorLimitCountsUtf8BytesRatherThanUtf16Characters() {
         val ascii = "a".repeat(64 * 1024)
         assertEquals(ascii, com.nexo.nativeapp.takeUtf8Bytes(ascii, 64 * 1024))
