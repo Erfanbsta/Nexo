@@ -729,7 +729,7 @@ private fun NexoNativeTheme(
     CompositionLocalProvider(
         LocalDensity provides Density(
             density = currentDensity.density,
-            fontScale = currentDensity.fontScale * textScale.coerceIn(0.9f, 1.3f),
+            fontScale = currentDensity.fontScale * textScale.coerceIn(0.8f, 1.4f),
         ),
     ) {
         MaterialTheme(
