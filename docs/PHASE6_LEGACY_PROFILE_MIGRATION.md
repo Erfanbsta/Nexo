@@ -87,13 +87,18 @@ No public release is created.
 
 **Implementation status: 100% complete; automated validation passed.**
 
-Completed in the working branch:
+Completed and merged:
 - Flutter Settings export with explicit consent and schema v2 settings snapshot.
 - Native v1/v2 compatibility, strict preflight, encrypted profile/settings storage and metadata-preserving operations.
-- Backup-before-write, Room atomic import/marker, encrypted pending journal, automatic post-commit startup recovery, same-file retry for pre-commit interruption.
+- Backup-before-write, Room atomic import/marker, encrypted pending journal, automatic post-commit startup recovery, and same-file retry for pre-commit interruption.
 - Verified backup recovery export, cross-language golden fixture, and regression coverage.
 
-Remaining before Phase 6 can be accepted:
-- Flutter Android build/test and Native Android Foundation CI on the latest PR head.
-- Real installed-app export/import handoff and restart acceptance (device testing remains deferred by the current project preference).
-- Review of the legacy engine-options mapping and Native DNS/routing activation belongs with the single-owner Native runtime integration; these values are preserved, not activated by this migration.
+Automated validation:
+- Native Android Foundation run #240 passed the Native unit suite and packaged Xray/tun2socks verification.
+- Nexo Android Build run #568 passed Flutter analysis, all Flutter tests and APK builds. Its only failure was artifact upload due to GitHub Actions storage quota. PR #210 is merged and validation-only manual runs now skip artifact upload.
+
+Deferred acceptance gates (not unfinished migration implementation):
+- A real installed-app export/import handoff and restart check has not been captured. Device testing remains deferred during implementation, as requested.
+- DNS/routing activation and legacy engine-options mapping belong to Native runtime integration; migration intentionally preserves these values without activating them.
+
+No release was published. Flutter source data and its active VPN owner remain untouched.
