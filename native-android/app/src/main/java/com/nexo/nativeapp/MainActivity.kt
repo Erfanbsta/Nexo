@@ -258,6 +258,7 @@ class MainActivity : ComponentActivity() {
                                 sources = NativeSubscriptionSourceRepository(this@MainActivity, container.profileSecretStore),
                                 fetcher = NativeSubscriptionFetcher(),
                                 importer = NativeSubscriptionImporter(container.profileRepository, container.profileSecretStore),
+                                subscriptionUserAgent = container.preferencesRepository.migratedSubscriptionUserAgent,
                                 onBack = { navController.popBackStack() },
                             )
                         }
