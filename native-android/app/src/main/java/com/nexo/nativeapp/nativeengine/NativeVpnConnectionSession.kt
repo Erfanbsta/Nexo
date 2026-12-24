@@ -111,9 +111,7 @@ class NativeVpnConnectionSession(
             mutableState.value = State.Connected
             ConnectResult.Connected
         } catch (_: TimeoutCancellationException) {
-            mutableState.value = NativeVpnConnectionSession.State.Failed(
-                "Native VPN service binding timed out.",
-            )
+            mutableState.value = stateAfterBindingTimeout()
             ConnectResult.StartFailed
         } catch (cancelled: CancellationException) {
             // The coordinator performs non-cancellable engine rollback when startup
@@ -334,5 +332,9 @@ internal suspend fun awaitConsentOrClose(
 
 
 private const val BIND_SERVICE_TIMEOUT_MILLIS = 15_000L
+
+/** Keep platform binding timeouts distinguishable from caller cancellation. */
+internal fun stateAfterBindingTimeout(): NativeVpnConnectionSession.State =
+    NativeVpnConnectionSession.State.Failed("Native VPN service binding timed out.")
 
 private class SessionClosedException : IllegalStateException("Native VPN connection session is closed.")
