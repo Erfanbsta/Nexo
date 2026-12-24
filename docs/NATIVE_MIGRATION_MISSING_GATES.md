@@ -209,3 +209,9 @@ These items existed as scattered risks or assumptions, but were not represented 
 - These are source-level test additions only. No Gradle build, unit-test task, CI workflow, or device test was run for this update.
 - The Native service remains inert from ACTION_START; no Home UI connection action, Flutter tunnel handoff, parallel VPN service, or production cutover was introduced.
 - Added a timeout-cleanup regression test verifying that expiry of the binding-specific deadline cancels the suspended platform callback wait before returning a safe binding-timeout failure.
+
+### Phase 7 continuation — explicit close outcome and retained binding ownership (2026-12-24)
+- Added `closeAndReport()` with explicit engine-stop and platform-unbind outcomes so Activity disposal can distinguish a clean shutdown from uncertain tunnel cleanup or failed Android binding release.
+- Updated `close()` to throw a safe cleanup failure rather than silently unbinding after coordinator stop failure. A failed engine stop now retains the binding/coordinator references for diagnosis and retry instead of clearing ownership optimistically.
+- Pre-existing service-loss failure with no coordinator is treated as an unconfirmed engine stop during permanent close; this avoids converting a failure state into a false clean shutdown.
+- These changes remain lifecycle foundation only. No Home UI integration or production tunnel ownership switch has been enabled. Source changes and test additions have not been compiled or executed; manual validation is still required.
