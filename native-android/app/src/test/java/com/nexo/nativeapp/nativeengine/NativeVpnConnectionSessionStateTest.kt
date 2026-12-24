@@ -44,4 +44,23 @@ class NativeVpnConnectionSessionStateTest {
             ),
         )
     }
+    @Test
+    fun failedConnectPreservesAsynchronousServiceLossFailure() {
+        val serviceLoss = NativeVpnConnectionSession.State.Failed(
+            "Native VPN service disconnected.",
+        )
+
+        assertEquals(serviceLoss, stateAfterFailedConnect(serviceLoss))
+    }
+
+    @Test
+    fun failedConnectUsesSafeFallbackWhenNoFailureWasRecorded() {
+        assertEquals(
+            NativeVpnConnectionSession.State.Failed(
+                "Native VPN connection could not be established.",
+            ),
+            stateAfterFailedConnect(NativeVpnConnectionSession.State.Connecting),
+        )
+    }
+
 }
