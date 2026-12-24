@@ -33,7 +33,7 @@ class ThemePreferenceTest {
     }
 
     @Test fun customDnsRequiresHttpsAndNumericBootstrap() {
-        AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", "1.1.1.1", true)
+        AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", "1.1.1.1", true)\n        AppPreferencesRepository.validateCustomDns("https://dns.example:65535/dns-query", "1.1.1.1", true)
         AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", "2001:4860:4860::8888", true)
         assertThrows(IllegalArgumentException::class.java) {
             AppPreferencesRepository.validateCustomDns("http://dns.example/dns-query", "1.1.1.1", true)
