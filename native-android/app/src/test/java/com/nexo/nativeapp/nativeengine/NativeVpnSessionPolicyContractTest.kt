@@ -63,8 +63,8 @@ class NativeVpnSessionPolicyContractTest {
 
     @Test
     fun replacementUsesTheNewTypedPreparedSessionSnapshot() = runTest {
-        val first = preparedSession("{\\"outbounds\\":[1]}", 1500, listOf("com.example.chat"))
-        val replacement = preparedSession("{\\"outbounds\\":[2]}", 1400, listOf("com.example.mail"))
+        val first = preparedSession("{\"outbounds\":[1]}", 1500, listOf("com.example.chat"))
+        val replacement = preparedSession("{\"outbounds\":[2]}", 1400, listOf("com.example.mail"))
         val engine = PreparedAwareEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
 
