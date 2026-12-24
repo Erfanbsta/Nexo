@@ -19,10 +19,11 @@ internal object NativeStrictBase64Decoder {
                 (padding.isEmpty() || (input.length % 4 == 0 && padding.length == expectedPadding))
         ) { "Base64 encoding has invalid padding." }
 
-        val output = ByteArrayOutputStream((data.length * 3) / 4)
-        var accumulator = 0
-        var bits = 0
-        data.forEach { char ->
+        val output = WipingBase64OutputStream((data.length * 3) / 4)
+        try {
+            var accumulator = 0
+            var bits = 0
+            data.forEach { char ->
             val value = when (char) {
                 in 'A'..'Z' -> char.code - 'A'.code
                 in 'a'..'z' -> char.code - 'a'.code + 26
@@ -38,8 +39,18 @@ internal object NativeStrictBase64Decoder {
                 output.write((accumulator shr bits) and 0xff)
                 accumulator = accumulator and ((1 shl bits) - 1)
             }
+            }
+            require(bits < 6 && accumulator == 0) { "Base64 encoding has non-canonical trailing bits." }
+            return output.toByteArray()
+        } finally {
+            output.wipe()
         }
-        require(bits < 6 && accumulator == 0) { "Base64 encoding has non-canonical trailing bits." }
-        return output.toByteArray()
+    }
+}
+
+private class WipingBase64OutputStream(initialSize: Int) : ByteArrayOutputStream(initialSize) {
+    fun wipe() {
+        buf.fill(0)
+        reset()
     }
 }
