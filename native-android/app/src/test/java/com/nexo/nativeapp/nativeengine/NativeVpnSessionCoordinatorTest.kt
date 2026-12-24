@@ -628,15 +628,43 @@ class NativeVpnConsentCloseRaceTest {
     }
 
     @Test
-    fun sessionCloseReturnsClosedOutcomeInsteadOfWaitingForConsent() = runTest {
+    fun sessionCloseReturnsClosedOutcomeWithoutLaunchingConsent() = runTest {
         val closeSignal = CompletableDeferred<Unit>()
         closeSignal.complete(Unit)
+        var consentStarted = false
 
         val result = awaitConsentOrClose(
-            requestConsent = { kotlinx.coroutines.awaitCancellation() },
+            requestConsent = {
+                consentStarted = true
+                kotlinx.coroutines.awaitCancellation()
+            },
             closeSignal = closeSignal,
         )
 
         assertEquals(null, result)
+        assertEquals(false, consentStarted)
+    }
+
+    @Test
+    fun callerCancellationCancelsPendingConsentRequest() = runTest {
+        val closeSignal = CompletableDeferred<Unit>()
+        var consentCancelled = false
+        val request = launch {
+            awaitConsentOrClose(
+                requestConsent = {
+                    try {
+                        kotlinx.coroutines.awaitCancellation()
+                    } finally {
+                        consentCancelled = true
+                    }
+                },
+                closeSignal = closeSignal,
+            )
+        }
+
+        runCurrent()
+        request.cancelAndJoin()
+
+        assertEquals(true, consentCancelled)
     }
 }
