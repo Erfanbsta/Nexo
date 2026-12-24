@@ -59,7 +59,7 @@ class NativeVpnSessionCoordinator(
         val policyBytes = requestedPolicy.joinToString("\u0000").toByteArray(Charsets.UTF_8)
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update(configBytes)
-        digest.update(0)
+        digest.update(0.toByte())
         digest.update(policyBytes)
         val requestedFingerprint = digest.digest()
         configBytes.fill(0)
