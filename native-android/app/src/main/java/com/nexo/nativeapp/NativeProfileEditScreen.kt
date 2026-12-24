@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /** Plaintext payload is held only in the editor's transient UI state and encrypted on save. */
@@ -57,7 +59,7 @@ fun NativeProfileEditScreen(
                 error = null
                 scope.launch {
                     try {
-                        NativeProfilePayloadParser.parse(payload)
+                        withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(payload) }
                         onSave(payload)
                         status = "Validated and saved encrypted. Profile metadata and selected VPN remain unchanged."
                         onBack()
