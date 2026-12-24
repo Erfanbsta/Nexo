@@ -585,25 +585,34 @@ private fun NativeSubscriptionImportScreen(
         if (uri != null) {
             scope.launch {
                 try {
-                    val loaded = context.contentResolver.openInputStream(uri)?.use { input ->
-                        val output = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        var total = 0
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            require(total <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                                "Subscription file is too large (maximum 1 MB)."
+                    val loaded = withContext(Dispatchers.IO) {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(8192)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                                    "Subscription file is too large (maximum 1 MB)."
+                                }
+                                output.write(buffer, 0, count)
                             }
-                            output.write(buffer, 0, count)
+                            output.toByteArray()
+                        } ?: error("Could not read selected subscription file.")
+                        try {
+                            decodeUtf8Strict(bytes, "Selected subscription file is not valid UTF-8.")
+                        } finally {
+                            bytes.fill(0)
                         }
-                        decodeUtf8Strict(output.toByteArray(), "Selected subscription file is not valid UTF-8.")
-                    } ?: error("Could not read selected subscription file.")
-                    NativeSubscriptionContentParser.parse(loaded)
+                    }
+                    withContext(Dispatchers.Default) { NativeSubscriptionContentParser.parse(loaded) }
                     content = loaded
                     error = null
                     result = null
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
                     error = failure.message ?: "Could not load subscription content."
                 }
@@ -626,7 +635,7 @@ private fun NativeSubscriptionImportScreen(
             Button(enabled = !importing, onClick = { openSubscriptionDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open subscription file") }
             TextField(
                 value = content,
-                onValueChange = { content = it.take(1024 * 1024); error = null; result = null },
+                onValueChange = { content = it.takeUtf8Bytes(NativeSubscriptionContentParser.MAX_CONTENT_BYTES); error = null; result = null },
                 label = { Text("Subscription content") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 5,
@@ -641,6 +650,8 @@ private fun NativeSubscriptionImportScreen(
                     try {
                         val imported = importer.importContent(content)
                         result = "Imported ${imported.size} profiles into Native metadata."
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
                     } catch (failure: Exception) {
                         error = failure.message ?: "Subscription content import failed."
                     } finally {
