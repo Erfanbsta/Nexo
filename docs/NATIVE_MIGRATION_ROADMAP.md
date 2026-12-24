@@ -26,7 +26,7 @@
 | 4 | VPN lifecycle boundary | Flutter engine-neutral boundary done; plugin remains sole Service/TUN owner |
 | 5 | Native foundation | Kotlin/Compose/Room/DataStore/Keystore shell exists; not parity or production APK |
 | 6 | Profile/data migration | Partial: encrypted vault, versioned DTO/preflight, executor exist; safe end-to-end migration incomplete |
-| 7 | Native UI and feature parity | Not started |
+| 7 | Native UI and feature parity | In progress: Native Home/profile management/subscription/migration/settings shell exists; network-settings editor added in PR #222 candidate. Full parity and runtime wiring remain incomplete |
 | 8 | Security/parity/endurance/device acceptance | Not started |
 | 9 | Flutter removal/native release | Not started; blocked by prior gates |
 
@@ -90,7 +90,7 @@ PR history: phases 0–4 (#139–#159), phase 5 (#160), phase 6 groundwork (#161
 **Gate:** Round-trip tested; verified encrypted backup; atomic/recoverable batch; clear consent/progress/error/retry/restore; opt-in only, no automatic legacy deletion.
 
 ## Phase 7 — Native UI and feature parity
-**Status:** Not started. **PR:** one cohesive feature batch; order by dependency, avoid unrelated redesign.
+**Status:** In progress; Native network-settings editor increment is being consolidated into one Phase 7 PR. **PR:** one cohesive feature batch; order by dependency, avoid unrelated redesign.
 1. App shell/navigation/theme/localization/accessibility/settings.
 2. Profile list/detail: create/import/select/rename/duplicate/group/delete/search/sort/selection persistence.
 3. Import/export: VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2; clipboard/file/deep-link and supported QR flows.
@@ -184,3 +184,12 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - VMess import now enforces the converter's 16 KiB link limit before Base64 decoding, preventing large links from passing import checks only to fail later at config resolution. A boundary regression test was added.
 
 - VMess import metadata validation now applies strict ASCII Base64 alphabet/padding checks and a 12 KiB decoded-payload cap before UTF-8/JSON parsing, aligned with the actual config converter. Regression tests cover malformed padding and decoded-size overflow.
+
+## Phase 7 continuation checkpoint — 2026-12-24 (PR #222 candidate)
+
+- Latest main before this batch: `b806536475379a3d9799cb907360b6e7ecd1194c`; Native Foundation and Nexo Android Build both passed on this SHA.
+- This PR adds a Native Network Settings route and editor for migrated DNS mode, custom DNS endpoint/bootstrap, routing rules, split-tunnel package exclusions, and subscription User-Agent.
+- Persistence uses a single DataStore edit transaction; routing rules/custom endpoint/User-Agent are encrypted through the existing Keystore-backed cipher. Package exclusions reuse strict package validation.
+- These settings remain inert with respect to the active Flutter VPN and any Native live connection. No Native connect action is exposed and no second service/TUN owner is created.
+- This is one cohesive implementation increment inside Phase 7, **not a claim that Phase 7 is complete**. Still open: real Xray/TUN startup transaction and authenticated packet flow, engine-backed DNS/routing/split tunnel, installed-app picker, QR camera scanner, profile/subscription parity and diagnostics/localization/accessibility. Device acceptance remains deferred and mandatory before cutover.
+- CI/build evidence must be attached from the final PR head after this batch; the branch has not yet been built or unit-tested locally.
