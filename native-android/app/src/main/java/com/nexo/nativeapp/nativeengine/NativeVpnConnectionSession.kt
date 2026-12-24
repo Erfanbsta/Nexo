@@ -17,6 +17,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.selects.onAwait
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
@@ -60,7 +61,7 @@ class NativeVpnConnectionSession(
     suspend fun connect(
         requestConsent: suspend (Intent) -> Boolean,
     ): ConnectResult = transitionLock.withLock {
-        check(!closed) { "Native VPN connection session is closed." }
+        if (closed) return@withLock ConnectResult.SessionClosed
         if (mutableState.value == State.Connected) return@withLock ConnectResult.AlreadyConnected
         mutableState.value = State.Connecting
 
@@ -74,15 +75,19 @@ class NativeVpnConnectionSession(
                     mutableState.value = State.Disconnected
                     return@withLock ConnectResult.SessionClosed
                 }
+                if (closed) {
+                    mutableState.value = State.Disconnected
+                    return@withLock ConnectResult.SessionClosed
+                }
                 if (!accepted || VpnService.prepare(appContext) != null) {
                     mutableState.value = State.Disconnected
                     return@withLock ConnectResult.ConsentRequired
                 }
             }
 
-            check(!closed) { "Native VPN connection session is closed." }
+            if (closed) return@withLock ConnectResult.SessionClosed
             val service = bindService()
-            check(!closed) { "Native VPN connection session is closed." }
+            if (closed) return@withLock ConnectResult.SessionClosed
             check(serviceAvailable) { "Native VPN service disconnected during startup." }
             val prepared = when (val outcome = preparation.prepare()) {
                 is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime -> outcome
@@ -92,7 +97,7 @@ class NativeVpnConnectionSession(
                 }
             }
 
-            check(!closed) { "Native VPN connection session is closed." }
+            if (closed) return@withLock ConnectResult.SessionClosed
             check(serviceAvailable) { "Native VPN service disconnected during profile preparation." }
             val activeCoordinator = coordinator ?: coordinatorFactory(service).also { coordinator = it }
             activeCoordinator.connect(prepared)
