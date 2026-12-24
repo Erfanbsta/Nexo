@@ -201,3 +201,10 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - DNS mode choices now match Flutter's persisted enum and Native persistence validates supported modes plus custom DoH HTTPS endpoint and numeric bootstrap IP. JVM tests cover invalid cases.
 - Native Settings now includes persisted Reduce Motion and 80%–140% text-scale controls.
 - No Native tunnel start, second service, Flutter VPN ownership change, data deletion or release was introduced. Phase 7 remains in progress; profile/subscription/QR and engine/runtime parity gaps remain.
+
+
+## PR #222 review follow-up — 2026-12-24
+
+- Native text-scale control and Compose density now share the same 80%–140% effective range; the UI no longer offers values that are silently clamped by the theme.
+- Routing-rule validation now rejects all unsafe ISO control characters while preserving normal line breaks and tabs; regression tests cover NUL, low controls, ESC and allowed formatting.
+- These changes are code-reviewed against the current branch; no Gradle build or unit-test execution has been performed on this latest head yet.
