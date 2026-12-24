@@ -9,6 +9,35 @@ class ThemePreferenceTest {
         assertEquals(ThemePreference.LIGHT, ThemePreference.valueOf("LIGHT"))
         assertEquals(ThemePreference.DARK, ThemePreference.valueOf("DARK"))
     }
+    @Test fun nativeDnsModeAcceptsOnlyLegacySupportedValues() {
+        assertEquals("profile", AppPreferencesRepository.validateDnsMode("profile"))
+        assertEquals("cloudflare", AppPreferencesRepository.validateDnsMode("cloudflare"))
+        assertEquals("google", AppPreferencesRepository.validateDnsMode("google"))
+        assertEquals("quad9", AppPreferencesRepository.validateDnsMode("quad9"))
+        assertEquals("custom", AppPreferencesRepository.validateDnsMode("custom"))
+        assertEquals(null, AppPreferencesRepository.validateDnsMode(null))
+        assertThrows(IllegalArgumentException::class.java) {
+            AppPreferencesRepository.validateDnsMode("unknown-dns")
+        }
+    }
+
+    @Test fun customDnsRequiresHttpsAndNumericBootstrap() {
+        AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", "1.1.1.1", true)
+        AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", "2001:4860:4860::8888", true)
+        assertThrows(IllegalArgumentException::class.java) {
+            AppPreferencesRepository.validateCustomDns("http://dns.example/dns-query", "1.1.1.1", true)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AppPreferencesRepository.validateCustomDns("https://user:pass@dns.example/dns-query", "1.1.1.1", true)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", "bootstrap.example", true)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", null, true)
+        }
+    }
+
     @Test fun nativeRoutingRulesAreOptionalAndBounded() {
         assertEquals(null, AppPreferencesRepository.validateRoutingRules(null))
         assertEquals(null, AppPreferencesRepository.validateRoutingRules("  "))
