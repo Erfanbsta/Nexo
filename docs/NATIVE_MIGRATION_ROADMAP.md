@@ -26,7 +26,7 @@
 | 4 | VPN lifecycle boundary | Flutter engine-neutral boundary done; plugin remains sole Service/TUN owner |
 | 5 | Native foundation | Kotlin/Compose/Room/DataStore/Keystore shell exists; not parity or production APK |
 | 6 | Profile/data migration | Partial: encrypted vault, versioned DTO/preflight, executor exist; safe end-to-end migration incomplete |
-| 7 | Native UI and feature parity | In progress: PR #222 adds editable network settings, searchable split-tunnel app picker, profile/group search, saved-order/A–Z sorting, safe duplication, synchronized migrated-profile rename/group metadata, clipboard import and scroll/error-state hardening. QR camera scanning, full localization/accessibility, and full source-to-profile subscription reconciliation remain incomplete; saved User-Agent is applied to bounded fetches and additive idempotent refresh preserves existing profiles. Phase 4-backed connection/status UI remains blocked |
+| 7 | Native UI and feature parity | In progress: PR #222 adds editable network settings, searchable split-tunnel app picker, profile/group search, saved-order/A–Z sorting, safe duplication, synchronized migrated-profile rename/group metadata, clipboard import and scroll/error-state hardening. QR capture is implemented through Google Play services (device acceptance pending); full localization/accessibility and full source-to-profile subscription reconciliation remain incomplete; saved User-Agent is applied to bounded fetches and additive idempotent refresh preserves existing profiles. Phase 4-backed connection/status UI remains blocked |
 | 8 | Security/parity/endurance/device acceptance | Not started |
 | 9 | Flutter removal/native release | Not started; blocked by prior gates |
 
@@ -93,7 +93,7 @@ PR history: phases 0–4 (#139–#159), phase 5 (#160), phase 6 groundwork (#161
 **Status:** In progress; Native network-settings editor increment is being consolidated into one Phase 7 PR. **PR:** one cohesive feature batch; order by dependency, avoid unrelated redesign.
 1. App shell/navigation/theme/localization/accessibility/settings; profile list now supports search, saved-order/A–Z sorting and safe duplication.
 2. Profile list/detail: create/import/select/rename/duplicate/group/delete/search/sort/selection persistence.
-3. Import/export: VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2 where runtime-supported; clipboard/file/deep-link import is implemented for validated formats, camera QR scan remains pending.
+3. Import/export: VLESS, VMess, Trojan, Shadowsocks, SOCKS, Hysteria2 where runtime-supported; clipboard/file/deep-link import is implemented for validated formats; Google Code Scanner QR capture is wired with no camera permission, with device acceptance pending.
 4. Subscriptions: add/refresh/User-Agent, bounded redirects/size/time, preserve last good profiles after empty/failing refresh.
 5. Connection/status, permission, connect/disconnect, duration, notification, reconnect/recovery via sole Phase 4 engine.
 6. DNS, domain/IP/CIDR/GeoIP/GeoSite Proxy/Direct/Block, per-app split tunnel, IPv4/IPv6.
