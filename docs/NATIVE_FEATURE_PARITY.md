@@ -89,3 +89,5 @@ The PR-specific entries above are historical implementation notes. The following
 - This improves settings parity and reduces malformed DNS-mode values; it does not close Phase 7 runtime or device acceptance gates.
 
 - Native DNS settings now reject unsupported resolver mode names and validate custom DoH endpoint scheme/authority plus numeric IPv4/IPv6 bootstrap inputs before persistence. JVM regression tests cover supported modes, malformed modes, HTTPS-only resolver URLs, credential-bearing URLs, hostname bootstrap rejection and missing bootstrap.
+
+- Native Settings now exposes persisted Reduce Motion and text-scale controls (80%–140%) rather than only displaying imported values. These are UI preference controls and do not imply tunnel readiness.
