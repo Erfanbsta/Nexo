@@ -35,7 +35,9 @@ class NativeVpnConnectionSession(
     private val serviceBinding = NativeVpnServiceBinding(appContext)
     private val transitionLock = Mutex()
     private val mutableState = MutableStateFlow<State>(State.Disconnected)
-    private var coordinator: NativeVpnSessionCoordinator? = null
+    // Binder callbacks run on Android's main thread while connect/disconnect may
+    // execute on an Activity coroutine dispatcher.
+    @Volatile private var coordinator: NativeVpnSessionCoordinator? = null
     @Volatile private var serviceAvailable = false
     @Volatile private var boundService: NativeXrayVpnService? = null
     @Volatile private var closed = false
