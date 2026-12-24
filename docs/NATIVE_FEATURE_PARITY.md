@@ -87,3 +87,5 @@ The PR-specific entries above are historical implementation notes. The following
 - The page explicitly reports that Native VPN is not production-ready, identifies the missing Xray-to-TUN/authenticated traffic/DNS-routing/reconnect/no-leak acceptance, and confirms Flutter remains the only active tunnel owner.
 - DNS mode editing now uses the supported legacy resolver choices (`profile`, `cloudflare`, `google`, `quad9`, `custom`) instead of accepting arbitrary strings. Custom DoH setup remains preparatory and is not activated against a live VPN.
 - This improves settings parity and reduces malformed DNS-mode values; it does not close Phase 7 runtime or device acceptance gates.
+
+- Native DNS settings now reject unsupported resolver mode names and validate custom DoH endpoint scheme/authority plus numeric IPv4/IPv6 bootstrap inputs before persistence. JVM regression tests cover supported modes, malformed modes, HTTPS-only resolver URLs, credential-bearing URLs, hostname bootstrap rejection and missing bootstrap.
