@@ -38,6 +38,19 @@ class NativeVpnSessionPolicyContractTest {
     }
 
     @Test
+    fun reorderedSplitTunnelPolicyKeepsTheExistingSession() = runTest {
+        val engine = PolicyAwareEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        coordinator.connect("{}", listOf("com.example.chat", "com.example.mail"))
+        coordinator.connect("{}", listOf("com.example.mail", "com.example.chat"))
+
+        assertEquals(1, engine.starts)
+        assertEquals(0, engine.stops)
+        assertEquals(listOf("com.example.chat", "com.example.mail"), engine.lastPolicy)
+    }
+
+    @Test
     fun changedSplitTunnelPolicyRestartsTheExistingSession() = runTest {
         val engine = PolicyAwareEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
