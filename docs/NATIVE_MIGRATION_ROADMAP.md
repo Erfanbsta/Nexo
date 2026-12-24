@@ -26,7 +26,7 @@
 | 4 | VPN lifecycle boundary | Flutter engine-neutral boundary done; plugin remains sole Service/TUN owner |
 | 5 | Native foundation | Kotlin/Compose/Room/DataStore/Keystore shell exists; not parity or production APK |
 | 6 | Profile/data migration | Partial: encrypted vault, versioned DTO/preflight, executor exist; safe end-to-end migration incomplete |
-| 7 | Native UI and feature parity | In progress: PR #222 adds editable network settings, searchable split-tunnel app picker, profile/group search, saved-order/A–Z sorting, safe duplication and scroll/error-state hardening. QR camera scanning, full localization/accessibility, subscription reconciliation remains incomplete; saved User-Agent is now applied to bounded source fetches. Phase 4-backed connection/status UI remains blocked |
+| 7 | Native UI and feature parity | In progress: PR #222 adds editable network settings, searchable split-tunnel app picker, profile/group search, saved-order/A–Z sorting, safe duplication and scroll/error-state hardening. QR camera scanning, full localization/accessibility, and full source-to-profile subscription reconciliation remain incomplete; saved User-Agent is applied to bounded fetches and additive idempotent refresh preserves existing profiles. Phase 4-backed connection/status UI remains blocked |
 | 8 | Security/parity/endurance/device acceptance | Not started |
 | 9 | Flutter removal/native release | Not started; blocked by prior gates |
 
@@ -212,3 +212,11 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - PR #222 follow-up hardening: custom DNS endpoint and bootstrap inputs now have repository-level length caps (512/64 characters) and reject ISO control characters before URI/IP validation. Added JVM regression coverage for oversized endpoints and control-character bootstrap values. This is source-level validation only; latest PR head still needs the manual Gradle/unit-test run.
 
 - PR #222 now includes a searchable launcher-app picker for split-tunnel package exclusions. It is a selection UI only; it does not apply allow/deny policy through `VpnService.Builder`.
+
+
+## Phase 7 additive subscription refresh — 2026-12-24 (PR #222)
+
+- Native subscription source flow now supports an explicit review-then-additive-refresh action.
+- Refresh adds only unseen profiles atomically, reports added/already-present counts, preserves existing profile records and never deletes entries removed upstream.
+- Repeated refresh is idempotent; strict import remains separate and rejects duplicates.
+- This is not full subscription reconciliation: source ownership mapping, in-place update of changed entries, removal policy and last-good snapshot rollback are still not implemented.
