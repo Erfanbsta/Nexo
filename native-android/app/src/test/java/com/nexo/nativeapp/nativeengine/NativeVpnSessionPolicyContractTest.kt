@@ -37,6 +37,41 @@ class NativeVpnSessionPolicyContractTest {
         assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
     }
 
+    @Test
+    fun changedSplitTunnelPolicyRestartsTheExistingSession() = runTest {
+        val engine = PolicyAwareEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        coordinator.connect("{}", listOf("com.example.chat"))
+        coordinator.connect("{}", listOf("com.example.mail"))
+
+        assertEquals(2, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(listOf("com.example.mail"), engine.lastPolicy)
+    }
+
+    private class PolicyAwareEngine : NativeVpnEngine {
+        var starts = 0
+        var stops = 0
+        var lastPolicy: List<String> = emptyList()
+
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult =
+            error("The policy-aware overload must be used.")
+
+        override suspend fun start(
+            configJson: String,
+            disallowedApplications: List<String>,
+        ): NativeVpnEngine.StartResult {
+            starts++
+            lastPolicy = disallowedApplications
+            return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+        }
+
+        override suspend fun stop() {
+            stops++
+        }
+    }
+
     private class LegacyEngine : NativeVpnEngine {
         var starts = 0
         var stops = 0
