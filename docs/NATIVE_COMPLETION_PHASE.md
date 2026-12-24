@@ -201,3 +201,10 @@ This section supersedes earlier branch-specific and pre-merge status notes above
 - Current production ownership is unchanged: Flutter remains the sole active VPN/TUN owner. Native `ACTION_START` still deliberately fails closed. Do not expose a Native connect action or create a second VPN service until the full authenticated packet path and service lifecycle are integrated and verified.
 - Next development target is Native runtime/service integration, followed by DNS/routing/split-tunnel activation and remaining feature parity. Keep version/update compatibility, Room schema snapshots, supply-chain provenance, SBOM/CVE/license review and real-device no-leak acceptance as explicit gates.
 - Do not remove Flutter or publish a release as part of these implementation PRs.
+
+
+## Native Home dashboard parity increment — 2026-12-24
+
+- Replaced the Native Home migration/demo-only summary with a small profile-aware dashboard: saved profile count, current Native selected-profile label, surfaced migration recovery warning, and direct navigation to profile management, profile import, subscription sources, legacy migration and settings/runtime diagnostics.
+- The dashboard explicitly states Native VPN connection is not enabled and Flutter remains the active production VPN/TUN owner; it does not add a misleading Connect button or start a service.
+- This is navigation and status presentation only. It does not claim full Flutter feature parity, native connection UX, live VPN status, or device acceptance. The change has not been compiled or UI-tested yet.
