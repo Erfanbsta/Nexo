@@ -85,7 +85,7 @@ class NativeProfileEditorTest {
         assertEquals("Personal", storedEnvelope.getString("groupName"))
         assertEquals(originalLink, storedEnvelope.getString("uri"))
         assertEquals("Provider", storedEnvelope.getString("providerName"))
-        assertEquals("Friendly", storedEnvelope.getString("customName"))
+        assertEquals("Renamed", storedEnvelope.getString("customName"))
         assertEquals("https://sub.example.test/token", storedEnvelope.getString("subscriptionUrl"))
         assertEquals("Nexo/4.1.1", storedEnvelope.getString("subscriptionUserAgent"))
         assertEquals(true, storedEnvelope.getBoolean("isFavorite"))
