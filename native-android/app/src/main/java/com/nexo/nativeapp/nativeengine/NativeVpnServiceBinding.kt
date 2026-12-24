@@ -103,18 +103,26 @@ class NativeVpnServiceBinding(context: Context) {
         }
     }
 
-    /** Releases this owner's binding. Safe to call repeatedly. */
+    /**
+     * Releases this owner's binding. State is cleared only after Android accepts
+     * the unbind, so a failed release remains retryable by the lifecycle owner.
+     */
     fun unbind() {
         checkMainThread()
         val connection = synchronized(lock) {
             val current = activeConnection ?: return
-            activeConnection = null
-            val shouldUnbind = isBound
-            isBound = false
-            current to shouldUnbind
+            current to isBound
         }
         if (connection.second) {
-            runCatching { appContext.unbindService(connection.first) }
+            // Do not swallow IllegalArgumentException or platform failures here:
+            // close() must not claim the binding was released when it was not.
+            appContext.unbindService(connection.first)
+        }
+        synchronized(lock) {
+            if (activeConnection === connection.first) {
+                activeConnection = null
+                isBound = false
+            }
         }
     }
 
