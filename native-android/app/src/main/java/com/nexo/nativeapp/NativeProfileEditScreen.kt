@@ -1,6 +1,8 @@
 package com.nexo.nativeapp
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,7 +39,7 @@ fun NativeProfileEditScreen(
     val scope = rememberCoroutineScope()
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Edit profile payload", style = MaterialTheme.typography.headlineLarge)
             Text(profileName, style = MaterialTheme.typography.titleMedium)
             Text("VLESS/VMess/Trojan/Shadowsocks/SOCKS link or raw Xray JSON. Hysteria2 is not supported yet. The payload is decrypted only for this screen, validated on save, and re-encrypted before persistence. Editing does not activate or change VPN.", style = MaterialTheme.typography.bodyMedium)
