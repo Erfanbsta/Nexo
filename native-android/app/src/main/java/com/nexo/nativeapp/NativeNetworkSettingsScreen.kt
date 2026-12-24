@@ -87,7 +87,7 @@ fun NativeNetworkSettingsScreen(
     if (appPickerOpen) {
         val selected = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toSet()
         AlertDialog(
-            onDismissRequest = { appPickerOpen = false },
+            onDismissRequest = { if (!busy) appPickerOpen = false },
             title = { Text("Exclude installed apps") },
             text = {
                 if (launchableApps.isEmpty()) {
@@ -165,37 +165,42 @@ fun NativeNetworkSettingsScreen(
             if (dnsValue == "custom") {
                 Text("Custom DoH requires a valid HTTPS resolver URL and numeric bootstrap IP. Validation is applied before Native runtime wiring.", style = MaterialTheme.typography.bodySmall)
             }
-            TextField(endpointValue, { endpointValue = it.take(512) }, label = { Text("Custom DNS endpoint") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            TextField(bootstrapValue, { bootstrapValue = it.take(64) }, label = { Text("DNS bootstrap IP (max 64 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            TextField(endpointValue, { endpointValue = it.take(512) }, label = { Text("Custom DNS endpoint") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+            TextField(bootstrapValue, { bootstrapValue = it.take(64) }, label = { Text("DNS bootstrap IP (max 64 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
 
             Text("Routing rules", style = MaterialTheme.typography.titleMedium)
             Text("Keep one rule per line. Values are encrypted at rest; engine syntax is not applied until reviewed against the Native Xray runtime.", style = MaterialTheme.typography.bodySmall)
-            TextField(rulesValue, { rulesValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Domain / IP / CIDR rules (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 5)
+            TextField(rulesValue, { rulesValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Domain / IP / CIDR rules (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 5, enabled = !busy)
 
             Text("Split tunnel", style = MaterialTheme.typography.titleMedium)
             Text("Package names excluded from the VPN, one Android package per line. Native validates the package-name format and maximum count.", style = MaterialTheme.typography.bodySmall)
-            TextField(blockedValue, { blockedValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Excluded applications (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 4)
-            Button(onClick = { appSearchQuery = ""; appPickerOpen = true }) { Text("Choose installed apps") }
+            TextField(blockedValue, { blockedValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Excluded applications (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 4, enabled = !busy)
+            Button(enabled = !busy, onClick = { appSearchQuery = ""; appPickerOpen = true }) { Text("Choose installed apps") }
             Text("${blockedValue.lineSequence().count { it.isNotBlank() }} selected package entries", style = MaterialTheme.typography.bodySmall)
 
             Text("Subscription", style = MaterialTheme.typography.titleMedium)
-            TextField(userAgentValue, { userAgentValue = it.take(512) }, label = { Text("Subscription User-Agent") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            TextField(userAgentValue, { userAgentValue = it.take(512) }, label = { Text("Subscription User-Agent") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
 
             status?.let { Text(it, color = if (it.startsWith("Saved")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
             Button(enabled = !busy, onClick = {
+                val dnsToSave = dnsValue
+                val rulesToSave = rulesValue
+                val endpointToSave = endpointValue.trim()
+                val bootstrapToSave = bootstrapValue.trim()
+                val packagesToSave = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+                val userAgentToSave = userAgentValue.trim()
                 busy = true
                 status = null
                 scope.launch {
                     try {
-                        val packages = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
                         withContext(Dispatchers.Default) {
                             preferences.saveNativeNetworkPreferences(
-                                dnsMode = dnsValue.trim().takeIf(String::isNotEmpty),
-                                routingRules = rulesValue.takeIf(String::isNotBlank),
-                                customDnsEndpoint = endpointValue.trim().takeIf(String::isNotEmpty),
-                                customDnsBootstrap = bootstrapValue.trim().takeIf(String::isNotEmpty),
-                                blockedApplications = packages,
-                                subscriptionUserAgent = userAgentValue.trim().takeIf(String::isNotEmpty),
+                                dnsMode = dnsToSave.trim().takeIf(String::isNotEmpty),
+                                routingRules = rulesToSave.takeIf(String::isNotBlank),
+                                customDnsEndpoint = endpointToSave.takeIf(String::isNotEmpty),
+                                customDnsBootstrap = bootstrapToSave.takeIf(String::isNotEmpty),
+                                blockedApplications = packagesToSave,
+                                subscriptionUserAgent = userAgentToSave.takeIf(String::isNotEmpty),
                             )
                         }
                         status = "Saved Native settings. They remain inactive until Native VPN integration is accepted."
@@ -208,7 +213,7 @@ fun NativeNetworkSettingsScreen(
                     }
                 }
             }) { Text(if (busy) "Saving…" else "Save Native network settings") }
-            Button(onClick = onBack) { Text("Back") }
+            Button(enabled = !busy, onClick = onBack) { Text("Back") }
         }
     }
 }
