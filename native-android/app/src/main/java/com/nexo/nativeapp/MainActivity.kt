@@ -867,7 +867,7 @@ private fun NativeProfileImportScreen(
                             bytes.fill(0)
                         }
                     }
-                    NativeProfilePayloadParser.parse(importedText)
+                    withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(importedText) }
                     link = importedText
                     error = null
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
