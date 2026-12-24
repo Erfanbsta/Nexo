@@ -13,13 +13,38 @@ class NativeProfileEditor(
     private val repository: ProfileRepository,
     private val cipher: ProfilePayloadCipher,
 ) {
-    /** Keep the Room metadata and encrypted Flutter envelope in sync for migrated profiles. */
+    /** Rename using the latest repository row under the shared profile mutation lock. */
+    suspend fun rename(profileId: String, displayName: String): ProfileReference =
+        NativeProfileMutationLock.mutex.withLock {
+            require(profileId.isNotBlank()) { "Profile ID is required." }
+            val existing = repository.findById(profileId) ?: error("Profile was not found.")
+            updateMetadataLocked(existing, displayName, existing.groupName)
+        }
+
+    /** Change only the group, preserving the latest name and encrypted payload. */
+    suspend fun updateGroup(profileId: String, groupName: String?): ProfileReference =
+        NativeProfileMutationLock.mutex.withLock {
+            require(profileId.isNotBlank()) { "Profile ID is required." }
+            val existing = repository.findById(profileId) ?: error("Profile was not found.")
+            updateMetadataLocked(existing, existing.displayName, groupName)
+        }
+
+    /** Full metadata operation for migration/tests; both values are committed under one lock. */
     suspend fun updateMetadata(
         profileId: String,
         displayName: String,
         groupName: String?,
     ): ProfileReference = NativeProfileMutationLock.mutex.withLock {
         require(profileId.isNotBlank()) { "Profile ID is required." }
+        val existing = repository.findById(profileId) ?: error("Profile was not found.")
+        updateMetadataLocked(existing, displayName, groupName)
+    }
+
+    private suspend fun updateMetadataLocked(
+        existing: ProfileReference,
+        displayName: String,
+        groupName: String?,
+    ): ProfileReference {
         val name = displayName.trim()
         val group = groupName?.trim()?.takeIf(String::isNotEmpty)
         require(name.isNotEmpty() && name.length <= 120) {
@@ -28,8 +53,7 @@ class NativeProfileEditor(
         require(group == null || group.length <= 120) {
             "Profile group must be at most 120 characters."
         }
-        val existing = repository.findById(profileId) ?: error("Profile was not found.")
-        if (existing.displayName == name && existing.groupName == group) return@withLock existing
+        if (existing.displayName == name && existing.groupName == group) return existing
         require(existing.secretKey.length <= NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
             "Stored encrypted profile exceeds the size limit; metadata update was aborted."
         }
@@ -68,7 +92,7 @@ class NativeProfileEditor(
         }
         val updated = existing.copy(displayName = name, groupName = group, secretKey = updatedSecret)
         repository.save(updated)
-        updated
+        return updated
     }
 
     suspend fun updatePayload(profileId: String, editedPayload: String): ProfileReference =
