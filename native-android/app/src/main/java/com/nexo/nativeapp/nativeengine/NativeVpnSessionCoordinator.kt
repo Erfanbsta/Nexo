@@ -38,7 +38,17 @@ class NativeVpnSessionCoordinator(
         require(stopTimeoutMillis in 1..MAX_OPERATION_TIMEOUT_MILLIS)
     }
 
-    suspend fun connect(configJson: String) {
+    suspend fun connect(configJson: String) = connect(configJson, emptyList())
+
+    /**
+     * Starts from the exact prepared policy snapshot. The excluded-app list is
+     * passed alongside the assembled JSON so a service adapter cannot silently
+     * rebuild or re-read split-tunnel preferences during startup.
+     */
+    suspend fun connect(prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime) =
+        connect(prepared.sessionConfig.json, prepared.disallowedApplications)
+
+    suspend fun connect(configJson: String, disallowedApplications: List<String>) {
         require(configJson.isNotBlank()) { "Xray config is empty." }
         // Avoid allocating an encoded copy when even the UTF-16 code-unit
         // count already exceeds the maximum possible UTF-8 byte budget.
@@ -67,7 +77,7 @@ class NativeVpnSessionCoordinator(
                 currentCoroutineContext().ensureActive()
                 mutableState.value = SessionState.Connecting
                 try {
-                    val startResult = withTimeout(startTimeoutMillis) { engine.start(configJson) }
+                    val startResult = withTimeout(startTimeoutMillis) { engine.start(configJson, disallowedApplications) }
                     check(startResult == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
                         "Native transport started but authenticated packet-path readiness was not proven."
                     }
@@ -195,6 +205,19 @@ interface NativeVpnEngine {
      * cleanup on coordinator timeout.
      */
     suspend fun start(configJson: String): StartResult
+
+    /**
+     * Starts with the exact split-tunnel policy snapshot captured during profile
+     * preparation. Legacy adapters may handle only an empty policy; they must fail
+     * closed rather than silently dropping non-empty exclusions.
+     */
+    suspend fun start(configJson: String, disallowedApplications: List<String>): StartResult {
+        require(disallowedApplications.isEmpty()) {
+            "This Native VPN adapter cannot apply split-tunnel exclusions."
+        }
+        return start(configJson)
+    }
+
     suspend fun stop()
 
     sealed interface StartResult {
