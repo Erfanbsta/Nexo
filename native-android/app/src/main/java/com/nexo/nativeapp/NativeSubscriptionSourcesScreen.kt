@@ -28,6 +28,8 @@ import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /** Saved HTTPS sources are encrypted at rest. Fetch results are reviewed before import. */
@@ -142,7 +144,7 @@ fun NativeSubscriptionSourcesScreen(
                     status = null
                     scope.launch {
                         try {
-                            val count = importer.importContent(fetchedContent).size
+                            val count = withContext(Dispatchers.Default) { importer.importContent(fetchedContent).size }
                             status = "Imported $count profiles. Existing profiles and Flutter VPN were not modified."
                             fetchedContent = ""
                         } catch (failure: CancellationException) { throw failure }
