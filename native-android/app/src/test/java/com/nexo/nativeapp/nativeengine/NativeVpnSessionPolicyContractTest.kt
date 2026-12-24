@@ -38,6 +38,30 @@ class NativeVpnSessionPolicyContractTest {
     }
 
     @Test
+    fun preparedSessionConnectPassesExactConfigAndExclusionSnapshot() = runTest {
+        val config = NativeXraySessionConfig(
+            json = "{\\"outbounds\\":[1]}",
+            localSocksPort = 20_001,
+            localSocksUsername = "user",
+            localSocksPassword = "secret",
+            mtu = 1500,
+        )
+        val exclusions = listOf("com.example.chat", "com.example.mail")
+        val prepared = NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime(
+            sessionConfig = config,
+            disallowedApplications = exclusions,
+        )
+        val engine = PolicyAwareEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        coordinator.connect(prepared)
+
+        assertEquals(config.json, engine.lastConfig)
+        assertEquals(exclusions, engine.lastPolicy)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
+    }
+
+    @Test
     fun reorderedSplitTunnelPolicyKeepsTheExistingSession() = runTest {
         val engine = PolicyAwareEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
@@ -67,6 +91,7 @@ class NativeVpnSessionPolicyContractTest {
         var starts = 0
         var stops = 0
         var lastPolicy: List<String> = emptyList()
+        var lastConfig: String? = null
 
         override suspend fun start(configJson: String): NativeVpnEngine.StartResult =
             error("The policy-aware overload must be used.")
@@ -76,6 +101,7 @@ class NativeVpnSessionPolicyContractTest {
             disallowedApplications: List<String>,
         ): NativeVpnEngine.StartResult {
             starts++
+            lastConfig = configJson
             lastPolicy = disallowedApplications
             return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
         }
