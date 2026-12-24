@@ -71,12 +71,17 @@ class NativeVpnSessionCoordinator(
         // a reordered preference list does not tear down an otherwise identical session.
         val policyBytes = requestedPolicy.sorted().joinToString("\u0000").toByteArray(Charsets.UTF_8)
         val digest = MessageDigest.getInstance("SHA-256")
+        val sessionMetadataBytes = preparedSession?.sessionConfig?.mtu
+            ?.toString()?.toByteArray(Charsets.UTF_8) ?: byteArrayOf()
         digest.update(configBytes)
         digest.update(0.toByte())
         digest.update(policyBytes)
+        digest.update(0.toByte())
+        digest.update(sessionMetadataBytes)
         val requestedFingerprint = digest.digest()
         configBytes.fill(0)
         policyBytes.fill(0)
+        sessionMetadataBytes.fill(0)
         try {
             transitionLock.withLock {
                 when (mutableState.value) {
