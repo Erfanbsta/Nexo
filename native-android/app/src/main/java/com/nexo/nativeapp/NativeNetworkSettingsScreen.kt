@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -93,7 +93,7 @@ fun NativeNetworkSettingsScreen(
                                 Modifier.fillMaxWidth().clickable {
                                     val current = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toMutableSet()
                                     if (packageName in current) current.remove(packageName) else if (current.size < 256) current.add(packageName)
-                                    blockedValue = current.sorted().joinToString("\\n")
+                                    blockedValue = current.sorted().joinToString("\n")
                                 }.padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
