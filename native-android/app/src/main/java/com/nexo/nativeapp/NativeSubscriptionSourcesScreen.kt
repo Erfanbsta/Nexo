@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,9 +39,11 @@ fun NativeSubscriptionSourcesScreen(
     sources: NativeSubscriptionSourceRepository,
     fetcher: NativeSubscriptionFetcher,
     importer: NativeSubscriptionImporter,
+    subscriptionUserAgent: Flow<String?>,
     onBack: () -> Unit,
 ) {
     val sourceList by sources.sources.collectAsState(initial = emptyList())
+    val userAgent by subscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     var sourceName by remember { mutableStateOf("") }
     var sourceUrl by remember { mutableStateOf("") }
@@ -93,7 +96,7 @@ fun NativeSubscriptionSourcesScreen(
                         scope.launch {
                             try {
                                 val url = sources.getUrl(source.id)
-                                fetchedContent = fetcher.fetch(url)
+                                fetchedContent = fetcher.fetch(url, userAgent)
                                 sources.recordFetchResult(source.id, true, "Fetched and validated; review before import")
                                 status = "Fetched and validated content. Review below before importing."
                             } catch (failure: CancellationException) { throw failure }
