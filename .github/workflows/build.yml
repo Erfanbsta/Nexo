@@ -497,7 +497,9 @@ jobs:
           flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
 
       - name: Upload APKs
-        if: github.event_name == 'workflow_dispatch'
+        # A validation-only manual build must not consume artifact storage.
+        # Release publishing still uploads the APKs for the publish job below.
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
         uses: actions/upload-artifact@v7
         with:
           name: Nexo-${{ (inputs.publish_release && inputs.release_tag) || steps.regular-version.outputs.build_name }}
