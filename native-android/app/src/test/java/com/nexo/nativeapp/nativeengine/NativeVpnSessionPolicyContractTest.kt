@@ -1,0 +1,53 @@
+package com.nexo.nativeapp.nativeengine
+
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
+import org.junit.Test
+
+class NativeVpnSessionPolicyContractTest {
+    @Test
+    fun legacyAdapterCannotSilentlyDropNonEmptySplitTunnelPolicy() = runTest {
+        val engine = LegacyEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        try {
+            coordinator.connect("{}", listOf("com.example.chat"))
+            fail("An adapter that cannot apply exclusions must fail closed.")
+        } catch (_: IllegalArgumentException) {
+            // Expected: the compatibility bridge rejects unsupported policy.
+        }
+
+        assertEquals(0, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN engine operation failed."),
+            coordinator.state.value,
+        )
+    }
+
+    @Test
+    fun legacyAdapterRemainsCompatibleWhenThereAreNoExclusions() = runTest {
+        val engine = LegacyEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        coordinator.connect("{}", emptyList())
+
+        assertEquals(1, engine.starts)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
+    }
+
+    private class LegacyEngine : NativeVpnEngine {
+        var starts = 0
+        var stops = 0
+
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult {
+            starts++
+            return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+        }
+
+        override suspend fun stop() {
+            stops++
+        }
+    }
+}
