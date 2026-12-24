@@ -80,6 +80,37 @@ class NativeAuthenticatedPacketPathProbeTest {
     }
 
     @Test
+    fun onlyAuthenticatedProbeSuccessMapsToEngineReady() = runTest {
+        val ready = NativeAuthenticatedPacketPathProbe(request = { 204 })
+            .verifyEngineReadiness()
+        val rejected = NativeAuthenticatedPacketPathProbe(request = { 200 })
+            .verifyEngineReadiness()
+        val timedOut = NativeAuthenticatedPacketPathProbe(
+            request = { throw SocketTimeoutException() },
+        ).verifyEngineReadiness()
+        val unavailable = NativeAuthenticatedPacketPathProbe(
+            request = { throw IOException() },
+        ).verifyEngineReadiness()
+
+        assertEquals(
+            NativeVpnEngine.StartResult.AuthenticatedPacketPathReady,
+            ready,
+        )
+        assertEquals(
+            NativeVpnEngine.StartResult.AwaitingPacketPathProbe,
+            rejected,
+        )
+        assertEquals(
+            NativeVpnEngine.StartResult.AwaitingPacketPathProbe,
+            timedOut,
+        )
+        assertEquals(
+            NativeVpnEngine.StartResult.AwaitingPacketPathProbe,
+            unavailable,
+        )
+    }
+
+    @Test
     fun timeoutsAreBounded() {
         try {
             NativeAuthenticatedPacketPathProbe(connectTimeoutMillis = 0)
