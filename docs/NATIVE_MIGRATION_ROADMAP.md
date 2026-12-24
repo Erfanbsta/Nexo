@@ -233,3 +233,11 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 
 
 - Follow-up parity correction: migrated profile rename now updates the Flutter `customName` override consistently, group-only changes preserve a null override, and duplication writes its generated copy label as the new custom-name override while retaining provider metadata.
+
+
+## Phase 7 asynchronous UI race-hardening continuation — 2026-12-25 (PR #222)
+
+- Native profile edit now snapshots its payload before validation/save and locks editing/navigation until completion.
+- Native network settings snapshots all submitted fields before its DataStore transaction and locks the editor/selectors/navigation while saving.
+- Subscription source edits conservatively invalidate reviewed content for that source after every successful edit, preventing stale fetched entries from being imported after URL normalization or source changes.
+- These are parity-quality and data-integrity improvements; they do not close the engine-backed DNS/routing/split-tunnel, source reconciliation, connection UI, or VPN runtime acceptance gates.
