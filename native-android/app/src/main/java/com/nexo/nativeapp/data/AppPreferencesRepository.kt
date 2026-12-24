@@ -320,6 +320,12 @@ class AppPreferencesRepository(
             }
             val resolver = requireNotNull(endpoint)
             val ipAddress = requireNotNull(bootstrap)
+            require(resolver.length <= 512 && ipAddress.length <= 64) {
+                "Custom DNS endpoint or bootstrap exceeds the supported length."
+            }
+            require(resolver.none(Char::isISOControl) && ipAddress.none(Char::isISOControl)) {
+                "Custom DNS endpoint or bootstrap contains invalid control characters."
+            }
             val uri = runCatching { java.net.URI(resolver) }.getOrNull()
             require(uri != null && uri.scheme.equals("https", ignoreCase = true) &&
                 !uri.host.isNullOrBlank() && uri.userInfo == null && uri.rawQuery == null && uri.rawFragment == null) {
