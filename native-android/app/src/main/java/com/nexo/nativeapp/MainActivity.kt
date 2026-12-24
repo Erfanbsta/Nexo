@@ -1026,7 +1026,7 @@ private fun NativeProfileImportScreen(
                     }
                 }
             }) { Text(if (importing) "Importing…" else "Encrypt and import") }
-            Button(onClick = onBack) { Text("Cancel") }
+            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = onBack) { Text("Cancel") }
         }
     }
 }
