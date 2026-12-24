@@ -26,7 +26,7 @@
 | 4 | VPN lifecycle boundary | Flutter engine-neutral boundary done; plugin remains sole Service/TUN owner |
 | 5 | Native foundation | Kotlin/Compose/Room/DataStore/Keystore shell exists; not parity or production APK |
 | 6 | Profile/data migration | Partial: encrypted vault, versioned DTO/preflight, executor exist; safe end-to-end migration incomplete |
-| 7 | Native UI and feature parity | In progress: PR #222 adds editable network settings, searchable split-tunnel app picker, profile/group search, saved-order/A–Z sorting, safe duplication and scroll/error-state hardening. QR camera scanning, full localization/accessibility, and full source-to-profile subscription reconciliation remain incomplete; saved User-Agent is applied to bounded fetches and additive idempotent refresh preserves existing profiles. Phase 4-backed connection/status UI remains blocked |
+| 7 | Native UI and feature parity | In progress: PR #222 adds editable network settings, searchable split-tunnel app picker, profile/group search, saved-order/A–Z sorting, safe duplication, synchronized migrated-profile rename/group metadata, clipboard import and scroll/error-state hardening. QR camera scanning, full localization/accessibility, and full source-to-profile subscription reconciliation remain incomplete; saved User-Agent is applied to bounded fetches and additive idempotent refresh preserves existing profiles. Phase 4-backed connection/status UI remains blocked |
 | 8 | Security/parity/endurance/device acceptance | Not started |
 | 9 | Flutter removal/native release | Not started; blocked by prior gates |
 
@@ -227,3 +227,6 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - Added validated clipboard paste for Native profile and subscription-content import.
 - Clipboard data is parsed off-main and remains in an editable/review state until the user explicitly imports it.
 - QR camera scanning and Hysteria2 Native runtime support remain outstanding; unsupported formats continue to fail closed.
+
+
+- Migrated Flutter profile rename/group actions now synchronize the encrypted ServerModel envelope with Room metadata, preserving subscription/provider/favorite/security fields and preventing later editor/export metadata mismatches.
