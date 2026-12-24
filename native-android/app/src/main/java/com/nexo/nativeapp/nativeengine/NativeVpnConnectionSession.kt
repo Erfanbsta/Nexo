@@ -92,9 +92,9 @@ class NativeVpnConnectionSession(
             // withTimeoutOrNull catches only this timeout. Catching
             // TimeoutCancellationException directly would also swallow a timeout
             // inherited from the caller and misreport it as a binding failure.
-            val service = withTimeoutOrNull(BIND_SERVICE_TIMEOUT_MILLIS) {
+            val service = awaitServiceBinding(BIND_SERVICE_TIMEOUT_MILLIS) {
                 bindService()
-            } ?: throw ServiceBindingTimeoutException()
+            }
             if (closed) return@withLock ConnectResult.SessionClosed
             check(serviceAvailable) { "Native VPN service disconnected during startup." }
             val prepared = when (val outcome = preparation.prepare()) {
@@ -359,6 +359,16 @@ internal suspend fun awaitConsentOrClose(
 
 
 private const val BIND_SERVICE_TIMEOUT_MILLIS = 15_000L
+
+/**
+ * Applies a binding-specific deadline without consuming a timeout inherited
+ * from the caller. [bind] must return a non-null service after a successful bind.
+ */
+internal suspend fun <T : Any> awaitServiceBinding(
+    timeoutMillis: Long,
+    bind: suspend () -> T,
+): T = withTimeoutOrNull(timeoutMillis) { bind() }
+    ?: throw ServiceBindingTimeoutException()
 
 /** Keep platform binding timeouts distinguishable from caller cancellation. */
 internal fun stateAfterBindingTimeout(): NativeVpnConnectionSession.State =
