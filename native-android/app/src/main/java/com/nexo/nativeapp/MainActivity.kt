@@ -55,6 +55,7 @@ import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.domain.ProfileReference
+import com.nexo.nativeapp.domain.filterAndSortProfiles
 import com.nexo.nativeapp.migration.NativeProfileImporter
 import com.nexo.nativeapp.migration.NativeProfileEditor
 import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeProbe
