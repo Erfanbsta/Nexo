@@ -338,7 +338,19 @@ private fun NativeProfilesScreen(
     var groupError by remember { mutableStateOf<String?>(null) }
     var validationMessage by remember { mutableStateOf<String?>(null) }
     var validatingProfileId by remember { mutableStateOf<String?>(null) }
+    var profileSearch by remember { mutableStateOf("") }
+    var sortProfilesByName by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
+    val visibleProfiles = remember(profileList, profileSearch, sortProfilesByName) {
+        val query = profileSearch.trim()
+        val matching = profileList.filter { profile ->
+            query.isBlank() ||
+                profile.displayName.contains(query, ignoreCase = true) ||
+                profile.groupName.orEmpty().contains(query, ignoreCase = true)
+        }
+        if (sortProfilesByName) matching.sortedBy { it.displayName.lowercase() }
+        else matching.sortedBy { it.sortOrder }
+    }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -346,14 +358,27 @@ private fun NativeProfilesScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
+            TextField(
+                value = profileSearch,
+                onValueChange = { profileSearch = it.take(120) },
+                label = { Text("Search profiles and groups") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            Button(onClick = { sortProfilesByName = !sortProfilesByName }) {
+                Text(if (sortProfilesByName) "Sort: name (A–Z)" else "Sort: saved order")
+            }
+            Text("Showing ${visibleProfiles.size} of ${profileList.size} profiles", style = MaterialTheme.typography.bodySmall)
             Button(onClick = onImportProfile) { Text("Import VLESS link") }
             Button(onClick = onImportSubscription) { Text("Import subscription content") }
             Button(onClick = onManageSubscriptionSources) { Text("Manage HTTPS subscription sources") }
             Button(onClick = onImportLegacySnapshot) { Text("Migrate Flutter profile snapshot") }
             if (profileList.isEmpty()) {
                 Text("No profiles have been imported into Native storage.")
+            } else if (visibleProfiles.isEmpty()) {
+                Text("No profiles match “$profileSearch”.")
             } else {
-                profileList.forEach { profile ->
+                visibleProfiles.forEach { profile ->
                     Row(
                         Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -372,8 +397,10 @@ private fun NativeProfilesScreen(
                             TextButton(onClick = { scope.launch { onSelectProfile(profile.id) } }) {
                                 Text(if (selectedId == profile.id) "Selected" else "Select")
                             }
-                            TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move up") }
-                            TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
+                            if (!sortProfilesByName) {
+                                TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move up") }
+                                TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
+                            }
                             TextButton(onClick = { onEditProfile(profile.id) }) { Text("Edit config") }
                             TextButton(
                                 enabled = validatingProfileId == null,
