@@ -9,6 +9,7 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
+import android.os.Binder
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ import com.nexo.nativeapp.MainActivity
  * verified and an explicit cutover is accepted.
  */
 class NativeXrayVpnService : VpnService() {
+    private val localBinder = LocalBinder()
     private val resourceOwner = NativeServiceResourceOwner()
     @Volatile private var sessionResourceGroup: NativeVpnSessionResourceGroup? = null
     @Volatile private var protectedRuntimeResources: NativeProtectedRuntimeResources? = null
@@ -499,7 +501,17 @@ class NativeXrayVpnService : VpnService() {
     internal fun resourceCleanupSucceededForTest(): Boolean =
         resourceCleanupSucceeded && resourceOwner.cleanupSucceededForTest()
 
-    override fun onBind(intent: Intent?): IBinder? = super.onBind(intent)
+    /**
+     * Local binding lets the UI own this exact service instance while coordinating
+     * VPN consent and NativeVpnSessionCoordinator. Android's system VPN binding is
+     * still delegated to VpnService unchanged.
+     */
+    inner class LocalBinder : Binder() {
+        fun getService(): NativeXrayVpnService = this@NativeXrayVpnService
+    }
+
+    override fun onBind(intent: Intent?): IBinder? =
+        if (intent?.action == SERVICE_INTERFACE) super.onBind(intent) else localBinder
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
