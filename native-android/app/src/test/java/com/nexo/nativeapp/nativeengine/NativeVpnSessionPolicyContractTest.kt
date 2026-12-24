@@ -40,7 +40,7 @@ class NativeVpnSessionPolicyContractTest {
     @Test
     fun preparedSessionConnectPassesExactConfigAndExclusionSnapshot() = runTest {
         val config = NativeXraySessionConfig(
-            json = "{\\"outbounds\\":[1]}",
+            json = "{\"outbounds\":[1]}",
             localSocksPort = 20_001,
             localSocksUsername = "user",
             localSocksPassword = "secret",
