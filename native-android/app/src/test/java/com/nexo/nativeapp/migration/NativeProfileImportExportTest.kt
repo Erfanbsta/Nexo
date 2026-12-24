@@ -279,7 +279,7 @@ class NativeProfileImportExportTest {
         assertEquals(duplicate.id, exported.getString("id"))
         assertEquals(duplicate.displayName, exported.getString("name"))
         assertEquals("Example provider", exported.getString("providerName"))
-        assertEquals("Friendly name", exported.getString("customName"))
+        assertEquals("Copy of Migrated", exported.getString("customName"))
         assertEquals("https://sub.example.test/token", exported.getString("subscriptionUrl"))
         assertEquals("Nexo/4.1.1", exported.getString("subscriptionUserAgent"))
         assertEquals("Favorites", exported.getString("groupName"))
