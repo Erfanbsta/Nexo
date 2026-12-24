@@ -4,7 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
-import java.net.HttpURLConnection
+import javax.net.ssl.HttpsURLConnection
 import java.net.Proxy
 import java.net.URL
 import java.net.SocketTimeoutException
@@ -52,7 +52,7 @@ class NativeAuthenticatedPacketPathProbe(
         require(url.protocol == "https" && url.host == PROBE_HOST) {
             "Packet probe endpoint must use the pinned HTTPS host."
         }
-        val connection = url.openConnection(Proxy.NO_PROXY) as? HttpURLConnection
+        val connection = url.openConnection(Proxy.NO_PROXY) as? HttpsURLConnection
             ?: throw IOException("HTTPS connection is unavailable.")
         try {
             connection.requestMethod = "GET"
