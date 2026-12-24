@@ -494,8 +494,8 @@ class NativeXrayVpnService : VpnService() {
 
     /**
      * Serializes stop/revoke/destroy cleanup with foreground/session initialization.
-     * The service owner is intentionally one-shot, so clearing these references
-     * cannot accidentally make a stopped service instance reusable.
+     * Each resource owner is one-shot per session. Only a successful explicit
+     * coordinator stop may install a fresh owner; revoke/destroy remain terminal.
      */
     @Synchronized
     private fun closeProtectedResources(allowNextSession: Boolean = false): Boolean {
