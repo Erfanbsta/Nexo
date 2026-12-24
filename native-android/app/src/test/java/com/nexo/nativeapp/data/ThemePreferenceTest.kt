@@ -9,6 +9,21 @@ class ThemePreferenceTest {
         assertEquals(ThemePreference.LIGHT, ThemePreference.valueOf("LIGHT"))
         assertEquals(ThemePreference.DARK, ThemePreference.valueOf("DARK"))
     }
+    @Test fun nativeRoutingRulesAreOptionalAndBounded() {
+        assertEquals(null, AppPreferencesRepository.validateRoutingRules(null))
+        assertEquals(null, AppPreferencesRepository.validateRoutingRules("  "))
+        assertEquals("domain:example.com", AppPreferencesRepository.validateRoutingRules("domain:example.com"))
+        assertThrows(IllegalArgumentException::class.java) {
+            AppPreferencesRepository.validateRoutingRules("x".repeat(64 * 1024 + 1))
+        }
+    }
+
+    @Test fun nativeRoutingRulesRejectNullControlCharacters() {
+        assertThrows(IllegalArgumentException::class.java) {
+            AppPreferencesRepository.validateRoutingRules("domain:example.com\u0000")
+        }
+    }
+
     @Test fun blockedApplicationsAreValidatedAndSorted() {
         assertEquals(
             listOf("com.example.alpha", "org.example.beta"),
