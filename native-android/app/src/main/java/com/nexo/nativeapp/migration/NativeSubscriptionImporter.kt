@@ -81,7 +81,7 @@ class NativeSubscriptionImporter(
         }
         val profilesToAdd = if (skipExisting) parsed.filterNot { it.payload in existingPayloads } else parsed
 
-        val startOrder = (existing.maxOfOrNull { it.sortOrder } ?: -1) + 1
+        val startOrder = if (profilesToAdd.isEmpty()) 0 else (existing.maxOfOrNull { it.sortOrder } ?: -1) + 1
         require(startOrder >= 0 && profilesToAdd.size <= Int.MAX_VALUE - startOrder) {
             "Profile ordering capacity is exhausted."
         }
