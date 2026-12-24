@@ -105,3 +105,26 @@ class ThemePreferenceTest {
         }
     }
 }
+
+
+class NativeNetworkInputLimitTest {
+    @Test fun routingEditorLimitCountsUtf8BytesRatherThanUtf16Characters() {
+        val ascii = "a".repeat(64 * 1024)
+        assertEquals(ascii, com.nexo.nativeapp.takeUtf8Bytes(ascii, 64 * 1024))
+        assertEquals("é".repeat(32 * 1024), com.nexo.nativeapp.takeUtf8Bytes("é".repeat(32 * 1024), 64 * 1024))
+        assertEquals("é".repeat(32 * 1024 - 1), com.nexo.nativeapp.takeUtf8Bytes("é".repeat(32 * 1024), 64 * 1024 - 1))
+    }
+
+    @Test fun inputLimitNeverSplitsSupplementaryUnicodeCharacters() {
+        val text = "x😀y"
+        assertEquals("x", com.nexo.nativeapp.takeUtf8Bytes(text, 2))
+        assertEquals("x😀", com.nexo.nativeapp.takeUtf8Bytes(text, 5))
+        assertEquals(text, com.nexo.nativeapp.takeUtf8Bytes(text, 6))
+    }
+
+    @Test fun inputLimitRejectsNegativeCapacity() {
+        assertThrows(IllegalArgumentException::class.java) {
+            com.nexo.nativeapp.takeUtf8Bytes("test", -1)
+        }
+    }
+}
