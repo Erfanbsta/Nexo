@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,7 +43,9 @@ fun NativeNetworkSettingsScreen(
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
-    var dnsValue by remember(dnsMode) { mutableStateOf(dnsMode.orEmpty()) }
+    val dnsOptions = listOf("profile" to "Profile default", "cloudflare" to "Cloudflare", "google" to "Google", "quad9" to "Quad9", "custom" to "Custom DoH")
+    var dnsValue by remember(dnsMode) { mutableStateOf(dnsOptions.firstOrNull { it.first == dnsMode }?.first ?: "profile") }
+    var dnsMenuExpanded by remember { mutableStateOf(false) }
     var rulesValue by remember(routingRules) { mutableStateOf(routingRules.orEmpty()) }
     var endpointValue by remember(customDns.first) { mutableStateOf(customDns.first) }
     var bootstrapValue by remember(customDns.second) { mutableStateOf(customDns.second) }
@@ -62,7 +66,27 @@ fun NativeNetworkSettingsScreen(
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text("DNS", style = MaterialTheme.typography.titleMedium)
-            TextField(dnsValue, { dnsValue = it.take(64) }, label = { Text("DNS mode (legacy value)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Column {
+                TextField(
+                    value = dnsOptions.first { it.first == dnsValue }.second,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Resolver mode") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                DropdownMenu(expanded = dnsMenuExpanded, onDismissRequest = { dnsMenuExpanded = false }) {
+                    dnsOptions.forEach { (value, label) ->
+                        DropdownMenuItem(
+                            text = { Text(label) },
+                            onClick = { dnsValue = value; dnsMenuExpanded = false },
+                        )
+                    }
+                }
+                Button(onClick = { dnsMenuExpanded = true }) { Text("Choose DNS mode") }
+            }
+            if (dnsValue == "custom") {
+                Text("Custom DoH requires a valid HTTPS resolver URL and numeric bootstrap IP. Validation is applied before Native runtime wiring.", style = MaterialTheme.typography.bodySmall)
+            }
             TextField(endpointValue, { endpointValue = it.take(512) }, label = { Text("Custom DNS endpoint") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             TextField(bootstrapValue, { bootstrapValue = it.take(512) }, label = { Text("DNS bootstrap / resolver") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
 
