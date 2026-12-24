@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
@@ -89,18 +90,18 @@ fun NativeNetworkSettingsScreen(
                     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                         launchableApps.forEach { (packageName, label) ->
                             Row(
-                                Modifier.fillMaxWidth().clickable {
-                                    val current = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toMutableSet()
-                                    if (packageName in current) current.remove(packageName) else if (current.size < 256) current.add(packageName)
-                                    blockedValue = current.sorted().joinToString("\n")
-                                }.padding(vertical = 4.dp),
+                                Modifier.fillMaxWidth()
+                                    .toggleable(
+                                        value = packageName in selected,
+                                        role = Role.Checkbox,
+                                        onValueChange = { checked ->
+                                            blockedValue = updateExcludedPackageNames(blockedValue, packageName, checked)
+                                        },
+                                    )
+                                    .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Checkbox(checked = packageName in selected, onCheckedChange = { checked ->
-                                    val current = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toMutableSet()
-                                    if (checked && current.size < 256) current.add(packageName) else if (!checked) current.remove(packageName)
-                                    blockedValue = current.sorted().joinToString("\n")
-                                })
+                                Checkbox(checked = packageName in selected, onCheckedChange = null)
                                 Column(Modifier.weight(1f)) {
                                     Text(label, style = MaterialTheme.typography.bodyMedium)
                                     Text(packageName, style = MaterialTheme.typography.bodySmall)
@@ -212,4 +213,18 @@ internal fun String.takeUtf8Bytes(maxBytes: Int): String {
         index += charCount
     }
     return substring(0, index)
+}
+
+
+/** Add or remove one package from the editable split-tunnel selection. */
+internal fun updateExcludedPackageNames(currentText: String, packageName: String, checked: Boolean, maxCount: Int = 256): String {
+    require(maxCount >= 0)
+    val packages = currentText.lineSequence().map(String::trim).filter(String::isNotEmpty).toMutableSet()
+    if (checked) {
+        if (packageName !in packages && packages.size >= maxCount) return packages.sorted().joinToString("\\n")
+        packages.add(packageName)
+    } else {
+        packages.remove(packageName)
+    }
+    return packages.sorted().joinToString("\\n")
 }
