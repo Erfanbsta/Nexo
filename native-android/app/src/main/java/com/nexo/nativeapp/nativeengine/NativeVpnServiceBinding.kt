@@ -11,7 +11,8 @@ import android.os.Looper
  * Owns exactly one explicit app-to-service binding for NativeXrayVpnService.
  *
  * Binding creates an inert service instance only; it does not request VPN
- * consent, enter foreground, start a tunnel, or change Flutter's VPN ownership.
+ * consent, enter foreground, or start a tunnel. The bound session coordinator owns
+ * the explicit, consent-checked Native startup transaction.
  * The caller must keep this object for the UI/lifecycle scope that owns the
  * binding and call [unbind] when that scope ends.
  */

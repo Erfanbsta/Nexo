@@ -347,7 +347,7 @@ private fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Nexo", style = MaterialTheme.typography.headlineLarge)
-            Text("Native Android migration", style = MaterialTheme.typography.titleMedium)
+            Text("Native Android VPN", style = MaterialTheme.typography.titleMedium)
             Text("Saved native profiles: ${profileList.size}", style = MaterialTheme.typography.titleMedium)
             Text(
                 when (connectionState) {
@@ -397,9 +397,9 @@ private fun HomeScreen(
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             Text(
-                "Native VPN consent, service binding, connect and disconnect controls are now available for experimental validation. " +
-                    "The Native app reports Connected only after its authenticated packet-path probe passes. " +
-                    "Flutter remains the production VPN owner until full Native feature parity and real-device acceptance.",
+                "Native VPN consent, service binding, connect and disconnect controls use the Native runtime. " +
+                    "Connected is shown only after the authenticated packet-path probe passes. " +
+                    "DNS, routing and split-tunnel preferences still require live-session integration and real-device validation.",
                 style = MaterialTheme.typography.bodyLarge,
             )
             Button(onClick = onManageProfiles) { Text("Manage native profiles") }
@@ -905,7 +905,7 @@ private fun NativeSettingsScreen(
             }) { Text(if (runtimeChecking) "Checking runtime…" else "Check packaged Xray runtime") }
             runtimeStatus?.let { Text(it, color = if (it.contains("failed", true) || it.contains("unavailable", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
             Text(
-                "Imported DNS/routing/split-tunnel preferences are preserved but not yet connected to a live Native VPN. Flutter remains the sole active VPN owner until a separately verified cutover.",
+                "Imported DNS/routing/split-tunnel preferences are preserved but are not yet applied to the live Native VPN. Their runtime behavior still requires implementation and device validation.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Button(onClick = onOpenNetworkSettings) { Text("Manage DNS, routing and split tunnel") }

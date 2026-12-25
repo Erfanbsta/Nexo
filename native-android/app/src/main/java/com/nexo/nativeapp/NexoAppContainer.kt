@@ -36,8 +36,8 @@ class NexoAppContainer(context: Context) {
     val profileSecretStore = ProfileSecretStore()
     val preferencesRepository = AppPreferencesRepository(appContext, profileSecretStore)
 
-    // These are preparation/validation components only. They do not create a VpnService,
-    // start Xray traffic, or take ownership of the Flutter tunnel.
+    // These are preparation/validation components only. They do not create a VpnService
+    // or start Xray traffic; the bound Native session coordinator owns runtime startup.
     val nativeXrayAssetInstaller = NativeXrayAssetInstaller(appContext)
     val nativeXrayConfigValidator = NativeXrayConfigValidator(
         nativeLibraryDir = File(appContext.applicationInfo.nativeLibraryDir),

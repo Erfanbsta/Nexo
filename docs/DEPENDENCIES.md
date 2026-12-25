@@ -1,5 +1,7 @@
 # Dependency inventory
 
+> **Historical inventory — superseded.** This file records the Flutter/Dart dependency graph before the Native Android-only cutover. It is retained as migration history and third-party attribution, not as the current build/dependency manifest. The current app is built from `native-android/` with Gradle; no Dart source, pubspec manifest, Flutter SDK or Flutter build step is required. See [Native-only repository boundary](NATIVE_ONLY_BOUNDARY.md) and the current Gradle dependency declarations in `native-android/app/build.gradle.kts`.
+
 **Snapshot:** 2026-12-22 (post-PR #185 main audit)  
 **Source of truth:** `pubspec.yaml` declares constraints; `pubspec.lock` records the exact resolved graph used by CI. Never edit the lockfile manually.
 

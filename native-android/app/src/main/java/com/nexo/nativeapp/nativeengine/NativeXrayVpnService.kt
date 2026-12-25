@@ -23,8 +23,9 @@ import com.nexo.nativeapp.MainActivity
  * Activity-owned VPN consent, explicit binding, coordinator and Native connect/disconnect
  * controls are now wired through NativeVpnConnectionSession. The implicit ACTION_START
  * command remains fail-closed; only the bound, consent-checked coordinator may run the
- * transaction. Flutter remains the production tunnel owner until full Native parity and
- * real-device acceptance are completed and an explicit cutover is accepted.
+ * transaction. The repository and app are now Native Android-only. Real-device
+ * traffic, DNS, routing, lifecycle and no-leak acceptance are still required before
+ * claiming production readiness.
  */
 class NativeXrayVpnService : VpnService() {
     private val localBinder = LocalBinder()
@@ -49,8 +50,8 @@ class NativeXrayVpnService : VpnService() {
                 stopSelf(startId)
             }
             ACTION_START -> {
-                // Fail closed until the Activity uses the consent/bind/coordinator
-                // path. Never create a partial/orphan tunnel from an implicit command.
+                // This implicit command always fails closed. Runtime startup is permitted
+                // only through the explicit, consent-checked local binder session.
                 serviceTerminated = true
                 closeProtectedResources()
                 stopSelf(startId)
