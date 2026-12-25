@@ -5,7 +5,7 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.util.Locale
 
-data class NativeXrayRoutingRule(
+data class NativeXrayRoutingRule internal constructor(
     val field: String,
     val value: String,
     val action: Action,
