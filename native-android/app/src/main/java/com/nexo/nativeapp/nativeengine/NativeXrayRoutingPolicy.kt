@@ -11,6 +11,11 @@ data class NativeXrayRoutingRule(
     val action: Action,
 ) {
     enum class Action { PROXY, DIRECT, BLOCK }
+
+    init {
+        require(field == "domain" || field == "ip")
+        require(value.isNotBlank() && value.none(Char::isISOControl) && value.none(Char::isWhitespace))
+    }
 }
 
 /**
