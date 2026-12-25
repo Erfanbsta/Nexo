@@ -31,7 +31,7 @@ The current requested beta candidate is `5.3.0-beta.1`. Confirm the exact `## [5
 1. Update `CHANGELOG.md` with a reviewed version section and merge to `main`. The final release requires an exact `## [X.Y.Z]` entry.
 2. Run the workflow manually, enable `publish_release`, keep the `stable` channel selected, and enter the final stable tag `vX.Y.Z`.
 3. Ensure the four permanent signing secrets are configured. The workflow fails before packaging if signing is absent or invalid.
-4. The workflow builds a signed release APK with production package ID `com.nexo.nexo_vpn`, verifies the packaged Xray runtime, uploads the APK and SHA-256 checksum directly to a draft GitHub Release, and then publishes it.
+4. The workflow builds signed ABI-specific APKs (`arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`) plus a signed universal APK with production package ID `com.nexo.nexo_vpn`. It verifies the runtime in every output, uploads all APKs and their SHA-256 checksums directly to a draft GitHub Release, and then publishes it. The historical generic `Nexo-vX.Y.Z.apk` filename remains an alias of the `arm64-v8a` APK; choose `-universal.apk` for broad compatibility.
 
 ## App identity, version and upgrade compatibility
 
