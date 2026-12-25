@@ -22,10 +22,10 @@ Keep the keystore and passwords in at least two secure backups. Never commit the
 3. The workflow compiles Native Kotlin/Compose, checks packaged Xray and tun2socks assets, and runs Native unit tests.
 4. The debug APK and JUnit reports remain on the ephemeral runner. The workflow does not upload Actions artifacts or consume artifact storage.
 
-## Signed Stable/Beta release
+## Final Stable release
 
-1. Update `CHANGELOG.md` with a reviewed version section and merge to `main`. Stable releases require an exact `## [X.Y.Z]` entry; Beta may use that entry or `## [Unreleased]`.
-2. Run the workflow manually, enable `publish_release`, select `stable` or `beta`, and enter a matching tag: `vX.Y.Z` or `vX.Y.Z-beta.N`.
+1. Update `CHANGELOG.md` with a reviewed version section and merge to `main`. The final release requires an exact `## [X.Y.Z]` entry.
+2. Run the workflow manually, enable `publish_release`, enter the final stable tag `vX.Y.Z`. Beta publication is disabled.
 3. Ensure the four permanent signing secrets are configured. The workflow fails before packaging if signing is absent or invalid.
 4. The workflow builds a signed release APK with production package ID `com.nexo.nexo_vpn`, verifies the packaged Xray runtime, uploads the APK and SHA-256 checksum directly to a draft GitHub Release, and then publishes it.
 
@@ -35,7 +35,7 @@ Keep the keystore and passwords in at least two secure backups. Never commit the
 - Release builds must use the same permanent signing key as prior production installs to update in place and preserve app data.
 - Release version name comes from the tag. Android versionCode is increased by the workflow run number plus the current Native baseline (29). Do not publish from an old source snapshot or reuse a tag for different source.
 - Debug uses the `.native` application ID suffix; do not remove it before the Native app is explicitly approved as the production replacement.
-- The workflow's default release tag is `v5.1.0-beta.2`, but publishing remains disabled by default. Verify the intended version and channel every time before enabling publication.
+- The workflow has no preselected release tag or version. Choose the final version only after acceptance and changelog review; the publish switch remains disabled by default.
 
 ## Build toolchain
 
@@ -43,7 +43,7 @@ The workflow uses the checked-in Gradle Wrapper (Gradle 9.8.1, with the official
 
 ## Release acceptance
 
-A successful Actions run proves compilation, unit tests and packaged runtime asset presence—not live VPN operation. Before public Stable release, test on physical devices: VPN consent and connection lifecycle, routed traffic, DNS, IPv4/IPv6, split tunneling, routing rules, network handover, revoke/restart, long sessions, notifications, profile import/export, subscriptions, and no-leak behavior. Confirm update/signing identity and profile data continuity separately.
+A successful Actions run proves compilation, unit tests and packaged runtime asset presence—not live VPN operation. Before the final public Stable release, test on physical devices: VPN consent and connection lifecycle, routed traffic, DNS, IPv4/IPv6, split tunneling, routing rules, network handover, revoke/restart, long sessions, notifications, profile import/export, subscriptions, and no-leak behavior. Confirm update/signing identity and profile data continuity separately.
 
 ## Safety
 

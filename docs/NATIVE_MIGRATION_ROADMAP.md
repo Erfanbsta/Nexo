@@ -11,7 +11,7 @@
 - Xray-core is Go-based; final native app must use a supported packaged native runtime (AAR/JNI/gomobile or maintained equivalent), not Flutter as the Xray bridge.
 - A packaging/process PoC is not a working VPN. Require actual TUN ownership, packet flow, DNS, routing, split tunneling, lifecycle, and recovery proof.
 - Do not delete Flutter data, disable the current engine, or remove Flutter before parity, verified backup/restore, migration recovery, and device acceptance.
-- No release after merge/CI. Signed test APKs are workflow artifacts; public Stable/Beta release requires explicit manual `publish_release=true`.
+- No release after merge/CI. Signed test APKs are workflow artifacts; the final Stable release requires explicit manual `publish_release=true`; beta releases are not planned.
 - No app ID/signing key changes, uncontrolled dependency/toolchain updates, or silent migration.
 - Device tests may be deferred during implementation, but final VPN/network acceptance is mandatory and user-run.
 
@@ -241,3 +241,10 @@ Detailed checklist and acceptance criteria: `docs/NATIVE_COMPLETION_PHASE.md`.
 - Native network settings snapshots all submitted fields before its DataStore transaction and locks the editor/selectors/navigation while saving.
 - Subscription source edits conservatively invalidate reviewed content for that source after every successful edit, preventing stale fetched entries from being imported after URL normalization or source changes.
 - These are parity-quality and data-integrity improvements; they do not close the engine-backed DNS/routing/split-tunnel, source reconciliation, connection UI, or VPN runtime acceptance gates.
+
+
+## Release policy update — 2026-12-26
+
+- No 5.2.0 beta or other public beta build is planned. The intended public milestone is one final Stable release after implementation and acceptance gates.
+- The manual release workflow accepts Stable tags only. Its release tag is intentionally blank by default so no stale version can be published accidentally.
+- Do not choose a version, create a tag, run a release workflow, or publish until the owner explicitly approves the final release.
