@@ -21,7 +21,7 @@ on:
         default: v5.1.0-beta.1
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -85,40 +85,33 @@ jobs:
       - name: Verify signed APK runtime
         if: inputs.publish_release
         run: python3 scripts/verify_native_android_runtime.py --apk native-android/app/build/outputs/apk/release/app-release.apk
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: Nexo-${{ inputs.publish_release && inputs.release_tag || format('validation-{0}', github.run_number) }}
-          path: ${{ inputs.publish_release && 'native-android/app/build/outputs/apk/release/app-release.apk' || 'native-android/app/build/outputs/apk/debug/app-debug.apk' }}
-          if-no-files-found: error
-          retention-days: 7
-
-  publish-release:
-    needs: build
-    if: inputs.publish_release
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: Nexo-${{ inputs.release_tag }}
-          path: release-assets
-      - name: Rename and checksum APK
-        run: cd release-assets && cp app-release.apk Nexo-${{ inputs.release_tag }}.apk && sha256sum Nexo-${{ inputs.release_tag }}.apk > SHA256SUMS.txt
+      - name: Prepare release assets
+        if: inputs.publish_release
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          cp native-android/app/build/outputs/apk/release/app-release.apk "release-assets/Nexo-${{ inputs.release_tag }}.apk"
+          cd release-assets
+          sha256sum "Nexo-${{ inputs.release_tag }}.apk" > SHA256SUMS.txt
       - name: Create draft release
+        if: inputs.publish_release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
           BETA: ${{ inputs.release_channel == 'beta' }}
-        run: if ! gh release view "$TAG" >/dev/null 2>&1; then gh release create "$TAG" --draft $([[ "$BETA" == true ]] && echo --prerelease) --target "$GITHUB_SHA" --title "Nexo $TAG" --generate-notes; fi
-      - name: Upload release assets
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft $([[ "$BETA" == true ]] && echo --prerelease) --target "$GITHUB_SHA" --title "Nexo $TAG" --generate-notes
+          fi
+      - name: Upload APK and checksum directly to Release
+        if: inputs.publish_release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
-        run: gh release upload "$TAG" release-assets/Nexo-$TAG.apk release-assets/SHA256SUMS.txt --clobber
+        run: gh release upload "$TAG" "release-assets/Nexo-$TAG.apk" release-assets/SHA256SUMS.txt --clobber
       - name: Publish release
+        if: inputs.publish_release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
