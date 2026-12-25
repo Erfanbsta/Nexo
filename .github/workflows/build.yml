@@ -21,11 +21,6 @@ on:
         required: true
         type: string
         default: ""
-      upload_debug_apk:
-        description: Keep a debug APK as an artifact for 1 day (for testing on a device)
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -121,15 +116,7 @@ jobs:
                       print(detail[:12000])
           PY
 
-      # Opt-in only, so ordinary validation runs use no artifact quota.
-      - name: Upload debug APK for device testing
-        if: ${{ inputs.upload_debug_apk }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: nexo-debug-arm64
-          path: native-android/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
-          retention-days: 1
-          if-no-files-found: error
+      # Debug APK and test reports stay on the ephemeral runner. No artifact quota usage.
 
   release:
     name: Sign and publish GitHub Release
