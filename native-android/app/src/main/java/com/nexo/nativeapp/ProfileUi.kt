@@ -36,6 +36,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -75,14 +78,22 @@ internal suspend fun measureTcpLatency(summaries: Map<String, ProfileSummary>): 
             val port = summary.port ?: return@mapNotNull null
             async(Dispatchers.IO) {
                 limit.withPermit {
-                    id to runCatching {
+                    currentCoroutineContext().ensureActive()
+                    val latency = try {
                         Socket().use { socket ->
                             val address = InetSocketAddress(host, port)
                             val start = System.nanoTime()
                             socket.connect(address, 3_000)
+                            currentCoroutineContext().ensureActive()
                             (System.nanoTime() - start) / 1_000_000
                         }
-                    }.getOrDefault(-1L)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        -1L
+                    }
+                    currentCoroutineContext().ensureActive()
+                    id to latency
                 }
             }
         }.awaitAll().toMap()
