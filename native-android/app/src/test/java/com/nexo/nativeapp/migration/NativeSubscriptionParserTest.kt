@@ -46,19 +46,25 @@ class NativeSubscriptionParserTest {
     }
 
     @Test
-    fun rejectsDuplicateLinks() {
-        assertThrows(IllegalArgumentException::class.java) {
-            NativeSubscriptionParser.parse("$first\n$first")
-        }
+    fun skipsDuplicateLinksAndKeepsOneValidEntry() {
+        val parsed = NativeSubscriptionParser.parse("$first\\n$first")
+        assertEquals(1, parsed.profiles.size)
+        assertEquals(1, parsed.skippedCount)
     }
 
     @Test
-    fun rejectsUnsupportedEntriesRatherThanSilentlySkippingThem() {
-        assertThrows(IllegalArgumentException::class.java) {
-            NativeSubscriptionParser.parse("$first\nunsupported-protocol://entry")
-        }
+    fun skipsUnsupportedEntriesAndKeepsValidProfiles() {
+        val parsed = NativeSubscriptionParser.parse("$first\\nunsupported-protocol://entry")
+        assertEquals(listOf(first), parsed.profiles.map { it.payload })
+        assertEquals(1, parsed.skippedCount)
     }
 
+    @Test
+    fun skipsMalformedEntriesAndReportsTheirCount() {
+        val parsed = NativeSubscriptionParser.parse("$first\\nnot-a-profile\\n$second")
+        assertEquals(listOf(first, second), parsed.profiles.map { it.payload })
+        assertEquals(1, parsed.skippedCount)
+    }
     @Test
     fun rejectsContentWhoseUtf8BytesExceedLimitEvenWhenCharacterCountDoesNot() {
         val multibyteContent = "😀".repeat(300_000)
