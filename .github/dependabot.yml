@@ -1,21 +1,7 @@
 version: 2
 updates:
-  - package-ecosystem: pub
-    directory: /
-    schedule:
-      interval: weekly
-      day: monday
-      time: "04:00"
-      timezone: "Etc/UTC"
-    open-pull-requests-limit: 5
-    groups:
-      pub-minor-and-patch:
-        patterns:
-          - "*"
-        update-types:
-          - minor
-          - patch
-
+  # Flutter/Dart was removed from the repository. Keep this file focused on
+  # dependencies that are actually present in the Native Android project.
   - package-ecosystem: gradle
     directory: /native-android
     schedule:
@@ -23,28 +9,50 @@ updates:
       day: monday
       time: "04:00"
       timezone: "Etc/UTC"
-    open-pull-requests-limit: 5
-    # Major dependency upgrades can alter the Android toolchain compatibility
-    # matrix. Require a deliberate coordinated upgrade PR instead of bot bumps.
-    ignore:
-      - dependency-name: "*"
-        update-types:
-          - version-update:semver-major
-      # Kotlin/KSP minor releases also need compiler/plugin compatibility review.
-      - dependency-name: org.jetbrains.kotlin.android
-        update-types:
-          - version-update:semver-minor
-      - dependency-name: org.jetbrains.kotlin.plugin.compose
-        update-types:
-          - version-update:semver-minor
-      - dependency-name: com.google.devtools.ksp
-        update-types:
-          - version-update:semver-minor
+    open-pull-requests-limit: 10
     groups:
-      native-gradle-minor-and-patch:
+      android-build-toolchain:
+        patterns:
+          - "com.android.application"
+          - "org.jetbrains.kotlin.android"
+          - "org.jetbrains.kotlin.plugin.compose"
+          - "com.google.devtools.ksp"
+        update-types:
+          - major
+          - minor
+          - patch
+      android-platform-libraries:
+        patterns:
+          - "androidx.*"
+          - "com.google.android.gms:*"
+        update-types:
+          - major
+          - minor
+          - patch
+      kotlin-and-test-libraries:
+        patterns:
+          - "org.jetbrains.kotlinx:*"
+          - "junit:junit"
+          - "org.json:json"
+        update-types:
+          - major
+          - minor
+          - patch
+      native-other-dependencies:
         patterns:
           - "*"
+        exclude-patterns:
+          - "com.android.application"
+          - "org.jetbrains.kotlin.android"
+          - "org.jetbrains.kotlin.plugin.compose"
+          - "com.google.devtools.ksp"
+          - "androidx.*"
+          - "com.google.android.gms:*"
+          - "org.jetbrains.kotlinx:*"
+          - "junit:junit"
+          - "org.json:json"
         update-types:
+          - major
           - minor
           - patch
 
@@ -55,11 +63,12 @@ updates:
       day: monday
       time: "04:00"
       timezone: "Etc/UTC"
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 10
     groups:
-      actions-minor-and-patch:
+      github-actions-updates:
         patterns:
           - "*"
         update-types:
+          - major
           - minor
           - patch
