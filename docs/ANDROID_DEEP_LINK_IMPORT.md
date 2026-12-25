@@ -1,32 +1,35 @@
 # Android Deep-Link Configuration Import
 
-## Scope
+## Supported Native schemes
 
-Nexo registers Android VIEW / BROWSABLE intent filters for these configuration share-link schemes:
+The Native Android app registers VIEW / BROWSABLE intent filters for the share-link formats it currently imports:
 
 - VLESS (vless://)
 - VMess (vmess://)
 - Trojan (trojan://)
 - Shadowsocks (ss://)
 - SOCKS (socks://)
-- Hysteria2 (hysteria2:// and hy2://)
+- SOCKS5 (socks5://)
 
-When a compatible link is opened from another Android app, Android can offer Nexo as a handler. Nexo forwards the URI into the existing configuration parser and profile persistence flow. It does not bypass the existing parser validation, profile duplicate behavior, or secure-storage path.
+Hysteria2 (hysteria2:// / hy2://) is not registered because it is not currently supported by the Native importer. The manifest and NativeProfileShareIntentParser are expected to remain aligned.
+
+When a compatible link is opened from another Android app, Android can offer Nexo as a handler. MainActivity forwards the incoming URI into the Native profile import screen. The existing parser validates the payload, duplicate checks run before persistence, and profile credentials are encrypted before they are saved. Opening a link never bypasses user confirmation, auto-selects a profile, or starts a VPN connection.
 
 ## Cold and warm launch handling
 
-- Cold-start URIs are held by the native activity until Flutter subscribes to the event channel.
-- New intents are forwarded while Nexo is already running; the native bridge buffers up to five unique links until Flutter subscribes.
-- Flutter keeps a bounded queue of five links, suppresses duplicates, and displays one confirmation at a time. Overflow is reported to the user.
-- The confirmation displays only the protocol and host:port (or a generic endpoint label), never credentials, path, query, or fragment. Cancel does not import, and import does not auto-select or connect the profile.
-- The app waits for saved profiles to finish loading before import, and cancels rather than saving if profile storage failed to load.
-- URI-shaped unknown schemes are passed through for an explicit `Unsupported protocol: X` message; malformed candidates, whitespace-containing input, empty input, and payloads larger than 2 MiB are rejected before import.
-- QR scanning provides explicit camera-permission denied and unsupported-camera states. On permission denial, an Open Settings action deep-links to Android app settings; if that native action is unavailable, the UI provides manual instructions.
+- Cold-start share/deep links are read from the Activity's launch Intent.
+- New intents are handled by onNewIntent while the Activity is already running.
+- The Native Activity routes the link to the profile import screen; the screen validates it before import.
+- Import remains an explicit user action and uses the same secure storage path as pasted, clipboard and file-based links.
+- Unsupported schemes, malformed payloads and oversized inputs are rejected by the Native parser.
+- QR scanning uses the delegated Google Code Scanner UI. The app does not request CAMERA permission.
 
-## Android build integration
+## Build verification
 
-The Android project is generated during CI and manual build preparation. scripts/configure_android_deep_links.py patches the generated manifest and writes the Kotlin MainActivity event-channel bridge. CI runs this script after flutter create and before Gradle manifest validation/build.
+The manual Nexo Android workflow runs scripts/verify_android_deep_links.py and scripts/verify_android_package_visibility.py after assembling the debug APK. Both scripts inspect the merged Native debug manifest under native-android/app/build/intermediates; they do not patch generated files.
+
+The checks require all supported schemes on the launcher Activity, a launcher-only package visibility query, no broad package-visibility permissions, no app camera permission, disabled app backup and no cleartext-traffic opt-in.
 
 ## Limitations
 
-This change supports direct configuration share links using the schemes above. It does not add HTTPS App Links for subscription URLs; HTTPS App Links require a stable web domain and a verified Android assetlinks.json association. Subscription URLs continue to use the existing in-app import flow and its explicit HTTP/TLS consent.
+This covers direct configuration share links. It does not add HTTPS App Links for subscription URLs; those require a stable web domain and a verified assetlinks.json association. Subscription URLs continue to use the in-app source-management flow and its HTTPS validation.
