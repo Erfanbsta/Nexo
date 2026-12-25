@@ -8,6 +8,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeSubscriptionFetcherTest {
@@ -108,31 +109,47 @@ class NativeSubscriptionFetcherTest {
     }
 
     @Test
-    fun doesNotFollowSubscriptionRedirects() = runBlocking {
-        var followRedirects: Boolean? = null
+    fun followsLimitedSameOriginHttpsRedirects() = runBlocking {
+        val requested = mutableListOf<String>()
         val fetcher = NativeSubscriptionFetcher { url ->
+            requested += url.toExternalForm()
             object : HttpURLConnection(url) {
                 override fun connect() = Unit
                 override fun disconnect() = Unit
                 override fun usingProxy(): Boolean = false
-                override fun setInstanceFollowRedirects(follow: Boolean) {
-                    followRedirects = follow
-                }
-                override fun getResponseCode(): Int = HttpURLConnection.HTTP_MOVED_TEMP
+                override fun getResponseCode(): Int = if (url.path == "/sub.txt") HTTP_MOVED_TEMP else HTTP_OK
+                override fun getHeaderField(name: String?): String? = if (name.equals("Location", true)) "/next.txt" else null
+                override fun getInputStream(): InputStream = ByteArrayInputStream(
+                    "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443#Test".toByteArray()
+                )
             }
         }
-
-        val failure = assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { fetcher.fetch("https://example.com/sub.txt?token=private") }
-        }
-
-        assertEquals(false, followRedirects)
-        assertEquals(
-            "Subscription server redirected the request; redirects are not followed.",
-            failure.message,
-        )
+        val content = fetcher.fetch("https://example.com/sub.txt?token=secret")
+        assertEquals(2, requested.size)
+        assertEquals("https://example.com/next.txt", requested.last())
+        assertTrue(content.startsWith("vless://"))
     }
 
+    @Test
+    fun rejectsCrossOriginRedirectsWithoutForwardingSourceTokens() = runBlocking {
+        val requested = mutableListOf<String>()
+        val fetcher = NativeSubscriptionFetcher { url ->
+            requested += url.toExternalForm()
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy(): Boolean = false
+                override fun getResponseCode(): Int = HTTP_MOVED_TEMP
+                override fun getHeaderField(name: String?): String? =
+                    if (name.equals("Location", true)) "https://other.example/sub.txt" else null
+            }
+        }
+        val failure = assertThrows(IOException::class.java) {
+            runBlocking { fetcher.fetch("https://example.com/sub.txt?token=private") }
+        }
+        assertEquals(1, requested.size)
+        assertEquals("Subscription fetch failed. Check the source URL and network connection.", failure.message)
+    }
     @Test
     fun rejectsOversizedDeclaredSubscriptionResponseBeforeReadingBody() = runBlocking {
         var bodyOpened = false
