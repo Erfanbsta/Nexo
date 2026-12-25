@@ -37,7 +37,7 @@ def verify_manifest(path: Path) -> None:
                 raise ValueError(f"Broad package visibility permission {name} remains in {path}")
             if name == CAMERA_PERMISSION:
                 raise ValueError(
-                    f"Delegated Google Code Scanner must not require app camera permission in {path}"
+                    f"Unexpected {CAMERA_PERMISSION} permission: delegated Google Code Scanner must not require app camera permission in {path}"
                 )
 
     application = root.find("application")
