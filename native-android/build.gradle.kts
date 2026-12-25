@@ -1,5 +1,5 @@
 plugins {
-    // CI-verified toolchain baseline: JDK 17 + Gradle 9.6.0 + AGP 9.4.1.
+    // Coordinated stable toolchain target: JDK 17 + Gradle 9.6.0 + AGP 9.4.1.
     // Major Android build-tool upgrades must be coordinated and CI-tested together.
     id("com.android.application") version "9.4.1" apply false
     id("org.jetbrains.kotlin.android") version "2.5.0" apply false
