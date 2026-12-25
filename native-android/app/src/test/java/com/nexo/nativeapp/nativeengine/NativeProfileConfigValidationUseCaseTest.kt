@@ -13,11 +13,12 @@ import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
+import kotlin.io.path.createTempDirectory
 
 class NativeProfileConfigValidationUseCaseTest {
     @Test
     fun mapsEngineAcceptedConfigWithoutClaimingVpnConnected() = runTest {
-        val root = createTempDir(prefix = "nexo-config-pipeline")
+        val root = createTempDirectory(prefix = "nexo-config-pipeline").toFile()
         val validator = validator(root) { command, _, _, _, _ ->
             assertTrue(command.contains("-test"))
             NativeXrayConfigValidator.CommandResult(0, false)
@@ -36,7 +37,7 @@ class NativeProfileConfigValidationUseCaseTest {
 
     @Test
     fun mapsEngineRejectedConfigToTypedOutcome() = runTest {
-        val root = createTempDir(prefix = "nexo-config-pipeline")
+        val root = createTempDirectory(prefix = "nexo-config-pipeline").toFile()
         val validator = validator(root) { _, _, _, _, _ ->
             NativeXrayConfigValidator.CommandResult(1, false)
         }
@@ -54,7 +55,7 @@ class NativeProfileConfigValidationUseCaseTest {
 
     @Test
     fun unsupportedProtocolReturnsSafeResolutionFailure() = runTest {
-        val root = createTempDir(prefix = "nexo-config-pipeline")
+        val root = createTempDirectory(prefix = "nexo-config-pipeline").toFile()
         val validator = validator(root) { _, _, _, _, _ ->
             error("Engine must not run when profile conversion fails")
         }
