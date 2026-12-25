@@ -12,7 +12,7 @@ All notable changes to Nexo are documented in this file.
 
 ### Build and release
 - Prepare the Native Android beta candidate while preserving the production application ID, permanent signing identity, encrypted profile/settings storage and pinned Xray runtime.
-- Keep signed APK distribution on the explicitly selected GitHub Release path; do not upload Actions artifacts.
+- Publish signed arm64-v8a, armeabi-v7a, x86, x86_64 and universal APK variants directly as GitHub Release assets; do not upload Actions artifacts.
 - This entry prepares the beta candidate only. It does not certify physical-device acceptance or publish a release.
 
 ## [5.2.0] - 2026-12-26
