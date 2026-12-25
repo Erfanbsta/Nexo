@@ -19,10 +19,11 @@ import kotlinx.coroutines.flow.map
 private val Context.nexoPreferences by preferencesDataStore(name = "nexo_native_preferences")
 enum class ThemePreference { SYSTEM, LIGHT, DARK }
 
-data class NativeDnsPreferences(
-    val mode: String?,
-    val customEndpoint: String?,
-    val customBootstrap: String?,
+data class NativeNetworkPreferences(
+    val dnsMode: String?,
+    val customDnsEndpoint: String?,
+    val customDnsBootstrap: String?,
+    val routingRules: String?,
 )
 class AppPreferencesRepository(
     private val context: Context,
@@ -53,12 +54,13 @@ class AppPreferencesRepository(
         values[blockedApplicationsKey].orEmpty().sorted()
     }
     val migratedDnsMode: Flow<String?> = context.nexoPreferences.data.map { it[legacyDnsModeKey] }
-    /** One DataStore snapshot for DNS session preparation; custom endpoint is decrypted in memory. */
-    val nativeDnsPreferences: Flow<NativeDnsPreferences> = context.nexoPreferences.data.map { values ->
-        NativeDnsPreferences(
-            mode = values[legacyDnsModeKey],
-            customEndpoint = decryptSetting(values[legacyCustomDnsEndpointKey]),
-            customBootstrap = values[legacyCustomDnsBootstrapKey],
+    /** One DataStore snapshot for Native network preparation; sensitive fields are decrypted in memory. */
+    val nativeNetworkPreferences: Flow<NativeNetworkPreferences> = context.nexoPreferences.data.map { values ->
+        NativeNetworkPreferences(
+            dnsMode = values[legacyDnsModeKey],
+            customDnsEndpoint = decryptSetting(values[legacyCustomDnsEndpointKey]),
+            customDnsBootstrap = values[legacyCustomDnsBootstrapKey],
+            routingRules = decryptSetting(values[legacyRoutingRulesKey]),
         )
     }
     val migratedRoutingRules: Flow<String?> = context.nexoPreferences.data.map {
