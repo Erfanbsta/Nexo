@@ -73,7 +73,7 @@ internal class NativeProtectedRuntimeResources private constructor(
         ): NativeProtectedRuntimeResources {
             val resolver = AndroidPhysicalNetworkDnsResolver(
                 connectivity = connectivity,
-                networkProvider = networkProvider,
+                resolveNetwork = networkProvider,
             )
             return try {
                 val broker = NativeProtectedSocketBroker(service, dnsResolver = resolver)
