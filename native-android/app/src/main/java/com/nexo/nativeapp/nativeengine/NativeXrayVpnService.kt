@@ -397,6 +397,7 @@ class NativeXrayVpnService : VpnService() {
                 }
                 return NativeVpnEngine.StartResult.AwaitingPacketPathProbe
             }
+            updateForegroundNotification("Connected • authenticated packet path verified.")
             return readiness
         } catch (failure: Throwable) {
             withContext(NonCancellable + Dispatchers.IO) {
@@ -705,7 +706,7 @@ class NativeXrayVpnService : VpnService() {
         }
     }
 
-    private fun buildForegroundNotification(): Notification {
+    private fun buildForegroundNotification(contentText: String = "Preparing Native VPN connection…"): Notification {
         val launchIntent = Intent(this, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
             this,
@@ -723,7 +724,7 @@ class NativeXrayVpnService : VpnService() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_warning)
             .setContentTitle("Nexo Native VPN")
-            .setContentText("Native VPN session is active.")
+            .setContentText(contentText)
             .setContentIntent(pendingIntent)
             .addAction(
                 android.R.drawable.ic_media_pause,
@@ -733,6 +734,12 @@ class NativeXrayVpnService : VpnService() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
+    }
+
+    private fun updateForegroundNotification(contentText: String) {
+        if (!foregroundStarted) return
+        getSystemService(NotificationManager::class.java)
+            ?.notify(NOTIFICATION_ID, buildForegroundNotification(contentText))
     }
 
     companion object {
