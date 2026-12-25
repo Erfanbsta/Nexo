@@ -10,10 +10,14 @@ data class ProfileReference(
     val secretKey: String,
     val sortOrder: Int = 0,
     val groupName: String? = null,
+    val protocol: String = "Local",
+    val subscriptionSourceId: String? = null,
 ) {
     fun isValid(): Boolean = id.isNotBlank() && id.length <= 128 &&
         displayName.isNotBlank() && displayName.length <= 120 &&
         (groupName == null || groupName.length <= 120) &&
+        protocol.isNotBlank() && protocol.length <= 32 &&
+        (subscriptionSourceId == null || subscriptionSourceId.length <= 128) &&
         secretKey.isNotBlank() && secretKey.length <= MAX_ENCRYPTED_PAYLOAD_CHARS && sortOrder >= 0
 
     companion object {
