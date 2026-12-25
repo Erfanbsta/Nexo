@@ -75,10 +75,13 @@ internal class AndroidPhysicalNetworkDnsResolver(
     private fun selectPhysicalNetwork(): Network? {
         val network = resolveNetwork()
         val capabilities = network?.let(connectivity::getNetworkCapabilities)
-        val eligible = capabilities != null &&
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
-            !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        val eligible = capabilities?.let {
+            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalDnsNetwork(
+                hasInternet = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                isValidated = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                isVpnTransport = it.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+            )
+        } == true
         return network.takeIf { eligible }
     }
 

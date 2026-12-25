@@ -19,4 +19,44 @@ class NativeVpnUnderlyingNetworkPolicyTest {
     fun acceptsValidatedInternetNetwork() {
         assertTrue(NativeVpnUnderlyingNetworkPolicy.isUsable(hasInternet = true, isValidated = true))
     }
+
+    @Test
+    fun physicalDnsRejectsVpnTransportEvenWhenValidated() {
+        assertFalse(
+            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalDnsNetwork(
+                hasInternet = true,
+                isValidated = true,
+                isVpnTransport = true,
+            ),
+        )
+    }
+
+    @Test
+    fun physicalDnsRequiresInternetAndValidation() {
+        assertFalse(
+            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalDnsNetwork(
+                hasInternet = false,
+                isValidated = true,
+                isVpnTransport = false,
+            ),
+        )
+        assertFalse(
+            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalDnsNetwork(
+                hasInternet = true,
+                isValidated = false,
+                isVpnTransport = false,
+            ),
+        )
+    }
+
+    @Test
+    fun physicalDnsAcceptsValidatedNonVpnNetwork() {
+        assertTrue(
+            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalDnsNetwork(
+                hasInternet = true,
+                isValidated = true,
+                isVpnTransport = false,
+            ),
+        )
+    }
 }
