@@ -116,3 +116,17 @@ This addendum supersedes historical version snapshots above where they differ. I
 - No dependency versions, lockfiles, Gradle/AGP/Kotlin settings, Android SDK levels, app runtime, VPN service, TUN ownership, release configuration or CI workflow behavior were changed by this documentation refresh.
 - Current Native Foundation and Main Build green runs are evidence of automated build/test status only; they do not establish live Native VPN operation, migration parity or device traffic correctness.
 - The manual Actions-cache cleanup workflow itself remains separately user-triggered and should be verified by its own run log.
+
+
+## Workflow consolidation — 2026-12-25
+
+This addendum supersedes earlier workflow-layout statements above. The current Native-only repository now has one manually dispatched Android build workflow:
+
+- `.github/workflows/build.yml` is the sole Android build entry point. Its default validation job enforces the Native-only tree, assembles the debug APK, verifies the packaged Xray/tun2socks runtime, and runs JVM unit tests.
+- JUnit failure details are printed into the job log. APKs and test reports remain on the ephemeral runner; no Actions artifacts are uploaded.
+- `publish_release` defaults to `false`. The signed-release job is skipped unless the user explicitly opts in, and it runs only after validation succeeds.
+- The validation job has `contents: read`; only the opt-in release job receives `contents: write`.
+- The duplicate `native-android-foundation.yml` workflow has been removed. The Actions cache/artifact cleanup workflow remains separate and manual-only.
+- No workflow was dispatched while preparing this change. The YAML and workflow behavior still require review and a user-triggered manual validation run after merge.
+
+The cleanup changes workflow organization and release safety; it does not change Gradle, AGP, Kotlin, Java, app signing identity, application ID, VPN runtime or release version metadata.

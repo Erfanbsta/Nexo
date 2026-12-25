@@ -22,7 +22,7 @@ Historical source inventory: this matrix began as a comparison against the forme
 - "Partial" means working code for the explicitly named increment only; it does not imply parity.
 - No Native VPN connect action should be exposed until Activity-owned consent/binding is wired and the service-owned Xray/TUN transaction passes end-to-end device acceptance.
 - Flutter and its data remain intact until all parity and migration acceptance gates pass.
-- The Native Foundation workflow produces a debug/test artifact only. It is not a release workflow.
+- The single `Nexo Android` workflow is manually dispatched. Its default path builds/verifies the debug APK and runs JVM unit tests without uploading artifacts; the separate release job runs only when `publish_release=true` and receives `contents: write` permission. The manual Actions-cache cleanup workflow remains independent.
 
 
 ## PR #182 additions
