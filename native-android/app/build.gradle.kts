@@ -10,6 +10,16 @@ plugins {
 android {
     namespace = "com.nexo.nativeapp"
     compileSdk = 37
+    // Publish the same ABI-specific APK set used by the previous Nexo releases.
+    // The universal APK remains available for devices where the ABI is unknown.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86_64")
+            isUniversalApk = true
+        }
+    }
     defaultConfig {
         applicationId = "com.nexo.nexo_vpn"
         minSdk = 29
