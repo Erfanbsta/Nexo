@@ -15,8 +15,6 @@ All notable changes to Nexo are documented in this file.
 - Keep signed APK distribution on the explicitly selected GitHub Release path; do not upload Actions artifacts.
 - This entry prepares the beta candidate only. It does not certify physical-device acceptance or publish a release.
 
-All notable changes to Nexo are documented in this file.
-
 ## [5.2.0] - 2026-12-26
 
 ### Native Android
