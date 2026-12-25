@@ -75,7 +75,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -350,12 +349,12 @@ private fun HomeScreen(
             Text("Native Android VPN", style = MaterialTheme.typography.titleMedium)
             Text("Saved native profiles: ${profileList.size}", style = MaterialTheme.typography.titleMedium)
             Text(
-                when (connectionState) {
+                when (val state = connectionState) {
                     com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnected -> "Native VPN: disconnected"
                     com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connecting -> "Native VPN: connecting…"
                     com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connected -> "Native VPN: connected (packet path verified)"
                     com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnecting -> "Native VPN: disconnecting…"
-                    is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed -> "Native VPN: failed — ${connectionState.message}"
+                    is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed -> "Native VPN: failed — ${state.message}"
                 },
                 style = MaterialTheme.typography.bodyLarge,
             )
