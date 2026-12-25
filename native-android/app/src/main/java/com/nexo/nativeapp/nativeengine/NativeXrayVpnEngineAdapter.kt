@@ -49,6 +49,11 @@ internal class NativeXrayVpnEngineAdapter(
         )
     }
 
+    override suspend fun isSessionHealthy(): Boolean =
+        withContext(Dispatchers.IO) {
+            service.verifyRuntimeHealth(packetPathProbe)
+        }
+
     override suspend fun stop() {
         withContext(Dispatchers.IO) {
             service.stopRuntimeSession()

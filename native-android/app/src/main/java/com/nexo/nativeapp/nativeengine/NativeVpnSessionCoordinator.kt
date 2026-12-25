@@ -1,8 +1,16 @@
 package com.nexo.nativeapp.nativeengine
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -29,6 +37,9 @@ class NativeVpnSessionCoordinator(
     private val stopTimeoutMillis: Long = DEFAULT_STOP_TIMEOUT_MILLIS,
 ) {
     private val transitionLock = Mutex()
+    private val healthScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var healthMonitorJob: Job? = null
+    private var activeStartRequest: StartRequest? = null
     private val mutableState = MutableStateFlow<SessionState>(SessionState.Disconnected)
     private var activeConfigFingerprint: ByteArray? = null
     val state: StateFlow<SessionState> = mutableState.asStateFlow()
@@ -111,11 +122,20 @@ class NativeVpnSessionCoordinator(
                     }
                     clearActiveConfigFingerprint()
                     activeConfigFingerprint = requestedFingerprint.copyOf()
+                    activeStartRequest = StartRequest(
+                        configJson = configJson,
+                        disallowedApplications = requestedPolicy,
+                        preparedSession = preparedSession,
+                        fingerprint = requestedFingerprint.copyOf(),
+                    )
                     mutableState.value = SessionState.Connected
+                    startHealthMonitor()
                 } catch (failure: Throwable) {
                     val cleanupFailure = withContext(NonCancellable) {
                         runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }.exceptionOrNull()
                     }
+                    stopHealthMonitor()
+                    clearActiveStartRequest()
                     clearActiveConfigFingerprint()
                     mutableState.value = SessionState.Failed(
                         if (cleanupFailure == null) failure.safeStateMessage()
@@ -130,6 +150,7 @@ class NativeVpnSessionCoordinator(
     }
 
     private suspend fun stopConnectedSession() {
+        stopHealthMonitor()
         mutableState.value = SessionState.Disconnecting
         var stopCompleted = false
         try {
@@ -138,6 +159,7 @@ class NativeVpnSessionCoordinator(
                 stopCompleted = true
             }
             clearActiveConfigFingerprint()
+            clearActiveStartRequest()
             mutableState.value = SessionState.Disconnected
         } catch (failure: Throwable) {
             clearActiveConfigFingerprint()
@@ -152,6 +174,7 @@ class NativeVpnSessionCoordinator(
 
     suspend fun disconnect() = transitionLock.withLock {
         if (mutableState.value == SessionState.Disconnected) return@withLock
+        stopHealthMonitor()
         mutableState.value = SessionState.Disconnecting
         var stopCompleted = false
         try {
@@ -160,6 +183,7 @@ class NativeVpnSessionCoordinator(
                 stopCompleted = true
             }
             clearActiveConfigFingerprint()
+            clearActiveStartRequest()
             mutableState.value = SessionState.Disconnected
         } catch (failure: Throwable) {
             clearActiveConfigFingerprint()
@@ -173,6 +197,7 @@ class NativeVpnSessionCoordinator(
     }
 
     private suspend fun cleanupBeforeRetry() {
+        stopHealthMonitor()
         // A caller cancelling a retry must not interrupt cleanup of the previous
         // failed runtime. The replacement is still forbidden until stop succeeds.
         var stopCompleted = false
@@ -191,8 +216,101 @@ class NativeVpnSessionCoordinator(
             throw failure
         }
         clearActiveConfigFingerprint()
+        clearActiveStartRequest()
         mutableState.value = SessionState.Disconnected
     }
+
+    private fun clearActiveStartRequest() {
+        activeStartRequest?.fingerprint?.fill(0)
+        activeStartRequest = null
+    }
+
+    private fun stopHealthMonitor() {
+        healthMonitorJob?.cancel()
+        healthMonitorJob = null
+    }
+
+    private fun startHealthMonitor() {
+        stopHealthMonitor()
+        healthMonitorJob = healthScope.launch {
+            while (isActive) {
+                delay(HEALTH_CHECK_INTERVAL_MILLIS)
+                transitionLock.withLock {
+                    if (mutableState.value != SessionState.Connected) return@withLock
+                    val request = activeStartRequest ?: run {
+                        mutableState.value = SessionState.Failed("Native VPN recovery context is unavailable.")
+                        return@withLock
+                    }
+                    val healthy = runCatching {
+                        withTimeout(HEALTH_CHECK_TIMEOUT_MILLIS) { engine.isSessionHealthy() }
+                    }.getOrDefault(false)
+                    if (healthy) return@withLock
+
+                    // Xray sockets are not assumed to migrate to a new underlay.
+                    // Tear down the complete session before creating fresh sockets.
+                    mutableState.value = SessionState.Connecting
+                    val stopped = withContext(NonCancellable) {
+                        runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }.isSuccess
+                    }
+                    if (!stopped) {
+                        clearActiveConfigFingerprint()
+                        clearActiveStartRequest()
+                        mutableState.value = SessionState.Failed("Native VPN recovery cleanup failed.")
+                        return@withLock
+                    }
+                    clearActiveConfigFingerprint()
+
+                    var recovered = false
+                    repeat(MAX_AUTOMATIC_RECOVERY_ATTEMPTS) { attempt ->
+                        if (recovered) return@repeat
+                        try {
+                            delay(RECOVERY_BACKOFF_MILLIS * (attempt + 1))
+                            val result = withTimeout(startTimeoutMillis) {
+                                if (request.preparedSession != null) engine.start(request.preparedSession)
+                                else engine.start(request.configJson, request.disallowedApplications)
+                            }
+                            val verified = result == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady &&
+                                withTimeout(HEALTH_CHECK_TIMEOUT_MILLIS) { engine.isSessionHealthy() }
+                            if (verified) {
+                                activeConfigFingerprint = request.fingerprint.copyOf()
+                                mutableState.value = SessionState.Connected
+                                recovered = true
+                            } else {
+                                withContext(NonCancellable) {
+                                    withTimeout(stopTimeoutMillis) { engine.stop() }
+                                }
+                            }
+                        } catch (_: Throwable) {
+                            val cleanupOk = withContext(NonCancellable) {
+                                runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }.isSuccess
+                            }
+                            if (!cleanupOk) return@repeat
+                        }
+                    }
+                    if (!recovered) {
+                        clearActiveConfigFingerprint()
+                        clearActiveStartRequest()
+                        mutableState.value = SessionState.Failed("Native VPN could not recover after network or runtime loss.")
+                    }
+                }
+                if (mutableState.value != SessionState.Connected) break
+            }
+        }
+    }
+
+    internal fun dispose() {
+        stopHealthMonitor()
+        healthScope.cancel()
+        clearActiveStartRequest()
+        clearActiveConfigFingerprint()
+    }
+
+    private data class StartRequest(
+        val configJson: String,
+        val disallowedApplications: List<String>,
+        val preparedSession: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime?,
+        val fingerprint: ByteArray,
+    )
 
     private fun clearActiveConfigFingerprint() {
         activeConfigFingerprint?.fill(0)
@@ -212,6 +330,10 @@ class NativeVpnSessionCoordinator(
         const val DEFAULT_START_TIMEOUT_MILLIS = 30_000L
         const val DEFAULT_STOP_TIMEOUT_MILLIS = 10_000L
         const val MAX_OPERATION_TIMEOUT_MILLIS = 120_000L
+        private const val HEALTH_CHECK_INTERVAL_MILLIS = 15_000L
+        private const val HEALTH_CHECK_TIMEOUT_MILLIS = 8_000L
+        private const val MAX_AUTOMATIC_RECOVERY_ATTEMPTS = 2
+        private const val RECOVERY_BACKOFF_MILLIS = 1_000L
     }
 
     sealed interface SessionState {
@@ -250,6 +372,8 @@ interface NativeVpnEngine {
     suspend fun start(
         prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
     ): StartResult = start(prepared.sessionConfig.json, prepared.disallowedApplications)
+
+    suspend fun isSessionHealthy(): Boolean = true
 
     suspend fun stop()
 

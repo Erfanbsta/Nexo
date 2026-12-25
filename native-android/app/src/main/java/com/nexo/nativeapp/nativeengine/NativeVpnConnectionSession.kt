@@ -197,6 +197,7 @@ class NativeVpnConnectionSession(
                 }
             }.isSuccess
             if (!bindingReleased) return@withContext CloseResult.ServiceUnbindFailed
+            coordinator?.dispose()
             coordinator = null
             boundService = null
             serviceAvailable = false
@@ -245,6 +246,7 @@ class NativeVpnConnectionSession(
                                 // The bound service process is gone; never reuse its adapter.
                                 serviceAvailable = false
                                 boundService = null
+                                coordinator?.dispose()
                                 coordinator = null
                                 mutableState.value = State.Failed("Native VPN service disconnected.")
                                 if (continuation.isActive) {

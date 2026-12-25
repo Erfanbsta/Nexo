@@ -38,6 +38,9 @@ class NativeXrayVpnService : VpnService() {
     @Volatile private var resourceCleanupSucceeded = true
     @Volatile private var foregroundStarted = false
     @Volatile private var runtimeTransportCommitted = false
+    @Volatile private var runtimeXrayProcess: NativeRuntimeProcessResource? = null
+    @Volatile private var runtimeTunResource: NativeTunInterfaceResource? = null
+    @Volatile private var runtimeForwarder: NativeTun2SocksForwarderResource? = null
     @Volatile private var serviceTerminated = false
     @Volatile private var defaultNetworkCallback: ConnectivityManager.NetworkCallback? = null
     @Volatile private var defaultNetwork: Network? = null
@@ -309,7 +312,40 @@ class NativeXrayVpnService : VpnService() {
             group.owns(forwarder) &&
             forwarder.isAlive
         runtimeTransportCommitted = committed
+        if (committed) {
+            runtimeXrayProcess = xrayProcess
+            runtimeTunResource = tun
+            runtimeForwarder = forwarder
+        }
         return committed
+    }
+
+    /** Verify child processes, TUN ownership and an authenticated packet path. */
+    internal suspend fun verifyRuntimeHealth(
+        packetPathProbe: NativeAuthenticatedPacketPathProbe,
+    ): Boolean {
+        val resourcesReady = synchronized(this) {
+            val group = sessionResourceGroup
+            val protection = protectedRuntimeResources
+            val xray = runtimeXrayProcess
+            val tun = runtimeTunResource
+            val forwarder = runtimeForwarder
+            runtimeTransportCommitted &&
+                foregroundStarted &&
+                VpnService.prepare(this) == null &&
+                group != null && group.isAccepting &&
+                protection != null && group.owns(protection) &&
+                protection.awaitProtectionHandshake(timeoutMillis = 1L) &&
+                xray != null && group.owns(xray) && xray.isAlive &&
+                tun != null && group.owns(tun) &&
+                runCatching { tun.fileDescriptor.valid() }.getOrDefault(false) &&
+                forwarder != null && group.owns(forwarder) && forwarder.isAlive
+        }
+        if (!resourcesReady) return false
+        if (packetPathProbe.verifyEngineReadiness() != NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
+            return false
+        }
+        return isRuntimeTransportCommitted()
     }
 
     /** Re-checks service ownership after the HTTPS probe, which may take several seconds. */
@@ -615,6 +651,9 @@ class NativeXrayVpnService : VpnService() {
         sessionResourceGroup = null
         protectedRuntimeResources = null
         runtimeTransportCommitted = false
+        runtimeXrayProcess = null
+        runtimeTunResource = null
+        runtimeForwarder = null
 
         val foregroundStopped = if (foregroundStarted) {
             runCatching { stopForeground(true) }.isSuccess
