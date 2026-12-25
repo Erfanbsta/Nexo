@@ -18,6 +18,8 @@ import android.content.Intent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.NativeNetworkPreferences
@@ -143,10 +146,10 @@ fun NativeNetworkSettingsScreen(
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Native network settings", style = MaterialTheme.typography.headlineLarge)
+            Text("Network settings", style = MaterialTheme.typography.headlineLarge)
             Text(
                 "Native VPN is the only app runtime. Excluded apps are applied when a new tunnel starts. " +
                     "DNS resolver selection, including Custom DoH, is applied to the next Xray session. " +
@@ -154,7 +157,9 @@ fun NativeNetworkSettingsScreen(
                     "The subscription User-Agent is used for Native HTTPS source fetches.",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Text("DNS", style = MaterialTheme.typography.titleMedium)
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("DNS", style = MaterialTheme.typography.titleLarge)
             Column {
                 TextField(
                     value = dnsOptions.first { it.first == dnsValue }.second,
@@ -178,8 +183,12 @@ fun NativeNetworkSettingsScreen(
             }
             TextField(endpointValue, { endpointValue = it.take(512) }, label = { Text("Custom DNS endpoint") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
             TextField(bootstrapValue, { bootstrapValue = it.take(64) }, label = { Text("DNS bootstrap IP (max 64 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+            }
+            }
 
-            Text("Routing rules", style = MaterialTheme.typography.titleMedium)
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Routing rules", style = MaterialTheme.typography.titleLarge)
             if (networkPreferences.routingRulesUnreadable) {
                 Text(
                     "Saved routing rules could not be decrypted. Replace or clear this field before connecting; Native will fail closed until then.",
@@ -192,15 +201,25 @@ fun NativeNetworkSettingsScreen(
                 style = MaterialTheme.typography.bodySmall,
             )
             TextField(rulesValue, { rulesValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Custom Xray routing rules (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 5, enabled = !busy)
+            }
+            }
 
-            Text("Split tunnel", style = MaterialTheme.typography.titleMedium)
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Split tunnelling", style = MaterialTheme.typography.titleLarge)
             Text("Package names excluded from the VPN, one Android package per line. Native validates the package-name format and maximum count.", style = MaterialTheme.typography.bodySmall)
             TextField(blockedValue, { blockedValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Excluded applications (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 4, enabled = !busy)
             Button(enabled = !busy, onClick = { appSearchQuery = ""; appPickerOpen = true }) { Text("Choose installed apps") }
             Text("${blockedValue.lineSequence().count { it.isNotBlank() }} selected package entries", style = MaterialTheme.typography.bodySmall)
+            }
+            }
 
-            Text("Subscription", style = MaterialTheme.typography.titleMedium)
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Subscription", style = MaterialTheme.typography.titleLarge)
             TextField(userAgentValue, { userAgentValue = it.take(512) }, label = { Text("Subscription User-Agent") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+            }
+            }
 
             status?.let { Text(it, color = if (it.startsWith("Saved")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
             Button(enabled = !busy, onClick = {

@@ -521,7 +521,10 @@ private fun NativeProfilesScreen(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
+                TextButton(onClick = onBack) { Text("Done") }
+            }
             TextField(
                 value = profileSearch,
                 onValueChange = { profileSearch = it.take(120) },
@@ -534,17 +537,22 @@ private fun NativeProfilesScreen(
             }
             Text("Showing ${visibleProfiles.size} of ${profileList.size} profiles", style = MaterialTheme.typography.bodySmall)
             Button(onClick = onImportProfile) { Text("Import profile link") }
-            Button(onClick = onImportSubscription) { Text("Import subscription content") }
-            Button(onClick = onManageSubscriptionSources) { Text("Manage HTTPS subscription sources") }
-            Button(onClick = onImportLegacySnapshot) { Text("Migrate Flutter profile snapshot") }
+            OutlinedButton(onClick = onImportSubscription) { Text("Import subscription content") }
+            OutlinedButton(onClick = onManageSubscriptionSources) { Text("Manage HTTPS subscription sources") }
+            OutlinedButton(onClick = onImportLegacySnapshot) { Text("Migrate Flutter profile snapshot") }
             if (profileList.isEmpty()) {
                 Text("No profiles have been imported into Native storage.")
             } else if (visibleProfiles.isEmpty()) {
                 Text("No profiles match “$profileSearch”.")
             } else {
                 visibleProfiles.forEach { profile ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    ) {
                     Row(
-                        Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth().padding(12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -632,6 +640,7 @@ private fun NativeProfilesScreen(
                             TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Profile payload copied. It contains sensitive server credentials; share only with trusted recipients." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export profile") }
                             TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
                         }
+                    }
                     }
                 }
             }
