@@ -17,9 +17,21 @@ android {
         versionName = project.findProperty("versionName") as String? ?: "4.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    val signingFile = rootProject.file("key.properties")
+    val signingProps = java.util.Properties().apply { if (signingFile.exists()) signingFile.inputStream().use { load(it) } }
+    signingConfigs {
+        if (signingFile.exists()) create("release") {
+            keyAlias = signingProps["keyAlias"] as String
+            keyPassword = signingProps["keyPassword"] as String
+            storeFile = rootProject.file(signingProps["storeFile"] as String)
+            storePassword = signingProps["storePassword"] as String
+        }
+    }
     buildTypes {
-        // Keep the Native foundation installable beside the current Flutter app.
-        // The production application ID remains reserved for an explicitly accepted cutover.
+        getByName("release") {
+            check(signingFile.exists()) { "Release build requires the permanent signing key in key.properties" }
+            signingConfig = signingConfigs.getByName("release")
+        }
         getByName("debug") {
             applicationIdSuffix = ".native"
         }
