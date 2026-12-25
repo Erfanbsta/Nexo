@@ -1,6 +1,6 @@
 <resources>
     <style name="NexoAppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">@drawable/nexo_splash</item>
     </style>
 </resources>
