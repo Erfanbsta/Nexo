@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.UUID
 
-/** Exercises the real Android SQLite engine and Room schema validation for 1 -> 2. */
+/** Exercises the real Android SQLite engine and Room schema validation for 1 -> 3. */
 class NexoDatabaseMigrationTest {
     @Test
     fun migrationPreservesProfilesAndCreatesDurableMigrationRecordsTable() = runBlocking {
@@ -39,7 +39,7 @@ class NexoDatabaseMigrationTest {
         }
 
         val database = Room.databaseBuilder(context, NexoDatabase::class.java, name)
-            .addMigrations(NexoDatabase.MIGRATION_1_2)
+            .addMigrations(NexoDatabase.MIGRATION_1_2, NexoDatabase.MIGRATION_2_3)
             .build()
         try {
             val migrated = database.profileDao().observeAll().first().single()
@@ -48,6 +48,8 @@ class NexoDatabaseMigrationTest {
             assertEquals("encrypted-payload", migrated.secretKey)
             assertEquals(7, migrated.sortOrder)
             assertEquals("Favorites", migrated.groupName)
+            assertEquals("Local", migrated.protocol)
+            assertEquals(null, migrated.subscriptionSourceId)
 
             val record = MigrationRecordEntity(
                 migrationId = "migration-test",
@@ -58,7 +60,7 @@ class NexoDatabaseMigrationTest {
             )
             database.profileDao().insertMigrationRecord(record)
             assertEquals(record, database.profileDao().getMigrationRecord("migration-test"))
-            assertEquals(2, database.openHelper.writableDatabase.version)
+            assertEquals(3, database.openHelper.writableDatabase.version)
         } finally {
             database.close()
             context.deleteDatabase(name)
