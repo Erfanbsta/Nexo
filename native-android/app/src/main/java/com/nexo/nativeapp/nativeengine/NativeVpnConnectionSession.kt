@@ -287,6 +287,8 @@ class NativeVpnConnectionSession(
             "Select a Native profile before connecting."
         NativeVpnSessionPreparationUseCase.Outcome.InvalidSplitTunnelPolicy ->
             "The saved split-tunnel policy is invalid."
+        NativeVpnSessionPreparationUseCase.Outcome.InvalidDnsPolicy ->
+            "The saved DNS resolver settings are invalid."
         NativeVpnSessionPreparationUseCase.Outcome.RuntimeUnavailable,
         NativeVpnSessionPreparationUseCase.Outcome.RuntimeAssetsUnavailable ->
             "The Native VPN runtime is unavailable."
