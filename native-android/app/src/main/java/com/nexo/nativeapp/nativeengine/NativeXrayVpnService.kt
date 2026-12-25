@@ -50,8 +50,8 @@ class NativeXrayVpnService : VpnService() {
                 stopSelf(startId)
             }
             ACTION_START -> {
-                // Fail closed until the Activity uses the consent/bind/coordinator
-                // path. Never create a partial/orphan tunnel from an implicit command.
+                // This implicit command always fails closed. Runtime startup is permitted
+                // only through the explicit, consent-checked local binder session.
                 serviceTerminated = true
                 closeProtectedResources()
                 stopSelf(startId)
