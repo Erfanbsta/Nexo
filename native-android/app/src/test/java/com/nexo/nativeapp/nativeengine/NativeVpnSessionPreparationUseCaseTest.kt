@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.nativeengine
 
 import com.nexo.nativeapp.data.MigrationRecordEntity
+import com.nexo.nativeapp.data.NativeDnsPreferences
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
@@ -58,6 +59,36 @@ class NativeVpnSessionPreparationUseCaseTest {
     }
 
     @Test
+    fun savedDnsResolverIsAppliedToThePreparedNativeSessionConfig() = runTest {
+        val useCase = useCase(
+            selected = flowOf("profile-1"),
+            exclusions = flowOf(emptyList()),
+            profilePayload = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp",
+            dnsPreferences = flowOf(NativeDnsPreferences("cloudflare", null, null)),
+        )
+
+        val result = useCase.prepare()
+
+        assertTrue(result is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime)
+        result as NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime
+        val dns = org.json.JSONObject(result.sessionConfig.json).getJSONObject("dns")
+        assertEquals(
+            "https://1.1.1.1/dns-query",
+            dns.getJSONArray("servers").getString(0),
+        )
+    }
+
+    @Test
+    fun invalidPersistedDnsModeFailsBeforeProfileResolution() = runTest {
+        val useCase = useCase(
+            selected = flowOf("profile-1"),
+            exclusions = flowOf(emptyList()),
+            dnsPreferences = flowOf(NativeDnsPreferences("unknown", null, null)),
+        )
+        assertEquals(NativeVpnSessionPreparationUseCase.Outcome.InvalidDnsPolicy, useCase.prepare())
+    }
+
+    @Test
     fun successfulPreparationReturnsValidatedConfigAndExactSplitTunnelSnapshot() = runTest {
         val exclusions = listOf("com.example.chat", "org.example.browser")
         val useCase = useCase(
@@ -79,6 +110,7 @@ class NativeVpnSessionPreparationUseCaseTest {
         selected: Flow<String?>,
         exclusions: Flow<List<String>>,
         profilePayload: String? = null,
+        dnsPreferences: Flow<NativeDnsPreferences> = flowOf(NativeDnsPreferences(null, null, null)),
     ): NativeVpnSessionPreparationUseCase {
         val root = createTempDir(prefix = "nexo-native-session-preparation")
         val nativeDir = File(root, "native").apply { mkdirs() }
@@ -143,6 +175,7 @@ exit 0
                 assembler = NativeXrayConfigAssembler(),
                 validator = validator,
             ),
+            dnsPreferences = dnsPreferences,
         )
     }
 }
