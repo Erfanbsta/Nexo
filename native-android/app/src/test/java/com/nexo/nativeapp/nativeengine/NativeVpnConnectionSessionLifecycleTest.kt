@@ -17,6 +17,16 @@ import org.junit.Test
 
 class NativeVpnConnectionSessionLifecycleTest {
     @Test
+    fun failedPreparationWithoutCoordinatorCanReleaseServiceBinding() {
+        assertEquals(false, shouldStopEngineBeforeUnbind(coordinatorPresent = false))
+    }
+
+    @Test
+    fun createdCoordinatorMustConfirmEngineStopBeforeUnbinding() {
+        assertEquals(true, shouldStopEngineBeforeUnbind(coordinatorPresent = true))
+    }
+
+    @Test
     fun bindingTimeoutIsReportedAsSafeFailureRatherThanCallerCancellation() {
         assertEquals(
             NativeVpnConnectionSession.State.Failed(
