@@ -161,8 +161,8 @@ internal fun NativeSubscriptionImportScreen(
                 result = null
                 scope.launch {
                     try {
-                        val imported = withContext(Dispatchers.Default) { importer.importContent(content) }
-                        result = "Imported ${imported.size} profiles into Native metadata."
+                        val imported = withContext(Dispatchers.Default) { importer.importContentDetailed(content) }
+                        result = "Imported ${imported.profiles.size} profiles; ${imported.skippedCount} invalid or unsupported entries skipped."
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (failure: Exception) {
