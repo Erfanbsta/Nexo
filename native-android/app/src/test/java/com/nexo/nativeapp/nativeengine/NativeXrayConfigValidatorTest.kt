@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.io.path.createTempDirectory
 
 class NativeXrayConfigValidatorTest {
     @Test
@@ -25,7 +26,7 @@ class NativeXrayConfigValidatorTest {
 
     @Test
     fun unavailablePrivateDirectoryIsReportedWithoutLaunchingRuntime() {
-        val root = createTempDir(prefix = "nexo-xray-validator-storage-test")
+        val root = createTempDirectory(prefix = "nexo-xray-validator-storage-test").toFile()
         val nativeDir = File(root, "native").apply { mkdirs() }
         installFakeRuntime(nativeDir)
         val privatePath = File(root, "private").apply { writeText("not a directory") }
@@ -67,7 +68,7 @@ class NativeXrayConfigValidatorTest {
 
     @Test
     fun unavailableBundledAssetsAreReportedWithoutLaunchingRuntime() {
-        val root = createTempDir(prefix = "nexo-xray-validator-assets-test")
+        val root = createTempDirectory(prefix = "nexo-xray-validator-assets-test").toFile()
         val nativeDir = File(root, "native").apply { mkdirs() }
         installFakeRuntime(nativeDir)
         val privateDir = File(root, "private").apply { mkdirs() }
@@ -156,7 +157,7 @@ class NativeXrayConfigValidatorTest {
         version: String = "26.11.9",
         runner: NativeXrayConfigValidator.CommandRunner,
     ): NativeXrayConfigValidator {
-        val root = createTempDir(prefix = "nexo-xray-validator-test")
+        val root = createTempDirectory(prefix = "nexo-xray-validator-test").toFile()
         val nativeDir = File(root, "native").apply { mkdirs() }
         val privateDir = File(root, "private").apply { mkdirs() }
         installFakeRuntime(nativeDir, version)
