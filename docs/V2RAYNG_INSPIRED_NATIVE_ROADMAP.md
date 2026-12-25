@@ -1,0 +1,113 @@
+# Nexo Native Architecture Roadmap — v2rayNG-inspired, independently implemented
+
+**Status:** approved direction / implementation roadmap  
+**Reference:** the layered Android architecture of [2dust/v2rayNG](https://github.com/2dust/v2rayNG), studied as an architectural reference only. Nexo will not fork, vendor, translate, or copy its source code.
+
+## 1. Architectural decision
+
+Nexo will follow the proven separation of responsibilities used by v2rayNG:
+
+- **UI layer:** screens, Compose components, navigation and ViewModels. UI never starts native processes or owns a TUN descriptor.
+- **Application/handler layer:** profile selection, import/export, subscriptions, settings, routing policy, connection orchestration and use cases.
+- **Core/runtime layer:** engine-specific config generation, runtime packaging, process launch/monitoring, health checks and engine capabilities.
+- **Android service layer:** one app-owned VpnService, one TUN owner, foreground lifecycle, Android VPN consent, network callbacks, protect-socket integration and deterministic teardown.
+- **Persistence layer:** repositories abstract storage; profile/settings/subscription data must not be coupled to UI or a particular engine.
+- **Platform integration:** notifications, boot/reconnect policy, per-app routing and Android lifecycle are adapters around the service/application contracts.
+
+This is a design translation, not a source-code port. Nexo retains its own Kotlin/Compose implementation, naming, models, storage and visual identity.
+
+## 2. Engine decision and boundaries
+
+- **Initial engine:** Xray, using the already packaged and verified Nexo runtime. This is the closest fit to the v2rayNG reference model and the current supported profile ecosystem.
+- **Do not switch to sing-box merely for the label multi-engine.** A second engine is a later, evidence-based decision requiring a concrete protocol/feature gap, runtime provenance, license review, config compatibility tests and device-level performance/traffic proof.
+- Define a narrow CoreEngine/engine adapter contract around capabilities, config preparation, start, readiness, stop and diagnostics. Keep Xray-specific JSON and process details inside the Xray adapter.
+- SSH and MasterDNS are not part of the first implementation slice. Keep extension points in the application/network policy design, but do not add unused abstractions or ship incomplete protocol support.
+- A single Android VpnService and a single TUN descriptor remain authoritative regardless of which engine is selected. No engine may independently create a second VPN service or TUN.
+
+## 3. Target module boundaries
+
+| Area | Responsibility | Must not own |
+|---|---|---|
+| ui/ | Compose screens, ViewModels, connection presentation | processes, TUN, raw engine config |
+| handler/ or application/ | use cases, profile/subscription orchestration, connection state | Android service internals |
+| data/ | repositories, Room/DataStore, migrations, import/export | UI state, engine process lifecycle |
+| core/ | engine contract, Xray adapter, config translation, runtime health | Android consent UI |
+| service/ | single VpnService, TUN, foreground lifecycle, protect/bind/teardown | profile editing UI |
+| platform/ | Android-specific adapters and callbacks | business rules |
+
+Existing packages may be mapped into these boundaries incrementally; avoid a risky mass package move before tests cover behavior.
+
+## 4. Phased implementation plan
+
+### Phase A — Architecture baseline and inventory
+- Map every current Native class to UI, application, data, core, service or platform ownership.
+- Trace the real profile-to-config-to-process-to-TUN-to-readiness path.
+- Identify duplicate responsibilities, direct cross-layer dependencies and unowned lifecycle state.
+- Publish an ADR with the final package map, engine contract and explicit non-goals.
+- Acceptance: every active class has one owner; no speculative rewrite or destructive migration.
+
+### Phase B — Establish v2rayNG-style application boundaries
+- Introduce/normalize repositories and use cases for profiles, subscriptions, settings and connection commands.
+- Make ViewModels consume application interfaces only.
+- Move engine config assembly and capability validation behind the Xray engine adapter.
+- Keep persistence and migration behavior backward-compatible.
+- Acceptance: JVM tests prove layer boundaries and existing import/profile behavior remains unchanged.
+
+### Phase C — Single service lifecycle and Android consent
+- Wire ActivityResult VPN consent, explicit service binding, start/stop commands and service-loss handling.
+- Keep the existing single NativeXrayVpnService as the sole Native TUN owner.
+- Make startup transactional: validate profile/config, protect outbound sockets, launch Xray, establish TUN, launch tun2socks, transfer FD, prove packet path; rollback all resources on any failure.
+- Report Connected only after authenticated packet-path readiness.
+- Keep ACTION_START fail-closed until the complete UI-owned consent/binding path is implemented and tested.
+- Acceptance: deterministic connect/disconnect, revoke, process death, cancellation, retry and cleanup tests.
+
+### Phase D — Profile and subscription parity
+- Complete supported URI/JSON import, QR/share, duplicate handling, group selection and subscription update flows.
+- Preserve unsupported fields as explicit validation failures; never silently rewrite user configs.
+- Add compatibility fixtures and round-trip tests against representative real-world configs.
+- Acceptance: profile and subscription behavior matches the required Nexo feature matrix.
+
+### Phase E — DNS, routing and per-app policy
+- Integrate DNS as an explicit policy pipeline, not scattered engine-specific behavior.
+- Complete IPv4/IPv6 routes, virtual/system DNS, per-app allow/deny lists, bypass/block rules and split tunneling.
+- Keep physical-network endpoint resolution and protect-socket behavior outside the VPN route.
+- Acceptance: deterministic config tests plus device packet-capture/traffic checks; no DNS or route leaks.
+
+### Phase F — Reliability, diagnostics and Android integration
+- Add network handover, reconnect/backoff, always-on compatibility where supported, boot behavior and notification actions.
+- Provide actionable engine/service diagnostics without exposing credentials.
+- Bound process output, retries, queues and cleanup; verify no FD/process leaks.
+- Acceptance: endurance, airplane-mode, Wi-Fi/mobile handover, revoke and force-stop recovery tests.
+
+### Phase G — Security, supply chain and release readiness
+- Complete runtime source/provenance, hashes, ABI checks, SBOM, CVE and license/redistribution review.
+- Commit Room schema snapshots and validate migration paths.
+- Review backup/restore, encrypted secrets, app identity, signing and update compatibility.
+- Acceptance: reproducible manual builds and documented security/release gates.
+
+### Phase H — Native cutover
+- Run full feature parity and real-device acceptance on supported Android versions/devices.
+- Compare connection success, throughput, latency, battery and memory against the current Flutter release.
+- Switch production VPN ownership only after explicit acceptance.
+- Remove Flutter VPN/UI/bridge code only after rollback, data migration and update compatibility are proven.
+- Acceptance: a signed release candidate passes the full checklist; no automatic release publication.
+
+## 5. Current baseline and immediate work
+
+The repository currently has a substantial Native Xray/tun2socks service transaction in source, including protected socket resources, TUN setup, FD handoff and an authenticated packet-path probe. However:
+- Native Activity-owned VPN consent/binding/connect/disconnect is not wired.
+- NativeXrayVpnService.ACTION_START intentionally fails closed.
+- Flutter remains the active production VPN/TUN owner.
+- Source-level integration and green compilation are not proof of live VPN traffic.
+
+**Immediate next implementation slice:** Phase A plus the smallest Phase B boundary work. Audit the current Native package graph, write the architecture decision record, then isolate profile/application orchestration from the Xray adapter without changing runtime behavior. Do not activate the VPN start action as part of this slice.
+
+## 6. Non-negotiable safety and delivery rules
+
+1. One VPN service, one TUN owner.
+2. No fork or copied v2rayNG implementation; use its public architecture as a reference and independently implement.
+3. No Flutter removal before Native feature parity and device acceptance.
+4. No engine replacement or second engine without measured justification and a migration plan.
+5. Unsupported profile/config options fail closed and are surfaced to the user.
+6. No release publishing from implementation PRs; user merges and runs manual builds.
+7. Every phase has explicit tests and acceptance evidence; a green APK build alone does not complete a phase.
