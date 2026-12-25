@@ -90,11 +90,24 @@ class MainActivity : ComponentActivity() {
     private var pendingSharedProfileLink by mutableStateOf<String?>(null)
     private var nativeNavController: androidx.navigation.NavHostController? = null
 
+    override fun onRetainCustomNonConfigurationInstance(): Any? =
+        nativeConnectionSession
+
     override fun onDestroy() {
-        // Do not use lifecycleScope here: it is cancelled with Activity destruction.
-        // A separate cleanup scope lets the session finish stopping and unbinding.
-        nativeConnectionSession?.let { session ->
-            nativeSessionCleanupScope.launch { runCatching { session.close() } }
+        // A configuration change recreates the Activity, not the VPN session.
+        // The new Activity receives the same session through the retained
+        // non-configuration instance, so do not stop a healthy tunnel on rotation.
+        // A real finish still owns teardown and releases the explicit service binding.
+        if (shouldCloseNativeVpnSessionOnDestroy(isChangingConfigurations)) {
+            nativeConnectionSession?.let { session ->
+                nativeSessionCleanupScope.launch {
+                    try {
+                        runCatching { session.close() }
+                    } finally {
+                        nativeSessionCleanupScope.cancel()
+                    }
+                }
+            }
         }
         super.onDestroy()
     }
@@ -108,6 +121,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        nativeConnectionSession = lastCustomNonConfigurationInstance as? com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession
         pendingSharedProfileLink = runCatching { NativeProfileShareIntentParser.extract(intent) }.getOrNull()
         setContent {
             val theme by container.preferencesRepository.theme.collectAsState(initial = ThemePreference.SYSTEM)
