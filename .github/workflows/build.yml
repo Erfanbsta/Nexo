@@ -8,8 +8,16 @@ on:
         required: true
         type: boolean
         default: false
+      release_channel:
+        description: Choose Stable for the final release or Beta for an explicitly requested pre-release
+        required: true
+        type: choice
+        options:
+          - stable
+          - beta
+        default: stable
       release_tag:
-        description: Final stable tag vX.Y.Z (used only when publishing)
+        description: Stable vX.Y.Z or beta vX.Y.Z-beta.N (used only when publishing)
         required: true
         type: string
         default: ""
@@ -137,9 +145,17 @@ jobs:
           TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid stable release tag'; exit 1; }
+          CHANNEL="${{ inputs.release_channel }}"
+          if [[ "$CHANNEL" == "stable" ]]; then
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Stable tags must use vX.Y.Z'; exit 1; }
+          elif [[ "$CHANNEL" == "beta" ]]; then
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]] || { echo 'Beta tags must use vX.Y.Z-beta.N'; exit 1; }
+          else
+            echo 'Unsupported release channel'
+            exit 1
+          fi
           VERSION="${TAG#v}"
-          grep -Fq "## [$VERSION]" CHANGELOG.md || { echo 'Stable version is missing from CHANGELOG.md'; exit 1; }
+          grep -Fq "## [$VERSION]" CHANGELOG.md || { echo "Version $VERSION is missing from CHANGELOG.md"; exit 1; }
           echo "version_name=$VERSION" >> "$GITHUB_OUTPUT"
           echo "version_code=$((GITHUB_RUN_NUMBER + 29))" >> "$GITHUB_OUTPUT"
 
@@ -201,6 +217,9 @@ jobs:
           set -euo pipefail
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             args=(--draft --target "$GITHUB_SHA" --title "Nexo $TAG" --generate-notes)
+            if [[ "${{ inputs.release_channel }}" == "beta" ]]; then
+              args+=(--prerelease)
+            fi
             gh release create "$TAG" "${args[@]}"
           fi
 
