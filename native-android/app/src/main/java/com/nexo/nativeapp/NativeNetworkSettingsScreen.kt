@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.data.AppPreferencesRepository
+import com.nexo.nativeapp.data.NativeNetworkPreferences
 import com.nexo.nativeapp.nativeengine.NativeXrayDnsPolicy
 import com.nexo.nativeapp.nativeengine.NativeXrayRoutingPolicy
 import kotlinx.coroutines.CancellationException
@@ -56,6 +57,9 @@ fun NativeNetworkSettingsScreen(
     val dnsMode by preferences.migratedDnsMode.collectAsState(initial = null)
     val routingRules by preferences.migratedRoutingRules.collectAsState(initial = null)
     val customDns by preferences.migratedCustomDns.collectAsState(initial = "" to "")
+    val networkPreferences by preferences.nativeNetworkPreferences.collectAsState(
+        initial = NativeNetworkPreferences(null, null, null, null),
+    )
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
@@ -176,6 +180,13 @@ fun NativeNetworkSettingsScreen(
             TextField(bootstrapValue, { bootstrapValue = it.take(64) }, label = { Text("DNS bootstrap IP (max 64 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
 
             Text("Routing rules", style = MaterialTheme.typography.titleMedium)
+            if (networkPreferences.routingRulesUnreadable) {
+                Text(
+                    "Saved routing rules could not be decrypted. Replace or clear this field before connecting; Native will fail closed until then.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             Text(
                 "One rule per line: domain:example.com => direct; ip:192.0.2.10 => proxy; cidr:10.0.0.0/8 => block; geoip:private => block; geosite:category-ads => block. Actions: proxy, direct, block. Rules affect Native VPN traffic only and run before imported profile rules.",
                 style = MaterialTheme.typography.bodySmall,
