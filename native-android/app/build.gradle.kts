@@ -13,8 +13,8 @@ android {
         applicationId = "com.nexo.nexo_vpn"
         minSdk = 23
         targetSdk = 35
-        versionCode = 29
-        versionName = "4.0.0"
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 29
+        versionName = project.findProperty("versionName") as String? ?: "4.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
