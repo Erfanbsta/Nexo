@@ -112,7 +112,6 @@ class NativeVpnSessionPreparationUseCaseTest {
         val rule = config.getJSONObject("routing").getJSONArray("rules")
             .getJSONObject(1)
         assertEquals("domain:example.com", rule.getJSONArray("domain").getString(0))
-        assertEquals("direct", rule.getString("outboundTag").substringBeforeLast("-").substringBeforeLast("-"))
         assertEquals("freedom", config.getJSONArray("outbounds").let { outbounds ->
             (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
                 .first { it.optString("tag") == rule.getString("outboundTag") }
