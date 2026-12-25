@@ -73,6 +73,20 @@ class NativeXrayDnsPolicyTest {
     }
 
     @Test
+    fun customDohAcceptsNumericIpv6BootstrapWithoutHostnameLookup() {
+        val policy = NativeXrayDnsPolicy.fromPreferences(
+            "custom",
+            "https://resolver.example/dns-query",
+            "2001:4860:4860::8888",
+        )
+        val config = assemble(dns = "{}", policy = policy)
+        assertTrue(
+            config.getJSONObject("dns").getJSONObject("hosts")
+                .getString("resolver.example").contains(":"),
+        )
+    }
+
+    @Test
     fun customDohIpEndpointMustMatchItsBootstrapAddress() {
         val valid = NativeXrayDnsPolicy.fromPreferences(
             "custom",
