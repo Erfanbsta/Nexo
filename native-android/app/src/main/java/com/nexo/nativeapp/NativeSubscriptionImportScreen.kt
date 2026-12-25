@@ -53,23 +53,34 @@ internal fun NativeSubscriptionImportScreen(
     val clipboard = LocalClipboardManager.current
     val openSubscriptionDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            loadingFile = true
             scope.launch {
                 try {
                     val loaded = withContext(Dispatchers.IO) {
                         val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
-                            val output = java.io.ByteArrayOutputStream()
-                            val buffer = ByteArray(8192)
-                            var total = 0
-                            while (true) {
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                require(total <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                                    "Subscription file is too large (maximum 1 MB)."
+                            val output = WipingByteArrayOutputStream()
+                            try {
+                                val buffer = ByteArray(8192)
+                                try {
+                                    var total = 0
+                                    while (true) {
+                                        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        total += count
+                                        require(total <= NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                                            "Subscription file is too large (maximum 1 MB)."
+                                        }
+                                        output.write(buffer, 0, count)
+                                    }
+                                } finally {
+                                    buffer.fill(0)
                                 }
-                                output.write(buffer, 0, count)
+                                output.toByteArray()
+                            } finally {
+                                // Subscription files can contain server credentials and tokens.
+                                output.wipe()
                             }
-                            output.toByteArray()
                         } ?: error("Could not read selected subscription file.")
                         try {
                             decodeUtf8Strict(bytes, "Selected subscription file is not valid UTF-8.")
@@ -85,8 +96,12 @@ internal fun NativeSubscriptionImportScreen(
                     throw cancelled
                 } catch (failure: Exception) {
                     error = failure.message ?: "Could not load subscription content."
+                } finally {
+                    loadingFile = false
                 }
             }
+        } else {
+            loadingFile = false
         }
     }
 
@@ -107,8 +122,8 @@ internal fun NativeSubscriptionImportScreen(
                     "This screen does not fetch a URL, refresh a subscription, or connect VPN.",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !importing, onClick = { openSubscriptionDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open subscription file") }
-            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !importing && !loadingClipboard, onClick = {
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !importing && !loadingFile && !loadingClipboard, onClick = { openSubscriptionDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open subscription file") }
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !importing && !loadingFile && !loadingClipboard, onClick = {
                 val clipboardText = clipboard.getText()?.text?.trim().orEmpty()
                 if (clipboardText.isBlank()) {
                     error = "Clipboard is empty."
@@ -139,7 +154,7 @@ internal fun NativeSubscriptionImportScreen(
             )
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             result?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            Button(enabled = !importing && content.isNotBlank(), onClick = {
+            Button(enabled = !importing && !loadingFile && !loadingClipboard && content.isNotBlank(), onClick = {
                 importing = true
                 error = null
                 result = null
