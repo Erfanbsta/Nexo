@@ -28,6 +28,9 @@ class NativeXrayConfigAssembler(
         require(rawConfig.toByteArray(Charsets.UTF_8).size <= MAX_INPUT_CONFIG_BYTES) {
             "Xray config exceeds the session assembly size limit."
         }
+        require(customRoutingRules.size <= NativeXrayRoutingPolicy.MAX_RULES) {
+            "Too many custom routing rules."
+        }
         val config = JSONObject(rawConfig)
         canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns"))
         config.optJSONObject("dns")?.let { canonicalize(it, setOf("servers", "hosts")) }
