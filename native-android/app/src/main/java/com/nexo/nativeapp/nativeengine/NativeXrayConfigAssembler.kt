@@ -323,7 +323,7 @@ class NativeXrayConfigAssembler(
         prefix: String,
     ): String {
         val preferred = (0 until outbounds.length())
-            .mapNotNull(outbounds::optJSONObject)
+            .mapNotNull { outbounds.optJSONObject(it) }
             .firstOrNull { it.optString("tag") == preferredTag && it.optString("protocol") == protocol }
         if (preferred != null) return preferredTag
 
@@ -332,7 +332,7 @@ class NativeXrayConfigAssembler(
             .filter { it.optString("protocol") == protocol }
         if (candidates.size == 1) {
             val candidate = candidates.single()
-            val existingTag = candidate.optString("tag").takeIf(String::isNotBlank)
+            val existingTag = candidate.optString("tag").takeIf { it.isNotBlank() }
             if (existingTag != null) return existingTag
             return generateUniqueOutboundTag(outbounds, prefix).also { candidate.put("tag", it) }
         }
