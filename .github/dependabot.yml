@@ -10,6 +10,12 @@ updates:
       time: "04:00"
       timezone: "Etc/UTC"
     open-pull-requests-limit: 10
+    # Kotlin 2.5.0 is fully supported only through AGP 9.4.1.
+    # Re-enable AGP 9.5+ only after the Kotlin/Compose/KSP toolchain is upgraded together.
+    ignore:
+      - dependency-name: "com.android.application"
+        versions:
+          - ">= 9.5.0"
     groups:
       android-build-toolchain:
         patterns:
