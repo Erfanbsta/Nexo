@@ -84,7 +84,7 @@ fun NativeSubscriptionSourcesScreen(
         status = "Refreshing ${source.displayName}…"
         try {
             val content = fetcher.fetch(sources.getUrl(source.id), userAgent)
-            val result = withContext(Dispatchers.Default) { importer.refreshContent(content) }
+            val result = withContext(Dispatchers.Default) { importer.refreshContent(content, source.id) }
             sources.setLinkedProfiles(source.id, result.sourceProfileIds)
             sources.recordFetchResult(source.id, true, "OK")
             status = "Added ${result.addedProfiles.size} new servers; ${result.alreadyPresentCount} already existed; ${result.skippedCount} invalid or unsupported entries skipped. Existing servers were kept."
