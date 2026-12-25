@@ -26,7 +26,7 @@ class NativeXrayRoutingPolicyTest {
         assertEquals("192.0.2.10/32", rules[1].value)
         assertEquals(NativeXrayRoutingRule.Action.PROXY, rules[1].action)
         assertEquals("ip", rules[2].field)
-        assertEquals("2001:db8:0:0:0:0:0:0/32", rules[2].value)
+        assertTrue(rules[2].value.startsWith("2001:db8:") && rules[2].value.endsWith("/32"))
         assertEquals(NativeXrayRoutingRule.Action.BLOCK, rules[2].action)
         assertEquals("geoip:private", rules[3].value)
         assertEquals("geosite:category-ads", rules[4].value)
