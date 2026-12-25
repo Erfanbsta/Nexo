@@ -19,7 +19,12 @@ class NativeSubscriptionImporter(
     private val cipher: ProfilePayloadCipher,
 ) {
     suspend fun importContent(content: String): List<ProfileReference> =
-        importValidatedContent(content, skipExisting = false).profiles
+        importContentDetailed(content).profiles
+
+    suspend fun importContentDetailed(content: String): SubscriptionImportResult {
+        val outcome = importValidatedContent(content, skipExisting = false)
+        return SubscriptionImportResult(outcome.profiles, outcome.skippedCount)
+    }
 
     /**
      * Safe additive refresh: existing profile payloads are left byte-for-byte untouched,
@@ -107,13 +112,16 @@ class NativeSubscriptionImporter(
                 subscriptionSourceId = sourceId,
             )
         }
-        repository.saveBatch(profiles)
-        if (sourceId != null) {
-            parsed.filter { it.payload in existingByPayload }.forEach { item ->
-                val existingProfile = existingByPayload.getValue(item.payload)
-                repository.save(existingProfile.copy(protocol = item.protocolName(), subscriptionSourceId = sourceId))
+        val refreshedExisting = if (sourceId == null) emptyList() else parsed
+            .filter { it.payload in existingByPayload }
+            .map { item ->
+                existingByPayload.getValue(item.payload).copy(
+                    protocol = item.protocolName(),
+                    subscriptionSourceId = sourceId,
+                )
             }
-        }
+        // New rows and source-link metadata are committed through one repository batch.
+        repository.saveBatch(profiles + refreshedExisting)
         val sourceIds = incomingPayloads.mapNotNull { existingByPayload[it]?.id }.toSet() + profiles.map { it.id }
         ImportOutcome(profiles, alreadyPresentCount, sourceIds, parsedSubscription.skippedCount)
     }
@@ -131,6 +139,11 @@ class NativeSubscriptionImporter(
         val skippedCount: Int,
     )
 }
+
+data class SubscriptionImportResult(
+    val profiles: List<ProfileReference>,
+    val skippedCount: Int,
+)
 
 data class SubscriptionRefreshResult(
     val addedProfiles: List<ProfileReference>,
