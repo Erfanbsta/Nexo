@@ -42,6 +42,7 @@ import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.PowerButton
 import com.nexo.nativeapp.ui.components.SegmentedTabs
 import com.nexo.nativeapp.ui.theme.NexoConnected
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -75,6 +76,7 @@ internal fun HomeScreen(
     val summaries = rememberProfileSummaries(profileList, cipher)
     var latencies by remember { mutableStateOf(emptyMap<String, Long>()) }
     var testing by remember { mutableStateOf(false) }
+    var latencyJob by remember { mutableStateOf<Job?>(null) }
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
@@ -136,14 +138,21 @@ internal fun HomeScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(
                     // A test made while connected would go through the tunnel and mislead.
-                    enabled = !testing && state == State.Disconnected && summaries.isNotEmpty(),
+                    enabled = (testing || (state == State.Disconnected && summaries.isNotEmpty())),
                     onClick = {
-                        testing = true
-                        scope.launch {
-                            try { latencies = measureTcpLatency(summaries) } finally { testing = false }
+                        if (testing) {
+                            latencyJob?.cancel()
+                            latencyJob = null
+                            testing = false
+                        } else {
+                            testing = true
+                            latencyJob = scope.launch {
+                                try { latencies = measureTcpLatency(summaries) }
+                                finally { testing = false; latencyJob = null }
+                            }
                         }
                     },
-                ) { Text(if (testing) "Testing…" else "Test TCP ping") }
+                ) { Text(if (testing) "Cancel test" else "Test TCP ping") }
                 TextButton(onClick = if (tab == 0) onManageProfiles else onOpenSubscriptions) { Text("Manage") }
             }
         }
