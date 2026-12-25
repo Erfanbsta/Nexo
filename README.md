@@ -8,6 +8,7 @@ Nexo is an Android VPN client for managing proxy/VPN profiles. The repository is
 - Native Compose UI, profile/subscription parsing and persistence foundations.
 - Android VPN service and Xray/tun2socks runtime integration.
 - Native DNS presets and Custom DoH applied to new sessions, typed Proxy/Direct/Block routing rules, and Android app-exclusion policy.
+- Custom routing syntax, precedence and matcher/action semantics are documented in [Native Custom Routing Policy](docs/NATIVE_CUSTOM_ROUTING_POLICY.md).
 
 The Native consent, service-binding, connect/disconnect and Xray/tun2socks startup path are now integrated. **Build success is not proof of a working VPN tunnel.** Real-device traffic, DNS, IPv4/IPv6, routing, handover, reconnect, process-death recovery and no-leak acceptance remain required before claiming production readiness. See the [Native architecture roadmap](docs/V2RAYNG_INSPIRED_NATIVE_ROADMAP.md).
 
