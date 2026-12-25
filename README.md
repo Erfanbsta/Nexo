@@ -9,13 +9,13 @@ Nexo is an Android VPN client for managing proxy/VPN profiles. The repository is
 - Android VPN service and Xray/tun2socks runtime integration.
 - DNS, routing and per-app split-tunnel configuration foundations.
 
-**Build success is not proof of a working VPN tunnel.** Native consent/connect/disconnect integration and real-device traffic, DNS, IPv4/IPv6, routing, handover and no-leak acceptance remain required before claiming production parity. See the [Native architecture roadmap](docs/V2RAYNG_INSPIRED_NATIVE_ROADMAP.md).
+The Native consent, service-binding, connect/disconnect and Xray/tun2socks startup path are now integrated. **Build success is not proof of a working VPN tunnel.** Real-device traffic, DNS, IPv4/IPv6, routing, handover, reconnect, process-death recovery and no-leak acceptance remain required before claiming production readiness. See the [Native architecture roadmap](docs/V2RAYNG_INSPIRED_NATIVE_ROADMAP.md).
 
 ## GitHub Actions build
 
 1. Open **Actions → Nexo Android Build → Run workflow** on `main`.
-2. Leave `publish_release` disabled for a validation build. The workflow compiles Native Kotlin/Compose, checks packaged Xray/tun2socks assets, runs unit tests and uploads a short-retention debug APK.
-3. For a signed release, enable `publish_release`, select `stable` or `beta`, and enter a matching tag (`vX.Y.Z` or `vX.Y.Z-beta.N`). Stable builds require a matching reviewed CHANGELOG section.
+2. Leave `publish_release` disabled for a validation build. The workflow compiles Native Kotlin/Compose, checks packaged Xray/tun2socks assets and runs unit tests. It does not upload an APK or consume Actions artifact storage.
+3. To produce an installable signed APK, enable `publish_release`, select `beta` for the current pre-release channel, and enter a matching tag (`vX.Y.Z-beta.N`). Stable builds require a matching reviewed CHANGELOG section. The workflow uploads the APK and checksum directly to a draft GitHub Release and then publishes it.
 4. Releases require the permanent signing secrets documented in [Release Guide](docs/RELEASING.md). The workflow builds and verifies a signed APK, then publishes it with SHA-256 checksums.
 
 The workflow is manual-only; pushes and PR updates do not trigger repeated builds. A GitHub Release is published only when the manual release option is explicitly enabled.
