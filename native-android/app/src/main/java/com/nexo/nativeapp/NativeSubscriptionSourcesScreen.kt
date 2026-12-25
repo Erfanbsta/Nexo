@@ -50,6 +50,7 @@ fun NativeSubscriptionSourcesScreen(
     profiles: Flow<List<ProfileReference>>,
     subscriptionUserAgent: Flow<String?>,
     onImportContent: () -> Unit,
+    onRefreshCompleted: () -> Unit,
 ) {
     val sourceList by sources.sources.collectAsState(initial = emptyList())
     val links by sources.links.collectAsState(initial = emptyMap())
@@ -88,6 +89,7 @@ fun NativeSubscriptionSourcesScreen(
             val result = withContext(Dispatchers.Default) { importer.refreshContent(content, source.id) }
             sources.setLinkedProfiles(source.id, result.sourceProfileIds)
             sources.recordFetchResult(source.id, true, "OK")
+            onRefreshCompleted()
             status = "Added ${result.addedProfiles.size} new servers; ${result.alreadyPresentCount} already existed; ${result.skippedCount} invalid or unsupported entries skipped. Existing servers were kept."
         } catch (cancelled: CancellationException) {
             throw cancelled
