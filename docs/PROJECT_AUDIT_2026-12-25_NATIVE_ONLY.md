@@ -3,6 +3,11 @@
 **Reviewed baseline:** `main` at `8fad13a165d7c89d5642207875477d49552b5e65`.  
 **Review result:** Repository-wide inventory and targeted static review of the Native app, VPN lifecycle, Xray/tun2socks process ownership, profile and subscription pipelines, migration/backup, manifest, build workflows, dependency metadata, scripts and automated tests. This is not a formal penetration test, a complete line-by-line certification, a resolved-dependency SBOM, or physical-device acceptance.
 
+## Static inventory
+
+- Inspected the current repository tree and scanned all 92 production Kotlin source files and all 67 Kotlin unit/instrumentation test files for common unsafe or stale patterns.
+- Manually reviewed the key cross-component paths for Activity/session ownership, VPN service lifecycle, Xray/tun2socks startup and teardown, protected sockets, TUN descriptor handoff, DNS/routing, profile encryption, subscription fetching and migration backups.
+
 ## Corrections committed during this review
 
 - Replaced deprecated `createTempDir()` calls in the three Native VPN/config unit-test files with `kotlin.io.path.createTempDirectory()`.
@@ -11,7 +16,7 @@
 - Reworked the deep-link and package-visibility verifiers to inspect the merged Native Android debug manifest under `native-android/app/build/intermediates`, rather than the removed Flutter `build/app` tree.
 - Corrected package-visibility verification: the delegated Google Code Scanner must not require the app's CAMERA permission; broad package visibility permissions remain forbidden.
 - Added unit tests for the manifest-verification rules and wired those tests plus both verifiers into the manual Native Android build workflow.
-- Removed the two obsolete Flutter-generated Android manifest patcher scripts.
+- Removed the obsolete Flutter-generated Android manifest patcher scripts and the superseded Flutter-era Xray POC installer, verifier and duplicate source/verification files; retained the POC document as clearly marked historical provenance.
 - Added a recoverable cleanup action to the Home screen when a failed session still has an engine coordinator.
 - Fixed Activity/session closure so a pre-runtime preparation failure, or a service process that Android has already terminated, does not incorrectly block release of the service binding. A still-owned engine coordinator must continue to confirm teardown before unbinding.
 
