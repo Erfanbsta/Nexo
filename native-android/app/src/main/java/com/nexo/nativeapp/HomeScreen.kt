@@ -57,6 +57,7 @@ internal fun HomeScreen(
     hapticsEnabled: Flow<Boolean>,
     reduceMotionEnabled: Flow<Boolean>,
     connection: ConnectionController,
+    requestNotificationPermission: suspend () -> Unit,
     migrationRecoveryMessage: String?,
     onSelectProfile: suspend (String) -> Unit,
     onAddProfile: () -> Unit,
@@ -118,7 +119,10 @@ internal fun HomeScreen(
                     description = if (connected) "Disconnect" else "Connect",
                 ) {
                     if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (connected) connection.disconnect() else connection.connect()
+                    if (connected) connection.disconnect() else scope.launch {
+                        requestNotificationPermission()
+                        connection.connect()
+                    }
                 }
                 val statusColor = when {
                     connected -> NexoConnected
