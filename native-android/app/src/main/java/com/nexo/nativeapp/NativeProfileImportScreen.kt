@@ -57,6 +57,7 @@ internal fun NativeProfileImportScreen(
     LaunchedEffect(initialLink) { if (initialLink.isNotBlank()) link = initialLink }
     var displayName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var success by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
     var loadingFile by remember { mutableStateOf(false) }
     var loadingClipboard by remember { mutableStateOf(false) }
@@ -128,24 +129,27 @@ internal fun NativeProfileImportScreen(
             Text("Enter a configuration link or profile text", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text("CONFIGURATION", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextField(value = link, onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, placeholder = { Text("Enter a configuration link, base64 text or Xray JSON.") }, modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 10, enabled = idle)
+        TextField(value = link, onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null; success = null }, placeholder = { Text("Enter a configuration link, base64 text or Xray JSON.") }, modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 10, enabled = idle)
         TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional, single profile)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = idle)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        success?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
         PrimaryButton(if (importing) "Importing…" else "Import configuration", {
             val payloadToImport = link
             val nameToImport = displayName
             importing = true
             error = null
+            success = null
             scope.launch {
                 try {
                     withContext(Dispatchers.Default) {
                         if (runCatching { NativeProfilePayloadParser.parse(payloadToImport) }.isSuccess) {
                             importer.importPayload(payloadToImport, nameToImport)
+                            null
                         } else {
-                            subscriptionImporter.importContent(payloadToImport)
+                            val imported = subscriptionImporter.importContentDetailed(payloadToImport)
+                            "Imported ${imported.profiles.size} profiles; ${imported.skippedCount} invalid or unsupported entries skipped."
                         }
-                    }
-                    onBack()
+                    }?.let { success = it } ?: onBack()
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
