@@ -1,5 +1,7 @@
 # Nexo Phase 3 — Native Android Xray Proof of Concept
 
+> **Historical record:** This Phase 3 proof of concept targeted the generated Flutter Android project. The generated `android/` tree, installer and standalone verifier were removed during the Native-only migration. The active implementation and current checks live under `native-android/` and `scripts/verify_native_android_runtime.py`; this document is retained only for provenance and design history.
+
 **Branch:** `phase3/native-xray-runtime-poc`  
 **Baseline:** `main` after Phase 2 PR #146 (commit `017ae2a149c6cb68aba71344407d1bdab3f6079d`)  
 **Scope:** Verify and isolate the native Xray runtime on Android without replacing the current VPN engine.
