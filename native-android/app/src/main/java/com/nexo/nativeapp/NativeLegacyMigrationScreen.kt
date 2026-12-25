@@ -168,10 +168,13 @@ fun NativeLegacyMigrationScreen(
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Import Flutter data and settings", style = MaterialTheme.typography.headlineLarge)
+            Text("Migrate legacy data", style = MaterialTheme.typography.headlineLarge)
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Import a Flutter snapshot", style = MaterialTheme.typography.titleLarge)
             Text(
                 "Choose a JSON file exported by Nexo. Version 2 includes profiles, DNS, routing, split-tunnel exclusions, appearance preferences and legacy engine options. Settings are preserved in Native storage; engine-specific options are archived for reviewed mapping and are not blindly applied to Xray. The import creates a verified encrypted backup before the atomic profile commit. Flutter data and the active VPN remain untouched.",
                 style = MaterialTheme.typography.bodyMedium,
