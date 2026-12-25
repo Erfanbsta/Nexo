@@ -49,6 +49,9 @@ internal class NativeXrayVpnEngineAdapter(
         )
     }
 
+    override val supportsHealthMonitoring: Boolean
+        get() = true
+
     override suspend fun isSessionHealthy(): Boolean =
         withContext(Dispatchers.IO) {
             service.verifyRuntimeHealth(packetPathProbe)

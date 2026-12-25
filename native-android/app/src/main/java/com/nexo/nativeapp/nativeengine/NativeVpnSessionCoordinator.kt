@@ -232,6 +232,7 @@ class NativeVpnSessionCoordinator(
 
     private fun startHealthMonitor() {
         stopHealthMonitor()
+        if (!engine.supportsHealthMonitoring) return
         healthMonitorJob = healthScope.launch {
             while (isActive) {
                 delay(HEALTH_CHECK_INTERVAL_MILLIS)
@@ -261,8 +262,9 @@ class NativeVpnSessionCoordinator(
                     clearActiveConfigFingerprint()
 
                     var recovered = false
-                    repeat(MAX_AUTOMATIC_RECOVERY_ATTEMPTS) { attempt ->
-                        if (recovered) return@repeat
+                    var recoveryCleanupSucceeded = true
+                    for (attempt in 0 until MAX_AUTOMATIC_RECOVERY_ATTEMPTS) {
+                        if (recovered || !recoveryCleanupSucceeded) break
                         try {
                             delay(RECOVERY_BACKOFF_MILLIS * (attempt + 1))
                             val result = withTimeout(startTimeoutMillis) {
@@ -281,10 +283,9 @@ class NativeVpnSessionCoordinator(
                                 }
                             }
                         } catch (_: Throwable) {
-                            val cleanupOk = withContext(NonCancellable) {
+                            recoveryCleanupSucceeded = withContext(NonCancellable) {
                                 runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }.isSuccess
                             }
-                            if (!cleanupOk) return@repeat
                         }
                     }
                     if (!recovered) {
@@ -301,8 +302,6 @@ class NativeVpnSessionCoordinator(
     internal fun dispose() {
         stopHealthMonitor()
         healthScope.cancel()
-        clearActiveStartRequest()
-        clearActiveConfigFingerprint()
     }
 
     private data class StartRequest(
@@ -372,6 +371,9 @@ interface NativeVpnEngine {
     suspend fun start(
         prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
     ): StartResult = start(prepared.sessionConfig.json, prepared.disallowedApplications)
+
+    val supportsHealthMonitoring: Boolean
+        get() = false
 
     suspend fun isSessionHealthy(): Boolean = true
 
