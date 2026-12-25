@@ -32,6 +32,7 @@ class NativeSubscriptionImporter(
             addedProfiles = outcome.profiles,
             alreadyPresentCount = outcome.alreadyPresentCount,
             sourceProfileIds = outcome.sourceProfileIds,
+            skippedCount = outcome.skippedCount,
         )
     }
 
@@ -39,7 +40,8 @@ class NativeSubscriptionImporter(
         content: String,
         skipExisting: Boolean,
     ): ImportOutcome = NativeProfileMutationLock.mutex.withLock {
-        val parsed = NativeSubscriptionParser.parse(content).profiles
+        val parsedSubscription = NativeSubscriptionParser.parse(content)
+        val parsed = parsedSubscription.profiles
         val existing = repository.observeProfiles().first()
         val existingIds = existing.map { profile ->
             if (profile.secretKey.length > NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
@@ -104,13 +106,14 @@ class NativeSubscriptionImporter(
         }
         repository.saveBatch(profiles)
         val sourceIds = incomingPayloads.mapNotNull { existingIds[it] }.toSet() + profiles.map { it.id }
-        ImportOutcome(profiles, alreadyPresentCount, sourceIds)
+        ImportOutcome(profiles, alreadyPresentCount, sourceIds, parsedSubscription.skippedCount)
     }
 
     private data class ImportOutcome(
         val profiles: List<ProfileReference>,
         val alreadyPresentCount: Int,
         val sourceProfileIds: Set<String>,
+        val skippedCount: Int,
     )
 }
 
@@ -119,4 +122,5 @@ data class SubscriptionRefreshResult(
     val alreadyPresentCount: Int,
     /** IDs of all stored profiles that appear in the refreshed content. */
     val sourceProfileIds: Set<String> = emptySet(),
+    val skippedCount: Int = 0,
 )
