@@ -77,6 +77,7 @@ internal fun HomeScreen(
     val summaries = rememberProfileSummaries(profileList, cipher)
     var latencies by remember { mutableStateOf(emptyMap<String, Long>()) }
     var testing by remember { mutableStateOf(false) }
+    var requestingNotificationPermission by remember { mutableStateOf(false) }
     var latencyJob by remember { mutableStateOf<Job?>(null) }
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
@@ -114,14 +115,21 @@ internal fun HomeScreen(
                 PowerButton(
                     connected = connected,
                     busy = busy,
-                    enabled = !busy && (connected || cleanupRetry || canConnect),
+                    enabled = !busy && !requestingNotificationPermission && (connected || cleanupRetry || canConnect),
                     reduceMotion = reduceMotion,
                     description = if (connected) "Disconnect" else "Connect",
                 ) {
                     if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (connected) connection.disconnect() else scope.launch {
-                        requestNotificationPermission()
-                        connection.connect()
+                    if (connected) connection.disconnect() else {
+                        requestingNotificationPermission = true
+                        scope.launch {
+                            try {
+                                requestNotificationPermission()
+                                connection.connect()
+                            } finally {
+                                requestingNotificationPermission = false
+                            }
+                        }
                     }
                 }
                 val statusColor = when {
