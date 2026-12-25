@@ -246,13 +246,7 @@ class NativeVpnConnectionSession(
         coordinatorStateJob = kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate).launch {
             activeCoordinator.state.collect { current ->
                 if (coordinator !== activeCoordinator) return@collect
-                mutableState.value = when (current) {
-                    NativeVpnSessionCoordinator.SessionState.Disconnected -> State.Disconnected
-                    NativeVpnSessionCoordinator.SessionState.Connecting -> State.Connecting
-                    NativeVpnSessionCoordinator.SessionState.Connected -> State.Connected
-                    NativeVpnSessionCoordinator.SessionState.Disconnecting -> State.Disconnecting
-                    is NativeVpnSessionCoordinator.SessionState.Failed -> State.Failed(current.message)
-                }
+                mutableState.value = stateFromCoordinatorState(current)
             }
         }
     }
@@ -369,6 +363,16 @@ class NativeVpnConnectionSession(
 
 
 /** Engine teardown is required before unbinding only while a coordinator still owns it. */
+internal fun stateFromCoordinatorState(
+    state: NativeVpnSessionCoordinator.SessionState,
+): NativeVpnConnectionSession.State = when (state) {
+    NativeVpnSessionCoordinator.SessionState.Disconnected -> NativeVpnConnectionSession.State.Disconnected
+    NativeVpnSessionCoordinator.SessionState.Connecting -> NativeVpnConnectionSession.State.Connecting
+    NativeVpnSessionCoordinator.SessionState.Connected -> NativeVpnConnectionSession.State.Connected
+    NativeVpnSessionCoordinator.SessionState.Disconnecting -> NativeVpnConnectionSession.State.Disconnecting
+    is NativeVpnSessionCoordinator.SessionState.Failed -> NativeVpnConnectionSession.State.Failed(state.message)
+}
+
 internal fun shouldStopEngineBeforeUnbind(coordinatorPresent: Boolean): Boolean = coordinatorPresent
 
 
