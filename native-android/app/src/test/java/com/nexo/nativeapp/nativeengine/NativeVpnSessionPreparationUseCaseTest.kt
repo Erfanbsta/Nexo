@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.io.path.createTempDirectory
 
 class NativeVpnSessionPreparationUseCaseTest {
     @Test
@@ -173,7 +174,7 @@ class NativeVpnSessionPreparationUseCaseTest {
         profilePayload: String? = null,
         networkPreferences: Flow<NativeNetworkPreferences> = flowOf(NativeNetworkPreferences(null, null, null, null)),
     ): NativeVpnSessionPreparationUseCase {
-        val root = createTempDir(prefix = "nexo-native-session-preparation")
+        val root = createTempDirectory(prefix = "nexo-native-session-preparation").toFile()
         val nativeDir = File(root, "native").apply { mkdirs() }
         File(nativeDir, "libxray.so").apply {
             writeText("""#!/bin/sh
