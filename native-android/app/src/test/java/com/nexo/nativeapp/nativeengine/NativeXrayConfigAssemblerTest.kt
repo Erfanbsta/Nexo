@@ -254,7 +254,7 @@ class NativeXrayConfigAssemblerTest {
         val rules = config.getJSONObject("routing").getJSONArray("rules")
 
         assertEquals("domain:example.com", rules.getJSONObject(1).getJSONArray("domain").getString(0))
-        assertEquals("ip:geoip:private", "ip:" + rules.getJSONObject(2).getJSONArray("ip").getString(0))
+        assertEquals("geoip:private", rules.getJSONObject(2).getJSONArray("ip").getString(0))
         assertEquals("192.0.2.10/32", rules.getJSONObject(3).getJSONArray("ip").getString(0))
         for (index in 1..3) {
             assertEquals(sessionTag, rules.getJSONObject(index).getJSONArray("inboundTag").getString(0))
