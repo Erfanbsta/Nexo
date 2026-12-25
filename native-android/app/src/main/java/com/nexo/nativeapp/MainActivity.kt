@@ -22,6 +22,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -48,6 +52,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.navigation.compose.NavHost
@@ -355,69 +362,115 @@ private fun HomeScreen(
         pendingConsent?.complete(result.resultCode == android.app.Activity.RESULT_OK)
         pendingConsent = null
     }
+    val connected = connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connected
+    val busy = connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connecting ||
+        connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnecting
+    val statusTitle = when (val state = connectionState) {
+        com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnected -> "Not connected"
+        com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connecting -> "Connecting"
+        com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connected -> "Connected"
+        com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnecting -> "Disconnecting"
+        is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed -> "Connection failed"
+    }
+    val statusDescription = when (connectionState) {
+        com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnected -> "Choose a profile and connect to start your Native VPN session."
+        com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connecting -> "Preparing the Native runtime and verifying the packet path…"
+        com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connected -> "The authenticated packet path is verified."
+        com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnecting -> "Stopping the VPN session and releasing its resources…"
+        is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed -> "The session could not be established or recovered. You can safely retry."
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Text("Nexo", style = MaterialTheme.typography.headlineLarge)
-            Text("Native Android VPN", style = MaterialTheme.typography.titleMedium)
-            Text("Saved native profiles: ${profileList.size}", style = MaterialTheme.typography.titleMedium)
-            Text(
-                when (val state = connectionState) {
-                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnected -> "Native VPN: disconnected"
-                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connecting -> "Native VPN: connecting…"
-                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connected -> "Native VPN: connected (packet path verified)"
-                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnecting -> "Native VPN: disconnecting…"
-                    is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed -> "Native VPN: failed — ${state.message}"
-                },
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            connectionMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(
-                enabled = connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnected ||
-                    connectionState is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed,
-                onClick = {
-                    connectionMessage = null
-                    scope.launch {
-                        val result = connectionSession.connect { consentIntent ->
-                            val deferred = CompletableDeferred<Boolean>()
-                            pendingConsent = deferred
-                            consentLauncher.launch(consentIntent)
-                            deferred.await()
-                        }
-                        connectionMessage = when (result) {
-                            com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.Connected -> null
-                            com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.AlreadyConnected -> "Native VPN is already connected."
-                            com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.ConsentRequired -> "Android VPN consent is required."
-                            com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.StartFailed -> "Native VPN could not start. Check the runtime and profile, then retry."
-                            com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.SessionClosed -> "Native VPN session is no longer available."
-                            is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.PreparationFailed -> "The selected profile or Native runtime failed validation."
-                        }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Nexo", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
+                    Text("Native Android", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TextButton(onClick = onOpenSettings) { Text("Settings") }
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(28.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Surface(shape = CircleShape, color = if (connected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface) {
+                        Text(
+                            if (connected) "VPN ACTIVE" else if (busy) "PLEASE WAIT" else "VPN STATUS",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (connected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                },
-            ) { Text(if (connectionState is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed) "Retry Native VPN" else "Connect Native VPN") }
-            Button(
-                enabled = connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connected,
-                onClick = {
-                    connectionMessage = null
-                    scope.launch {
-                        runCatching { connectionSession.disconnect() }
-                            .onFailure { connectionMessage = "Native VPN cleanup could not be confirmed. Keep the app open and retry disconnect." }
+                    Text(statusTitle, style = MaterialTheme.typography.headlineMedium)
+                    Text(statusDescription, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !busy && !connected,
+                        onClick = {
+                            connectionMessage = null
+                            scope.launch {
+                                val result = connectionSession.connect { consentIntent ->
+                                    val deferred = CompletableDeferred<Boolean>()
+                                    pendingConsent = deferred
+                                    consentLauncher.launch(consentIntent)
+                                    deferred.await()
+                                }
+                                connectionMessage = when (result) {
+                                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.Connected -> null
+                                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.AlreadyConnected -> "Native VPN is already connected."
+                                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.ConsentRequired -> "Android VPN consent is required."
+                                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.StartFailed -> "Native VPN could not start. Check the runtime and profile, then retry."
+                                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.SessionClosed -> "Native VPN session is no longer available."
+                                    is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.PreparationFailed -> "The selected profile or Native runtime failed validation."
+                                }
+                            }
+                        },
+                    ) { Text(if (connectionState is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed) "Retry connection" else if (busy) "Connecting…" else "Connect") }
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = connected,
+                        onClick = {
+                            connectionMessage = null
+                            scope.launch {
+                                runCatching { connectionSession.disconnect() }
+                                    .onFailure { connectionMessage = "VPN cleanup could not be confirmed. Keep the app open and retry disconnect." }
+                            }
+                        },
+                    ) { Text("Disconnect") }
+                    connectionMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Your profiles", style = MaterialTheme.typography.titleLarge)
+                        Text(profileList.size.toString(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                     }
-                },
-            ) { Text("Disconnect Native VPN") }
+                    Text(
+                        if (profileList.isEmpty()) "No profiles yet. Import a server link or subscription to get started."
+                        else "Manage, test and organize your saved Native profiles.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(modifier = Modifier.fillMaxWidth(), onClick = onManageProfiles) {
+                        Text(if (profileList.isEmpty()) "Add your first profile" else "Manage profiles")
+                    }
+                }
+            }
             migrationRecoveryMessage?.let {
-                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer), shape = RoundedCornerShape(20.dp)) {
+                    Text(it, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+                }
             }
             Text(
-                "Native VPN consent, service binding, connect and disconnect controls use the Native runtime. " +
-                    "Connected is shown only after the authenticated packet-path probe passes. " +
-                    "DNS, routing and split-tunnel preferences still require live-session integration and real-device validation.",
-                style = MaterialTheme.typography.bodyLarge,
+                "Nexo uses the Native Android VPN service and Xray runtime. Connection status is shown as active only after the authenticated packet-path check succeeds.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Button(onClick = onManageProfiles) { Text("Manage native profiles") }
-            Button(onClick = onOpenSettings) { Text("Settings") }
         }
     }
 }
@@ -809,12 +862,10 @@ private fun NativeSettingsScreen(
 ) {
     val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
-    val migratedDnsMode by preferences.migratedDnsMode.collectAsState(initial = null)
-    val migratedRoutingRules by preferences.migratedRoutingRules.collectAsState(initial = null)
-    val migratedBlockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
-    val migratedUserAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
-    val migratedCustomDns by preferences.migratedCustomDns.collectAsState(initial = "" to "")
-    val migratedEngineOptions by preferences.legacyEngineOptionsJson.collectAsState(initial = null)
+    val dnsMode by preferences.migratedDnsMode.collectAsState(initial = null)
+    val routingRules by preferences.migratedRoutingRules.collectAsState(initial = null)
+    val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
+    val customDns by preferences.migratedCustomDns.collectAsState(initial = "" to "")
     val reduceMotion by preferences.reduceMotionEnabled.collectAsState(initial = false)
     val textScale by preferences.textScaleFactor.collectAsState(initial = 1f)
     var textScaleDraft by remember(textScale) { mutableStateOf(textScale.coerceIn(0.8f, 1.4f)) }
@@ -824,108 +875,114 @@ private fun NativeSettingsScreen(
     var runtimeChecking by remember { mutableStateOf(false) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Text("Settings", style = MaterialTheme.typography.headlineLarge)
-            Text("Appearance", style = MaterialTheme.typography.titleMedium)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ThemePreference.entries.forEach { option ->
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Start,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = theme == option,
-                            onClick = { scope.launch { preferences.setTheme(option) } },
-                        )
-                        Text(option.name.lowercase().replaceFirstChar { it.uppercase() })
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Settings", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+                TextButton(onClick = onBack) { Text("Done") }
+            }
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Appearance", style = MaterialTheme.typography.titleLarge)
+                    Text("Choose how Nexo looks on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ThemePreference.entries.forEach { option ->
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = theme == option, onClick = { scope.launch { preferences.setTheme(option) } })
+                            Text(option.name.lowercase().replaceFirstChar { it.uppercase() })
+                        }
+                    }
+                    HorizontalDivider()
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Haptic feedback", style = MaterialTheme.typography.titleMedium)
+                            Text("Vibration feedback for supported actions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = hapticsEnabled, onCheckedChange = { enabled -> scope.launch { preferences.setHapticsEnabled(enabled) } })
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Reduce motion", style = MaterialTheme.typography.titleMedium)
+                            Text("Minimize non-essential motion effects.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = reduceMotion, onCheckedChange = { enabled -> scope.launch { preferences.setReduceMotionEnabled(enabled) } })
+                    }
+                    Text("Text size · " + (textScaleDraft * 100).toInt() + "%", style = MaterialTheme.typography.titleMedium)
+                    Slider(
+                        value = textScaleDraft,
+                        onValueChange = { value -> textScaleDraft = (value * 10).toInt() / 10f },
+                        onValueChangeFinished = { scope.launch { preferences.setTextScaleFactor(textScaleDraft) } },
+                        valueRange = 0.8f..1.4f,
+                        steps = 5,
+                    )
+                }
+            }
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Network configuration", style = MaterialTheme.typography.titleLarge)
+                    Text("Native VPN preferences saved on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SettingSummaryRow("DNS resolver", when (dnsMode) {
+                        "cloudflare" -> "Cloudflare"
+                        "google" -> "Google"
+                        "quad9" -> "Quad9"
+                        "custom" -> "Custom DNS"
+                        else -> "Profile default"
+                    })
+                    SettingSummaryRow("Custom DNS", if (customDns.first.isBlank()) "Not configured" else "Configured")
+                    SettingSummaryRow("Custom routing rules", (routingRules?.lineSequence()?.count { it.isNotBlank() } ?: 0).toString() + " rules")
+                    SettingSummaryRow("Excluded apps", blockedApps.size.toString() + " apps")
+                    Text(
+                        "DNS, routing and split-tunnel preferences are saved for Native sessions. Changes apply when the next VPN session starts; real-device behavior still needs acceptance testing.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(modifier = Modifier.fillMaxWidth(), onClick = onOpenNetworkSettings) { Text("DNS, routing & split tunnelling") }
+                }
+            }
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Diagnostics", style = MaterialTheme.typography.titleLarge)
+                    Text("Check the packaged Xray executable without starting a VPN session.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !runtimeChecking,
+                        onClick = {
+                            runtimeChecking = true
+                            runtimeStatus = null
+                            scope.launch {
+                                try {
+                                    val info = withContext(Dispatchers.IO) {
+                                        val privateDir = java.io.File(context.noBackupFilesDir, "native_xray_probe").apply {
+                                            if (!exists()) check(mkdirs()) { "Could not create private runtime probe directory." }
+                                        }
+                                        NativeXrayRuntimeProbe(java.io.File(context.applicationInfo.nativeLibraryDir), privateDir).inspect()
+                                    }
+                                    runtimeStatus = "Xray runtime: " + info.version + ". VPN was not started."
+                                } catch (failure: Exception) {
+                                    runtimeStatus = failure.message ?: "Native runtime probe failed."
+                                } finally { runtimeChecking = false }
+                            }
+                        },
+                    ) { Text(if (runtimeChecking) "Checking…" else "Check Xray runtime") }
+                    runtimeStatus?.let {
+                        Text(it, color = if (it.contains("failed", true) || it.contains("unavailable", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                     }
                 }
             }
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Haptic feedback", style = MaterialTheme.typography.titleMedium)
-                    Text("Enable vibration feedback for supported actions.", style = MaterialTheme.typography.bodySmall)
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("About", style = MaterialTheme.typography.titleLarge)
+                    Text("Version, Android compatibility and Native readiness information.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onOpenAbout) { Text("About Nexo") }
                 }
-                Switch(
-                    checked = hapticsEnabled,
-                    onCheckedChange = { enabled -> scope.launch { preferences.setHapticsEnabled(enabled) } },
-                )
             }
-            Text("Migrated legacy settings", style = MaterialTheme.typography.titleMedium)
-            Text(
-                if (migratedDnsMode != null || migratedRoutingRules != null || migratedUserAgent != null || migratedEngineOptions != null) {
-                    "Legacy settings were imported and preserved. They are not yet applied to a live Native VPN engine."
-                } else {
-                    "No version 2 legacy settings snapshot has been imported yet."
-                },
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text("DNS mode: ${migratedDnsMode ?: "not imported"}", style = MaterialTheme.typography.bodySmall)
-            Text("Routing rules: ${migratedRoutingRules?.lineSequence()?.count { it.isNotBlank() } ?: 0}", style = MaterialTheme.typography.bodySmall)
-            Text("Split-tunnel exclusions: ${migratedBlockedApps.size} apps", style = MaterialTheme.typography.bodySmall)
-            Text("Custom DNS: ${if (migratedCustomDns.first.isBlank()) "not set" else "preserved"}", style = MaterialTheme.typography.bodySmall)
-            Text("Subscription User-Agent: ${if (migratedUserAgent.isNullOrBlank()) "not set" else "preserved"}", style = MaterialTheme.typography.bodySmall)
-            Text("Legacy engine options: ${if (migratedEngineOptions == null) "not imported" else "preserved for reviewed mapping"}", style = MaterialTheme.typography.bodySmall)
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Reduce motion", style = MaterialTheme.typography.titleMedium)
-                    Text("Saved accessibility preference. Native motion effects are minimized where supported.", style = MaterialTheme.typography.bodySmall)
-                }
-                Switch(
-                    checked = reduceMotion,
-                    onCheckedChange = { enabled -> scope.launch { preferences.setReduceMotionEnabled(enabled) } },
-                )
-            }
-            Text("Text scale: ${(textScaleDraft * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
-            Slider(
-                value = textScaleDraft,
-                onValueChange = { value -> textScaleDraft = (value * 10).toInt() / 10f },
-                onValueChangeFinished = {
-                    scope.launch { preferences.setTextScaleFactor(textScaleDraft) }
-                },
-                valueRange = 0.8f..1.4f,
-                steps = 5,
-            )
-            Text("Native runtime diagnostics", style = MaterialTheme.typography.titleMedium)
-            Text("This probe runs the APK-packaged Xray binary's version command only. It does not start VPN, TUN, tun2socks, or a connection.", style = MaterialTheme.typography.bodySmall)
-            Button(enabled = !runtimeChecking, onClick = {
-                runtimeChecking = true
-                runtimeStatus = null
-                scope.launch {
-                    try {
-                        val info = withContext(Dispatchers.IO) {
-                            val privateDir = java.io.File(context.noBackupFilesDir, "native_xray_probe").apply {
-                                if (!exists()) check(mkdirs()) { "Could not create private runtime probe directory." }
-                            }
-                            NativeXrayRuntimeProbe(java.io.File(context.applicationInfo.nativeLibraryDir), privateDir).inspect()
-                        }
-                        runtimeStatus = "Packaged Xray runtime: ${info.version}. Probe only; VPN is not connected."
-                    } catch (failure: Exception) {
-                        runtimeStatus = failure.message ?: "Native runtime probe failed."
-                    } finally { runtimeChecking = false }
-                }
-            }) { Text(if (runtimeChecking) "Checking runtime…" else "Check packaged Xray runtime") }
-            runtimeStatus?.let { Text(it, color = if (it.contains("failed", true) || it.contains("unavailable", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
-            Text(
-                "Imported DNS/routing/split-tunnel preferences are preserved but are not yet applied to the live Native VPN. Their runtime behavior still requires implementation and device validation.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Button(onClick = onOpenNetworkSettings) { Text("Manage DNS, routing and split tunnel") }
-            Button(onClick = onOpenAbout) { Text("About Nexo and Native readiness") }
-            Button(onClick = onBack) { Text("Back") }
         }
+    }
+}
+
+@Composable
+private fun SettingSummaryRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -947,12 +1004,35 @@ private fun NexoNativeTheme(
             fontScale = currentDensity.fontScale * textScale.coerceIn(0.8f, 1.4f),
         ),
     ) {
-        MaterialTheme(
-            colorScheme = if (dark) darkColorScheme() else lightColorScheme(),
-            content = content,
-        )
+        val scheme = if (dark) {
+            darkColorScheme(
+                primary = Color(0xFF9DBBFF),
+                onPrimary = Color(0xFF062E69),
+                primaryContainer = Color(0xFF174A9A),
+                onPrimaryContainer = Color(0xFFDCE7FF),
+                secondary = Color(0xFFB8C7E8),
+                background = Color(0xFF0B111B),
+                surface = Color(0xFF111A27),
+                surfaceVariant = Color(0xFF253247),
+                onSurface = Color(0xFFE7ECF5),
+            )
+        } else {
+            lightColorScheme(
+                primary = Color(0xFF245EDB),
+                onPrimary = Color.White,
+                primaryContainer = Color(0xFFDCE7FF),
+                onPrimaryContainer = Color(0xFF102F70),
+                secondary = Color(0xFF526887),
+                background = Color(0xFFF4F7FC),
+                surface = Color(0xFFFFFFFF),
+                surfaceVariant = Color(0xFFE8EEF8),
+                onSurface = Color(0xFF182337),
+            )
+        }
+        MaterialTheme(colorScheme = scheme, content = content)
     }
 }
+
 @Composable
 private fun NativeProfileImportScreen(
     importer: NativeProfileImporter,
