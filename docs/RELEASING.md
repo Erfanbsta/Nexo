@@ -39,7 +39,7 @@ Keep the keystore and passwords in at least two secure backups. Never commit the
 
 ## Build toolchain
 
-The workflow installs Gradle 9.8.1 and Java 17. Local builds must use the same Gradle version. This repository currently invokes the installed Gradle CLI and does not commit a Gradle Wrapper. Toolchain pins are maintained in `native-android/build.gradle.kts` and `.github/workflows/build.yml`; update them together and review Kotlin/AGP compatibility before changing versions.
+The workflow uses the checked-in Gradle Wrapper (Gradle 9.8.1, with the official distribution SHA-256 pinned) and Java 17. Local builds use the same Wrapper. The Wrapper version is maintained in `native-android/gradle/wrapper/gradle-wrapper.properties`; review Kotlin/AGP compatibility before changing it.
 
 ## Release acceptance
 

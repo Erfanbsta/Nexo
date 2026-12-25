@@ -25,13 +25,13 @@ Thanks for helping improve Nexo. The repository is Native Android-only: Kotlin, 
 
 ## Local validation
 
-Requirements: Java 17, Android SDK/build tools and Gradle 9.8.1. The repository currently uses the installed Gradle CLI and does not commit a Gradle Wrapper. No Flutter or Dart SDK is required.
+Requirements: Java 17 and Android SDK/build tools. The checked-in Gradle Wrapper pins Gradle 9.8.1 and verifies its distribution checksum. No Flutter or Dart SDK is required.
 
 ```bash
 python3 scripts/verify_native_only_repository.py
 cd native-android
-gradle :app:assembleDebug --no-daemon
-gradle :app:testDebugUnitTest --no-daemon
+./gradlew :app:assembleDebug --no-daemon
+./gradlew :app:testDebugUnitTest --no-daemon
 ```
 
 The Native debug APK uses application ID `com.nexo.nexo_vpn.native`. Release uses `com.nexo.nexo_vpn` and must be signed with the same permanent key to update an existing production installation. Keep that key safe; never replace it casually.

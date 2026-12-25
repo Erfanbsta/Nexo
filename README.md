@@ -23,13 +23,13 @@ The workflow is manual-only; pushes and PR updates do not trigger repeated build
 
 ## Local build
 
-Requirements: Java 17, Android SDK/build tools and Gradle 9.8.1 (the same version used by the manual GitHub Actions workflow). This repository intentionally invokes the installed Gradle CLI and does not currently include a Gradle Wrapper. Minimum Android SDK is 23.
+Requirements: Java 17 and Android SDK/build tools. The checked-in Gradle Wrapper pins Gradle 9.8.1 and verifies the distribution SHA-256. Minimum Android SDK is 23.
 
 ```bash
-gradle --version  # must report Gradle 9.8.1
 cd native-android
-gradle :app:assembleDebug --no-daemon
-gradle :app:testDebugUnitTest --no-daemon
+./gradlew --version  # Gradle 9.8.1
+./gradlew :app:assembleDebug --no-daemon
+./gradlew :app:testDebugUnitTest --no-daemon
 ```
 
 Debug uses package ID `com.nexo.nexo_vpn.native` to coexist with older installs. Release uses `com.nexo.nexo_vpn` and must be signed with the same permanent key to update an existing installation. Keep that key safe; never replace it casually.

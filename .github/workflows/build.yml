@@ -23,10 +23,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # Keep both validation and release builds on the same verified Gradle toolchain.
-  GRADLE_VERSION: '9.8.1'
-
 concurrency:
   group: nexo-android-${{ github.ref }}
   cancel-in-progress: false
@@ -53,12 +49,10 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: ${{ env.GRADLE_VERSION }}
 
       - name: Assemble debug APK
         working-directory: native-android
-        run: gradle :app:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleDebug --no-daemon
 
       - name: Verify packaged Xray and tun2socks runtime
         run: |
@@ -67,7 +61,7 @@ jobs:
 
       - name: Run Native unit tests
         working-directory: native-android
-        run: gradle :app:testDebugUnitTest --no-daemon
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
 
       # Keep useful failure diagnostics in the job log; do not upload artifacts.
       - name: Print Native unit-test failure details
@@ -139,8 +133,6 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: ${{ env.GRADLE_VERSION }}
 
       - name: Validate release tag and changelog
         id: release
@@ -195,7 +187,7 @@ jobs:
         env:
           VERSION_NAME: ${{ steps.release.outputs.version_name }}
           VERSION_CODE: ${{ steps.release.outputs.version_code }}
-        run: gradle :app:assembleRelease --no-daemon -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
+        run: ./gradlew :app:assembleRelease --no-daemon -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
 
       - name: Verify signed APK runtime
         run: python3 scripts/verify_native_android_runtime.py --apk native-android/app/build/outputs/apk/release/app-release.apk

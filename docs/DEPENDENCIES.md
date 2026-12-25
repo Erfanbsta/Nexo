@@ -7,7 +7,7 @@ This is the current dependency inventory for the Native Android application. Flu
 | Component | Pinned version | Notes |
 | --- | ---: | --- |
 | JDK | 17 | Used by local and GitHub Actions builds. |
-| Gradle | 9.8.1 | Installed by `gradle/actions/setup-gradle`; no Gradle Wrapper is currently committed. |
+| Gradle | 9.8.1 | Checked-in Wrapper; official distribution SHA-256 pinned in `gradle-wrapper.properties`. |
 | Android Gradle Plugin | 9.4.1 | Keep pinned while Kotlin Gradle Plugin is 2.5.0. |
 | Kotlin Gradle Plugin | 2.5.0 | Fully supported Gradle range ends at 9.8.1; fully supported AGP range ends at 9.4.1. |
 | Compose compiler plugin | 2.5.0 | Must remain aligned with Kotlin. |
