@@ -1,0 +1,78 @@
+package com.nexo.nativeapp.migration
+
+import java.util.Base64
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NativeSubscriptionParserTest {
+    private val first = "vless://id1@example.com:443#One"
+    private val second = "vless://id2@example.net:8443#Two"
+
+    @Test
+    fun parsesPlainListAndSkipsComments() {
+        val parsed = NativeSubscriptionParser.parse("# Example subscription\n$first\n\n$second")
+        assertEquals(listOf(first, second), parsed.profiles.map { it.payload })
+    }
+
+    @Test
+    fun parsesBase64WrappedSubscription() {
+        val encoded = Base64.getEncoder().encodeToString("$first\n$second".toByteArray())
+        assertEquals(2, NativeSubscriptionParser.parse(encoded).profiles.size)
+    }
+
+    @Test
+    fun acceptsValidatedMultiProtocolEntries() {
+        val trojan = "trojan://secret@example.com:443#Trojan"
+        val parsed = NativeSubscriptionParser.parse("$first\n$trojan")
+        assertEquals(listOf(first, trojan), parsed.profiles.map { it.payload })
+    }
+
+    @Test
+    fun decodesBase64WrappedMultiProtocolSubscription() {
+        val trojan = "trojan://secret@example.com:443#Trojan"
+        val encoded = Base64.getEncoder().encodeToString("$first\n$trojan".toByteArray())
+        assertEquals(2, NativeSubscriptionParser.parse(encoded).profiles.size)
+    }
+
+    @Test
+    fun rejectsBase64SubscriptionWithMalformedUtf8() {
+        val encoded = Base64.getEncoder().encodeToString(byteArrayOf(0xC3.toByte(), 0x28))
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionParser.parse(encoded)
+        }
+        assertEquals("Base64 subscription content is not valid UTF-8.", failure.message)
+    }
+
+    @Test
+    fun rejectsDuplicateLinks() {
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionParser.parse("$first\n$first")
+        }
+    }
+
+    @Test
+    fun rejectsUnsupportedEntriesRatherThanSilentlySkippingThem() {
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionParser.parse("$first\nunsupported-protocol://entry")
+        }
+    }
+
+    @Test
+    fun rejectsContentWhoseUtf8BytesExceedLimitEvenWhenCharacterCountDoesNot() {
+        val multibyteContent = "😀".repeat(300_000)
+        assertTrue(multibyteContent.length < 1024 * 1024)
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionParser.parse(multibyteContent)
+        }
+    }
+
+    @Test
+    fun rejectsEmptyAndOversizedContent() {
+        assertThrows(IllegalArgumentException::class.java) { NativeSubscriptionParser.parse("  ") }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeSubscriptionParser.parse("x".repeat(1024 * 1024 + 1))
+        }
+    }
+}

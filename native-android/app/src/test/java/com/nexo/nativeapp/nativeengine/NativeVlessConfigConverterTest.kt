@@ -1,0 +1,120 @@
+package com.nexo.nativeapp.nativeengine
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NativeVlessConfigConverterTest {
+    @Test
+    fun convertsTlsWebSocketVlessIntoXrayOutbound() {
+        val config = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?encryption=none&type=ws&security=tls&sni=cdn.example.com&path=%2Fedge%2Bv2&host=cdn.example.com#Demo"
+        ))
+        val outbound = config.getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("vless", outbound.getString("protocol"))
+        val user = outbound.getJSONObject("settings").getJSONArray("vnext")
+            .getJSONObject(0).getJSONArray("users").getJSONObject(0)
+        assertEquals("123e4567-e89b-12d3-a456-426614174000", user.getString("id"))
+        val stream = outbound.getJSONObject("streamSettings")
+        assertEquals("ws", stream.getString("network"))
+        assertEquals("tls", stream.getString("security"))
+        assertEquals("/edge+v2", stream.getJSONObject("wsSettings").getString("path"))
+        assertEquals("cdn.example.com", stream.getJSONObject("tlsSettings").getString("serverName"))
+        assertTrue(config.getJSONArray("outbounds").length() == 2)
+    }
+
+    @Test
+    fun convertsRealityGrpcAndRequiresPublicKey() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=grpc&serviceName=proxy&security=reality&sni=front.example&fp=chrome&pbk=public-key&sid=abcd"
+        val config = JSONObject(NativeVlessConfigConverter.convert(link))
+        val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("grpc", stream.getString("network"))
+        assertEquals("proxy", stream.getJSONObject("grpcSettings").getString("serviceName"))
+        assertEquals("public-key", stream.getJSONObject("realitySettings").getString("publicKey"))
+    }
+
+    @Test
+    fun rejectsUnsupportedTransportAndInsecureTls() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        try {
+            NativeVlessConfigConverter.convert(base + "type=kcp&security=none")
+            throw AssertionError("Unsupported transport must be rejected")
+        } catch (_: IllegalArgumentException) { }
+        try {
+            NativeVlessConfigConverter.convert(base + "type=tcp&security=tls&allowInsecure=1")
+            throw AssertionError("Insecure TLS must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun rejectsNonVlessAndMalformedUuid() {
+        try {
+            NativeVlessConfigConverter.convert("trojan://password@example.com:443")
+            throw AssertionError("Non-VLESS URI must be rejected")
+        } catch (_: IllegalArgumentException) { }
+        try {
+            NativeVlessConfigConverter.convert("vless://not-a-uuid@example.com:443?type=tcp")
+            throw AssertionError("Malformed UUID must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+    @Test
+    fun rejectsDuplicateParametersAndIncompleteRealityOptions() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        assertRejected(base + "type=ws&type=tcp")
+        assertRejected(base + "type=tcp&security=reality&pbk=key")
+        assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&allowInsecure=1")
+        assertRejected(base + "type=tcp&security=tls&allowInsecure=True")
+    }
+
+    @Test
+    fun rejectsOptionsThatDoNotMatchTransportOrSecurity() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        assertRejected(base + "type=tcp&security=none&path=%2Fedge")
+        assertRejected(base + "type=ws&security=tls&serviceName=grpc-edge")
+        assertRejected(base + "type=tcp&security=none&sni=front.example")
+        assertRejected(base + "type=tcp&network=ws&security=tls")
+        assertRejected(base + "type=tcp&security=tls&pbk=unexpected")
+        assertRejected(base + "type=grpc&security=tls&mode=unexpected")
+    }
+
+    @Test
+    fun rejectsVisionFlowWithoutTlsOrRealityAndHeaderObfuscation() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        assertRejected(base + "type=tcp&security=none&flow=xtls-rprx-vision")
+        assertRejected(base + "type=tcp&security=tls&headerType=http")
+    }
+
+    @Test
+    fun rejectsUnknownOptionsInsteadOfSilentlyDroppingThem() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        assertRejected(base + "type=tcp&security=none&unsupportedFeature=enabled")
+    }
+
+    @Test
+    fun rejectsMalformedFingerprintAlpnAndRealityShortId() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        assertRejected(base + "type=tcp&security=tls&fp=unknown-client")
+        assertRejected(base + "type=tcp&security=tls&alpn=h2,,http%2F1.1")
+        assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&sid=xyz")
+        assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&sid=1234567890abcdef12")
+        assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&sid=abc")
+    }
+
+    @Test
+    fun acceptsCaseInsensitiveKnownQueryKeys() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?TYPE=ws&SECURITY=tls&SNI=cdn.example.com"
+        val stream = JSONObject(NativeVlessConfigConverter.convert(link))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("ws", stream.getString("network"))
+        assertEquals("cdn.example.com", stream.getJSONObject("tlsSettings").getString("serverName"))
+    }
+
+    private fun assertRejected(link: String) {
+        try {
+            NativeVlessConfigConverter.convert(link)
+            throw AssertionError("Unsafe or unsupported config must be rejected")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+}

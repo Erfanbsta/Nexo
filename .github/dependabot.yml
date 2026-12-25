@@ -1,0 +1,65 @@
+version: 2
+updates:
+  - package-ecosystem: pub
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    groups:
+      pub-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: gradle
+    directory: /native-android
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    # Major dependency upgrades can alter the Android toolchain compatibility
+    # matrix. Require a deliberate coordinated upgrade PR instead of bot bumps.
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - version-update:semver-major
+      # Kotlin/KSP minor releases also need compiler/plugin compatibility review.
+      - dependency-name: org.jetbrains.kotlin.android
+        update-types:
+          - version-update:semver-minor
+      - dependency-name: org.jetbrains.kotlin.plugin.compose
+        update-types:
+          - version-update:semver-minor
+      - dependency-name: com.google.devtools.ksp
+        update-types:
+          - version-update:semver-minor
+    groups:
+      native-gradle-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: "Etc/UTC"
+    open-pull-requests-limit: 5
+    groups:
+      actions-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
