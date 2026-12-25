@@ -15,7 +15,7 @@ internal fun decodeUtf8Strict(bytes: ByteArray, errorMessage: String): String = 
 
 
 /** Erases the temporary file-import buffer that may contain profile credentials. */
-internal private class WipingByteArrayOutputStream : java.io.ByteArrayOutputStream() {
+internal class WipingByteArrayOutputStream : java.io.ByteArrayOutputStream() {
     fun wipe() {
         buf.fill(0)
         reset()
