@@ -5,6 +5,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.test.runTest
@@ -24,6 +25,27 @@ class NativeVpnSessionCoordinatorTest {
         coordinator.disconnect()
         assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
         assertEquals(1, engine.stops)
+    }
+
+    @Test
+    fun unhealthyActiveSessionIsStoppedAndRecoveredWithFreshStart() = runBlocking {
+        val engine = RecoveringEngine()
+        val coordinator = NativeVpnSessionCoordinator(
+            engine = engine,
+            healthCheckIntervalMillis = 1,
+        )
+        coordinator.connect("{}")
+
+        withTimeout(3_000) {
+            while (engine.starts < 2 || coordinator.state.value != NativeVpnSessionCoordinator.SessionState.Connected) {
+                delay(5)
+            }
+        }
+
+        assertEquals(2, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
+        coordinator.disconnect()
     }
 
     @Test
@@ -415,6 +437,23 @@ class NativeVpnSessionCoordinatorTest {
         } catch (_: IllegalArgumentException) { }
         assertEquals(0, engine.starts)
         assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    private class RecoveringEngine : NativeVpnEngine {
+        var starts = 0
+        var stops = 0
+        override val supportsHealthMonitoring: Boolean = true
+
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult {
+            starts++
+            return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+        }
+
+        override suspend fun isSessionHealthy(): Boolean = starts >= 2
+
+        override suspend fun stop() {
+            stops++
+        }
     }
 
     private class RetryGatedStopEngine : NativeVpnEngine {

@@ -1,5 +1,6 @@
 package com.nexo.nativeapp.nativeengine
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,6 +36,7 @@ class NativeVpnSessionCoordinator(
     private val engine: NativeVpnEngine,
     private val startTimeoutMillis: Long = DEFAULT_START_TIMEOUT_MILLIS,
     private val stopTimeoutMillis: Long = DEFAULT_STOP_TIMEOUT_MILLIS,
+    private val healthCheckIntervalMillis: Long = DEFAULT_HEALTH_CHECK_INTERVAL_MILLIS,
 ) {
     private val transitionLock = Mutex()
     private val healthScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -47,6 +49,7 @@ class NativeVpnSessionCoordinator(
     init {
         require(startTimeoutMillis in 1..MAX_OPERATION_TIMEOUT_MILLIS)
         require(stopTimeoutMillis in 1..MAX_OPERATION_TIMEOUT_MILLIS)
+        require(healthCheckIntervalMillis in 1..MAX_HEALTH_CHECK_INTERVAL_MILLIS)
     }
 
     suspend fun connect(configJson: String) = connect(configJson, emptyList())
@@ -235,9 +238,9 @@ class NativeVpnSessionCoordinator(
         if (!engine.supportsHealthMonitoring) return
         healthMonitorJob = healthScope.launch {
             while (isActive) {
-                delay(HEALTH_CHECK_INTERVAL_MILLIS)
+                delay(healthCheckIntervalMillis)
                 transitionLock.withLock {
-                    if (mutableState.value != SessionState.Connected) return@withLock
+                    if (!isActive || mutableState.value != SessionState.Connected) return@withLock
                     val request = activeStartRequest ?: run {
                         mutableState.value = SessionState.Failed("Native VPN recovery context is unavailable.")
                         return@withLock
@@ -245,6 +248,7 @@ class NativeVpnSessionCoordinator(
                     val healthy = runCatching {
                         withTimeout(HEALTH_CHECK_TIMEOUT_MILLIS) { engine.isSessionHealthy() }
                     }.getOrDefault(false)
+                    if (!isActive) return@withLock
                     if (healthy) return@withLock
 
                     // Xray sockets are not assumed to migrate to a new underlay.
@@ -282,6 +286,11 @@ class NativeVpnSessionCoordinator(
                                     withTimeout(stopTimeoutMillis) { engine.stop() }
                                 }
                             }
+                        } catch (cancelled: CancellationException) {
+                            withContext(NonCancellable) {
+                                runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }
+                            }
+                            throw cancelled
                         } catch (_: Throwable) {
                             recoveryCleanupSucceeded = withContext(NonCancellable) {
                                 runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }.isSuccess
@@ -329,7 +338,8 @@ class NativeVpnSessionCoordinator(
         const val DEFAULT_START_TIMEOUT_MILLIS = 30_000L
         const val DEFAULT_STOP_TIMEOUT_MILLIS = 10_000L
         const val MAX_OPERATION_TIMEOUT_MILLIS = 120_000L
-        private const val HEALTH_CHECK_INTERVAL_MILLIS = 15_000L
+        const val DEFAULT_HEALTH_CHECK_INTERVAL_MILLIS = 15_000L
+        private const val MAX_HEALTH_CHECK_INTERVAL_MILLIS = 120_000L
         private const val HEALTH_CHECK_TIMEOUT_MILLIS = 8_000L
         private const val MAX_AUTOMATIC_RECOVERY_ATTEMPTS = 2
         private const val RECOVERY_BACKOFF_MILLIS = 1_000L
