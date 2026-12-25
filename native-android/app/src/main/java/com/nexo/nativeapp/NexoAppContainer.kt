@@ -93,7 +93,7 @@ class NexoAppContainer(context: Context) {
         ConnectionController(createNativeVpnConnectionSession(), applicationScope)
     }
 
-    val subscriptionSources by lazy { NativeSubscriptionSourceRepository(appContext, profileSecretStore) }
+    val subscriptionSources by lazy { NativeSubscriptionSourceRepository(appContext, profileSecretStore, profileRepository) }
 
     /**
      * Creates a coordinator after the UI has obtained VPN consent and bound to the
