@@ -1,0 +1,314 @@
+package com.nexo.nativeapp
+
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
+import com.nexo.nativeapp.domain.ProfileReference
+import com.nexo.nativeapp.domain.filterAndSortProfiles
+import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun NativeProfilesScreen(
+    profiles: Flow<List<ProfileReference>>,
+    selectedProfileId: Flow<String?>,
+    onSelectProfile: suspend (String) -> Unit,
+    onImportProfile: () -> Unit,
+    onImportSubscription: () -> Unit,
+    onImportLegacySnapshot: () -> Unit,
+    onValidateProfile: suspend (String) -> NativeProfileConfigValidationUseCase.Outcome,
+    onManageSubscriptionSources: () -> Unit,
+    onEditProfile: (String) -> Unit,
+    onExportProfile: suspend (String) -> String,
+    onMoveProfile: suspend (String, Int) -> Unit,
+    onDuplicateProfile: suspend (String) -> Unit,
+    onRenameProfile: suspend (String, String) -> Unit,
+    onSetProfileGroup: suspend (String, String) -> Unit,
+    onDeleteProfile: suspend (String) -> Unit,
+    onBack: () -> Unit,
+) {
+    val profileList by profiles.collectAsState(initial = emptyList())
+    val selectedId by selectedProfileId.collectAsState(initial = null)
+    val scope = rememberCoroutineScope()
+    var pendingDelete by remember { mutableStateOf<ProfileReference?>(null) }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+    var moveMessage by remember { mutableStateOf<String?>(null) }
+    var renameTarget by remember { mutableStateOf<ProfileReference?>(null) }
+    var renameValue by remember { mutableStateOf("") }
+    var renameError by remember { mutableStateOf<String?>(null) }
+    var groupTarget by remember { mutableStateOf<ProfileReference?>(null) }
+    var groupValue by remember { mutableStateOf("") }
+    var groupError by remember { mutableStateOf<String?>(null) }
+    var validationMessage by remember { mutableStateOf<String?>(null) }
+    var validatingProfileId by remember { mutableStateOf<String?>(null) }
+    var profileActionError by remember { mutableStateOf<String?>(null) }
+    var profileSearch by remember { mutableStateOf("") }
+    var sortProfilesByName by remember { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
+    val visibleProfiles = remember(profileList, profileSearch, sortProfilesByName) {
+        filterAndSortProfiles(profileList, profileSearch, sortProfilesByName)
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
+                TextButton(onClick = onBack) { Text("Done") }
+            }
+            TextField(
+                value = profileSearch,
+                onValueChange = { profileSearch = it.take(120) },
+                label = { Text("Search profiles and groups") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            Button(onClick = { sortProfilesByName = !sortProfilesByName }) {
+                Text(if (sortProfilesByName) "Sort: name (A–Z)" else "Sort: saved order")
+            }
+            Text("Showing ${visibleProfiles.size} of ${profileList.size} profiles", style = MaterialTheme.typography.bodySmall)
+            Button(onClick = onImportProfile) { Text("Import profile link") }
+            OutlinedButton(onClick = onImportSubscription) { Text("Import subscription content") }
+            OutlinedButton(onClick = onManageSubscriptionSources) { Text("Manage HTTPS subscription sources") }
+            OutlinedButton(onClick = onImportLegacySnapshot) { Text("Migrate Flutter profile snapshot") }
+            if (profileList.isEmpty()) {
+                Text("No profiles have been imported into Native storage.")
+            } else if (visibleProfiles.isEmpty()) {
+                Text("No profiles match “$profileSearch”.")
+            } else {
+                visibleProfiles.forEach { profile ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                            Text(profile.displayName, style = MaterialTheme.typography.titleMedium)
+                            if (selectedId == profile.id) {
+                                Text("Selected (metadata only)", style = MaterialTheme.typography.labelMedium)
+                            }
+                            profile.groupName?.takeIf { it.isNotBlank() }?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        }
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(0.dp),
+                        ) {
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try {
+                                        onSelectProfile(profile.id)
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        profileActionError = failure.message ?: "Could not select this profile."
+                                    }
+                                }
+                            }) {
+                                Text(if (selectedId == profile.id) "Selected" else "Select")
+                            }
+                            if (!sortProfilesByName) {
+                                TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move up") }
+                                TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
+                            }
+                            TextButton(onClick = {
+                                scope.launch {
+                                    try {
+                                        onDuplicateProfile(profile.id)
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        profileActionError = failure.message ?: "Could not duplicate this profile."
+                                    }
+                                }
+                            }) { Text("Duplicate") }
+                            TextButton(onClick = { onEditProfile(profile.id) }) { Text("Edit config") }
+                            TextButton(
+                                enabled = validatingProfileId == null,
+                                onClick = {
+                                    validatingProfileId = profile.id
+                                    scope.launch {
+                                        validationMessage = try {
+                                            when (onValidateProfile(profile.id)) {
+                                                NativeProfileConfigValidationUseCase.Outcome.ConfigAcceptedByEngine ->
+                                                    "Xray accepted this profile configuration. No VPN connection was started."
+                                                NativeProfileConfigValidationUseCase.Outcome.ProfileResolutionFailed ->
+                                                    "The encrypted profile could not be resolved safely."
+                                                NativeProfileConfigValidationUseCase.Outcome.InvalidConfig ->
+                                                    "The profile configuration is empty or invalid."
+                                                NativeProfileConfigValidationUseCase.Outcome.UnsupportedFeature ->
+                                                    "This config uses an Xray feature or field combination that Native Nexo does not support yet."
+                                                NativeProfileConfigValidationUseCase.Outcome.SessionAssemblyFailed ->
+                                                    "Native could not prepare a private local SOCKS endpoint for this profile."
+                                                NativeProfileConfigValidationUseCase.Outcome.ConfigTooLarge ->
+                                                    "The profile configuration exceeds the size limit."
+                                                NativeProfileConfigValidationUseCase.Outcome.RuntimeUnavailable ->
+                                                    "The packaged Xray runtime is unavailable."
+                                                NativeProfileConfigValidationUseCase.Outcome.AssetsUnavailable ->
+                                                    "Required private Xray geodata assets could not be prepared."
+                                                NativeProfileConfigValidationUseCase.Outcome.ValidationStorageFailure ->
+                                                    "Private validation storage failed or could not be cleaned."
+                                                NativeProfileConfigValidationUseCase.Outcome.EngineTestTimedOut ->
+                                                    "Xray configuration validation timed out."
+                                                NativeProfileConfigValidationUseCase.Outcome.EngineRejectedConfig ->
+                                                    "Xray rejected this profile configuration."
+                                            }
+                                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            "Native profile validation failed safely."
+                                        } finally {
+                                            validatingProfileId = null
+                                        }
+                                    }
+                                },
+                            ) { Text(if (validatingProfileId == profile.id) "Testing…" else "Test Xray config") }
+                            TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }
+                            TextButton(onClick = { groupTarget = profile; groupValue = profile.groupName.orEmpty(); groupError = null }) { Text("Group") }
+                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Profile payload copied. It contains sensitive server credentials; share only with trusted recipients." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export profile") }
+                            TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
+                        }
+                    }
+                    }
+                }
+            }
+            Text(
+                "This screen manages Native profile metadata and encrypted profile import/export. " +
+                    "Xray config testing checks engine acceptance only; it never activates a VPN connection.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Button(onClick = onBack) { Text("Back") }
+        }
+    }
+
+    renameTarget?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text("Rename profile") },
+            text = { Column { TextField(value = renameValue, onValueChange = { renameValue = it; renameError = null }, label = { Text("Profile name") }, singleLine = true); renameError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+            confirmButton = { TextButton(onClick = {
+                val name = renameValue.trim()
+                if (name.isBlank() || name.length > 120) { renameError = "Name must contain 1–120 characters." }
+                else { scope.launch { try { onRenameProfile(profile.id, name); renameTarget = null } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { renameError = failure.message ?: "Rename failed." } } }
+            }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } },
+        )
+    }
+    groupTarget?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { groupTarget = null },
+            title = { Text("Profile group") },
+            text = { Column { TextField(value = groupValue, onValueChange = { groupValue = it.take(120); groupError = null }, label = { Text("Group name (blank clears)") }, singleLine = true); groupError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+            confirmButton = { TextButton(onClick = {
+                val group = groupValue.trim()
+                if (group.length > 120) groupError = "Group name must be at most 120 characters."
+                else { scope.launch { try { onSetProfileGroup(profile.id, group); groupTarget = null } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { groupError = failure.message ?: "Group update failed." } } }
+            }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { groupTarget = null }) { Text("Cancel") } },
+        )
+    }
+    validationMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { validationMessage = null },
+            title = { Text("Native Xray config test") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { validationMessage = null }) { Text("OK") } },
+        )
+    }
+    moveMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { moveMessage = null },
+            title = { Text("Profile ordering") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { moveMessage = null }) { Text("OK") } },
+        )
+    }
+    exportMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { exportMessage = null },
+            title = { Text("Profile export") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { exportMessage = null }) { Text("OK") } },
+        )
+    }
+    pendingDelete?.let { profile ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete native profile?") },
+            text = {
+                Text(
+                    "Remove \"${profile.displayName}\" from Native profile metadata? " +
+                        "This does not modify existing Native profiles or start/change the Native VPN connection."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingDelete = null
+                    scope.launch {
+                        try {
+                            onDeleteProfile(profile.id)
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            profileActionError = failure.message ?: "Could not delete this profile."
+                        }
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+            },
+        )
+    }
+    profileActionError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { profileActionError = null },
+            title = { Text("Profile action failed") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { profileActionError = null }) { Text("OK") } },
+        )
+    }
+}
