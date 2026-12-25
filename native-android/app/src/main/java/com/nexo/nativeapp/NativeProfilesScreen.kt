@@ -80,15 +80,12 @@ internal fun NativeProfilesScreen(
         filterAndSortProfiles(profileList, profileSearch, sortProfilesByName)
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
-                TextButton(onClick = onBack) { Text("Done") }
-            }
+            com.nexo.nativeapp.ui.components.BackHeader(onBack, "Profiles")
             TextField(
                 value = profileSearch,
                 onValueChange = { profileSearch = it.take(120) },
@@ -156,7 +153,7 @@ internal fun NativeProfilesScreen(
                             Column(Modifier.weight(1f)) {
                             Text(profile.displayName, style = MaterialTheme.typography.titleMedium)
                             if (selectedId == profile.id) {
-                                Text("Selected (metadata only)", style = MaterialTheme.typography.labelMedium)
+                                Text("Selected", style = MaterialTheme.typography.labelMedium)
                             }
                             profile.groupName?.takeIf { it.isNotBlank() }?.let {
                                 Text(it, style = MaterialTheme.typography.bodySmall)

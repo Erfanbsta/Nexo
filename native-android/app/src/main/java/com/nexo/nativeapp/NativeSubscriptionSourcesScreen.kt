@@ -1,20 +1,17 @@
 package com.nexo.nativeapp
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -25,215 +22,169 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nexo.nativeapp.data.NativeSubscriptionSource
 import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
+import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
-import kotlinx.coroutines.flow.Flow
+import com.nexo.nativeapp.ui.components.CircleIconButton
+import com.nexo.nativeapp.ui.components.GlassCard
+import com.nexo.nativeapp.ui.components.PrimaryButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** Saved HTTPS sources are encrypted at rest. Fetch results are reviewed before import. */
+/** Saved HTTPS sources are encrypted at rest. Refresh only ever adds profiles. */
 @Composable
 fun NativeSubscriptionSourcesScreen(
     sources: NativeSubscriptionSourceRepository,
     fetcher: NativeSubscriptionFetcher,
     importer: NativeSubscriptionImporter,
+    profiles: Flow<List<ProfileReference>>,
     subscriptionUserAgent: Flow<String?>,
-    onBack: () -> Unit,
+    onImportContent: () -> Unit,
 ) {
     val sourceList by sources.sources.collectAsState(initial = emptyList())
+    val links by sources.links.collectAsState(initial = emptyMap())
+    val profileList by profiles.collectAsState(initial = emptyList())
     val userAgent by subscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
-    var sourceName by remember { mutableStateOf("") }
-    var sourceUrl by remember { mutableStateOf("") }
-    var fetchedContent by remember { mutableStateOf("") }
-    var fetchedSourceId by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var pendingDelete by remember { mutableStateOf<String?>(null) }
+    // null = closed; empty id = new source.
     var editTarget by remember { mutableStateOf<String?>(null) }
     var editName by remember { mutableStateOf("") }
     var editUrl by remember { mutableStateOf("") }
     var editError by remember { mutableStateOf<String?>(null) }
+    var pendingDelete by remember { mutableStateOf<String?>(null) }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text("Subscriptions", style = MaterialTheme.typography.headlineLarge)
-                TextButton(onClick = onBack) { Text("Done") }
+    fun runBusy(onError: (String) -> Unit = { status = it }, block: suspend () -> Unit) {
+        busy = true
+        scope.launch {
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                onError(failure.message ?: "The action failed.")
+            } finally {
+                busy = false
             }
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Add a source", style = MaterialTheme.typography.titleLarge)
-                    Text("Source URLs are encrypted with Android Keystore. Fetch is HTTPS-only and bounded; fetched profiles are reviewed before import.", style = MaterialTheme.typography.bodyMedium)
-                    TextField(sourceName, { sourceName = it.take(120) }, label = { Text("Source name") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
-                    TextField(sourceUrl, { sourceUrl = it.take(2048); status = null }, label = { Text("HTTPS subscription URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
-                    Button(modifier = Modifier.fillMaxWidth(), enabled = !busy && sourceName.isNotBlank() && sourceUrl.isNotBlank(), onClick = {
-                val nameToSave = sourceName
-                val urlToSave = sourceUrl
-                busy = true
-                status = null
-                scope.launch {
-                    try {
-                        sources.add(urlToSave, nameToSave)
-                        sourceUrl = ""
-                        sourceName = ""
-                        status = "Subscription source saved encrypted."
-                    } catch (failure: CancellationException) {
-                        throw failure
-                    } catch (failure: Exception) {
-                        status = failure.message ?: "Could not save subscription source."
-                    } finally { busy = false }
-                }
-            }) { Text("Save source") }
-                }
-            }
+        }
+    }
 
-            if (sourceList.isNotEmpty()) Text("Saved sources", style = MaterialTheme.typography.titleLarge)
-            sourceList.forEach { source ->
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(source.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    TextButton(enabled = !busy, onClick = {
-                        busy = true
-                        status = null
-                        fetchedContent = ""
-                        fetchedSourceId = null
-                        scope.launch {
-                            try {
-                                val url = sources.getUrl(source.id)
-                                val content = fetcher.fetch(url, userAgent)
-                                sources.recordFetchResult(source.id, true, "Fetched and validated; review before import")
-                                fetchedContent = content
-                                fetchedSourceId = source.id
-                                status = "Fetched and validated content. Review below before importing."
-                            } catch (failure: CancellationException) {
-                                throw failure
-                            } catch (failure: Exception) {
-                                val message = failure.message ?: "Subscription fetch failed."
-                                try {
-                                    sources.recordFetchResult(source.id, false, message)
-                                } catch (cancelled: CancellationException) {
-                                    throw cancelled
-                                } catch (_: Exception) {
-                                    // Preserve the original fetch failure without exposing URL-bearing storage errors.
-                                }
-                                fetchedContent = ""
-                                fetchedSourceId = null
-                                status = message
-                            } finally { busy = false }
+    suspend fun refresh(source: NativeSubscriptionSource) {
+        status = "Refreshing ${source.displayName}…"
+        try {
+            val content = fetcher.fetch(sources.getUrl(source.id), userAgent)
+            val result = withContext(Dispatchers.Default) { importer.refreshContent(content) }
+            sources.setLinkedProfiles(source.id, result.sourceProfileIds)
+            sources.recordFetchResult(source.id, true, "OK")
+            status = "Added ${result.addedProfiles.size} new servers. Existing servers were kept."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            sources.recordFetchResult(source.id, false, "")
+            throw failure
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text("Subscriptions", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        Text("Manage your subscription sources", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PrimaryButton("Add Subscription", {
+            editTarget = ""
+            editName = ""
+            editUrl = ""
+            editError = null
+        }, enabled = !busy, icon = R.drawable.ic_plus)
+
+        status?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
+
+        sourceList.forEach { source ->
+            val members = profileList.filter { it.id in links[source.id].orEmpty() }
+            GlassCard {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(painterResource(R.drawable.ic_globe), null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.primary)
+                        Column(Modifier.weight(1f)) {
+                            Text(source.displayName, style = MaterialTheme.typography.titleMedium)
+                            val updated = source.lastFetchAtMillis?.let {
+                                java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+                                    .format(java.util.Date(it))
+                            }
+                            val failed = source.lastFetchStatus?.startsWith("ERROR:") == true
+                            Text(
+                                when {
+                                    updated == null -> "Never updated"
+                                    failed -> "Update failed • $updated"
+                                    else -> "Updated $updated"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text("${members.size} servers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                    }) { Text("Fetch") }
-                    TextButton(enabled = !busy, onClick = {
-                        busy = true
-                        scope.launch {
-                            try {
-                                editTarget = source.id
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                        CircleIconButton(R.drawable.ic_refresh, "Refresh ${source.displayName}", { runBusy { refresh(source) } }, enabled = !busy)
+                        CircleIconButton(R.drawable.ic_edit, "Edit ${source.displayName}", {
+                            runBusy {
                                 editName = source.displayName
                                 editUrl = sources.getUrl(source.id)
                                 editError = null
-                            } catch (failure: CancellationException) { throw failure }
-                            catch (failure: Exception) { status = failure.message ?: "Could not open source details." }
-                            finally { busy = false }
-                        }
-                    }) { Text("Edit") }
-                    TextButton(enabled = !busy, onClick = { pendingDelete = source.id }) { Text("Delete") }
-                }
-                source.lastFetchStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("ERROR:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary) }
-                source.lastFetchAtMillis?.let { Text("Last fetch: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))}", style = MaterialTheme.typography.labelSmall) }
-                }
+                                editTarget = source.id
+                            }
+                        }, enabled = !busy)
+                        CircleIconButton(R.drawable.ic_trash, "Delete ${source.displayName}", { pendingDelete = source.id }, enabled = !busy)
+                    }
+                    members.take(3).forEach {
+                        Text("• ${it.displayName}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    }
                 }
             }
-
-            if (fetchedContent.isNotBlank() && fetchedSourceId != null) {
-                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Review fetched content", style = MaterialTheme.typography.titleLarge)
-                Text("Safe refresh adds only previously unseen profiles. Existing profiles remain untouched, and removed entries are not deleted automatically.")
-                TextField(
-                    value = fetchedContent,
-                    onValueChange = { fetchedContent = it.takeUtf8Bytes(com.nexo.nativeapp.migration.NativeSubscriptionContentParser.MAX_CONTENT_BYTES) },
-                    label = { Text("Review content (1 MB maximum)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 4,
-                    enabled = !busy,
-                )
-                Button(enabled = !busy, onClick = {
-                    val contentToRefresh = fetchedContent
-                    busy = true
-                    status = null
-                    scope.launch {
-                        try {
-                            val result = withContext(Dispatchers.Default) { importer.refreshContent(contentToRefresh) }
-                            status = "Added ${result.addedProfiles.size} new profiles; kept ${result.alreadyPresentCount} existing profiles unchanged. Removed entries are never deleted automatically."
-                            fetchedContent = ""
-                            fetchedSourceId = null
-                        } catch (failure: CancellationException) { throw failure }
-                        catch (failure: Exception) {
-                            status = failure.message ?: "Subscription refresh failed."
-                        } finally { busy = false }
-                    }
-                }) { Text(if (busy) "Refreshing…" else "Refresh: add new profiles only") }
-                Button(enabled = !busy, onClick = {
-                    val contentToImport = fetchedContent
-                    busy = true
-                    status = null
-                    scope.launch {
-                        try {
-                            val count = withContext(Dispatchers.Default) { importer.importContent(contentToImport).size }
-                            status = "Imported $count profiles. Existing profiles and Flutter VPN were not modified."
-                            fetchedContent = ""
-                            fetchedSourceId = null
-                        } catch (failure: CancellationException) { throw failure }
-                        catch (failure: Exception) {
-                            status = failure.message ?: "Import failed."
-                        } finally { busy = false }
-                    }
-                }) { Text(if (busy) "Working…" else "Import reviewed content (strict)") }
-                }
-                }
-            }
-            status?.let { Text(it, color = if (it.contains("failed", true) || it.contains("Could not", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
-            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = onBack) { Text("Back") }
         }
+        TextButton(onClick = onImportContent) { Text("Import subscription content from text or file") }
     }
 
     editTarget?.let { id ->
         AlertDialog(
             onDismissRequest = { editTarget = null },
-            title = { Text("Edit subscription source") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextField(editName, { editName = it.take(120) }, label = { Text("Source name") }, singleLine = true, enabled = !busy)
-                TextField(editUrl, { editUrl = it.take(2048) }, label = { Text("HTTPS URL (encrypted at rest)") }, singleLine = true, enabled = !busy)
-                editError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            } },
-            confirmButton = { TextButton(enabled = !busy, onClick = {
-                val nameToSave = editName
-                val urlToSave = editUrl
-                busy = true
-                scope.launch {
-                    try {
-                        sources.update(id, nameToSave, urlToSave)
-                        if (fetchedSourceId == id) {
-                            fetchedContent = ""
-                            fetchedSourceId = null
-                        }
-                        status = "Subscription source updated."
-                        editTarget = null
-                    } catch (failure: CancellationException) { throw failure }
-                    catch (failure: Exception) { editError = failure.message ?: "Could not update source." }
-                    finally { busy = false }
+            title = { Text(if (id.isEmpty()) "Add subscription" else "Edit subscription") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextField(editName, { editName = it.take(120) }, label = { Text("Name") }, singleLine = true, enabled = !busy)
+                    TextField(editUrl, { editUrl = it.take(2048) }, label = { Text("HTTPS URL (encrypted)") }, singleLine = true, enabled = !busy)
+                    editError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
-            }) { Text("Save") } },
+            },
+            confirmButton = {
+                TextButton(enabled = !busy && editName.isNotBlank() && editUrl.isNotBlank(), onClick = {
+                    var saved = false
+                    runBusy(onError = { if (saved) status = it else editError = it }) {
+                        if (id.isEmpty()) {
+                            val created = sources.add(editUrl, editName)
+                            saved = true
+                            editTarget = null
+                            refresh(created)
+                        } else {
+                            sources.update(id, editName, editUrl)
+                            editTarget = null
+                            status = "Subscription updated."
+                        }
+                    }
+                }) { Text("Save") }
+            },
             dismissButton = { TextButton(onClick = { editTarget = null }) { Text("Cancel") } },
         )
     }
@@ -241,27 +192,14 @@ fun NativeSubscriptionSourcesScreen(
     pendingDelete?.let { id ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete subscription source?") },
-            text = { Text("Delete this saved source and its encrypted URL? Imported profiles remain unchanged.") },
+            title = { Text("Delete subscription?") },
+            text = { Text("The saved URL is removed. Imported servers are kept as local profiles.") },
             confirmButton = {
                 TextButton(enabled = !busy, onClick = {
                     pendingDelete = null
-                    busy = true
-                    scope.launch {
-                        try {
-                            sources.remove(id)
-                            if (fetchedSourceId == id) {
-                                fetchedContent = ""
-                                fetchedSourceId = null
-                            }
-                            status = "Source deleted. Imported profiles were kept."
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (failure: Exception) {
-                            status = failure.message ?: "Could not delete source."
-                        } finally {
-                            busy = false
-                        }
+                    runBusy {
+                        sources.remove(id)
+                        status = "Subscription deleted."
                     }
                 }) { Text("Delete") }
             },

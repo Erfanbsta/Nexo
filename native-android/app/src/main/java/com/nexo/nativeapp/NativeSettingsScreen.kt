@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeProbe
@@ -42,7 +43,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun NativeSettingsScreen(
     preferences: AppPreferencesRepository,
-    onBack: () -> Unit,
+    onOpenProfiles: () -> Unit,
+    onOpenSubscriptions: () -> Unit,
     onOpenNetworkSettings: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
@@ -60,11 +62,13 @@ internal fun NativeSettingsScreen(
     var runtimeStatus by remember { mutableStateOf<String?>(null) }
     var runtimeChecking by remember { mutableStateOf(false) }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Settings", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = onBack) { Text("Done") }
+            Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            GlassCard {
+                TextButton(onClick = onOpenSubscriptions, modifier = Modifier.fillMaxWidth().padding(6.dp)) { Text("Subscriptions") }
+                HorizontalDivider()
+                TextButton(onClick = onOpenProfiles, modifier = Modifier.fillMaxWidth().padding(6.dp)) { Text("Manage profiles") }
             }
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

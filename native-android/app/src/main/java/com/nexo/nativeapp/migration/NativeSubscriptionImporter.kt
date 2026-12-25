@@ -31,6 +31,7 @@ class NativeSubscriptionImporter(
         return SubscriptionRefreshResult(
             addedProfiles = outcome.profiles,
             alreadyPresentCount = outcome.alreadyPresentCount,
+            sourceProfileIds = outcome.sourceProfileIds,
         )
     }
 
@@ -40,7 +41,7 @@ class NativeSubscriptionImporter(
     ): ImportOutcome = NativeProfileMutationLock.mutex.withLock {
         val parsed = NativeSubscriptionParser.parse(content).profiles
         val existing = repository.observeProfiles().first()
-        val existingPayloads = existing.map { profile ->
+        val existingIds = existing.map { profile ->
             if (profile.secretKey.length > NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
                 throw IllegalStateException("An existing encrypted profile exceeds the size limit; subscription import was aborted.")
             }
@@ -70,8 +71,9 @@ class NativeSubscriptionImporter(
             } finally {
                 decrypted.fill(0)
             }
-            NativeLegacyProfilePayloadCodec.decodeOrNull(storedPayload)?.uri ?: storedPayload
-        }.toSet()
+            (NativeLegacyProfilePayloadCodec.decodeOrNull(storedPayload)?.uri ?: storedPayload) to profile.id
+        }.toMap()
+        val existingPayloads = existingIds.keys
         val incomingPayloads = parsed.map { it.payload }
         require(incomingPayloads.distinct().size == incomingPayloads.size) {
             "Subscription contains duplicate profiles."
@@ -101,16 +103,20 @@ class NativeSubscriptionImporter(
             )
         }
         repository.saveBatch(profiles)
-        ImportOutcome(profiles, alreadyPresentCount)
+        val sourceIds = incomingPayloads.mapNotNull { existingIds[it] }.toSet() + profiles.map { it.id }
+        ImportOutcome(profiles, alreadyPresentCount, sourceIds)
     }
 
     private data class ImportOutcome(
         val profiles: List<ProfileReference>,
         val alreadyPresentCount: Int,
+        val sourceProfileIds: Set<String>,
     )
 }
 
 data class SubscriptionRefreshResult(
     val addedProfiles: List<ProfileReference>,
     val alreadyPresentCount: Int,
+    /** IDs of all stored profiles that appear in the refreshed content. */
+    val sourceProfileIds: Set<String> = emptySet(),
 )

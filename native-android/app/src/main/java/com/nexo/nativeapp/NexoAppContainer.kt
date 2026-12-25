@@ -23,8 +23,14 @@ import com.nexo.nativeapp.nativeengine.NativeXrayVpnEngineAdapter
 import com.nexo.nativeapp.nativeengine.NativeXrayVpnService
 import com.nexo.nativeapp.security.ProfileSecretStore
 import java.io.File
+import com.nexo.nativeapp.connection.ConnectionController
+import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 class NexoAppContainer(context: Context) {
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val appContext = context.applicationContext
     private val database: NexoDatabase = Room.databaseBuilder(
         appContext,
@@ -82,6 +88,13 @@ class NexoAppContainer(context: Context) {
         privateDirectory = appContext.noBackupFilesDir,
     )
 
+    /** Created on first UI use and kept for the life of the process. */
+    val connectionController: ConnectionController by lazy {
+        ConnectionController(createNativeVpnConnectionSession(), applicationScope)
+    }
+
+    val subscriptionSources by lazy { NativeSubscriptionSourceRepository(appContext, profileSecretStore) }
+
     /**
      * Creates a coordinator after the UI has obtained VPN consent and bound to the
      * single NativeXrayVpnService instance. Each connect(prepared) supplies a fresh
@@ -101,7 +114,7 @@ class NexoAppContainer(context: Context) {
     )
 
     /**
-     * Creates an inert Activity-owned Native connection session. The session
+     * Creates an inert process-owned Native connection session. The session
      * does not request consent, bind the service, or start a tunnel until the
      * caller explicitly invokes connect() with an ActivityResult consent launcher.
      */

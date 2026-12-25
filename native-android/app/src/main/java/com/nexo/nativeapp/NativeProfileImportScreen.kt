@@ -7,17 +7,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -30,12 +25,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.nexo.nativeapp.migration.NativeProfileImporter
+import com.nexo.nativeapp.migration.NativeSubscriptionImporter
+import com.nexo.nativeapp.migration.NativeSubscriptionContentParser
+import com.nexo.nativeapp.ui.components.BackHeader
+import com.nexo.nativeapp.ui.components.GlassCard
+import com.nexo.nativeapp.ui.components.PrimaryButton
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.size
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -46,6 +49,7 @@ import kotlinx.coroutines.ensureActive
 @Composable
 internal fun NativeProfileImportScreen(
     importer: NativeProfileImporter,
+    subscriptionImporter: NativeSubscriptionImporter,
     initialLink: String,
     onBack: () -> Unit,
 ) {
@@ -96,7 +100,7 @@ internal fun NativeProfileImportScreen(
                             bytes.fill(0)
                         }
                     }
-                    withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(importedText) }
+                    withContext(Dispatchers.Default) { validateImportText(importedText) }
                     link = importedText
                     error = null
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -112,20 +116,46 @@ internal fun NativeProfileImportScreen(
         }
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Import profile", style = MaterialTheme.typography.headlineLarge)
-                TextButton(onClick = onBack) { Text("Done") }
+    val idle = !importing && !loadingFile && !loadingClipboard && !scanningQr
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        BackHeader(onBack)
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(painterResource(R.drawable.ic_link), null, Modifier.size(84.dp), tint = MaterialTheme.colorScheme.primary)
+            Text("Import manually", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("Enter a configuration link or profile text", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("CONFIGURATION", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextField(value = link, onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, placeholder = { Text("Enter a configuration link, base64 text or Xray JSON.") }, modifier = Modifier.fillMaxWidth(), minLines = 4, maxLines = 10, enabled = idle)
+        TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional, single profile)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = idle)
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        PrimaryButton(if (importing) "Importing…" else "Import configuration", {
+            val payloadToImport = link
+            val nameToImport = displayName
+            importing = true
+            error = null
+            scope.launch {
+                try {
+                    withContext(Dispatchers.Default) {
+                        if (runCatching { NativeProfilePayloadParser.parse(payloadToImport) }.isSuccess) {
+                            importer.importPayload(payloadToImport, nameToImport)
+                        } else {
+                            subscriptionImporter.importContent(payloadToImport)
+                        }
+                    }
+                    onBack()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    error = failure.message ?: "Import failed. Please verify the text."
+                } finally {
+                    importing = false
+                }
             }
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Paste a supported VLESS, VMess, Trojan, Shadowsocks or SOCKS share link, or raw Xray JSON config. Unsupported formats/options are rejected. The payload is validated and encrypted before Native metadata is saved; import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
-            TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr)
-            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text(if (loadingFile) "Loading profile file…" else "Open profile link or Xray JSON file") }
+        }, enabled = idle && link.isNotBlank())
+        OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = idle, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text(if (loadingFile) "Loading file…" else "Open file") }
             OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = {
                 scanningQr = true
                 try {
@@ -143,7 +173,7 @@ internal fun NativeProfileImportScreen(
                                 scope.launch {
                                     try {
                                         withContext(Dispatchers.Default) {
-                                            NativeProfilePayloadParser.parse(scannedText)
+                                            validateImportText(scannedText)
                                         }
                                         link = scannedText
                                         error = null
@@ -175,7 +205,7 @@ internal fun NativeProfileImportScreen(
                     loadingClipboard = true
                     scope.launch {
                         try {
-                            withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(clipboardText) }
+                            withContext(Dispatchers.Default) { validateImportText(clipboardText) }
                             link = clipboardText
                             error = null
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -188,28 +218,20 @@ internal fun NativeProfileImportScreen(
                     }
                 }
             }) { Text(if (loadingClipboard) "Checking clipboard…" else "Paste from clipboard") }
-            TextField(value = link, onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null }, label = { Text("Profile link or Xray JSON config") }, modifier = Modifier.fillMaxWidth(), minLines = 3, enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr)
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr && link.isNotBlank(), onClick = {
-                val payloadToImport = link
-                val nameToImport = displayName
-                importing = true
-                error = null
-                scope.launch {
-                    try {
-                        withContext(Dispatchers.Default) { importer.importPayload(payloadToImport, nameToImport) }
-                        onBack()
-                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                        throw cancelled
-                    } catch (failure: Exception) {
-                        error = failure.message ?: "Import failed. Please verify the link."
-                    } finally {
-                        importing = false
-                    }
-                }
-            }) { Text(if (importing) "Importing…" else "Encrypt and import") }
-            }
-            }
+        GlassCard {
+            Text(
+                "Supported: VLESS • VMess • Trojan • Shadowsocks • SOCKS links • Base64 lists • Xray JSON",
+                Modifier.padding(16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+    }
+}
+
+/** Accepts one profile or a list of links (plain or Base64). Throws when neither is valid. */
+private fun validateImportText(text: String) {
+    if (runCatching { NativeProfilePayloadParser.parse(text) }.isFailure) {
+        NativeSubscriptionContentParser.parse(text)
     }
 }

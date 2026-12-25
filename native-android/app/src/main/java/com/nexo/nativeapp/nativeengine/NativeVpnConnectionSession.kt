@@ -167,6 +167,20 @@ class NativeVpnConnectionSession(
     }
 
     /**
+     * The service already tore its tunnel down (notification action or revocation).
+     * Drop the terminal service instance so the next connect binds a fresh one.
+     */
+    internal suspend fun releaseAfterExternalStop(cleanupSucceeded: Boolean) = transitionLock.withLock {
+        coordinator?.dispose()
+        coordinator = null
+        withContext(Dispatchers.Main.immediate) { runCatching { serviceBinding.unbind() } }
+        boundService = null
+        serviceAvailable = false
+        mutableState.value = if (cleanupSucceeded) State.Disconnected
+        else State.Failed("Native VPN cleanup could not be confirmed.")
+    }
+
+    /**
      * Call when the Activity/lifecycle owner is permanently disposing this
      * session. A connected tunnel is stopped before the service binding is
      * released. A failed stop deliberately prevents silent unbinding.

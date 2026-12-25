@@ -47,6 +47,19 @@ class NativeSubscriptionSourceRepository(
             }
         }
 
+    /** Profile IDs last seen in each source. Profiles stay even if a source is removed. */
+    val links: Flow<Map<String, Set<String>>> =
+        context.nativeSubscriptionSources.data.map { prefs ->
+            prefs[idsKey].orEmpty().associateWith { prefs[profilesKey(it)].orEmpty() }
+        }
+
+    suspend fun setLinkedProfiles(id: String, profileIds: Set<String>) {
+        context.nativeSubscriptionSources.edit { prefs ->
+            require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
+            prefs[profilesKey(id)] = profileIds
+        }
+    }
+
     suspend fun add(sourceUrl: String, displayName: String): NativeSubscriptionSource {
         val url = NativeSubscriptionFetcher.validateSource(sourceUrl).toExternalForm()
         val name = displayName.trim()
@@ -187,6 +200,7 @@ class NativeSubscriptionSourceRepository(
             prefs.remove(urlKey(id))
             prefs.remove(fetchTimeKey(id))
             prefs.remove(fetchStatusKey(id))
+            prefs.remove(profilesKey(id))
         }
     }
 
@@ -212,6 +226,7 @@ class NativeSubscriptionSourceRepository(
         }
     }
 
+    private fun profilesKey(id: String) = stringSetPreferencesKey("source_profiles_$id")
     private fun nameKey(id: String) = stringPreferencesKey("source_name_$id")
     private fun urlKey(id: String) = stringPreferencesKey("source_url_encrypted_$id")
     private fun fetchTimeKey(id: String) = androidx.datastore.preferences.core.longPreferencesKey("source_fetch_time_$id")
