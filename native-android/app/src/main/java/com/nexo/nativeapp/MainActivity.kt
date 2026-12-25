@@ -5,6 +5,10 @@ import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
@@ -80,8 +84,17 @@ import java.nio.charset.CodingErrorAction
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as NexoNativeApplication).container }
+    private val nativeConnectionSession by lazy { container.createNativeVpnConnectionSession() }
+    private val nativeSessionCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pendingSharedProfileLink by mutableStateOf<String?>(null)
     private var nativeNavController: androidx.navigation.NavHostController? = null
+
+    override fun onDestroy() {
+        // Do not use lifecycleScope here: it is cancelled with Activity destruction.
+        // A separate cleanup scope lets the session finish stopping and unbinding.
+        nativeSessionCleanupScope.launch { runCatching { nativeConnectionSession.close() } }
+        super.onDestroy()
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -144,6 +157,7 @@ class MainActivity : ComponentActivity() {
                                 onManageProfiles = { navController.navigate("profiles") },
                                 onOpenSettings = { navController.navigate("settings") },
                                 migrationRecoveryMessage = migrationRecoveryMessage,
+                                connectionSession = nativeConnectionSession,
                             )
                         }
                         composable("profiles") {
@@ -312,8 +326,17 @@ private fun HomeScreen(
     onManageProfiles: () -> Unit,
     onOpenSettings: () -> Unit,
     migrationRecoveryMessage: String?,
+    connectionSession: com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession,
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
+    val connectionState by connectionSession.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var pendingConsent by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
+    var connectionMessage by remember { mutableStateOf<String?>(null) }
+    val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        pendingConsent?.complete(result.resultCode == android.app.Activity.RESULT_OK)
+        pendingConsent = null
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
             Modifier.padding(horizontal = 24.dp, vertical = 32.dp),
@@ -322,6 +345,50 @@ private fun HomeScreen(
             Text("Nexo", style = MaterialTheme.typography.headlineLarge)
             Text("Native Android migration", style = MaterialTheme.typography.titleMedium)
             Text("Saved native profiles: ${profileList.size}", style = MaterialTheme.typography.titleMedium)
+            Text(
+                when (connectionState) {
+                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnected -> "Native VPN: disconnected"
+                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connecting -> "Native VPN: connecting…"
+                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connected -> "Native VPN: connected (packet path verified)"
+                    com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnecting -> "Native VPN: disconnecting…"
+                    is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed -> "Native VPN: failed — ${connectionState.message}"
+                },
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            connectionMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            Button(
+                enabled = connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnected ||
+                    connectionState is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed,
+                onClick = {
+                    connectionMessage = null
+                    scope.launch {
+                        val result = connectionSession.connect { consentIntent ->
+                            val deferred = CompletableDeferred<Boolean>()
+                            pendingConsent = deferred
+                            consentLauncher.launch(consentIntent)
+                            deferred.await()
+                        }
+                        connectionMessage = when (result) {
+                            com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.Connected -> null
+                            com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.AlreadyConnected -> "Native VPN is already connected."
+                            com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.ConsentRequired -> "Android VPN consent is required."
+                            com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.StartFailed -> "Native VPN could not start. Check the runtime and profile, then retry."
+                            com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.SessionClosed -> "Native VPN session is no longer available."
+                            is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.ConnectResult.PreparationFailed -> "The selected profile or Native runtime failed validation."
+                        }
+                    }
+                },
+            ) { Text(if (connectionState is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed) "Retry Native VPN" else "Connect Native VPN") }
+            Button(
+                enabled = connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connected,
+                onClick = {
+                    connectionMessage = null
+                    scope.launch {
+                        runCatching { connectionSession.disconnect() }
+                            .onFailure { connectionMessage = "Native VPN cleanup could not be confirmed. Keep the app open and retry disconnect." }
+                    }
+                },
+            ) { Text("Disconnect Native VPN") }
             migrationRecoveryMessage?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
