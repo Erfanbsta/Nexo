@@ -16,8 +16,8 @@ import java.nio.charset.StandardCharsets
 /**
  * Fetches user-supplied subscription content over HTTPS only.
  *
- * Redirects are deliberately disabled to avoid silently forwarding subscription requests or
- * credentials to a different host. Call importContent only after the user reviews the result.
+ * Follows at most three HTTPS redirects on the original origin only; source URL tokens are
+ * never forwarded to another host. No credentials are persisted or logged.
  * This class does not persist subscription URLs, log responses, or mutate profiles.
  */
 class NativeSubscriptionFetcher(
