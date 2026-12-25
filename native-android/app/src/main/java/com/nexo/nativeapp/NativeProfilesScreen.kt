@@ -82,8 +82,8 @@ internal fun NativeProfilesScreen(
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Native profiles", style = MaterialTheme.typography.headlineLarge)
@@ -96,14 +96,43 @@ internal fun NativeProfilesScreen(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
-            Button(onClick = { sortProfilesByName = !sortProfilesByName }) {
-                Text(if (sortProfilesByName) "Sort: name (A–Z)" else "Sort: saved order")
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Your profiles", style = MaterialTheme.typography.titleMedium)
+                            Text("${visibleProfiles.size} of ${profileList.size} shown", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { sortProfilesByName = !sortProfilesByName }) {
+                            Text(if (sortProfilesByName) "A–Z" else "Custom order")
+                        }
+                    }
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onImportProfile,
+                    ) { Text("Add profile") }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        TextButton(onClick = onImportSubscription) { Text("Import subscription") }
+                        TextButton(onClick = onManageSubscriptionSources) { Text("Subscription sources") }
+                        TextButton(onClick = onImportLegacySnapshot) { Text("Migrate old data") }
+                    }
+                }
             }
-            Text("Showing ${visibleProfiles.size} of ${profileList.size} profiles", style = MaterialTheme.typography.bodySmall)
-            Button(onClick = onImportProfile) { Text("Import profile link") }
-            OutlinedButton(onClick = onImportSubscription) { Text("Import subscription content") }
-            OutlinedButton(onClick = onManageSubscriptionSources) { Text("Manage HTTPS subscription sources") }
-            OutlinedButton(onClick = onImportLegacySnapshot) { Text("Migrate Flutter profile snapshot") }
             if (profileList.isEmpty()) {
                 Text("No profiles have been imported into Native storage.")
             } else if (visibleProfiles.isEmpty()) {
@@ -116,7 +145,7 @@ internal fun NativeProfilesScreen(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     ) {
                     Column(
-                        Modifier.fillMaxWidth().padding(12.dp),
+                        Modifier.fillMaxWidth().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Row(
@@ -136,8 +165,8 @@ internal fun NativeProfilesScreen(
                         }
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalArrangement = Arrangement.spacedBy(0.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             TextButton(onClick = {
                                 scope.launch {
@@ -222,7 +251,6 @@ internal fun NativeProfilesScreen(
                     "Xray config testing checks engine acceptance only; it never activates a VPN connection.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            Button(onClick = onBack) { Text("Back") }
         }
     }
 
