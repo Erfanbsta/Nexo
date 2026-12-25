@@ -64,6 +64,7 @@ fun NativeSubscriptionSourcesScreen(
     var editUrl by remember { mutableStateOf("") }
     var editError by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<String?>(null) }
+    var expandedSources by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     fun runBusy(onError: (String) -> Unit = { status = it }, block: suspend () -> Unit) {
         busy = true
@@ -148,8 +149,26 @@ fun NativeSubscriptionSourcesScreen(
                         }, enabled = !busy)
                         CircleIconButton(R.drawable.ic_trash, "Delete ${source.displayName}", { pendingDelete = source.id }, enabled = !busy)
                     }
-                    members.take(3).forEach {
-                        Text("• ${it.displayName}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    if (source.id in expandedSources) {
+                        if (members.isEmpty()) {
+                            Text("No servers imported from this source yet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            members.forEach {
+                                Text("• ${it.displayName}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                            }
+                        }
+                    } else {
+                        members.take(3).forEach {
+                            Text("• ${it.displayName}", style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                        }
+                    }
+                    if (members.size > 3 || members.isEmpty()) {
+                        TextButton(onClick = {
+                            expandedSources = if (source.id in expandedSources) expandedSources - source.id
+                            else expandedSources + source.id
+                        }) {
+                            Text(if (source.id in expandedSources) "Hide details" else "Show details")
+                        }
                     }
                 }
             }
