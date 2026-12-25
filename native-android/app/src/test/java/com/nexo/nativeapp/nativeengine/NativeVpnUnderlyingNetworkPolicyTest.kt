@@ -6,42 +6,20 @@ import org.junit.Test
 
 class NativeVpnUnderlyingNetworkPolicyTest {
     @Test
-    fun requiresInternetCapability() {
-        assertFalse(NativeVpnUnderlyingNetworkPolicy.isUsable(hasInternet = false, isValidated = true))
-    }
-
-    @Test
-    fun requiresValidatedConnectivity() {
-        assertFalse(NativeVpnUnderlyingNetworkPolicy.isUsable(hasInternet = true, isValidated = false))
-    }
-
-    @Test
-    fun acceptsValidatedInternetNetwork() {
-        assertTrue(NativeVpnUnderlyingNetworkPolicy.isUsable(hasInternet = true, isValidated = true))
-    }
-
-    @Test
-    fun physicalDnsRejectsVpnTransportEvenWhenValidated() {
+    fun rejectsNetworkWithoutInternetCapability() {
         assertFalse(
-            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalDnsNetwork(
-                hasInternet = true,
-                isValidated = true,
-                isVpnTransport = true,
-            ),
-        )
-    }
-
-    @Test
-    fun physicalDnsRequiresInternetAndValidation() {
-        assertFalse(
-            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalDnsNetwork(
+            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
                 hasInternet = false,
                 isValidated = true,
                 isVpnTransport = false,
             ),
         )
+    }
+
+    @Test
+    fun rejectsNetworkWithoutValidation() {
         assertFalse(
-            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalDnsNetwork(
+            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
                 hasInternet = true,
                 isValidated = false,
                 isVpnTransport = false,
@@ -50,9 +28,31 @@ class NativeVpnUnderlyingNetworkPolicyTest {
     }
 
     @Test
-    fun physicalDnsAcceptsValidatedNonVpnNetwork() {
+    fun rejectsVpnTransportEvenWhenInternetIsValidated() {
+        assertFalse(
+            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
+                hasInternet = true,
+                isValidated = true,
+                isVpnTransport = true,
+            ),
+        )
+    }
+
+    @Test
+    fun rejectsVpnTransportWhenOtherCapabilitiesAreMissingToo() {
+        assertFalse(
+            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
+                hasInternet = false,
+                isValidated = false,
+                isVpnTransport = true,
+            ),
+        )
+    }
+
+    @Test
+    fun acceptsValidatedPhysicalInternetNetwork() {
         assertTrue(
-            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalDnsNetwork(
+            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
                 hasInternet = true,
                 isValidated = true,
                 isVpnTransport = false,

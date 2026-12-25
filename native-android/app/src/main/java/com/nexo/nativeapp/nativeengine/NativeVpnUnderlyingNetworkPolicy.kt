@@ -1,12 +1,9 @@
 package com.nexo.nativeapp.nativeengine
 
-/** Pure eligibility gate for choosing an Android default network as VPN underlay. */
+/** Pure eligibility gate for selecting a validated physical network as VPN underlay. */
 internal object NativeVpnUnderlyingNetworkPolicy {
-    fun isUsable(hasInternet: Boolean, isValidated: Boolean): Boolean =
-        hasInternet && isValidated
-
-    /** DNS may only use a validated physical network, never another VPN as its underlay. */
-    fun isEligiblePhysicalDnsNetwork(
+    /** A VPN must never be selected as the physical underlay of another VPN. */
+    fun isEligiblePhysicalNetwork(
         hasInternet: Boolean,
         isValidated: Boolean,
         isVpnTransport: Boolean,

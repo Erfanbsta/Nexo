@@ -516,9 +516,10 @@ class NativeXrayVpnService : VpnService() {
                 active?.let(connectivity::getNetworkCapabilities)
             }
             val usable = capabilities?.let {
-                NativeVpnUnderlyingNetworkPolicy.isUsable(
+                NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
                     hasInternet = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
                     isValidated = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                    isVpnTransport = it.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
                 )
             } == true
             setUnderlyingNetworks(if (usable && active != null) arrayOf(active) else emptyArray())

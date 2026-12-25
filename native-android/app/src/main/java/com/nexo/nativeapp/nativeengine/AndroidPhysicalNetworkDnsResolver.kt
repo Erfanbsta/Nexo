@@ -76,7 +76,7 @@ internal class AndroidPhysicalNetworkDnsResolver(
         val network = resolveNetwork()
         val capabilities = network?.let(connectivity::getNetworkCapabilities)
         val eligible = capabilities?.let {
-            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalDnsNetwork(
+            NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
                 hasInternet = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
                 isValidated = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
                 isVpnTransport = it.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
