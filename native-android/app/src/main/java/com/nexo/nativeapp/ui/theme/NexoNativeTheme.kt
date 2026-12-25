@@ -14,7 +14,7 @@ import com.nexo.nativeapp.data.ThemePreference
 /**
  * Central Native Nexo theme entry point.
  *
- * Keep the established Nexo palette and user-selectable light/dark/system behavior
+ * Keep the current Native palette and user-selectable light/dark/system behavior
  * stable while screens are progressively moved out of MainActivity.
  */
 @Composable

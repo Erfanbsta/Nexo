@@ -1,6 +1,6 @@
 # Native Android-only repository boundary
 
-**Current source baseline:** `main` at `f4a307d5bb35a614d5832aab8a4f1620a3a576fd` (2026-12-25).  
+**Current source baseline:** `main` at `452a16512b97f13395c33d409e8cde981020b487` (2026-12-25; refreshed after toolchain/docs/theme alignment).  
 **Purpose:** Record the completed source/build-tooling removal of Flutter and prevent accidental reintroduction.
 
 ## What is removed
@@ -13,7 +13,7 @@ The tracked tree on the baseline contains 208 files and has:
 - No root `lib/` Flutter source tree or generated root `android/` project.
 - No Flutter or Dart build/test commands in the active GitHub Actions workflows.
 
-The root project is Kotlin/Jetpack Compose under `native-android/`. The manual `Nexo Android Build` workflow builds the Native debug APK, verifies Xray/tun2socks packaging, runs Native JVM tests and optionally signs/publishes a release when explicitly requested.
+The root project is Kotlin/Jetpack Compose under `native-android/`. The manual `Nexo Android` workflow builds the Native debug APK, verifies Xray/tun2socks packaging, runs Native JVM tests and optionally signs/publishes a release when explicitly requested.
 
 ## What the remaining Flutter references mean
 

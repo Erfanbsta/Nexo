@@ -1,5 +1,7 @@
 # Nexo Repository Audit — 2026-12-25
 
+> Historical snapshot. This audit predates the Native-only cutover and subsequent workflow consolidation; its repository shape, runtime ownership and workflow findings are not the current source of truth. See the current README, Native-only boundary and infrastructure audit addendum.
+
 **Reviewed baseline:** `main` at `2d2162048c075dbb146d0ab95ec5a576963f33cf` (PR #225 merge).  
 **Review scope:** repository layout, Flutter/Native ownership boundary, Native VPN startup path, profile/subscription foundations, Android manifest/build identity, dependency/build workflows, and recent workflow outcomes.  
 **Limit:** this is a source and workflow audit, not a physical-device VPN test, full transitive dependency/SBOM review, penetration test, or certification of live traffic.
