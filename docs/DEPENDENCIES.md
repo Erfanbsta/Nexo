@@ -24,7 +24,7 @@ Versions below are the direct declarations in `native-android/app/build.gradle.k
 
 | Dependency | Version | Purpose |
 | --- | ---: | --- |
-| androidx.compose:compose-bom | 2026.12.00 | Compose version alignment. |
+| androidx.compose:compose-bom | 2026.09.00 | Compose version alignment. |
 | androidx.activity:activity-compose | 1.13.1 | Activity integration for Compose. |
 | androidx.compose.ui:ui | BOM-managed | Compose UI runtime. |
 | androidx.compose.ui:ui-tooling-preview | BOM-managed | Preview support. |
