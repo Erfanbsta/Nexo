@@ -28,7 +28,7 @@ Dependency direction is UI -> application -> domain contracts; data/core/service
 
 ## Engine policy
 
-The initial engine remains the existing verified Xray runtime, integrated through an explicit adapter. This matches the v2rayNG-style Xray core model and the current Nexo profile/config support. Do not replace it with sing-box in this architecture baseline. A second engine is permitted only after a documented capability gap and comparative runtime, protocol, license, provenance and device-test evidence. SSH and MasterDNS remain future extensions, not part of this first implementation increment.
+The initial engine remains upstream Xray Core, but the current Flutter-derived Xray Android artifact is transitional. Nexo will build and own a standalone Android binding around a pinned upstream Xray Core revision, with its own narrow Kotlin manager/adapter and no Flutter plugin lifecycle dependency. This follows the CoreNativeManager-style responsibility boundary visible in v2rayNG without copying its source or consuming its generated AAR. Do not replace Xray with sing-box in this architecture baseline. A second engine is permitted only after a documented capability gap and comparative runtime, protocol, license, provenance and device-test evidence. SSH and MasterDNS remain future extensions, not part of this first implementation increment.
 
 Engine interfaces must stay narrow: supported capabilities, config preparation/validation, start, readiness, stop and diagnostics. Do not build a generic plugin framework or speculative multi-engine registry before a second engine is approved.
 
@@ -47,7 +47,7 @@ NativeXrayVpnService.ACTION_START remains fail-closed until Activity-owned VPN c
 | ProfileRepository, RoomProfileRepository, AppPreferencesRepository | data | Preserve repository contracts; add tests around storage and migrations. |
 | NativeProfileImporter/Exporter, subscription parsers/fetcher | application + data adapters | Expose through use cases; keep parsing independent of Activity lifecycle. |
 | NativeVpnSessionPreparationUseCase | application/core boundary | Split profile/policy preparation from Xray-specific config assembly as the first meaningful engine-boundary change. |
-| NativeXrayConfigAssembler, NativeXrayConfigValidator, NativeXrayRuntimeLauncher | core/xray | Keep all Xray JSON, runtime ABI and process details here. |
+| NativeXrayConfigAssembler, NativeXrayConfigValidator, Nexo-owned Xray Core binding/manager and NativeXrayRuntimeLauncher | core/xray | Keep all Xray JSON, runtime ABI and process details here. |
 | NativeXrayVpnEngineAdapter | core adapter | Implement the engine contract while delegating Android service ownership to the service layer. |
 | NativeXrayVpnService, NativeVpnServiceBinding, NativeVpnSessionCoordinator | service | Own consent/binding lifecycle, TUN, foreground entry, transaction, readiness and teardown. |
 | NativeProtectedSocketBroker, NativeTun2SocksFdHandoff, NativeTunInterfaceResource | service/platform runtime | Keep Android FD/protection/TUN operations out of UI and profile domain. |
@@ -60,4 +60,4 @@ This is an ownership map, not an instruction to move every file immediately. Pac
 - Xray remains the initial engine; no runtime replacement is bundled into this ADR.
 - The architecture can admit another engine later without making the UI or profile store engine-specific.
 - A green compile is not proof of VPN readiness; service, packet path, DNS, routing and device acceptance remain separate gates.
-- The first code increment will extract UI-owned profile/subscription orchestration into testable application use cases, then separate engine-neutral session preparation from Xray config generation.
+- The first code increment will audit the current Flutter-derived Xray AAR and pin a standalone upstream Xray Core Android binding strategy, then extract UI-owned profile/subscription orchestration into testable application use cases and separate engine-neutral session preparation from Xray config generation.
