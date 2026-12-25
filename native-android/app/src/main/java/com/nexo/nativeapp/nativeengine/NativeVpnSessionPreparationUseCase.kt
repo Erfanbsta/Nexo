@@ -1,7 +1,7 @@
 package com.nexo.nativeapp.nativeengine
 
 import com.nexo.nativeapp.data.AppPreferencesRepository
-import com.nexo.nativeapp.data.NativeDnsPreferences
+import com.nexo.nativeapp.data.NativeNetworkPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -21,19 +21,19 @@ class NativeVpnSessionPreparationUseCase(
     private val blockedApplications: Flow<List<String>>,
     private val resolver: NativeProfileConfigResolver,
     private val xrayConfigPreparer: NativeXraySessionConfigPreparer,
-    private val dnsPreferences: Flow<NativeDnsPreferences> = flowOf(NativeDnsPreferences(null, null, null)),
+    private val networkPreferences: Flow<NativeNetworkPreferences> = flowOf(NativeNetworkPreferences(null, null, null, null)),
 ) {
     suspend fun prepare(mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU): Outcome {
         val preferenceSnapshot = try {
-            combine(selectedProfileId, blockedApplications, dnsPreferences) { selected, excluded, dns ->
-                PreferenceSnapshot(selected, excluded, dns)
+            combine(selectedProfileId, blockedApplications, networkPreferences) { selected, excluded, network ->
+                PreferenceSnapshot(selected, excluded, network)
             }.first()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             return Outcome.PreferenceReadFailed
         }
-        val (selection, storedExclusions, storedDns) = preferenceSnapshot
+        val (selection, storedExclusions, storedNetwork) = preferenceSnapshot
         if (selection.isNullOrBlank()) return Outcome.NoProfileSelected
         val excludedApplications = try {
             AppPreferencesRepository.validateBlockedApplications(storedExclusions)
@@ -43,12 +43,17 @@ class NativeVpnSessionPreparationUseCase(
 
         val dnsPolicy = try {
             NativeXrayDnsPolicy.fromPreferences(
-                mode = storedDns.mode,
-                customEndpoint = storedDns.customEndpoint,
-                customBootstrap = storedDns.customBootstrap,
+                mode = storedNetwork.dnsMode,
+                customEndpoint = storedNetwork.customDnsEndpoint,
+                customBootstrap = storedNetwork.customDnsBootstrap,
             )
         } catch (_: IllegalArgumentException) {
             return Outcome.InvalidDnsPolicy
+        }
+        val customRoutingRules = try {
+            NativeXrayRoutingPolicy.parse(storedNetwork.routingRules)
+        } catch (_: IllegalArgumentException) {
+            return Outcome.InvalidRoutingPolicy
         }
 
         val rawConfig = try {
@@ -59,7 +64,7 @@ class NativeVpnSessionPreparationUseCase(
             return Outcome.ProfileResolutionFailed
         }
 
-        return when (val result = xrayConfigPreparer.prepare(rawConfig, mtu, dnsPolicy)) {
+        return when (val result = xrayConfigPreparer.prepare(rawConfig, mtu, dnsPolicy, customRoutingRules)) {
             is NativeXraySessionConfigPreparer.Result.Ready ->
                 Outcome.ReadyForRuntime(result.sessionConfig, excludedApplications)
             NativeXraySessionConfigPreparer.Result.InvalidProfileConfig -> Outcome.InvalidProfileConfig
@@ -76,7 +81,7 @@ class NativeVpnSessionPreparationUseCase(
     private data class PreferenceSnapshot(
         val selectedProfileId: String?,
         val blockedApplications: List<String>,
-        val dns: NativeDnsPreferences,
+        val network: NativeNetworkPreferences,
     )
 
     sealed interface Outcome {
@@ -88,6 +93,7 @@ class NativeVpnSessionPreparationUseCase(
         data object NoProfileSelected : Outcome
         data object InvalidSplitTunnelPolicy : Outcome
         data object InvalidDnsPolicy : Outcome
+        data object InvalidRoutingPolicy : Outcome
         data object ProfileResolutionFailed : Outcome
         data object InvalidProfileConfig : Outcome
         data object SessionAssemblyFailed : Outcome
