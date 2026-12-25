@@ -39,7 +39,7 @@ internal class NativeXrayRuntimeLauncher(
         }
         val runtimeEnvironment = mutableMapOf<String, String>()
         assetInstaller.configureEnvironment(runtimeEnvironment)
-        runtimeEnvironment["FLUTTER_VLESS_PROTECT_SOCKET"] = protectedResources.socketName
+        // Compatibility key required by the pinned native AAR protection overlay. The\n        // producer-branded name does not imply a Flutter runtime dependency.\n        runtimeEnvironment["FLUTTER_VLESS_PROTECT_SOCKET"] = protectedResources.socketName
 
         val child = processSupervisor.startOwned(
             executableName = XRAY_EXECUTABLE,
