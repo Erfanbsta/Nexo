@@ -9,6 +9,7 @@ import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.os.Binder
@@ -493,37 +494,46 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     private fun startUnderlyingNetworkTracking() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || defaultNetworkCallback != null) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || defaultNetworkCallback != null) return
         val connectivity = checkNotNull(getSystemService(ConnectivityManager::class.java)) {
             "Android connectivity service is unavailable."
         }
+        // API 24+ exposes a callback for the app's default network. API 23 only
+        // exposes all-network callbacks, so resolve the actual default through
+        // activeNetwork instead of treating an arbitrary matching network as default.
+        val hasDefaultCallback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+        fun refreshUnderlyingNetwork(callbackNetwork: Network? = null) {
+            val active = if (hasDefaultCallback) callbackNetwork else connectivity.activeNetwork
+            defaultNetwork = active
+            val capabilities = active?.let(connectivity::getNetworkCapabilities)
+            val usable = capabilities?.let {
+                NativeVpnUnderlyingNetworkPolicy.isUsable(
+                    hasInternet = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                    isValidated = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                )
+            } == true
+            setUnderlyingNetworks(if (usable && active != null) arrayOf(active) else emptyArray())
+        }
+
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 synchronized(this@NativeXrayVpnService) {
-                    defaultNetwork = network
-                    // Do not retain stale routing metadata while the new default
-                    // network is still being validated by Android.
-                    setUnderlyingNetworks(emptyArray())
+                    // The replacement may be available before Android validates it.
+                    // Keep the VPN underlay empty until capabilities are confirmed.
+                    refreshUnderlyingNetwork(network)
                 }
             }
 
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 synchronized(this@NativeXrayVpnService) {
-                    if (defaultNetwork != network) return
-                    val usable = NativeVpnUnderlyingNetworkPolicy.isUsable(
-                        hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-                        isValidated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
-                    )
-                    setUnderlyingNetworks(if (usable) arrayOf(network) else emptyArray())
+                    if (hasDefaultCallback && defaultNetwork != network) return
+                    refreshUnderlyingNetwork(network)
                 }
             }
 
             override fun onLost(network: Network) {
                 synchronized(this@NativeXrayVpnService) {
-                    if (defaultNetwork == network) {
-                        defaultNetwork = null
-                        setUnderlyingNetworks(emptyArray())
-                    }
+                    if (defaultNetwork == network) refreshUnderlyingNetwork()
                 }
             }
 
@@ -536,7 +546,19 @@ class NativeXrayVpnService : VpnService() {
         }
         defaultNetworkCallback = callback
         try {
-            connectivity.registerDefaultNetworkCallback(callback)
+            if (hasDefaultCallback) {
+                connectivity.registerDefaultNetworkCallback(callback)
+            } else {
+                connectivity.registerNetworkCallback(
+                    NetworkRequest.Builder()
+                        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        .build(),
+                    callback,
+                )
+                // Resolve the default immediately; the first all-network callback
+                // may arrive for a non-default network on API 23.
+                refreshUnderlyingNetwork()
+            }
         } catch (failure: Throwable) {
             defaultNetworkCallback = null
             defaultNetwork = null
