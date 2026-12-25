@@ -17,7 +17,8 @@
 - Corrected package-visibility verification: the delegated Google Code Scanner must not require the app's CAMERA permission; broad package visibility permissions remain forbidden.
 - Added unit tests for the manifest-verification rules and wired those tests plus both verifiers into the manual Native Android build workflow.
 - Removed the obsolete Flutter-generated Android manifest patcher scripts and the superseded Flutter-era Xray POC installer, verifier and duplicate source/verification files; retained the POC document as clearly marked historical provenance.
-- Added a recoverable cleanup action to the Home screen when a failed session still has an engine coordinator.
+- Added a recoverable cleanup action to the Home screen when a failed session still has an engine coordinator, plus a Disconnect action in the foreground notification as a fallback if the Activity is no longer available.
+- Updated the foreground notification after the authenticated packet-path probe succeeds, so it no longer remains stuck on a preparation status.
 - Fixed Activity/session closure so a pre-runtime preparation failure, or a service process that Android has already terminated, does not incorrectly block release of the service binding. A still-owned engine coordinator must continue to confirm teardown before unbinding.
 
 ## Architecture and safety observations
