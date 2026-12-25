@@ -365,7 +365,7 @@ private fun HomeScreen(
     val connected = connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connected
     val busy = connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connecting ||
         connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnecting
-    val statusTitle = when (val state = connectionState) {
+    val statusTitle = when (connectionState) {
         com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnected -> "Not connected"
         com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connecting -> "Connecting"
         com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connected -> "Connected"
@@ -1216,8 +1216,8 @@ private fun NativeProfileImportScreen(
             }
             }
         }
-    }}
-
+    }
+}
 
 private fun decodeUtf8Strict(bytes: ByteArray, errorMessage: String): String = try {
     Charsets.UTF_8.newDecoder()
