@@ -58,7 +58,7 @@ class NexoAppContainer(context: Context) {
     val nativeVpnSessionPreparation = NativeVpnSessionPreparationUseCase(
         selectedProfileId = preferencesRepository.selectedProfileId,
         blockedApplications = preferencesRepository.blockedApplications,
-        dnsPreferences = preferencesRepository.nativeDnsPreferences,
+        networkPreferences = preferencesRepository.nativeNetworkPreferences,
         resolver = nativeProfileConfigResolver,
         xrayConfigPreparer = nativeXraySessionConfigPreparer,
     )
