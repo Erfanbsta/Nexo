@@ -25,106 +25,108 @@ class NativeSubscriptionFetcher(
 ) {
     suspend fun fetch(source: String, userAgent: String? = null): String {
         val content = withContext(Dispatchers.IO) {
-            val url = validateSource(source)
+            var currentUrl = validateSource(source)
+            val initialUrl = currentUrl
             val requestUserAgent = validateUserAgent(userAgent)
-            var connection: HttpURLConnection? = null
-            val responseContent = try {
+            var redirects = 0
+            while (true) {
                 currentCoroutineContext().ensureActive()
-                val activeConnection = try {
-                    connectionFactory(url)
+                var connection: HttpURLConnection? = null
+                try {
+                    val active = try { connectionFactory(currentUrl) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { throw IOException("Subscription fetch failed. Check the source URL and network connection.") }
+                    connection = active
+                    active.requestMethod = "GET"
+                    active.connectTimeout = CONNECT_TIMEOUT_MS
+                    active.readTimeout = READ_TIMEOUT_MS
+                    active.instanceFollowRedirects = false
+                    active.useCaches = false
+                    active.setRequestProperty("Accept", "text/plain, application/octet-stream")
+                    active.setRequestProperty("User-Agent", requestUserAgent)
+                    val status = active.responseCode
+                    if (status in REDIRECT_STATUS_CODES) {
+                        if (redirects >= MAX_REDIRECTS) throw SafeFetchFailure("Subscription redirected too many times.")
+                        val location = active.getHeaderField("Location")
+                            ?: throw SafeFetchFailure("Subscription redirect did not include a destination.")
+                        val destination = try { validateSource(URL(currentUrl, location).toExternalForm()) }
+                            catch (_: Exception) { throw SafeFetchFailure("Subscription redirect destination is invalid or not HTTPS.") }
+                        // Subscription URLs may contain query tokens. Keep redirects on the
+                        // original HTTPS origin so no source credentials can cross hosts.
+                        requireSameOrigin(initialUrl, destination)
+                        currentUrl = destination
+                        redirects++
+                        continue
+                    }
+                    if (status != HttpURLConnection.HTTP_OK) {
+                        throw SafeFetchFailure("Subscription fetch failed with HTTP status $status.")
+                    }
+                    val declaredLength = active.contentLengthLong
+                    if (declaredLength > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                        throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
+                    }
+                    val output = WipingByteArrayOutputStream()
+                    try {
+                        active.inputStream.use { input ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            try {
+                                var total = 0
+                                while (true) {
+                                    currentCoroutineContext().ensureActive()
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    total += count
+                                    if (total > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
+                                        throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
+                                    }
+                                    output.write(buffer, 0, count)
+                                }
+                            } finally { buffer.fill(0) }
+                        }
+                        val bytes = output.toByteArray()
+                        if (bytes.isEmpty()) throw SafeFetchFailure("Subscription response is empty.")
+                        try {
+                            return@withContext StandardCharsets.UTF_8.newDecoder()
+                                .onMalformedInput(CodingErrorAction.REPORT)
+                                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                                .decode(ByteBuffer.wrap(bytes)).toString()
+                        } catch (failure: Exception) {
+                            throw SafeFetchFailure("Subscription response is not valid UTF-8.", failure)
+                        } finally { bytes.fill(0) }
+                    } finally { output.wipe() }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
+                } catch (safeFailure: SafeFetchFailure) {
+                    throw safeFailure
                 } catch (_: Exception) {
                     throw IOException("Subscription fetch failed. Check the source URL and network connection.")
-                }
-                connection = activeConnection
-                activeConnection.requestMethod = "GET"
-                activeConnection.connectTimeout = CONNECT_TIMEOUT_MS
-                activeConnection.readTimeout = READ_TIMEOUT_MS
-                activeConnection.instanceFollowRedirects = false
-                activeConnection.useCaches = false
-                activeConnection.setRequestProperty("Accept", "text/plain, application/octet-stream")
-                activeConnection.setRequestProperty("User-Agent", requestUserAgent)
-
-                val status = activeConnection.responseCode
-                if (status != HttpURLConnection.HTTP_OK) {
-                    throw SafeFetchFailure(
-                        if (status in 300..399) {
-                            "Subscription server redirected the request; redirects are not followed."
-                        } else {
-                            "Subscription fetch failed with HTTP status $status."
-                        }
-                    )
-                }
-
-                val declaredLength = activeConnection.contentLengthLong
-                if (declaredLength > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                    throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
-                }
-
-                val output = WipingByteArrayOutputStream()
-                try {
-                    activeConnection.inputStream.use { input ->
-                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                        try {
-                            var total = 0
-                            while (true) {
-                                currentCoroutineContext().ensureActive()
-                                val count = input.read(buffer)
-                                if (count < 0) break
-                                total += count
-                                if (total > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                                    throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
-                                }
-                                output.write(buffer, 0, count)
-                            }
-                        } finally {
-                            buffer.fill(0)
-                        }
-                    }
-                    val bytes = output.toByteArray()
-                    if (bytes.isEmpty()) throw SafeFetchFailure("Subscription response is empty.")
-                    try {
-                        StandardCharsets.UTF_8.newDecoder()
-                            .onMalformedInput(CodingErrorAction.REPORT)
-                            .onUnmappableCharacter(CodingErrorAction.REPORT)
-                            .decode(ByteBuffer.wrap(bytes))
-                            .toString()
-                    } catch (failure: Exception) {
-                        throw SafeFetchFailure("Subscription response is not valid UTF-8.", failure)
-                    } finally {
-                        bytes.fill(0)
-                    }
                 } finally {
-                    // The bounded stream's backing buffer contains subscription credentials.
-                    output.wipe()
+                    connection?.let { runCatching { it.disconnect() } }
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (safeFailure: SafeFetchFailure) {
-                throw safeFailure
-            } catch (_: Exception) {
-                // Platform/network exceptions may include the complete source URL, including
-                // query tokens. Never expose or persist those exception messages.
-                throw IOException("Subscription fetch failed. Check the source URL and network connection.")
-            } finally {
-                connection?.let { runCatching { it.disconnect() } }
             }
-            responseContent
+            error("Unreachable subscription redirect loop.")
         }
-
-        // Parser failures describe the content, not the transport URL. Keep them separate
-        // from network exceptions so transport details can never leak query credentials.
         withContext(Dispatchers.Default) { NativeSubscriptionContentParser.parse(content) }
         return content
     }
 
+    private fun requireSameOrigin(original: URL, destination: URL) {
+        require(destination.protocol.equals("https", ignoreCase = true) &&
+            original.host.equals(destination.host, ignoreCase = true) &&
+            effectivePort(original) == effectivePort(destination)) {
+            "Subscription redirects must remain on the original HTTPS host."
+        }
+    }
+
+    private fun effectivePort(url: URL): Int = if (url.port == -1) 443 else url.port
     private class SafeFetchFailure(message: String, cause: Throwable? = null) :
         IllegalArgumentException(message, cause)
 
     companion object {
         const val CONNECT_TIMEOUT_MS = 10_000
         const val READ_TIMEOUT_MS = 15_000
+        const val MAX_REDIRECTS = 3
+        private val REDIRECT_STATUS_CODES = setOf(301, 302, 303, 307, 308)
 
         internal fun validateUserAgent(userAgent: String?): String {
             val value = userAgent?.trim()?.takeIf(String::isNotEmpty) ?: DEFAULT_USER_AGENT
