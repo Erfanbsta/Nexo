@@ -1,5 +1,7 @@
 package com.nexo.nativeapp
 
+import com.nexo.nativeapp.ui.components.GlassCard
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +20,6 @@ import android.content.Intent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.NativeNetworkPreferences
@@ -157,7 +157,7 @@ fun NativeNetworkSettingsScreen(
                     "The subscription User-Agent is used for Native HTTPS source fetches.",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+            GlassCard {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("DNS", style = MaterialTheme.typography.titleLarge)
             Column {
@@ -186,7 +186,7 @@ fun NativeNetworkSettingsScreen(
             }
             }
 
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+            GlassCard {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Routing rules", style = MaterialTheme.typography.titleLarge)
             if (networkPreferences.routingRulesUnreadable) {
@@ -204,7 +204,7 @@ fun NativeNetworkSettingsScreen(
             }
             }
 
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+            GlassCard {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Split tunnelling", style = MaterialTheme.typography.titleLarge)
             Text("Package names excluded from the VPN, one Android package per line. Native validates the package-name format and maximum count.", style = MaterialTheme.typography.bodySmall)
@@ -214,7 +214,7 @@ fun NativeNetworkSettingsScreen(
             }
             }
 
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+            GlassCard {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Subscription", style = MaterialTheme.typography.titleLarge)
             TextField(userAgentValue, { userAgentValue = it.take(512) }, label = { Text("Subscription User-Agent") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
