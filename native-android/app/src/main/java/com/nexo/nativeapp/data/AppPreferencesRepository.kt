@@ -24,6 +24,7 @@ data class NativeNetworkPreferences(
     val customDnsEndpoint: String?,
     val customDnsBootstrap: String?,
     val routingRules: String?,
+    val routingRulesUnreadable: Boolean = false,
 )
 class AppPreferencesRepository(
     private val context: Context,
@@ -56,11 +57,14 @@ class AppPreferencesRepository(
     val migratedDnsMode: Flow<String?> = context.nexoPreferences.data.map { it[legacyDnsModeKey] }
     /** One DataStore snapshot for Native network preparation; sensitive fields are decrypted in memory. */
     val nativeNetworkPreferences: Flow<NativeNetworkPreferences> = context.nexoPreferences.data.map { values ->
+        val encryptedRules = values[legacyRoutingRulesKey]
+        val decryptedRules = decryptSetting(encryptedRules)
         NativeNetworkPreferences(
             dnsMode = values[legacyDnsModeKey],
             customDnsEndpoint = decryptSetting(values[legacyCustomDnsEndpointKey]),
             customDnsBootstrap = values[legacyCustomDnsBootstrapKey],
-            routingRules = decryptSetting(values[legacyRoutingRulesKey]),
+            routingRules = decryptedRules,
+            routingRulesUnreadable = encryptedRules != null && decryptedRules == null,
         )
     }
     val migratedRoutingRules: Flow<String?> = context.nexoPreferences.data.map {
