@@ -42,8 +42,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Editable Native DNS, routing, split-tunnel and subscription preferences.
- * Package exclusions are applied to the next Native TUN session. Custom DNS resolver
- * selection and user-entered routing rules remain persisted until their Xray mapping
+ * Package exclusions and the selected DNS resolver are applied to the next Native
+ * session. User-entered routing rules remain persisted until their Xray semantics
  * and live-network behavior are validated.
  */
 @Composable
@@ -143,7 +143,8 @@ fun NativeNetworkSettingsScreen(
             Text("Native network settings", style = MaterialTheme.typography.headlineLarge)
             Text(
                 "Native VPN is the only app runtime. Excluded apps are applied when a new tunnel starts. " +
-                    "Custom DNS selection and these editor routing rules are saved but are not yet mapped into the active Xray session. " +
+                    "DNS resolver selection, including Custom DoH, is applied to the next Xray session. " +
+                    "The custom routing-rule editor is saved but is not yet applied. " +
                     "The subscription User-Agent is used for Native HTTPS source fetches.",
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -167,7 +168,7 @@ fun NativeNetworkSettingsScreen(
                 Button(enabled = !busy, onClick = { dnsMenuExpanded = true }) { Text("Choose DNS mode") }
             }
             if (dnsValue == "custom") {
-                Text("Custom DoH requires a valid HTTPS resolver URL and numeric bootstrap IP. Validation is applied before Native runtime wiring.", style = MaterialTheme.typography.bodySmall)
+                Text("Custom DoH uses an HTTPS resolver URL. Its numeric bootstrap IP pins the resolver hostname before Xray starts.", style = MaterialTheme.typography.bodySmall)
             }
             TextField(endpointValue, { endpointValue = it.take(512) }, label = { Text("Custom DNS endpoint") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
             TextField(bootstrapValue, { bootstrapValue = it.take(64) }, label = { Text("DNS bootstrap IP (max 64 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
@@ -207,7 +208,7 @@ fun NativeNetworkSettingsScreen(
                                 subscriptionUserAgent = userAgentToSave.takeIf(String::isNotEmpty),
                             )
                         }
-                        status = "Saved Native settings. App exclusions apply on the next connection; custom DNS and routing rules remain inactive."
+                        status = "Saved Native settings. App exclusions and DNS apply on the next connection; custom routing rules remain inactive."
                     } catch (failure: CancellationException) {
                         throw failure
                     } catch (failure: Exception) {
