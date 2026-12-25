@@ -51,7 +51,7 @@ Versions below are the direct declarations in `native-android/app/build.gradle.k
 ## Dependency update policy
 
 - Dependabot checks the Gradle project under `/native-android` and GitHub Actions definitions weekly.
-- Review toolchain updates as a coordinated set. Do not accept an AGP-only or Kotlin-only major/minor update based solely on a Dependabot compatibility score.
+- Review toolchain updates as a coordinated set. Do not accept an AGP-only or Kotlin-only major/minor update based solely on a Dependabot compatibility score. AGP versions `>= 9.5.0` are currently ignored because the pinned Kotlin 2.5.0 compatibility range ends at AGP 9.4.1; remove this guard only after a coordinated toolchain upgrade.
 - Keep the Xray/tun2socks AAR pinned until its upstream source, binary provenance, ABI coverage and protection-hook contract are re-reviewed.
 - Keep the app signing identity and release package IDs unchanged during dependency maintenance.
 - Build validation and device-level VPN acceptance are separate gates. A successful dependency update or compile does not prove live VPN operation.

@@ -146,7 +146,7 @@ This addendum supersedes the historical Flutter-era and pre-cutover version snap
 | compileSdk / targetSdk / minSdk | 37 / 35 / 23 |
 | Xray/tun2socks runtime | 26.11.9-protect1, checksum-pinned in Gradle verification metadata |
 
-The current Kotlin 2.5.0 compatibility matrix fully supports Gradle through 9.8.1 and AGP through 9.4.1. Dependabot PR #239 proposes AGP 9.5.3 alone; it has a REQUEST_CHANGES review because that version exceeds the published fully supported AGP range for the pinned Kotlin plugin. Do not merge it as an isolated upgrade.
+The current Kotlin 2.5.0 compatibility matrix fully supports Gradle through 9.8.1 and AGP through 9.4.1. Dependabot PR #239 proposes AGP 9.5.3 alone; it has a REQUEST_CHANGES review because that version exceeds the published fully supported AGP range for the pinned Kotlin plugin. Dependabot is now configured to ignore AGP versions >= 9.5.0 until a coordinated toolchain upgrade. Do not merge the open PR as an isolated upgrade.
 
 The sole Android build workflow is `.github/workflows/build.yml`, manual-only. It validates debug assembly, runtime packaging and JVM unit tests. Release publication remains opt-in, and the default proposed release tag is `v5.1.0-beta.2`; no release was dispatched by this refresh. The separate Actions cleanup workflow remains manual-only.
 
