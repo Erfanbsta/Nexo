@@ -7,7 +7,10 @@ All notable changes to Nexo are documented in this file.
 - Redesign Home, Subscriptions, Import and About with a light/dark glass style and a floating bottom bar.
 - Keep the VPN session alive independently of the Activity, and reset state when the VPN is stopped from the notification.
 - Subscription refresh is one tap and additive; servers are grouped by source after a refresh.
-- Add a connection timer and a manual TCP ping.
+- Add a connection timer and cancellable manual TCP latency checks.
+- Skip invalid subscription entries while reporting counts; persist detected protocol/source metadata with a safe Room migration.
+- Follow at most three same-origin HTTPS subscription redirects and keep source tokens confined to the original host.
+- Keep GitHub Actions artifact-free; debug APKs remain on the ephemeral runner.
 
 ## [5.3.0-beta.1] - 2026-12-26
 
