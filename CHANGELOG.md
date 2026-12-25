@@ -4,6 +4,14 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Apply saved Native DNS modes (profile, Cloudflare, Google and Quad9) and Custom DoH bootstrap mapping to new Xray sessions without rewriting imported profile DNS settings.
+- Add typed custom Xray routing rules for domain, IP, CIDR, GeoIP and GeoSite matchers with explicit Proxy, Direct and Block actions; scope them to Native VPN traffic and preserve imported profile rules.
+
+### Security
+- Validate Custom DoH URLs and numeric bootstrap addresses, preserve hostname-based TLS/SNI and reject conflicting imported DNS host mappings.
+- Reject malformed, duplicate, oversized or unsupported custom routing rules before profile resolution or Xray startup.
+
 ## [4.1.1] - 2026-12-21
 
 ### Test build preparation

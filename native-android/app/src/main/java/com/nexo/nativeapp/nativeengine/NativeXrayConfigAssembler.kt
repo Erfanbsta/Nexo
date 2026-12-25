@@ -17,15 +17,25 @@ class NativeXrayConfigAssembler(
     private val secureRandom: SecureRandom = SecureRandom(),
     private val portAllocator: () -> Int = ::allocateLoopbackPort,
 ) {
-    fun assemble(rawConfig: String, mtu: Int = DEFAULT_TUN_MTU): NativeXraySessionConfig {
+    fun assemble(
+        rawConfig: String,
+        mtu: Int = DEFAULT_TUN_MTU,
+        dnsPolicy: NativeXrayDnsPolicy = NativeXrayDnsPolicy.ProfileDefault,
+        customRoutingRules: List<NativeXrayRoutingRule> = emptyList(),
+    ): NativeXraySessionConfig {
         require(mtu in MIN_TUN_MTU..MAX_TUN_MTU) { "TUN MTU is outside the supported safe range." }
         require(rawConfig.isNotBlank()) { "Xray config is empty." }
         require(rawConfig.toByteArray(Charsets.UTF_8).size <= MAX_INPUT_CONFIG_BYTES) {
             "Xray config exceeds the session assembly size limit."
         }
+        require(customRoutingRules.size <= NativeXrayRoutingPolicy.MAX_RULES) {
+            "Too many custom routing rules."
+        }
         val config = JSONObject(rawConfig)
-        canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns"))
+        canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns"))
+        config.optJSONObject("dns")?.let { canonicalize(it, setOf("servers", "hosts")) }
         NativeXrayAddressPoolPolicy.validate(config)
+        if (dnsPolicy.serverAddress != null) applyDnsPolicy(config, dnsPolicy)
         config.optJSONArray("inbounds")?.let { inbounds ->
             for (index in 0 until inbounds.length()) {
                 inbounds.optJSONObject(index)?.let { canonicalize(it, setOf("tag", "protocol", "listen", "port", "settings")) }
@@ -103,6 +113,13 @@ class NativeXrayConfigAssembler(
         val outboundTag = (defaultOutbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
             ?: generateOutboundTag(outbounds).also { defaultOutbound.put("tag", it) }
 
+        val directOutboundTag = if (customRoutingRules.any { it.action == NativeXrayRoutingRule.Action.DIRECT }) {
+            resolvePolicyOutbound(outbounds, protocol = "freedom", preferredTag = "direct", prefix = DIRECT_OUTBOUND_TAG_PREFIX)
+        } else null
+        val blockOutboundTag = if (customRoutingRules.any { it.action == NativeXrayRoutingRule.Action.BLOCK }) {
+            resolvePolicyOutbound(outbounds, protocol = "blackhole", preferredTag = "block", prefix = BLOCK_OUTBOUND_TAG_PREFIX)
+        } else null
+
         val socksInbound = JSONObject()
             .put("tag", inboundTag)
             .put("listen", LOOPBACK_ADDRESS)
@@ -154,6 +171,22 @@ class NativeXrayConfigAssembler(
                 .put("network", "tcp,udp")
                 .put("outboundTag", dnsOutboundTag),
         )
+        // Explicit Native user policy is scoped to the generated TUN ingress and
+        // precedes imported profile rules. Imported rules remain untouched and ordered.
+        customRoutingRules.forEach { customRule ->
+            val targetTag = when (customRule.action) {
+                NativeXrayRoutingRule.Action.PROXY -> outboundTag
+                NativeXrayRoutingRule.Action.DIRECT -> requireNotNull(directOutboundTag)
+                NativeXrayRoutingRule.Action.BLOCK -> requireNotNull(blockOutboundTag)
+            }
+            rules.put(
+                JSONObject()
+                    .put("type", "field")
+                    .put("inboundTag", JSONArray().put(inboundTag))
+                    .put(customRule.field, JSONArray().put(customRule.value))
+                    .put("outboundTag", targetTag),
+            )
+        }
         for (index in 0 until existingRules.length()) {
             rules.put(existingRules.get(index))
         }
@@ -184,6 +217,50 @@ class NativeXrayConfigAssembler(
         )
 
         return NativeXraySessionConfig(config.toString(), port, username, password, mtu)
+    }
+
+
+    /**
+     * Applies only an explicit user-selected resolver. ProfileDefault never calls
+     * this method, preserving every imported DNS server and policy field.
+     *
+     * For hostname-based custom DoH endpoints, Xray's static DNS hosts map pins
+     * the endpoint hostname to the validated numeric bootstrap IP while retaining
+     * the hostname in the HTTPS URL for TLS certificate/SNI validation.
+     */
+    private fun applyDnsPolicy(config: JSONObject, policy: NativeXrayDnsPolicy) {
+        val address = requireNotNull(policy.serverAddress)
+        val dns = when {
+            !config.has("dns") -> JSONObject().also { config.put("dns", it) }
+            config.opt("dns") is JSONObject -> config.getJSONObject("dns")
+            else -> throw IllegalArgumentException("Xray DNS section is invalid.")
+        }
+        canonicalize(dns, setOf("servers", "hosts"))
+        dns.put("servers", JSONArray().put(address))
+
+        val bootstrapHost = policy.bootstrapHost ?: return
+        val bootstrapIp = requireNotNull(policy.bootstrapIp)
+        val hosts = when {
+            !dns.has("hosts") -> JSONObject().also { dns.put("hosts", it) }
+            dns.opt("hosts") is JSONObject -> dns.getJSONObject("hosts")
+            else -> throw IllegalArgumentException("Xray DNS hosts map is invalid.")
+        }
+        val existingKey = hosts.keys().asSequence().firstOrNull {
+            it.removeSuffix(".").equals(bootstrapHost.removeSuffix("."), ignoreCase = true)
+        }
+        if (existingKey != null) {
+            val existing = hosts.opt(existingKey)
+            val matches = when (existing) {
+                is String -> existing == bootstrapIp
+                is JSONArray -> existing.length() == 1 && existing.optString(0) == bootstrapIp
+                else -> false
+            }
+            require(matches) {
+                "Custom DNS bootstrap conflicts with an imported Xray DNS host mapping."
+            }
+        } else {
+            hosts.put(bootstrapHost, bootstrapIp)
+        }
     }
 
     private fun canonicalize(value: JSONObject, fields: Set<String>) {
@@ -242,15 +319,44 @@ class NativeXrayConfigAssembler(
         throw IllegalStateException("A unique local SOCKS inbound tag could not be generated.")
     }
 
-    private fun generateUniqueOutboundTag(outbounds: JSONArray): String {
+    private fun resolvePolicyOutbound(
+        outbounds: JSONArray,
+        protocol: String,
+        preferredTag: String,
+        prefix: String,
+    ): String {
+        val preferred = (0 until outbounds.length())
+            .mapNotNull { outbounds.optJSONObject(it) }
+            .firstOrNull { it.optString("tag") == preferredTag && it.optString("protocol") == protocol }
+        if (preferred != null) return preferredTag
+
+        val candidates = (0 until outbounds.length())
+            .mapNotNull(outbounds::optJSONObject)
+            .filter { it.optString("protocol") == protocol }
+        if (candidates.size == 1) {
+            val candidate = candidates.single()
+            val existingTag = candidate.optString("tag").takeIf { it.isNotBlank() }
+            if (existingTag != null) return existingTag
+            return generateUniqueOutboundTag(outbounds, prefix).also { candidate.put("tag", it) }
+        }
+
+        val tag = generateUniqueOutboundTag(outbounds, prefix)
+        outbounds.put(JSONObject().put("tag", tag).put("protocol", protocol))
+        return tag
+    }
+
+    private fun generateUniqueOutboundTag(
+        outbounds: JSONArray,
+        prefix: String = DNS_OUTBOUND_TAG_PREFIX,
+    ): String {
         val existing = (0 until outbounds.length())
             .mapNotNull { outbounds.optJSONObject(it)?.optString("tag") }
             .toSet()
         repeat(MAX_TAG_ATTEMPTS) {
-            val candidate = "$DNS_OUTBOUND_TAG_PREFIX${randomHex(TAG_BYTES)}"
+            val candidate = "$prefix${randomHex(TAG_BYTES)}"
             if (candidate !in existing) return candidate
         }
-        throw IllegalStateException("A unique system DNS outbound tag could not be generated.")
+        throw IllegalStateException("A unique Native policy outbound tag could not be generated.")
     }
 
     private fun generateOutboundTag(outbounds: JSONArray): String {
@@ -278,6 +384,8 @@ class NativeXrayConfigAssembler(
         private const val INBOUND_TAG_PREFIX = "nexo-socks-"
         private const val OUTBOUND_TAG_PREFIX = "nexo-default-"
         private const val DNS_OUTBOUND_TAG_PREFIX = "nexo-system-dns-"
+        private const val DIRECT_OUTBOUND_TAG_PREFIX = "nexo-direct-"
+        private const val BLOCK_OUTBOUND_TAG_PREFIX = "nexo-block-"
         private const val VIRTUAL_DNS_SERVER = "10.0.85.53"
         private const val DEFAULT_PROXY_OUTBOUND_TAG = "proxy"
         private const val CREDENTIAL_BYTES = 32

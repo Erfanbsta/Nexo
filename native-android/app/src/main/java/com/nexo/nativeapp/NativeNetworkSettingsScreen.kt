@@ -35,6 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.data.AppPreferencesRepository
+import com.nexo.nativeapp.data.NativeNetworkPreferences
+import com.nexo.nativeapp.nativeengine.NativeXrayDnsPolicy
+import com.nexo.nativeapp.nativeengine.NativeXrayRoutingPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,8 +45,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Editable Native DNS, routing, split-tunnel and subscription preferences.
- * Package exclusions are applied to the next Native TUN session. Custom DNS resolver
- * selection and user-entered routing rules remain persisted until their Xray mapping
+ * Package exclusions and the selected DNS resolver are applied to the next Native
+ * session. User-entered routing rules remain persisted until their Xray semantics
  * and live-network behavior are validated.
  */
 @Composable
@@ -54,6 +57,9 @@ fun NativeNetworkSettingsScreen(
     val dnsMode by preferences.migratedDnsMode.collectAsState(initial = null)
     val routingRules by preferences.migratedRoutingRules.collectAsState(initial = null)
     val customDns by preferences.migratedCustomDns.collectAsState(initial = "" to "")
+    val networkPreferences by preferences.nativeNetworkPreferences.collectAsState(
+        initial = NativeNetworkPreferences(null, null, null, null),
+    )
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
@@ -143,7 +149,8 @@ fun NativeNetworkSettingsScreen(
             Text("Native network settings", style = MaterialTheme.typography.headlineLarge)
             Text(
                 "Native VPN is the only app runtime. Excluded apps are applied when a new tunnel starts. " +
-                    "Custom DNS selection and these editor routing rules are saved but are not yet mapped into the active Xray session. " +
+                    "DNS resolver selection, including Custom DoH, is applied to the next Xray session. " +
+                    "Custom Proxy/Direct/Block rules are applied to Native VPN traffic before imported profile rules. " +
                     "The subscription User-Agent is used for Native HTTPS source fetches.",
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -167,14 +174,24 @@ fun NativeNetworkSettingsScreen(
                 Button(enabled = !busy, onClick = { dnsMenuExpanded = true }) { Text("Choose DNS mode") }
             }
             if (dnsValue == "custom") {
-                Text("Custom DoH requires a valid HTTPS resolver URL and numeric bootstrap IP. Validation is applied before Native runtime wiring.", style = MaterialTheme.typography.bodySmall)
+                Text("Custom DoH uses an HTTPS resolver URL. Its numeric bootstrap IP pins the resolver hostname before Xray starts.", style = MaterialTheme.typography.bodySmall)
             }
             TextField(endpointValue, { endpointValue = it.take(512) }, label = { Text("Custom DNS endpoint") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
             TextField(bootstrapValue, { bootstrapValue = it.take(64) }, label = { Text("DNS bootstrap IP (max 64 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
 
             Text("Routing rules", style = MaterialTheme.typography.titleMedium)
-            Text("Keep one rule per line. Values are encrypted at rest; engine syntax is not applied until reviewed against the Native Xray runtime.", style = MaterialTheme.typography.bodySmall)
-            TextField(rulesValue, { rulesValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Domain / IP / CIDR rules (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 5, enabled = !busy)
+            if (networkPreferences.routingRulesUnreadable) {
+                Text(
+                    "Saved routing rules could not be decrypted. Replace or clear this field before connecting; Native will fail closed until then.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Text(
+                "One rule per line: domain:example.com => direct; ip:192.0.2.10 => proxy; cidr:10.0.0.0/8 => block; geoip:private => block; geosite:category-ads => block. Actions: proxy, direct, block. Rules affect Native VPN traffic only and run before imported profile rules.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextField(rulesValue, { rulesValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Custom Xray routing rules (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 5, enabled = !busy)
 
             Text("Split tunnel", style = MaterialTheme.typography.titleMedium)
             Text("Package names excluded from the VPN, one Android package per line. Native validates the package-name format and maximum count.", style = MaterialTheme.typography.bodySmall)
@@ -193,6 +210,18 @@ fun NativeNetworkSettingsScreen(
                 val bootstrapToSave = bootstrapValue.trim()
                 val packagesToSave = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
                 val userAgentToSave = userAgentValue.trim()
+                val policyFailure = runCatching {
+                    NativeXrayDnsPolicy.fromPreferences(
+                        mode = dnsToSave,
+                        customEndpoint = endpointToSave,
+                        customBootstrap = bootstrapToSave,
+                    )
+                    NativeXrayRoutingPolicy.parse(rulesToSave)
+                }.exceptionOrNull()
+                if (policyFailure != null) {
+                    status = policyFailure.message ?: "Native network policy is invalid."
+                    return@Button
+                }
                 busy = true
                 status = null
                 scope.launch {
@@ -207,7 +236,7 @@ fun NativeNetworkSettingsScreen(
                                 subscriptionUserAgent = userAgentToSave.takeIf(String::isNotEmpty),
                             )
                         }
-                        status = "Saved Native settings. App exclusions apply on the next connection; custom DNS and routing rules remain inactive."
+                        status = "Saved Native settings. DNS, app exclusions and custom routing rules apply on the next connection."
                     } catch (failure: CancellationException) {
                         throw failure
                     } catch (failure: Exception) {

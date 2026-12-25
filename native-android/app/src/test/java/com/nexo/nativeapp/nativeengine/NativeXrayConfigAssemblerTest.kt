@@ -235,6 +235,53 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
+    fun customRulesPrecedeImportedRulesAndAreScopedToTheNativeIngress() {
+        val customRules = NativeXrayRoutingPolicy.parse(
+            "domain:example.com => direct\ngeoip:private => block\nip:192.0.2.10 => proxy",
+        )
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_333 }).assemble(
+            """{
+                "outbounds":[{"tag":"proxy","protocol":"vless"}],
+                "routing":{"rules":[
+                    {"type":"field","domain":["domain:profile.example"],"outboundTag":"proxy"}
+                ]}
+            }""",
+            customRoutingRules = customRules,
+        )
+        val config = JSONObject(assembled.json)
+        val inbounds = config.getJSONArray("inbounds")
+        val sessionTag = inbounds.getJSONObject(inbounds.length() - 1).getString("tag")
+        val rules = config.getJSONObject("routing").getJSONArray("rules")
+
+        assertEquals("domain:example.com", rules.getJSONObject(1).getJSONArray("domain").getString(0))
+        assertEquals("geoip:private", rules.getJSONObject(2).getJSONArray("ip").getString(0))
+        assertEquals("192.0.2.10/32", rules.getJSONObject(3).getJSONArray("ip").getString(0))
+        for (index in 1..3) {
+            assertEquals(sessionTag, rules.getJSONObject(index).getJSONArray("inboundTag").getString(0))
+        }
+        assertEquals(
+            "domain:profile.example",
+            rules.getJSONObject(4).getJSONArray("domain").getString(0),
+        )
+        assertEquals("proxy", rules.getJSONObject(4).getString("outboundTag"))
+
+        val outbounds = config.getJSONArray("outbounds")
+        val directTag = rules.getJSONObject(1).getString("outboundTag")
+        val blockTag = rules.getJSONObject(2).getString("outboundTag")
+        assertEquals(
+            "freedom",
+            (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
+                .first { it.optString("tag") == directTag }.getString("protocol"),
+        )
+        assertEquals(
+            "blackhole",
+            (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
+                .first { it.optString("tag") == blockTag }.getString("protocol"),
+        )
+        assertEquals("proxy", rules.getJSONObject(3).getString("outboundTag"))
+    }
+
+    @Test
     fun generatesDifferentEphemeralCredentialsForEachSession() {
         val assembler = NativeXrayConfigAssembler(portAllocator = { 31_001 })
         val first = assembler.assemble("""{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""")

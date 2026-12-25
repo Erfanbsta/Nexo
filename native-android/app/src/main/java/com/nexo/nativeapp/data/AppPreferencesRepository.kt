@@ -18,6 +18,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 private val Context.nexoPreferences by preferencesDataStore(name = "nexo_native_preferences")
 enum class ThemePreference { SYSTEM, LIGHT, DARK }
+
+data class NativeNetworkPreferences(
+    val dnsMode: String?,
+    val customDnsEndpoint: String?,
+    val customDnsBootstrap: String?,
+    val routingRules: String?,
+    val routingRulesUnreadable: Boolean = false,
+)
 class AppPreferencesRepository(
     private val context: Context,
     private val cipher: ProfilePayloadCipher = ProfileSecretStore(),
@@ -47,6 +55,18 @@ class AppPreferencesRepository(
         values[blockedApplicationsKey].orEmpty().sorted()
     }
     val migratedDnsMode: Flow<String?> = context.nexoPreferences.data.map { it[legacyDnsModeKey] }
+    /** One DataStore snapshot for Native network preparation; sensitive fields are decrypted in memory. */
+    val nativeNetworkPreferences: Flow<NativeNetworkPreferences> = context.nexoPreferences.data.map { values ->
+        val encryptedRules = values[legacyRoutingRulesKey]
+        val decryptedRules = decryptSetting(encryptedRules)
+        NativeNetworkPreferences(
+            dnsMode = values[legacyDnsModeKey],
+            customDnsEndpoint = decryptSetting(values[legacyCustomDnsEndpointKey]),
+            customDnsBootstrap = values[legacyCustomDnsBootstrapKey],
+            routingRules = decryptedRules,
+            routingRulesUnreadable = encryptedRules != null && decryptedRules == null,
+        )
+    }
     val migratedRoutingRules: Flow<String?> = context.nexoPreferences.data.map {
         decryptSetting(it[legacyRoutingRulesKey])
     }
@@ -230,8 +250,9 @@ class AppPreferencesRepository(
 
     /**
      * Persist editable Native DNS/routing/split-tunnel and subscription settings in one
-     * DataStore transaction. Sensitive rule text and User-Agent are encrypted at rest.
-     * This does not apply settings to either VPN engine.
+     * DataStore transaction. Sensitive rule text, Custom DoH endpoint and User-Agent
+     * are encrypted at rest. DNS and typed Proxy/Direct/Block routing policies are
+     * consumed by Native session preparation; imported profile rules are preserved.
      */
     suspend fun saveNativeNetworkPreferences(
         dnsMode: String?,
@@ -341,7 +362,7 @@ class AppPreferencesRepository(
             }
             val validIpv4 = ipAddress.split(".").let { parts ->
                 parts.size == 4 && parts.all { part -> part.isNotEmpty() && part.all(Char::isDigit) &&
-                    part.toIntOrNull()?.let { it in 0..255 } == true }
+                    part.toIntOrNull()?.let { it in 0..255 && part == it.toString() } == true }
             }
             val validIpv6 = ipAddress.contains(":") && ipAddress.all { it in "0123456789abcdefABCDEF:." } &&
                 runCatching { java.net.InetAddress.getByName(ipAddress).address.size == 16 }.getOrDefault(false)

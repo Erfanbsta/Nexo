@@ -18,9 +18,11 @@ class NativeXraySessionConfigPreparer(
     suspend fun prepare(
         rawConfig: String,
         mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU,
+        dnsPolicy: NativeXrayDnsPolicy = NativeXrayDnsPolicy.ProfileDefault,
+        customRoutingRules: List<NativeXrayRoutingRule> = emptyList(),
     ): Result {
         val sessionConfig = try {
-            withContext(Dispatchers.Default) { assembler.assemble(rawConfig, mtu) }
+            withContext(Dispatchers.Default) { assembler.assemble(rawConfig, mtu, dnsPolicy, customRoutingRules) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: IllegalArgumentException) {
