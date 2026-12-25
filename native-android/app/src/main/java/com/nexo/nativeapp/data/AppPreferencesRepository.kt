@@ -355,7 +355,7 @@ class AppPreferencesRepository(
             }
             val validIpv4 = ipAddress.split(".").let { parts ->
                 parts.size == 4 && parts.all { part -> part.isNotEmpty() && part.all(Char::isDigit) &&
-                    part.toIntOrNull()?.let { it in 0..255 } == true }
+                    part.toIntOrNull()?.let { it in 0..255 && part == it.toString() } == true }
             }
             val validIpv6 = ipAddress.contains(":") && ipAddress.all { it in "0123456789abcdefABCDEF:." } &&
                 runCatching { java.net.InetAddress.getByName(ipAddress).address.size == 16 }.getOrDefault(false)
