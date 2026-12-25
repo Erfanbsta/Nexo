@@ -7,7 +7,7 @@ import java.nio.charset.CodingErrorAction
 /**
  * Parses subscription response content only; it deliberately does not fetch remote URLs.
  * Accepts plain newline-delimited supported share links or a Base64-wrapped text subscription.
- * Every non-comment entry must validate through NativeProfilePayloadParser before import.
+ * Invalid, unsupported and duplicate entries are skipped; at least one valid entry is required.
  */
 data class ParsedSubscription(
     val profiles: List<ParsedNativeProfilePayload>,
