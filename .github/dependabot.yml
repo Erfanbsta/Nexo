@@ -23,7 +23,7 @@ updates:
           - patch
       android-platform-libraries:
         patterns:
-          - "androidx.*"
+          - "androidx.*:*"
           - "com.google.android.gms:*"
         update-types:
           - major
@@ -46,7 +46,7 @@ updates:
           - "org.jetbrains.kotlin.android"
           - "org.jetbrains.kotlin.plugin.compose"
           - "com.google.devtools.ksp"
-          - "androidx.*"
+          - "androidx.*:*"
           - "com.google.android.gms:*"
           - "org.jetbrains.kotlinx:*"
           - "junit:junit"
