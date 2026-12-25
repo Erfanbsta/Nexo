@@ -86,7 +86,7 @@ def _verify_elf(path: str, data: bytes, abi: str) -> None:
     if load_segments == 0:
         raise VerificationError(f"{path} has no PT_LOAD segments")
 
-def verify_apk(apk_path: Path) -> dict[str, int]:
+def verify_apk(apk_path: Path, expected_abis: tuple[str, ...] | None = None) -> dict[str, int]:
     if not apk_path.is_file():
         raise VerificationError(f"APK does not exist: {apk_path}")
     try:
@@ -94,10 +94,14 @@ def verify_apk(apk_path: Path) -> dict[str, int]:
     except (OSError, zipfile.BadZipFile) as error:
         raise VerificationError("APK is not a readable ZIP archive") from error
 
+    selected_abis = expected_abis or tuple(EXPECTED_ABIS)
+    if not selected_abis or any(abi not in EXPECTED_ABIS for abi in selected_abis):
+        raise VerificationError(f"Unsupported or empty ABI selection: {selected_abis}")
+
     with archive:
         counts = Counter(archive.namelist())
         verified_libraries = 0
-        for abi in EXPECTED_ABIS:
+        for abi in selected_abis:
             for library in REQUIRED_LIBRARIES:
                 entry = f"lib/{abi}/{library}"
                 if counts[entry] != 1:
@@ -114,15 +118,19 @@ def verify_apk(apk_path: Path) -> dict[str, int]:
             if not archive.read(asset):
                 raise VerificationError(f"{asset} is empty")
 
-    return {"abis": len(EXPECTED_ABIS), "libraries": verified_libraries, "assets": len(REQUIRED_ASSETS)}
+    return {"abis": len(selected_abis), "libraries": verified_libraries, "assets": len(REQUIRED_ASSETS)}
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apk", required=True, type=Path, help="Native Android APK to inspect")
+    parser.add_argument(
+        "--expected-abis", nargs="+", choices=tuple(EXPECTED_ABIS), default=None,
+        help="ABIs expected in this APK; defaults to all supported ABIs (universal APK).",
+    )
     args = parser.parse_args()
     try:
-        result = verify_apk(args.apk)
+        result = verify_apk(args.apk, tuple(args.expected_abis) if args.expected_abis else None)
     except VerificationError as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
