@@ -2,6 +2,21 @@
 
 All notable changes to Nexo are documented in this file.
 
+## [5.3.0-beta.1] - 2026-12-26
+
+### Native Android
+- Apply saved Native DNS presets and validated Custom DoH bootstrap settings to new Xray sessions.
+- Add typed custom routing rules for domain, IP, CIDR, GeoIP and GeoSite matchers with Proxy, Direct and Block actions while preserving imported profile rules.
+- Improve profile management, settings and Home screen spacing and hierarchy for a less crowded Native interface.
+- Refine the adaptive launcher icon safe area without changing the approved Nexo logo artwork.
+
+### Build and release
+- Prepare the Native Android beta candidate while preserving the production application ID, permanent signing identity, encrypted profile/settings storage and pinned Xray runtime.
+- Keep signed APK distribution on the explicitly selected GitHub Release path; do not upload Actions artifacts.
+- This entry prepares the beta candidate only. It does not certify physical-device acceptance or publish a release.
+
+All notable changes to Nexo are documented in this file.
+
 ## [5.2.0] - 2026-12-26
 
 ### Native Android
