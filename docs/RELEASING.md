@@ -1,64 +1,48 @@
 # Releasing Nexo
 
-Nexo Android APKs are built by GitHub Actions. Release metadata and notes are maintained in English.
+Nexo is now built as a Native Android Kotlin + Jetpack Compose application. The manual **Nexo Android Build** workflow validates the debug app and optionally builds and publishes a signed Native release.
 
-## 4.1.1 signed test-build acceptance (pre-release)
+## Permanent Android signing
 
-The `4.1.1+30` version bump prepares a signed test APK only. Before accepting this build for wider testing, verify:
-
-- Pull request CI passes Flutter analyze, all Flutter tests, Android VPN setup/doctor, merged manifest/package visibility checks, deep-link verification, and unsigned Release APK compilation.
-- Confirm `pubspec.lock` is committed and matches the pinned Flutter 3.50.3 dependency graph. A lockfile-refresh run that crashes during coverage collection must not be counted as a passing test run.
-- Run the release workflow manually against the merged `main` commit with the permanent signing secrets available; confirm signed ARM64 and universal APK artifacts are generated.
-- Install the arm64-v8a and universal APKs over the previous signed Nexo build and verify application ID, signing identity, encrypted storage, and saved profile/settings continuity remain unchanged.
-- On the Samsung Galaxy A55 running Android 17, verify connect/disconnect, reconnect after network changes, long sessions and screen sleep/wake, DNS and routing, split tunneling, real delay, notifications, deep-link imports, profile import/export, and subscription refresh.
-- Verify Secure Storage 10.3.4 reads pre-upgrade user data and recovers normally after process/app restart. CI alone cannot certify storage migration.
-- Confirm Android VPN status and actual routed traffic for the selected profile. CI alone does not prove network routing or leak behavior.
-- Check APK architecture assets, version name 4.1.1/build number 30, app metadata, changelog and permanent signing. This test build must not be treated as a public Stable release.
-- Do not publish a public release as part of test acceptance. A separate explicit Stable/Beta release workflow run is required.
-
-## Permanent Android signing (required once)
-
-Every installable APK must use the same permanent upload key. CI deliberately refuses to create an installable APK when the signing secrets are missing. Pull requests still run analysis, tests, Android VPN setup, and doctor checks, but do not publish an APK.
-
-In the repository, open **Settings → Secrets and variables → Actions** and add these four repository secrets:
+Configure these repository secrets once under **Settings → Secrets and variables → Actions**:
 
 | Secret | Value |
 | --- | --- |
-| `NEXO_UPLOAD_KEYSTORE_BASE64` | Base64-encoded contents of the permanent upload keystore |
+| `NEXO_UPLOAD_KEYSTORE_BASE64` | Base64-encoded permanent keystore bytes |
 | `NEXO_KEYSTORE_PASSWORD` | Keystore password |
-| `NEXO_KEY_ALIAS` | Signing key alias |
-| `NEXO_KEY_PASSWORD` | Signing key password |
+| `NEXO_KEY_ALIAS` | Alias of the signing key |
+| `NEXO_KEY_PASSWORD` | Key password |
 
-Keep the keystore and passwords in at least two secure backups. Never commit them or `android/key.properties` to the repository, and never paste them into issues or pull requests. The same keystore must be retained for every future update. Losing it prevents updates signed with that key.
+Keep the keystore and passwords in at least two secure backups. Never commit the keystore or `key.properties`, and never share secrets in issues or pull requests. The same key is required for every future update. Losing it prevents updates signed with that key.
 
-## Versioning
+## Validation build
 
-Use `MAJOR.MINOR.PATCH+BUILD` in `pubspec.yaml`. The number after `+` is Android's monotonically increasing versionCode and must increase for every published APK. The Git tag must match the version before `+` (for example, `2.0.1+3` pairs with `v2.0.1`).
+1. Merge the reviewed changes into `main`.
+2. Open **Actions → Nexo Android Build → Run workflow** and leave `publish_release` disabled.
+3. The workflow compiles Native Kotlin/Compose, checks packaged Xray and tun2socks assets, runs Native unit tests, and uploads a short-retention debug APK.
+4. Debug package ID is `com.nexo.nexo_vpn.native`, allowing side-by-side installation with a legacy app. This is a validation build, not a production update.
 
-Before a release:
-1. Merge the intended changes into `main`.
-2. Increase both the app version and Android build number.
-3. Move completed items from `[Unreleased]` into a dated changelog section such as `## [2.0.1] - YYYY-MM-DD`.
-4. Merge the version and changelog update into `main`.
+## Signed Stable/Beta release
 
-## Dependency reproducibility
+1. Update `CHANGELOG.md` with a reviewed version section and merge to `main`. Stable releases require an exact `## [X.Y.Z]` entry; Beta may use that entry or `## [Unreleased]`.
+2. Run the workflow manually, enable `publish_release`, select `stable` or `beta`, and enter a matching tag: `vX.Y.Z` or `vX.Y.Z-beta.N`.
+3. Ensure the four permanent signing secrets are configured. The workflow fails before packaging if signing is absent or invalid.
+4. The workflow builds a signed release APK with production package ID `com.nexo.nexo_vpn`, verifies the packaged Xray runtime, uploads the artifact and publishes a GitHub Release with SHA-256 checksums.
 
-Commit `pubspec.lock` for every application release so CI resolves the same dependency versions that were tested. The Android build workflow uses `flutter pub get --enforce-lockfile`; it fails instead of silently resolving a different dependency graph when `pubspec.yaml` and the committed lockfile drift apart. If the lockfile is missing or needs to be refreshed, run **Actions → Refresh Flutter lockfile**. The refresh workflow validates the resolved dependencies, analysis, tests and Android setup before committing the refreshed lockfile to `main`. For dependency changes, include the refreshed lockfile in the same pull request whenever possible so PR validation tests the exact graph intended for merge.
+## App identity, version and upgrade compatibility
 
-## Build and publish
+- Keep `applicationId` equal to `com.nexo.nexo_vpn` for production releases. Android treats a changed ID as a different app.
+- Release builds must use the same permanent signing key as prior production installs to update in place and preserve app data.
+- Release version name comes from the tag. Android versionCode is increased by the workflow run number plus the current Native baseline (29). Do not publish from an old source snapshot or reuse a tag for different source.
+- Debug uses the `.native` application ID suffix; do not remove it before the Native app is explicitly approved as the production replacement.
 
-After the four signing secrets are configured:
-- Pull requests run analysis, tests, Android VPN setup/doctor checks and the unsigned Release-variant compile; they do not publish a GitHub Release.
-- A push to `main` runs the main-only validation pipeline and uploads an unsigned/debug-signed smoke APK artifact. It does not publish a GitHub Release.
-- Every manual workflow run builds APKs signed with the permanent key and uploads a short-lived installable workflow artifact. Leave `publish_release=false` to use the artifact for testing without creating a GitHub Release.
-- A manual workflow run with `publish_release=true` additionally requires a matching `release_channel` and `release_tag`, and publishes the built signed APKs as a GitHub Release. Stable tags use `vX.Y.Z`; Beta tags use `vX.Y.Z-beta.N`. The release includes architecture-specific APKs (`-arm64-v8a`, `-armeabi-v7a`, `-x86_64`), a larger `-universal.apk`, the legacy short ARM64 filename, and SHA-256 checksums.
-- The workflow is triggered by main pushes or manual dispatch; pushing a tag alone does not trigger this workflow.
+## Release acceptance
 
-The workflow verifies the keystore and asserts the stable Android application ID `com.nexo.nexo_vpn` before building. Do not change that ID for an update; Android treats a different application ID as a separate app.
+A successful CI run proves compilation, unit tests and packaged runtime asset presence—not live VPN operation. Before public Stable release, test on physical devices: VPN consent and connection lifecycle, routed traffic, DNS, IPv4/IPv6, split tunneling, routing rules, network handover, revoke/restart, long sessions, notifications, profile import/export, subscriptions, and no-leak behavior. Confirm update/signing identity and profile data continuity separately.
 
-## Important
+## Safety
 
-- Do not publish releases as part of ordinary CI or test-artifact builds. GitHub Release publishing requires the explicit manual `publish_release=true` path.
-- A missing signing secret, tag mismatch, changelog mismatch, or build failure must never publish a release.
-- CI artifacts expire; use the GitHub Release asset as the permanent download.
-- The first install of a build signed with the new permanent key may require uninstalling an older build signed with a different temporary key. This can erase local app data. Once the permanent key is established, later updates should install over the previous version without removing app data.
+- Release publishing is gated behind explicit manual `publish_release=true`.
+- Missing signing secrets, invalid tag/channel or changelog mismatch must fail the workflow.
+- Workflow artifacts expire; use GitHub Release assets for permanent distribution.
+- Never uninstall an existing production app as a casual workaround; uninstalling may erase local profiles/settings.
