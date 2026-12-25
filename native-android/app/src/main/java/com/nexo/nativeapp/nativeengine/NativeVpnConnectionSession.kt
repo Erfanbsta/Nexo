@@ -53,6 +53,10 @@ class NativeVpnConnectionSession(
 
     val state: StateFlow<State> = mutableState.asStateFlow()
 
+    /** True only when a failed session still has an engine owner that can retry teardown. */
+    internal val canRetryDisconnect: Boolean
+        get() = mutableState.value is State.Failed && coordinator != null
+
     /**
      * [requestConsent] must launch the supplied Android VPN consent Intent and
      * return true only for an accepted activity result. Consent is revalidated
