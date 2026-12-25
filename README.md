@@ -39,6 +39,8 @@ Debug uses package ID `com.nexo.nexo_vpn.native` to coexist with older installs.
 - [Native architecture roadmap](docs/V2RAYNG_INSPIRED_NATIVE_ROADMAP.md)
 - [Release and signing guide](docs/RELEASING.md)
 - [Dependency inventory](docs/DEPENDENCIES.md)
+- [Current Native-only repository review](docs/PROJECT_AUDIT_2026-12-25_NATIVE_ONLY.md)
+- [Android deep-link import](docs/ANDROID_DEEP_LINK_IMPORT.md)
 - [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
 - [Security policy](SECURITY.md)
 - [Issues](https://github.com/Erfanbsta/Nexo/issues)
