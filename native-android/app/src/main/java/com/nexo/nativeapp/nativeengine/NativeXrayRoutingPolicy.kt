@@ -55,7 +55,7 @@ internal object NativeXrayRoutingPolicy {
                 else -> throw IllegalArgumentException("Custom routing action at line ${index + 1} is unsupported.")
             }
             val colon = matcher.indexOf(':')
-            require(colon > 0 && colon == matcher.lastIndexOf(':') || matcher.startsWith("cidr:")) {
+            require(colon > 0) {
                 "Custom routing matcher at line ${index + 1} must include a supported type prefix."
             }
             val type = matcher.substring(0, colon).lowercase(Locale.ROOT)
