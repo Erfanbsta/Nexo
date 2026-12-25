@@ -247,8 +247,8 @@ class AppPreferencesRepository(
     /**
      * Persist editable Native DNS/routing/split-tunnel and subscription settings in one
      * DataStore transaction. Sensitive rule text, Custom DoH endpoint and User-Agent
-     * are encrypted at rest. DNS is consumed by Native session preparation; custom
-     * routing text remains persisted-only until its rule semantics are implemented.
+     * are encrypted at rest. DNS and typed Proxy/Direct/Block routing policies are
+     * consumed by Native session preparation; imported profile rules are preserved.
      */
     suspend fun saveNativeNetworkPreferences(
         dnsMode: String?,
