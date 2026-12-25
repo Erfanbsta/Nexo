@@ -25,20 +25,20 @@ fun NativeAboutScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("About Nexo", style = MaterialTheme.typography.headlineLarge)
-            Text("Native Android preparation build", style = MaterialTheme.typography.titleMedium)
+            Text("Native Android VPN client", style = MaterialTheme.typography.titleMedium)
             Text("App version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
             Text("Android API: ${Build.VERSION.SDK_INT}")
             Text("Device release: ${Build.VERSION.RELEASE}")
-            Text("Native profile storage, import/export, settings and migration tools are available for preparation.")
+            Text("Native profile storage, import/export, encrypted migration, subscriptions and the Xray VPN runtime are included.")
             Text(
-                "VPN readiness: not production-ready. Native Xray-to-TUN startup, authenticated traffic, " +
-                    "DNS/routing policy application, reconnect and no-leak behavior have not passed acceptance.",
+                "VPN readiness: the Native connection path is integrated, but production readiness is not yet accepted. " +
+                    "Real-device traffic, DNS, IPv4/IPv6, routing, reconnect, lifecycle recovery and no-leak tests remain required.",
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
-                "The existing Flutter VPN remains the sole active tunnel owner. This build does not start " +
-                    "a second VPN service and does not switch connection ownership.",
+                "This app contains no Flutter or Dart runtime. VPN connections use the Native Android service; " +
+                    "successful startup and an APK build do not replace real-device network acceptance.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text("Native debug builds are not production releases. Do not use this page as proof of a secure tunnel.")
