@@ -927,7 +927,7 @@ internal fun NativeProfileImportScreen(
     }
 }
 
-private fun decodeUtf8Strict(bytes: ByteArray, errorMessage: String): String = try {
+internal fun decodeUtf8Strict(bytes: ByteArray, errorMessage: String): String = try {
     Charsets.UTF_8.newDecoder()
         .onMalformedInput(CodingErrorAction.REPORT)
         .onUnmappableCharacter(CodingErrorAction.REPORT)
