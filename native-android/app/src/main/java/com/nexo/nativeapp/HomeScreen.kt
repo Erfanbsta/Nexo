@@ -57,6 +57,7 @@ internal fun HomeScreen(
         pendingConsent = null
     }
     val connected = connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connected
+    val canRetryCleanup = connectionSession.canRetryDisconnect
     val busy = connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connecting ||
         connectionState == com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnecting
     val statusTitle = when (connectionState) {
@@ -126,7 +127,7 @@ internal fun HomeScreen(
                     ) { Text(if (connectionState is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed) "Retry connection" else if (busy) "Connecting…" else "Connect") }
                     OutlinedButton(
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = connected,
+                        enabled = connected || canRetryCleanup,
                         onClick = {
                             connectionMessage = null
                             scope.launch {
@@ -134,7 +135,7 @@ internal fun HomeScreen(
                                     .onFailure { connectionMessage = "VPN cleanup could not be confirmed. Keep the app open and retry disconnect." }
                             }
                         },
-                    ) { Text("Disconnect") }
+                    ) { Text(if (canRetryCleanup) "Retry cleanup" else "Disconnect") }
                     connectionMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             }
