@@ -56,7 +56,7 @@ class AppPreferencesRepository(
     /** One DataStore snapshot for DNS session preparation; custom endpoint is decrypted in memory. */
     val nativeDnsPreferences: Flow<NativeDnsPreferences> = context.nexoPreferences.data.map { values ->
         NativeDnsPreferences(
-            mode = validateDnsMode(values[legacyDnsModeKey]),
+            mode = values[legacyDnsModeKey],
             customEndpoint = decryptSetting(values[legacyCustomDnsEndpointKey]),
             customBootstrap = values[legacyCustomDnsBootstrapKey],
         )
