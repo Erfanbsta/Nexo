@@ -57,6 +57,6 @@ class RoomProfileRepository(
 
     override suspend fun existingProfileIds(): Set<String> = dao.getAllProfileIds().toSet()
 
-    private fun ProfileEntity.toReference() = ProfileReference(id, displayName, secretKey, sortOrder, groupName)
-    private fun ProfileReference.toEntity() = ProfileEntity(id, displayName, secretKey, sortOrder, groupName)
+    private fun ProfileEntity.toReference() = ProfileReference(id, displayName, secretKey, sortOrder, groupName, protocol, subscriptionSourceId)
+    private fun ProfileReference.toEntity() = ProfileEntity(id, displayName, secretKey, sortOrder, groupName, protocol, subscriptionSourceId)
 }
