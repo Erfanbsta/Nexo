@@ -74,6 +74,19 @@ class NativeSubscriptionImporterTest {
     }
 
     @Test
+    fun refreshLinksProfilesToSourceAndStoresDetectedProtocol() = runBlocking {
+        val link = "trojan://secret@example.com:443#Trojan"
+        val importer = NativeSubscriptionImporter(repository, cipher)
+        val first = importer.refreshContent(link, sourceId = "source-123")
+        val profile = first.addedProfiles.single()
+        assertEquals("TROJAN", profile.protocol)
+        assertEquals("source-123", profile.subscriptionSourceId)
+        val repeated = importer.refreshContent(link, sourceId = "source-123")
+        assertEquals(1, repeated.alreadyPresentCount)
+        assertEquals("TROJAN", repository.findById(profile.id)?.protocol)
+        assertEquals("source-123", repository.findById(profile.id)?.subscriptionSourceId)
+    }
+    @Test
     fun emptyAdditiveRefreshFailsWithoutDeletingLastGoodProfiles(): Unit = runBlocking {
         val link = "vless://123e4567-e89b-12d3-a456-426614174030@stable.example:443?type=tcp#Stable"
         val existing = NativeProfileImporter(repository, cipher).importVlessLink(link)
