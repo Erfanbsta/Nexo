@@ -154,7 +154,7 @@ The dependency inventory has been rewritten for the current Native Gradle graph.
 
 The Compose theme entry point has been extracted into `ui/theme/NexoNativeTheme.kt` without changing its palette or behavior. Screen composables have been moved from `MainActivity.kt` to `NativeScreens.kt`, reducing the Activity file to its lifecycle/navigation composition responsibilities.
 
-No Actions workflow was dispatched. No APK was built, no device test was run, and no release was published during this refresh.
+No Nexo Android build workflow was manually dispatched. Dependabot's own update jobs ran automatically after the dependency configuration change. No APK was built, no device test was run, and no release was published during this refresh.
 
 
 ## Gradle Wrapper adoption — 2026-12-25
