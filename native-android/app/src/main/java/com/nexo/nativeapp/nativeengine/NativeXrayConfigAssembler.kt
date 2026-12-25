@@ -17,15 +17,21 @@ class NativeXrayConfigAssembler(
     private val secureRandom: SecureRandom = SecureRandom(),
     private val portAllocator: () -> Int = ::allocateLoopbackPort,
 ) {
-    fun assemble(rawConfig: String, mtu: Int = DEFAULT_TUN_MTU): NativeXraySessionConfig {
+    fun assemble(
+        rawConfig: String,
+        mtu: Int = DEFAULT_TUN_MTU,
+        dnsPolicy: NativeXrayDnsPolicy = NativeXrayDnsPolicy.ProfileDefault,
+    ): NativeXraySessionConfig {
         require(mtu in MIN_TUN_MTU..MAX_TUN_MTU) { "TUN MTU is outside the supported safe range." }
         require(rawConfig.isNotBlank()) { "Xray config is empty." }
         require(rawConfig.toByteArray(Charsets.UTF_8).size <= MAX_INPUT_CONFIG_BYTES) {
             "Xray config exceeds the session assembly size limit."
         }
         val config = JSONObject(rawConfig)
-        canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns"))
+        canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns"))
+        config.optJSONObject("dns")?.let { canonicalize(it, setOf("servers", "hosts")) }
         NativeXrayAddressPoolPolicy.validate(config)
+        if (dnsPolicy.serverAddress != null) applyDnsPolicy(config, dnsPolicy)
         config.optJSONArray("inbounds")?.let { inbounds ->
             for (index in 0 until inbounds.length()) {
                 inbounds.optJSONObject(index)?.let { canonicalize(it, setOf("tag", "protocol", "listen", "port", "settings")) }
@@ -184,6 +190,50 @@ class NativeXrayConfigAssembler(
         )
 
         return NativeXraySessionConfig(config.toString(), port, username, password, mtu)
+    }
+
+
+    /**
+     * Applies only an explicit user-selected resolver. ProfileDefault never calls
+     * this method, preserving every imported DNS server and policy field.
+     *
+     * For hostname-based custom DoH endpoints, Xray's static DNS hosts map pins
+     * the endpoint hostname to the validated numeric bootstrap IP while retaining
+     * the hostname in the HTTPS URL for TLS certificate/SNI validation.
+     */
+    private fun applyDnsPolicy(config: JSONObject, policy: NativeXrayDnsPolicy) {
+        val address = requireNotNull(policy.serverAddress)
+        val dns = when {
+            !config.has("dns") -> JSONObject().also { config.put("dns", it) }
+            config.opt("dns") is JSONObject -> config.getJSONObject("dns")
+            else -> throw IllegalArgumentException("Xray DNS section is invalid.")
+        }
+        canonicalize(dns, setOf("servers", "hosts"))
+        dns.put("servers", JSONArray().put(address))
+
+        val bootstrapHost = policy.bootstrapHost ?: return
+        val bootstrapIp = requireNotNull(policy.bootstrapIp)
+        val hosts = when {
+            !dns.has("hosts") -> JSONObject().also { dns.put("hosts", it) }
+            dns.opt("hosts") is JSONObject -> dns.getJSONObject("hosts")
+            else -> throw IllegalArgumentException("Xray DNS hosts map is invalid.")
+        }
+        val existingKey = hosts.keys().asSequence().firstOrNull {
+            it.removeSuffix(".").equals(bootstrapHost.removeSuffix("."), ignoreCase = true)
+        }
+        if (existingKey != null) {
+            val existing = hosts.opt(existingKey)
+            val matches = when (existing) {
+                is String -> existing == bootstrapIp
+                is JSONArray -> existing.length() == 1 && existing.optString(0) == bootstrapIp
+                else -> false
+            }
+            require(matches) {
+                "Custom DNS bootstrap conflicts with an imported Xray DNS host mapping."
+            }
+        } else {
+            hosts.put(bootstrapHost, bootstrapIp)
+        }
     }
 
     private fun canonicalize(value: JSONObject, fields: Set<String>) {
