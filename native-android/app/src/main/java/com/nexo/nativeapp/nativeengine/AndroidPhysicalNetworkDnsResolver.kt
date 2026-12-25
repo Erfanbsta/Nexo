@@ -46,8 +46,8 @@ internal class AndroidPhysicalNetworkDnsResolver(
 
     override fun resolve(query: ByteArray): ByteArray {
         val question = NativeDnsWire.parseQuestion(query)
-        val network = resolveNetwork()
-            ?: throw IOException("No eligible physical Internet Network is available.")
+        val network = selectPhysicalNetwork()
+            ?: throw IOException("No validated physical default Network is available.")
         val future = try {
             workers.submit<ByteArray> {
                 val records = when (question.type) {
@@ -73,14 +73,15 @@ internal class AndroidPhysicalNetworkDnsResolver(
         }
     }
 
-    private fun selectPhysicalNetwork(): Network? =
-        connectivity.allNetworks.firstOrNull { network ->
-            val caps = connectivity.getNetworkCapabilities(network)
-            caps != null &&
-                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
-                !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
-        }
+    private fun selectPhysicalNetwork(): Network? {
+        val network = resolveNetwork()
+        val capabilities = network?.let(connectivity::getNetworkCapabilities)
+        val eligible = capabilities != null &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+            !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+        return network.takeIf { eligible }
+    }
 
     private fun buildResponse(query: ByteArray, question: NativeDnsWire.Question, records: Array<InetAddress>): ByteArray {
         val answers = records.filter { address ->

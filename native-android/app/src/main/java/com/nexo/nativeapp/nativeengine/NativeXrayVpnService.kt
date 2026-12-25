@@ -168,7 +168,7 @@ class NativeXrayVpnService : VpnService() {
         val connectivity = checkNotNull(getSystemService(ConnectivityManager::class.java)) {
             "Android connectivity service is unavailable."
         }
-        val resources = NativeProtectedRuntimeResources.create(this, connectivity)
+        val resources = NativeProtectedRuntimeResources.create(this, connectivity) { defaultNetwork }
         val group = checkNotNull(sessionResourceGroup)
         check(group.add(resources)) {
             "Native VPN session is stopping; the protection broker was closed."

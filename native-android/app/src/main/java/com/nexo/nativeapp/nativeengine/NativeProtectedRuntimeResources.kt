@@ -69,8 +69,12 @@ internal class NativeProtectedRuntimeResources private constructor(
         fun create(
             service: VpnService,
             connectivity: ConnectivityManager,
+            networkProvider: () -> android.net.Network?,
         ): NativeProtectedRuntimeResources {
-            val resolver = AndroidPhysicalNetworkDnsResolver(connectivity)
+            val resolver = AndroidPhysicalNetworkDnsResolver(
+                connectivity = connectivity,
+                networkProvider = networkProvider,
+            )
             return try {
                 val broker = NativeProtectedSocketBroker(service, dnsResolver = resolver)
                 NativeProtectedRuntimeResources(resolver, broker)
