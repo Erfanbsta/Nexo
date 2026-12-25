@@ -393,8 +393,9 @@ private fun HomeScreen(
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
             Text(
-                "Native profile management is available, but Native VPN connection is not ready yet. " +
-                    "Your existing Flutter VPN remains the active connection owner until Native tunnel acceptance.",
+                "Native VPN consent, service binding, connect and disconnect controls are now available for experimental validation. " +
+                    "The Native app reports Connected only after its authenticated packet-path probe passes. " +
+                    "Flutter remains the production VPN owner until full Native feature parity and real-device acceptance.",
                 style = MaterialTheme.typography.bodyLarge,
             )
             Button(onClick = onManageProfiles) { Text("Manage native profiles") }
