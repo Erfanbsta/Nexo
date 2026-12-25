@@ -139,8 +139,10 @@ exit 0
             selectedProfileId = selected,
             blockedApplications = exclusions,
             resolver = NativeProfileConfigResolver(repository, cipher),
-            assembler = NativeXrayConfigAssembler(),
-            validator = validator,
+            xrayConfigPreparer = NativeXraySessionConfigPreparer(
+                assembler = NativeXrayConfigAssembler(),
+                validator = validator,
+            ),
         )
     }
 }
