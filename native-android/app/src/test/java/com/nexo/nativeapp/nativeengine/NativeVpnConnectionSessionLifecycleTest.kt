@@ -37,6 +37,19 @@ class NativeVpnConnectionSessionLifecycleTest {
     }
 }
 
+class NativeVpnCoordinatorStateBridgeTest {
+    @Test
+    fun mirrorsEveryCoordinatorStateIncludingTerminalRecoveryFailure() {
+        assertEquals(NativeVpnConnectionSession.State.Disconnected, stateFromCoordinatorState(NativeVpnSessionCoordinator.SessionState.Disconnected))
+        assertEquals(NativeVpnConnectionSession.State.Connecting, stateFromCoordinatorState(NativeVpnSessionCoordinator.SessionState.Connecting))
+        assertEquals(NativeVpnConnectionSession.State.Connected, stateFromCoordinatorState(NativeVpnSessionCoordinator.SessionState.Connected))
+        assertEquals(NativeVpnConnectionSession.State.Disconnecting, stateFromCoordinatorState(NativeVpnSessionCoordinator.SessionState.Disconnecting))
+        assertEquals(
+            NativeVpnConnectionSession.State.Failed("Native VPN could not recover after network or runtime loss."),
+            stateFromCoordinatorState(NativeVpnSessionCoordinator.SessionState.Failed("Native VPN could not recover after network or runtime loss.")),
+        )
+    }
+}
 class NativeVpnServiceBindingTimeoutTest {
     @Test
     fun bindingDeadlineIsReportedAsBindingFailure() = runTest {
