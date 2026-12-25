@@ -75,7 +75,7 @@ dependencies {
     implementation("androidx.room:room-ktx:2.8.5")
     // Native service adapter dispatches foreground entry onto Android main looper.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    // Exact Xray Android runtime identified by the locked Flutter integration; strict hashes live in gradle/verification-metadata.xml.
+    // Pinned native Xray/tun2socks AAR; provenance and the legacy protection-hook contract are documented in docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md. Strict hashes live in gradle/verification-metadata.xml.
     implementation("dev.tfox.fluttervless:xray-android:26.11.9-protect1")
     ksp("androidx.room:room-compiler:2.8.5")
     testImplementation("junit:junit:4.13.2")
