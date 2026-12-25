@@ -2,7 +2,7 @@
 
 All notable changes to Nexo are documented in this file.
 
-## [Unreleased]
+## [5.3.0-beta.2] - 2026-12-26
 
 - Redesign Home, Subscriptions, Import and About with a light/dark glass style and a floating bottom bar.
 - Keep the VPN session alive independently of the Activity, and reset state when the VPN is stopped from the notification.
@@ -40,15 +40,6 @@ All notable changes to Nexo are documented in this file.
 - Keep signed APK generation and release publication subject to the existing manually selected workflow and release-tag validation.
 - This changelog entry documents the current build candidate; it does not claim physical-device acceptance or publish a GitHub Release.
 
-## [Unreleased]
-
-### Added
-- Apply saved Native DNS modes (profile, Cloudflare, Google and Quad9) and Custom DoH bootstrap mapping to new Xray sessions without rewriting imported profile DNS settings.
-- Add typed custom Xray routing rules for domain, IP, CIDR, GeoIP and GeoSite matchers with explicit Proxy, Direct and Block actions; scope them to Native VPN traffic and preserve imported profile rules.
-
-### Security
-- Validate Custom DoH URLs and numeric bootstrap addresses, preserve hostname-based TLS/SNI and reject conflicting imported DNS host mappings.
-- Reject malformed, duplicate, oversized or unsupported custom routing rules before profile resolution or Xray startup.
 
 ## [4.1.1] - 2026-12-21
 
