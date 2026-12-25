@@ -14,6 +14,7 @@ import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
 import com.nexo.nativeapp.nativeengine.NativeXrayAssetInstaller
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigAssembler
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigValidator
+import com.nexo.nativeapp.nativeengine.NativeXraySessionConfigPreparer
 import com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase
 import com.nexo.nativeapp.nativeengine.NativeAuthenticatedPacketPathProbe
 import com.nexo.nativeapp.nativeengine.NativeVpnSessionCoordinator
@@ -45,6 +46,10 @@ class NexoAppContainer(context: Context) {
     )
     val nativeProfileConfigResolver = NativeProfileConfigResolver(profileRepository, profileSecretStore)
     val nativeXrayConfigAssembler = NativeXrayConfigAssembler()
+    val nativeXraySessionConfigPreparer = NativeXraySessionConfigPreparer(
+        assembler = nativeXrayConfigAssembler,
+        validator = nativeXrayConfigValidator,
+    )
     val nativeProfileConfigValidation = NativeProfileConfigValidationUseCase(
         nativeProfileConfigResolver,
         nativeXrayConfigAssembler,
@@ -54,8 +59,7 @@ class NexoAppContainer(context: Context) {
         selectedProfileId = preferencesRepository.selectedProfileId,
         blockedApplications = preferencesRepository.blockedApplications,
         resolver = nativeProfileConfigResolver,
-        assembler = nativeXrayConfigAssembler,
-        validator = nativeXrayConfigValidator,
+        xrayConfigPreparer = nativeXraySessionConfigPreparer,
     )
 
     // Inert readiness verifier; it performs no network request until verify() is called.

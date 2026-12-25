@@ -2,11 +2,9 @@ package com.nexo.nativeapp.nativeengine
 
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 
 /**
  * Prepares one selected Native profile for a future VPN session.
@@ -20,8 +18,7 @@ class NativeVpnSessionPreparationUseCase(
     private val selectedProfileId: Flow<String?>,
     private val blockedApplications: Flow<List<String>>,
     private val resolver: NativeProfileConfigResolver,
-    private val assembler: NativeXrayConfigAssembler,
-    private val validator: NativeXrayConfigValidator,
+    private val xrayConfigPreparer: NativeXraySessionConfigPreparer,
 ) {
     suspend fun prepare(mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU): Outcome {
         val preferenceSnapshot = try {
@@ -49,33 +46,17 @@ class NativeVpnSessionPreparationUseCase(
             return Outcome.ProfileResolutionFailed
         }
 
-        val sessionConfig = try {
-            withContext(Dispatchers.Default) { assembler.assemble(rawConfig, mtu) }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: IllegalArgumentException) {
-            return Outcome.InvalidProfileConfig
-        } catch (_: Exception) {
-            return Outcome.SessionAssemblyFailed
-        }
-
-        val validation = try {
-            withContext(Dispatchers.IO) { validator.validate(sessionConfig.json) }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            return Outcome.EngineValidationFailed
-        }
-        return when (validation) {
-            NativeXrayConfigValidator.ValidationResult.Valid -> Outcome.ReadyForRuntime(sessionConfig, excludedApplications)
-            NativeXrayConfigValidator.ValidationResult.InvalidInput,
-            NativeXrayConfigValidator.ValidationResult.ConfigTooLarge,
-            NativeXrayConfigValidator.ValidationResult.UnsupportedFeature -> Outcome.InvalidProfileConfig
-            NativeXrayConfigValidator.ValidationResult.AssetsUnavailable -> Outcome.RuntimeAssetsUnavailable
-            NativeXrayConfigValidator.ValidationResult.RuntimeUnavailable -> Outcome.RuntimeUnavailable
-            NativeXrayConfigValidator.ValidationResult.StorageFailure -> Outcome.PrivateStorageFailure
-            NativeXrayConfigValidator.ValidationResult.TimedOut -> Outcome.EngineValidationTimedOut
-            NativeXrayConfigValidator.ValidationResult.Rejected -> Outcome.EngineRejectedConfig
+        return when (val result = xrayConfigPreparer.prepare(rawConfig, mtu)) {
+            is NativeXraySessionConfigPreparer.Result.Ready ->
+                Outcome.ReadyForRuntime(result.sessionConfig, excludedApplications)
+            NativeXraySessionConfigPreparer.Result.InvalidProfileConfig -> Outcome.InvalidProfileConfig
+            NativeXraySessionConfigPreparer.Result.SessionAssemblyFailed -> Outcome.SessionAssemblyFailed
+            NativeXraySessionConfigPreparer.Result.EngineValidationFailed -> Outcome.EngineValidationFailed
+            NativeXraySessionConfigPreparer.Result.EngineValidationTimedOut -> Outcome.EngineValidationTimedOut
+            NativeXraySessionConfigPreparer.Result.EngineRejectedConfig -> Outcome.EngineRejectedConfig
+            NativeXraySessionConfigPreparer.Result.RuntimeUnavailable -> Outcome.RuntimeUnavailable
+            NativeXraySessionConfigPreparer.Result.RuntimeAssetsUnavailable -> Outcome.RuntimeAssetsUnavailable
+            NativeXraySessionConfigPreparer.Result.PrivateStorageFailure -> Outcome.PrivateStorageFailure
         }
     }
 
