@@ -42,3 +42,10 @@
 ## Build policy
 
 The `Nexo Android` and Actions-storage cleanup workflows remain manual-only. This review did not start a build, create a release, upload artifacts or change signing material.
+
+
+## Follow-up database migration guard — 2026-12-26
+
+- Added a JVM regression test for the explicit Room 1→2 migration contract. It verifies the migration version boundary and the exact durable migration-record table columns/primary key emitted by the migration.
+- This test guards the handwritten migration SQL against accidental drift, but it is not a substitute for a real SQLite/Room migration test or exported Room schema snapshots. Those remain required before a production release.
+- The Room KSP schema export location is configured in `native-android/app/build.gradle.kts`; snapshots must be generated from the actual Gradle/KSP build rather than hand-authored.
