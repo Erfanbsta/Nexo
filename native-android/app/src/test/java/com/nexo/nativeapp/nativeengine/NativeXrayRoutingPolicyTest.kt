@@ -79,7 +79,7 @@ class NativeXrayRoutingPolicyTest {
             )
         }.isFailure)
         val tooManyRules = (0..NativeXrayRoutingPolicy.MAX_RULES)
-            .joinToString("\\n") { "domain:host$it.example => direct" }
+            .joinToString("\n") { "domain:host$it.example => direct" }
         assertTrue(runCatching {
             NativeXrayRoutingPolicy.parse(tooManyRules)
         }.isFailure)
