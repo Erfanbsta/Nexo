@@ -136,10 +136,9 @@ internal data class NativeTunInterfaceConfiguration(
         private val PACKAGE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+")
 
         /**
-         * Source-matched initial full-tunnel policy from the existing Android runtime.
-         * This is deliberately opt-in and is not wired into service startup. App
-         * exclusions may be supplied by the service's suspending preference adapter;
-         * any more advanced per-app split-route policy remains a separate future gate.
+         * Native Xray full-tunnel policy used by the service startup transaction.
+         * The selected app exclusions are applied through Builder.addDisallowedApplication.
+         * More advanced per-app include/route policies remain a separate feature gate.
          */
         fun forXrayFullTunnel(
             sessionName: String,
