@@ -109,7 +109,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingSharedProfileLink = runCatching { NativeProfileShareIntentParser.extract(intent) }.getOrNull()
+        // Only a fresh launch consumes the intent; rotation must not reopen the import screen.
+        if (savedInstanceState == null) {
+            pendingSharedProfileLink = runCatching { NativeProfileShareIntentParser.extract(intent) }.getOrNull()
+        }
         setContent {
             val theme by container.preferencesRepository.theme.collectAsState(initial = ThemePreference.SYSTEM)
             val textScale by container.preferencesRepository.textScaleFactor.collectAsState(initial = 1f)
