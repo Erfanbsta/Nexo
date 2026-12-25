@@ -116,6 +116,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val theme by container.preferencesRepository.theme.collectAsState(initial = ThemePreference.SYSTEM)
             val textScale by container.preferencesRepository.textScaleFactor.collectAsState(initial = 1f)
+            val reduceMotion by container.preferencesRepository.reduceMotionEnabled.collectAsState(initial = false)
             NexoNativeTheme(theme, textScale) {
                 val navController = rememberNavController()
                 nativeNavController = navController
@@ -192,8 +193,8 @@ class MainActivity : ComponentActivity() {
                         // A shared profile link must still have Home underneath for Back.
                         startDestination = "home",
                         modifier = Modifier.padding(padding),
-                        enterTransition = { fadeIn(tween(220, delayMillis = 90)) },
-                        exitTransition = { fadeOut(tween(90)) },
+                        enterTransition = { fadeIn(tween(if (reduceMotion) 0 else 220, delayMillis = if (reduceMotion) 0 else 90)) },
+                        exitTransition = { fadeOut(tween(if (reduceMotion) 0 else 90)) },
                     ) {
                         composable("home") {
                             HomeScreen(
