@@ -198,18 +198,34 @@ jobs:
           VERSION_CODE: ${{ steps.release.outputs.version_code }}
         run: ./gradlew :app:assembleRelease --no-daemon -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
 
-      - name: Verify signed APK runtime
-        run: python3 scripts/verify_native_android_runtime.py --apk native-android/app/build/outputs/apk/release/app-release.apk
+      - name: Verify signed ABI and universal APKs
+        run: |
+          set -euo pipefail
+          APK_DIR="native-android/app/build/outputs/apk/release"
+          for apk in \
+            "$APK_DIR/app-arm64-v8a-release.apk" \
+            "$APK_DIR/app-armeabi-v7a-release.apk" \
+            "$APK_DIR/app-x86_64-release.apk" \
+            "$APK_DIR/app-universal-release.apk"; do
+            [[ -s "$apk" ]] || { echo "Missing expected release APK: $apk"; exit 1; }
+            python3 scripts/verify_native_android_runtime.py --apk "$apk"
+          done
 
       - name: Prepare release assets
         env:
           TAG: ${{ inputs.release_tag }}
         run: |
           set -euo pipefail
+          APK_DIR="native-android/app/build/outputs/apk/release"
           mkdir -p release-assets
-          cp native-android/app/build/outputs/apk/release/app-release.apk "release-assets/Nexo-$TAG.apk"
+          # Keep the historical generic download as the ARM64 build.
+          cp "$APK_DIR/app-arm64-v8a-release.apk" "release-assets/Nexo-$TAG.apk"
+          cp "$APK_DIR/app-arm64-v8a-release.apk" "release-assets/Nexo-$TAG-arm64-v8a.apk"
+          cp "$APK_DIR/app-armeabi-v7a-release.apk" "release-assets/Nexo-$TAG-armeabi-v7a.apk"
+          cp "$APK_DIR/app-x86_64-release.apk" "release-assets/Nexo-$TAG-x86_64.apk"
+          cp "$APK_DIR/app-universal-release.apk" "release-assets/Nexo-$TAG-universal.apk"
           cd release-assets
-          sha256sum "Nexo-$TAG.apk" > SHA256SUMS.txt
+          sha256sum Nexo-"$TAG"*.apk > SHA256SUMS.txt
 
       - name: Create draft release
         env:
