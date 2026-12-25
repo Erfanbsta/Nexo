@@ -15,13 +15,13 @@ import java.security.MessageDigest
 /**
  * Serialized Native engine session owner.
  *
- * The adapter must be the one Nexo-owned VPN service/runtime implementation;
- * do not connect this coordinator to the Flutter service or instantiate a
- * second Android VpnService. The current production tunnel remains Flutter's.
+ * The adapter is the one Nexo-owned VPN service/runtime implementation. This
+ * coordinator must never create a second VpnService or delegate ownership to an
+ * external framework.
  *
- * This class accepts Connected only when the adapter explicitly reports
- * authenticated packet-path readiness. Process launch, protection handshake
- * and TUN-FD handoff are intermediate states and must never satisfy that gate.
+ * Connected is accepted only after the Native service completes its authenticated
+ * HTTPS packet-path probe. Process launch, protection handshake and TUN-FD handoff
+ * are intermediate states and never satisfy that readiness gate.
  */
 class NativeVpnSessionCoordinator(
     private val engine: NativeVpnEngine,
@@ -223,7 +223,7 @@ class NativeVpnSessionCoordinator(
     }
 }
 
-/** Runtime/service adapter contract. A production implementation is still pending. */
+/** Runtime/service adapter contract implemented by NativeXrayVpnEngineAdapter. */
 interface NativeVpnEngine {
     /**
      * Start the sole Native VPN service/runtime. Returning AwaitingPacketPathProbe
