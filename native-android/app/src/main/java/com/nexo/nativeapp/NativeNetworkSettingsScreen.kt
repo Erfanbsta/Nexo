@@ -144,7 +144,7 @@ fun NativeNetworkSettingsScreen(
             Text(
                 "Native VPN is the only app runtime. Excluded apps are applied when a new tunnel starts. " +
                     "DNS resolver selection, including Custom DoH, is applied to the next Xray session. " +
-                    "The custom routing-rule editor is saved but is not yet applied. " +
+                    "Custom Proxy/Direct/Block rules are applied to Native VPN traffic before imported profile rules. " +
                     "The subscription User-Agent is used for Native HTTPS source fetches.",
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -174,8 +174,11 @@ fun NativeNetworkSettingsScreen(
             TextField(bootstrapValue, { bootstrapValue = it.take(64) }, label = { Text("DNS bootstrap IP (max 64 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
 
             Text("Routing rules", style = MaterialTheme.typography.titleMedium)
-            Text("Keep one rule per line. Values are encrypted at rest; engine syntax is not applied until reviewed against the Native Xray runtime.", style = MaterialTheme.typography.bodySmall)
-            TextField(rulesValue, { rulesValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Domain / IP / CIDR rules (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 5, enabled = !busy)
+            Text(
+                "One rule per line: domain:example.com => direct; ip:192.0.2.10 => proxy; cidr:10.0.0.0/8 => block; geoip:private => block; geosite:category-ads => block. Actions: proxy, direct, block. Rules affect Native VPN traffic only and run before imported profile rules.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextField(rulesValue, { rulesValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Custom Xray routing rules (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 5, enabled = !busy)
 
             Text("Split tunnel", style = MaterialTheme.typography.titleMedium)
             Text("Package names excluded from the VPN, one Android package per line. Native validates the package-name format and maximum count.", style = MaterialTheme.typography.bodySmall)
@@ -208,7 +211,7 @@ fun NativeNetworkSettingsScreen(
                                 subscriptionUserAgent = userAgentToSave.takeIf(String::isNotEmpty),
                             )
                         }
-                        status = "Saved Native settings. App exclusions and DNS apply on the next connection; custom routing rules remain inactive."
+                        status = "Saved Native settings. DNS, app exclusions and custom routing rules apply on the next connection."
                     } catch (failure: CancellationException) {
                         throw failure
                     } catch (failure: Exception) {
