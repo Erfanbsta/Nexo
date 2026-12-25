@@ -18,10 +18,14 @@ on:
         description: Stable vX.Y.Z or Beta vX.Y.Z-beta.N (used only when publishing)
         required: true
         type: string
-        default: v5.1.0-beta.1
+        default: v5.1.0-beta.2
 
 permissions:
   contents: read
+
+env:
+  # Keep both validation and release builds on the same verified Gradle toolchain.
+  GRADLE_VERSION: '9.8.1'
 
 concurrency:
   group: nexo-android-${{ github.ref }}
@@ -50,9 +54,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          # Kotlin 2.5.0 fully supports Gradle through 9.8.1. Keep this at
-          # the newest version inside that verified compatibility range.
-          gradle-version: '9.8.1'
+          gradle-version: ${{ env.GRADLE_VERSION }}
 
       - name: Assemble debug APK
         working-directory: native-android
@@ -138,7 +140,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
         with:
-          gradle-version: '9.8.1'
+          gradle-version: ${{ env.GRADLE_VERSION }}
 
       - name: Validate release tag and changelog
         id: release

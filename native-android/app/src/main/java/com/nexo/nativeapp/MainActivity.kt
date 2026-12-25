@@ -11,7 +11,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -39,10 +38,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,8 +48,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
@@ -67,6 +61,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
+import com.nexo.nativeapp.ui.theme.NexoNativeTheme
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.domain.filterAndSortProfiles
 import com.nexo.nativeapp.migration.NativeProfileImporter
@@ -1015,53 +1010,6 @@ private fun SettingSummaryRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-@Composable
-private fun NexoNativeTheme(
-    preference: ThemePreference,
-    textScale: Float,
-    content: @Composable () -> Unit,
-) {
-    val dark = when (preference) {
-        ThemePreference.DARK -> true
-        ThemePreference.LIGHT -> false
-        ThemePreference.SYSTEM -> isSystemInDarkTheme()
-    }
-    val currentDensity = LocalDensity.current
-    CompositionLocalProvider(
-        LocalDensity provides Density(
-            density = currentDensity.density,
-            fontScale = currentDensity.fontScale * textScale.coerceIn(0.8f, 1.4f),
-        ),
-    ) {
-        val scheme = if (dark) {
-            darkColorScheme(
-                primary = Color(0xFF9DBBFF),
-                onPrimary = Color(0xFF062E69),
-                primaryContainer = Color(0xFF174A9A),
-                onPrimaryContainer = Color(0xFFDCE7FF),
-                secondary = Color(0xFFB8C7E8),
-                background = Color(0xFF0B111B),
-                surface = Color(0xFF111A27),
-                surfaceVariant = Color(0xFF253247),
-                onSurface = Color(0xFFE7ECF5),
-            )
-        } else {
-            lightColorScheme(
-                primary = Color(0xFF245EDB),
-                onPrimary = Color.White,
-                primaryContainer = Color(0xFFDCE7FF),
-                onPrimaryContainer = Color(0xFF102F70),
-                secondary = Color(0xFF526887),
-                background = Color(0xFFF4F7FC),
-                surface = Color(0xFFFFFFFF),
-                surfaceVariant = Color(0xFFE8EEF8),
-                onSurface = Color(0xFF182337),
-            )
-        }
-        MaterialTheme(colorScheme = scheme, content = content)
     }
 }
 

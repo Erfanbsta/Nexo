@@ -14,7 +14,7 @@ The Native consent, service-binding, connect/disconnect and Xray/tun2socks start
 
 ## GitHub Actions build
 
-1. Open **Actions → Nexo Android Build → Run workflow** on `main`.
+1. Open **Actions → Nexo Android → Run workflow** on `main`.
 2. Leave `publish_release` disabled for a validation build. The workflow compiles Native Kotlin/Compose, checks packaged Xray/tun2socks assets and runs unit tests. It does not upload an APK or consume Actions artifact storage.
 3. To produce an installable signed APK, enable `publish_release`, select `beta` for the current pre-release channel, and enter a matching tag (`vX.Y.Z-beta.N`). Stable builds require a matching reviewed CHANGELOG section. The workflow uploads the APK and checksum directly to a draft GitHub Release and then publishes it.
 4. Releases require the permanent signing secrets documented in [Release Guide](docs/RELEASING.md). The workflow builds and verifies a signed APK, then publishes it with SHA-256 checksums.
@@ -23,9 +23,10 @@ The workflow is manual-only; pushes and PR updates do not trigger repeated build
 
 ## Local build
 
-Requirements: Java 17, Android SDK/build tools and Gradle 8.13. Minimum Android SDK is 23.
+Requirements: Java 17, Android SDK/build tools and Gradle 9.8.1 (the same version used by the manual GitHub Actions workflow). This repository intentionally invokes the installed Gradle CLI and does not currently include a Gradle Wrapper. Minimum Android SDK is 23.
 
 ```bash
+gradle --version  # must report Gradle 9.8.1
 cd native-android
 gradle :app:assembleDebug --no-daemon
 gradle :app:testDebugUnitTest --no-daemon
