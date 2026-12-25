@@ -24,7 +24,7 @@ Keep the keystore and passwords in at least two secure backups. Never commit the
 
 ## Optional Beta pre-release
 
-Beta remains available for a future explicitly requested test release; no beta version is currently scheduled. To publish one, add an exact `## [X.Y.Z-beta.N]` entry to `CHANGELOG.md`, run the workflow manually, enable `publish_release`, choose the `beta` channel, and enter the matching tag `vX.Y.Z-beta.N`. The workflow validates the beta tag and changelog entry, then marks the GitHub Release as a pre-release. Nothing is published unless `publish_release` is explicitly enabled.
+The current requested beta candidate is `5.3.0-beta.1`. Confirm the exact `## [5.3.0-beta.1]` entry exists in `CHANGELOG.md`, validate the latest `main` revision first, then run the workflow manually, enable `publish_release`, choose the `beta` channel, and enter the matching tag `v5.3.0-beta.1`. The workflow marks the GitHub Release as a pre-release; nothing is published unless `publish_release` is explicitly enabled. The workflow validates the beta tag and changelog entry, then marks the GitHub Release as a pre-release. Nothing is published unless `publish_release` is explicitly enabled.
 
 ## Final Stable release
 
