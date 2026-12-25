@@ -1,7 +1,7 @@
 package com.nexo.nativeapp.nativeengine
 
 import com.nexo.nativeapp.data.MigrationRecordEntity
-import com.nexo.nativeapp.data.NativeDnsPreferences
+import com.nexo.nativeapp.data.NativeNetworkPreferences
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.security.ProfilePayloadCipher
@@ -64,7 +64,7 @@ class NativeVpnSessionPreparationUseCaseTest {
             selected = flowOf("profile-1"),
             exclusions = flowOf(emptyList()),
             profilePayload = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp",
-            dnsPreferences = flowOf(NativeDnsPreferences("cloudflare", null, null)),
+            networkPreferences = flowOf(NativeNetworkPreferences("cloudflare", null, null, null)),
         )
 
         val result = useCase.prepare()
@@ -83,9 +83,53 @@ class NativeVpnSessionPreparationUseCaseTest {
         val useCase = useCase(
             selected = flowOf("profile-1"),
             exclusions = flowOf(emptyList()),
-            dnsPreferences = flowOf(NativeDnsPreferences("unknown", null, null)),
+            networkPreferences = flowOf(NativeNetworkPreferences("unknown", null, null, null)),
         )
         assertEquals(NativeVpnSessionPreparationUseCase.Outcome.InvalidDnsPolicy, useCase.prepare())
+    }
+
+    @Test
+    fun savedCustomRoutingRuleIsAppliedToThePreparedSessionConfig() = runTest {
+        val useCase = useCase(
+            selected = flowOf("profile-1"),
+            exclusions = flowOf(emptyList()),
+            profilePayload = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp",
+            networkPreferences = flowOf(
+                NativeNetworkPreferences(
+                    dnsMode = "profile",
+                    customDnsEndpoint = null,
+                    customDnsBootstrap = null,
+                    routingRules = "domain:example.com => direct",
+                ),
+            ),
+        )
+
+        val result = useCase.prepare()
+
+        assertTrue(result is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime)
+        result as NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime
+        val config = org.json.JSONObject(result.sessionConfig.json)
+        val rule = config.getJSONObject("routing").getJSONArray("rules")
+            .getJSONObject(1)
+        assertEquals("domain:example.com", rule.getJSONArray("domain").getString(0))
+        assertEquals("direct", rule.getString("outboundTag").substringBeforeLast("-").substringBeforeLast("-"))
+        assertEquals("freedom", config.getJSONArray("outbounds").let { outbounds ->
+            (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
+                .first { it.optString("tag") == rule.getString("outboundTag") }
+                .getString("protocol")
+        })
+    }
+
+    @Test
+    fun invalidSavedCustomRoutingRuleFailsBeforeProfileResolution() = runTest {
+        val useCase = useCase(
+            selected = flowOf("profile-1"),
+            exclusions = flowOf(emptyList()),
+            networkPreferences = flowOf(
+                NativeNetworkPreferences("profile", null, null, "domain:example.com => bypass"),
+            ),
+        )
+        assertEquals(NativeVpnSessionPreparationUseCase.Outcome.InvalidRoutingPolicy, useCase.prepare())
     }
 
     @Test
@@ -110,7 +154,7 @@ class NativeVpnSessionPreparationUseCaseTest {
         selected: Flow<String?>,
         exclusions: Flow<List<String>>,
         profilePayload: String? = null,
-        dnsPreferences: Flow<NativeDnsPreferences> = flowOf(NativeDnsPreferences(null, null, null)),
+        networkPreferences: Flow<NativeNetworkPreferences> = flowOf(NativeNetworkPreferences(null, null, null, null)),
     ): NativeVpnSessionPreparationUseCase {
         val root = createTempDir(prefix = "nexo-native-session-preparation")
         val nativeDir = File(root, "native").apply { mkdirs() }
@@ -175,7 +219,7 @@ exit 0
                 assembler = NativeXrayConfigAssembler(),
                 validator = validator,
             ),
-            dnsPreferences = dnsPreferences,
+            networkPreferences = networkPreferences,
         )
     }
 }
