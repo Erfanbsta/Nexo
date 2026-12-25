@@ -245,7 +245,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
-        run: gh release upload "$TAG" "release-assets/Nexo-$TAG.apk" release-assets/SHA256SUMS.txt --clobber
+        run: gh release upload "$TAG" release-assets/Nexo-"$TAG"*.apk release-assets/SHA256SUMS.txt --clobber
 
       - name: Publish Release
         env:
