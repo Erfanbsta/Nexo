@@ -9,7 +9,10 @@ import java.nio.charset.CodingErrorAction
  * Accepts plain newline-delimited supported share links or a Base64-wrapped text subscription.
  * Every non-comment entry must validate through NativeProfilePayloadParser before import.
  */
-data class ParsedSubscription(val profiles: List<ParsedNativeProfilePayload>)
+data class ParsedSubscription(
+    val profiles: List<ParsedNativeProfilePayload>,
+    val skippedCount: Int = 0,
+)
 
 object NativeSubscriptionParser {
     fun parse(content: String): ParsedSubscription {
@@ -26,17 +29,22 @@ object NativeSubscriptionParser {
         require(entries.isNotEmpty()) { "Subscription contains no profile links." }
         require(entries.size <= MAX_PROFILE_COUNT) { "Subscription contains too many profiles." }
 
+        val parsed = mutableListOf<ParsedNativeProfilePayload>()
+        val seenPayloads = mutableSetOf<String>()
+        var skippedCount = 0
         entries.forEach { entry ->
-            require(SUPPORTED_SCHEMES.any { entry.startsWith("$it://", ignoreCase = true) } ||
-                entry.startsWith("{")) {
-                "Subscription contains an unsupported profile entry."
+            val candidate = runCatching {
+                require(SUPPORTED_SCHEMES.any { entry.startsWith("$it://", ignoreCase = true) } || entry.startsWith("{"))
+                NativeProfilePayloadParser.parse(entry)
+            }.getOrNull()
+            if (candidate == null || !seenPayloads.add(candidate.payload)) {
+                skippedCount++
+            } else {
+                parsed += candidate
             }
         }
-        val parsed = entries.map { NativeProfilePayloadParser.parse(it) }
-        require(parsed.distinctBy { it.payload }.size == parsed.size) {
-            "Subscription contains duplicate profile links."
-        }
-        return ParsedSubscription(parsed)
+        require(parsed.isNotEmpty()) { "Subscription contains no valid supported profile entries." }
+        return ParsedSubscription(parsed, skippedCount)
     }
 
     private fun decodeIfBase64(value: String): String {
