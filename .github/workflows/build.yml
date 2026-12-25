@@ -3,13 +3,8 @@ name: Nexo Android
 on:
   workflow_dispatch:
     inputs:
-      build_signed_apk:
-        description: Build a signed installable APK and provide it as a workflow artifact
-        required: true
-        type: boolean
-        default: true
       publish_release:
-        description: Also publish the signed APK as a GitHub Release (requires a valid tag and changelog entry)
+        description: Build a signed APK and publish a GitHub Release (otherwise validation only)
         required: true
         type: boolean
         default: false
@@ -23,7 +18,7 @@ on:
         default: stable
       release_tag:
         description: Stable vX.Y.Z or beta vX.Y.Z-beta.N (used only when publishing)
-        required: false
+        required: true
         type: string
         default: ""
 
@@ -125,7 +120,7 @@ jobs:
 
   release:
     name: Sign and publish GitHub Release
-    if: ${{ inputs.build_signed_apk || inputs.publish_release }}
+    if: ${{ inputs.publish_release }}
     needs: validate
     runs-on: ubuntu-24.04
     timeout-minutes: 35
@@ -146,7 +141,6 @@ jobs:
 
       - name: Validate release tag and changelog
         id: release
-        if: ${{ inputs.publish_release }}
         env:
           TAG: ${{ inputs.release_tag }}
         run: |
@@ -202,18 +196,12 @@ jobs:
         env:
           VERSION_NAME: ${{ steps.release.outputs.version_name }}
           VERSION_CODE: ${{ steps.release.outputs.version_code }}
-        run: |
-          if [[ -n "$VERSION_NAME" && -n "$VERSION_CODE" ]]; then
-            ./gradlew :app:assembleRelease --no-daemon -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
-          else
-            ./gradlew :app:assembleRelease --no-daemon
-          fi
+        run: ./gradlew :app:assembleRelease --no-daemon -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
 
       - name: Verify signed APK runtime
         run: python3 scripts/verify_native_android_runtime.py --apk native-android/app/build/outputs/apk/release/app-release.apk
 
       - name: Prepare release assets
-        if: ${{ inputs.publish_release }}
         env:
           TAG: ${{ inputs.release_tag }}
         run: |
@@ -224,7 +212,6 @@ jobs:
           sha256sum "Nexo-$TAG.apk" > SHA256SUMS.txt
 
       - name: Create draft release
-        if: ${{ inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
@@ -239,24 +226,13 @@ jobs:
           fi
 
       - name: Upload APK and checksum to draft Release
-        if: ${{ inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
         run: gh release upload "$TAG" "release-assets/Nexo-$TAG.apk" release-assets/SHA256SUMS.txt --clobber
 
       - name: Publish Release
-        if: ${{ inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
         run: gh release edit "$TAG" --draft=false
-
-      - name: Upload signed APK for download
-        if: ${{ !inputs.publish_release }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: Nexo-signed-APK
-          path: native-android/app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 7
