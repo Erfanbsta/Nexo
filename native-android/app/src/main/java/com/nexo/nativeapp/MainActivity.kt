@@ -180,6 +180,7 @@ class MainActivity : ComponentActivity() {
                         composable("home") {
                             HomeScreen(
                                 profiles = container.profileRepository.observeProfiles(),
+                                selectedProfileId = container.preferencesRepository.selectedProfileId,
                                 onManageProfiles = { navController.navigate("profiles") },
                                 onOpenSettings = { navController.navigate("settings") },
                                 migrationRecoveryMessage = migrationRecoveryMessage,
@@ -349,12 +350,15 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun HomeScreen(
     profiles: Flow<List<ProfileReference>>,
+    selectedProfileId: Flow<String?>,
     onManageProfiles: () -> Unit,
     onOpenSettings: () -> Unit,
     migrationRecoveryMessage: String?,
     connectionSession: com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession,
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
+    val selectedId by selectedProfileId.collectAsState(initial = null)
+    val selectedProfile = profileList.firstOrNull { it.id == selectedId }
     val connectionState by connectionSession.state.collectAsState()
     val scope = rememberCoroutineScope()
     var pendingConsent by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
@@ -374,7 +378,7 @@ private fun HomeScreen(
         is com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Failed -> "Connection failed"
     }
     val statusDescription = when (connectionState) {
-        com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnected -> "Choose a profile and connect to start your Native VPN session."
+        com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnected -> if (selectedProfile == null) "Import a profile and select it before connecting." else "Your selected profile is ready. Connect to start the Native VPN session."
         com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connecting -> "Preparing the Native runtime and verifying the packet path…"
         com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Connected -> "The authenticated packet path is verified."
         com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State.Disconnecting -> "Stopping the VPN session and releasing its resources…"
@@ -410,7 +414,7 @@ private fun HomeScreen(
                     Text(statusDescription, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !busy && !connected,
+                        enabled = !busy && !connected && selectedProfile != null,
                         onClick = {
                             connectionMessage = null
                             scope.launch {
@@ -452,8 +456,11 @@ private fun HomeScreen(
                         Text(profileList.size.toString(), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                     }
                     Text(
-                        if (profileList.isEmpty()) "No profiles yet. Import a server link or subscription to get started."
-                        else "Manage, test and organize your saved Native profiles.",
+                        when {
+                            profileList.isEmpty() -> "No profiles yet. Import a server link or subscription to get started."
+                            selectedProfile == null -> "No profile is selected. Choose one before connecting."
+                            else -> "Selected: " + selectedProfile.displayName
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
