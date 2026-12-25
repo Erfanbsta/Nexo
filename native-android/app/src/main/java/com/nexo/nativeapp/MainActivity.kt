@@ -1,5 +1,8 @@
 package com.nexo.nativeapp
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.content.Intent
 import androidx.compose.animation.core.tween
@@ -13,6 +16,8 @@ import com.nexo.nativeapp.ui.components.nexoBackgroundBrush
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.rememberScrollState
@@ -157,6 +162,22 @@ class MainActivity : ComponentActivity() {
                             "A pending migration journal could not be verified. The original source-app data remains untouched; do not delete the original snapshot or recovery backup."
                     }
                 }
+                var pendingNotificationPermission by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
+                val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                    pendingNotificationPermission?.complete(granted)
+                    pendingNotificationPermission = null
+                }
+                val requestNotificationPermission: suspend () -> Unit = {
+                    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                            this@MainActivity, Manifest.permission.POST_NOTIFICATIONS
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        val deferred = CompletableDeferred<Boolean>()
+                        pendingNotificationPermission = deferred
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        deferred.await()
+                    }
+                }
                 val connection = container.connectionController
                 val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
                     connection.consentResult(result.resultCode == android.app.Activity.RESULT_OK)
@@ -206,6 +227,7 @@ class MainActivity : ComponentActivity() {
                                 hapticsEnabled = container.preferencesRepository.hapticsEnabled,
                                 reduceMotionEnabled = container.preferencesRepository.reduceMotionEnabled,
                                 connection = connection,
+                                requestNotificationPermission = requestNotificationPermission,
                                 migrationRecoveryMessage = migrationRecoveryMessage,
                                 onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
                                 onAddProfile = { navController.navigate("import-profile") },
