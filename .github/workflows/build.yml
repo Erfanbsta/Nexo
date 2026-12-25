@@ -7,17 +7,18 @@ on:
         description: Build signed APKs and publish a GitHub Release
         required: true
         type: boolean
-        default: false
+        default: true
       release_channel:
         description: Release channel
         required: true
         type: choice
         options: [stable, beta]
-        default: stable
+        default: beta
       release_tag:
         description: Stable vX.Y.Z or Beta vX.Y.Z-beta.N
-        required: false
+        required: true
         type: string
+        default: v5.1.0-beta.1
 
 permissions:
   contents: read
