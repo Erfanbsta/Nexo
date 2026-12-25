@@ -85,15 +85,13 @@ class NativeSubscriptionImporterTest {
     }
 
     @Test
-    fun additiveRefreshStillRejectsDuplicateEntriesWithinOneSubscription(): Unit = runBlocking {
+    fun additiveRefreshSkipsDuplicateEntriesWithinOneSubscription(): Unit = runBlocking {
         val link = "vless://123e4567-e89b-12d3-a456-426614174020@same.example:443?type=tcp#Same"
-        val failure = assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { NativeSubscriptionImporter(repository, cipher).refreshContent("$link\n$link") }
-        }
-        assertEquals("Subscription contains duplicate profile links.", failure.message)
-        assertTrue(repository.observeProfiles().first().isEmpty())
+        val result = NativeSubscriptionImporter(repository, cipher).refreshContent("$link\\n$link")
+        assertEquals(1, result.addedProfiles.size)
+        assertEquals(1, result.skippedCount)
+        assertEquals(1, repository.observeProfiles().first().size)
     }
-
     @Test
     fun rejectsSubscriptionLinkAlreadyStoredInsideMigratedProfileEnvelope(): Unit = runBlocking {
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@legacy.example:443?type=tcp#Legacy"
@@ -143,17 +141,12 @@ class NativeSubscriptionImporterTest {
     }
 
     @Test
-    fun rejectsDuplicateEntriesWithinOneSubscriptionBeforeBatchWrite(): Unit = runBlocking {
+    fun manualImportKeepsOneCopyOfDuplicateEntries(): Unit = runBlocking {
         val link = "vless://123e4567-e89b-12d3-a456-426614174020@same.example:443?type=tcp#Same"
-
-        val failure = assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { NativeSubscriptionImporter(repository, cipher).importContent("$link\n$link") }
-        }
-
-        assertEquals("Subscription contains duplicate profile links.", failure.message)
-        assertEquals(0, repository.observeProfiles().first().size)
+        val imported = NativeSubscriptionImporter(repository, cipher).importContent("$link\\n$link")
+        assertEquals(1, imported.size)
+        assertEquals(1, repository.observeProfiles().first().size)
     }
-
     @Test
     fun rejectsOversizedExistingCiphertextBeforeSubscriptionImportDecryptsIt(): Unit = runBlocking {
         repository.save(ProfileReference(
