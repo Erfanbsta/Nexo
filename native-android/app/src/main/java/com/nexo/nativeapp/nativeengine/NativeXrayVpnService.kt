@@ -502,10 +502,19 @@ class NativeXrayVpnService : VpnService() {
         // exposes all-network callbacks, so resolve the actual default through
         // activeNetwork instead of treating an arbitrary matching network as default.
         val hasDefaultCallback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-        fun refreshUnderlyingNetwork(callbackNetwork: Network? = null) {
+        fun refreshUnderlyingNetwork(
+            callbackNetwork: Network? = null,
+            callbackCapabilities: NetworkCapabilities? = null,
+        ) {
             val active = if (hasDefaultCallback) callbackNetwork else connectivity.activeNetwork
             defaultNetwork = active
-            val capabilities = active?.let(connectivity::getNetworkCapabilities)
+            // Prefer the capabilities delivered with this callback when it describes
+            // the selected network; otherwise query the current active network.
+            val capabilities = if (active != null && active == callbackNetwork && callbackCapabilities != null) {
+                callbackCapabilities
+            } else {
+                active?.let(connectivity::getNetworkCapabilities)
+            }
             val usable = capabilities?.let {
                 NativeVpnUnderlyingNetworkPolicy.isUsable(
                     hasInternet = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
@@ -527,7 +536,7 @@ class NativeXrayVpnService : VpnService() {
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 synchronized(this@NativeXrayVpnService) {
                     if (hasDefaultCallback && defaultNetwork != network) return
-                    refreshUnderlyingNetwork(network)
+                    refreshUnderlyingNetwork(network, capabilities)
                 }
             }
 
