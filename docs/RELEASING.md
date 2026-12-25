@@ -37,7 +37,7 @@ Beta remains available for a future explicitly requested test release; no beta v
 
 - Keep `applicationId` equal to `com.nexo.nexo_vpn` for production releases. Android treats a changed ID as a different app.
 - Release builds must use the same permanent signing key as prior production installs to update in place and preserve app data.
-- Release version name comes from the tag. Android versionCode is increased by the workflow run number plus the current Native baseline (29). Do not publish from an old source snapshot or reuse a tag for different source.
+- Release version name comes from the tag. The previous production build used versionCode 30. Native debug/local builds default to 31, and the signed release workflow assigns `GITHUB_RUN_NUMBER + 30` (therefore at least 31) and rejects any value that would not upgrade the previous production install. Do not publish from an old source snapshot or reuse a tag for different source.
 - Debug uses the `.native` application ID suffix; do not remove it before the Native app is explicitly approved as the production replacement.
 - The workflow has no preselected release tag or version. Stable is the default channel; Beta must be selected deliberately. Choose versions only after acceptance and changelog review; the publish switch remains disabled by default.
 
