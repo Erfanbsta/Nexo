@@ -54,7 +54,7 @@ class NativeXrayVpnService : VpnService() {
         when (intent?.action) {
             ACTION_STOP -> {
                 serviceTerminated = true
-                closeProtectedResources()
+                externalStopEvents.tryEmit(closeProtectedResources())
                 stopSelf(startId)
             }
             ACTION_START -> {
@@ -628,7 +628,7 @@ class NativeXrayVpnService : VpnService() {
 
     override fun onRevoke() {
         serviceTerminated = true
-        closeProtectedResources()
+        externalStopEvents.tryEmit(closeProtectedResources())
         stopSelf()
         super.onRevoke()
     }
@@ -743,6 +743,9 @@ class NativeXrayVpnService : VpnService() {
     }
 
     companion object {
+        private val externalStopEvents = kotlinx.coroutines.flow.MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+        /** Emits cleanup success when the tunnel is stopped from outside the app UI. */
+        internal val externalStops: kotlinx.coroutines.flow.SharedFlow<Boolean> = externalStopEvents
         const val ACTION_START = "com.nexo.nativeapp.nativeengine.action.START"
         const val ACTION_STOP = "com.nexo.nativeapp.nativeengine.action.STOP"
         private const val CHANNEL_ID = "nexo_native_vpn"

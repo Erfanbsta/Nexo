@@ -36,6 +36,7 @@ data class NativeSubscriptionSource(
 class NativeSubscriptionSourceRepository(
     private val context: Context,
     private val cipher: ProfilePayloadCipher,
+    private val profileRepository: ProfileRepository,
 ) {
     private val idsKey = stringSetPreferencesKey("source_ids")
 
@@ -46,6 +47,19 @@ class NativeSubscriptionSourceRepository(
                 NativeSubscriptionSource(id, name, prefs[fetchTimeKey(id)], prefs[fetchStatusKey(id)])
             }
         }
+
+    /** Profile IDs last seen in each source. Profiles stay even if a source is removed. */
+    val links: Flow<Map<String, Set<String>>> =
+        context.nativeSubscriptionSources.data.map { prefs ->
+            prefs[idsKey].orEmpty().associateWith { prefs[profilesKey(it)].orEmpty() }
+        }
+
+    suspend fun setLinkedProfiles(id: String, profileIds: Set<String>) {
+        context.nativeSubscriptionSources.edit { prefs ->
+            require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
+            prefs[profilesKey(id)] = profileIds
+        }
+    }
 
     suspend fun add(sourceUrl: String, displayName: String): NativeSubscriptionSource {
         val url = NativeSubscriptionFetcher.validateSource(sourceUrl).toExternalForm()
@@ -180,6 +194,15 @@ class NativeSubscriptionSourceRepository(
 
     suspend fun remove(id: String) {
         require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
+        val currentPrefs = context.nativeSubscriptionSources.data.first()
+        require(id in currentPrefs[idsKey].orEmpty()) { "Subscription source was not found." }
+        val linkedIds = currentPrefs[profilesKey(id)].orEmpty()
+        if (linkedIds.isNotEmpty()) {
+            val detached = profileRepository.observeProfiles().first()
+                .filter { it.id in linkedIds && it.subscriptionSourceId == id }
+                .map { it.copy(subscriptionSourceId = null) }
+            if (detached.isNotEmpty()) profileRepository.saveBatch(detached)
+        }
         context.nativeSubscriptionSources.edit { prefs ->
             require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
             prefs[idsKey] = prefs[idsKey].orEmpty() - id
@@ -187,6 +210,7 @@ class NativeSubscriptionSourceRepository(
             prefs.remove(urlKey(id))
             prefs.remove(fetchTimeKey(id))
             prefs.remove(fetchStatusKey(id))
+            prefs.remove(profilesKey(id))
         }
     }
 
@@ -212,6 +236,7 @@ class NativeSubscriptionSourceRepository(
         }
     }
 
+    private fun profilesKey(id: String) = stringSetPreferencesKey("source_profiles_$id")
     private fun nameKey(id: String) = stringPreferencesKey("source_name_$id")
     private fun urlKey(id: String) = stringPreferencesKey("source_url_encrypted_$id")
     private fun fetchTimeKey(id: String) = androidx.datastore.preferences.core.longPreferencesKey("source_fetch_time_$id")

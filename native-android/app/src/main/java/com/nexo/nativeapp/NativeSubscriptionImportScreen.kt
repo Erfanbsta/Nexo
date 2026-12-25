@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,9 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
+import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.migration.NativeSubscriptionContentParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
@@ -106,7 +105,7 @@ internal fun NativeSubscriptionImportScreen(
         }
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -115,7 +114,7 @@ internal fun NativeSubscriptionImportScreen(
                 Text("Import subscription", style = MaterialTheme.typography.headlineLarge)
                 TextButton(onClick = onBack) { Text("Done") }
             }
-            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+            GlassCard {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 "Paste already-downloaded plain-text or Base64 VLESS subscription content. " +
@@ -161,8 +160,8 @@ internal fun NativeSubscriptionImportScreen(
                 result = null
                 scope.launch {
                     try {
-                        val imported = withContext(Dispatchers.Default) { importer.importContent(content) }
-                        result = "Imported ${imported.size} profiles into Native metadata."
+                        val imported = withContext(Dispatchers.Default) { importer.importContentDetailed(content) }
+                        result = "Imported ${imported.profiles.size} profiles; ${imported.skippedCount} invalid or unsupported entries skipped."
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         throw cancelled
                     } catch (failure: Exception) {

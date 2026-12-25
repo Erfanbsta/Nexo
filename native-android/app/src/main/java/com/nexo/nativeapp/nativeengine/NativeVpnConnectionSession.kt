@@ -10,6 +10,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -47,6 +49,7 @@ class NativeVpnConnectionSession(
     // Binder callbacks run on Android's main thread while connect/disconnect may
     // execute on an Activity coroutine dispatcher.
     @Volatile private var coordinator: NativeVpnSessionCoordinator? = null
+    private var coordinatorStateJob: Job? = null
     @Volatile private var serviceAvailable = false
     @Volatile private var boundService: NativeXrayVpnService? = null
     @Volatile private var closed = false
@@ -112,6 +115,7 @@ class NativeVpnConnectionSession(
             check(serviceAvailable) { "Native VPN service disconnected during profile preparation." }
             val activeCoordinator = coordinator ?: coordinatorFactory(service).also { coordinator = it }
             activeCoordinator.connect(prepared)
+            observeCoordinatorState(activeCoordinator)
             check(serviceAvailable && coordinator === activeCoordinator) {
                 "Native VPN service disconnected during session startup."
             }
@@ -167,6 +171,22 @@ class NativeVpnConnectionSession(
     }
 
     /**
+     * The service already tore its tunnel down (notification action or revocation).
+     * Drop the terminal service instance so the next connect binds a fresh one.
+     */
+    internal suspend fun releaseAfterExternalStop(cleanupSucceeded: Boolean) = transitionLock.withLock {
+        coordinatorStateJob?.cancel()
+        coordinatorStateJob = null
+        coordinator?.dispose()
+        coordinator = null
+        withContext(Dispatchers.Main.immediate) { runCatching { serviceBinding.unbind() } }
+        boundService = null
+        serviceAvailable = false
+        mutableState.value = if (cleanupSucceeded) State.Disconnected
+        else State.Failed("Native VPN cleanup could not be confirmed.")
+    }
+
+    /**
      * Call when the Activity/lifecycle owner is permanently disposing this
      * session. A connected tunnel is stopped before the service binding is
      * released. A failed stop deliberately prevents silent unbinding.
@@ -204,6 +224,8 @@ class NativeVpnConnectionSession(
                 }
             }.isSuccess
             if (!bindingReleased) return@withContext CloseResult.ServiceUnbindFailed
+            coordinatorStateJob?.cancel()
+            coordinatorStateJob = null
             coordinator?.dispose()
             coordinator = null
             boundService = null
@@ -216,6 +238,17 @@ class NativeVpnConnectionSession(
         Closed,
         EngineStopFailed,
         ServiceUnbindFailed,
+    }
+
+    /** Mirrors automatic runtime/network recovery into the process-level UI state. */
+    private fun observeCoordinatorState(activeCoordinator: NativeVpnSessionCoordinator) {
+        coordinatorStateJob?.cancel()
+        coordinatorStateJob = kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate).launch {
+            activeCoordinator.state.collect { current ->
+                if (coordinator !== activeCoordinator) return@collect
+                mutableState.value = stateFromCoordinatorState(current)
+            }
+        }
     }
 
     private suspend fun releaseServiceBindingAfterFailedBind() {
@@ -253,6 +286,8 @@ class NativeVpnConnectionSession(
                                 // The bound service process is gone; never reuse its adapter.
                                 serviceAvailable = false
                                 boundService = null
+                                coordinatorStateJob?.cancel()
+                                coordinatorStateJob = null
                                 coordinator?.dispose()
                                 coordinator = null
                                 mutableState.value = State.Failed("Native VPN service disconnected.")
@@ -328,6 +363,16 @@ class NativeVpnConnectionSession(
 
 
 /** Engine teardown is required before unbinding only while a coordinator still owns it. */
+internal fun stateFromCoordinatorState(
+    state: NativeVpnSessionCoordinator.SessionState,
+): NativeVpnConnectionSession.State = when (state) {
+    NativeVpnSessionCoordinator.SessionState.Disconnected -> NativeVpnConnectionSession.State.Disconnected
+    NativeVpnSessionCoordinator.SessionState.Connecting -> NativeVpnConnectionSession.State.Connecting
+    NativeVpnSessionCoordinator.SessionState.Connected -> NativeVpnConnectionSession.State.Connected
+    NativeVpnSessionCoordinator.SessionState.Disconnecting -> NativeVpnConnectionSession.State.Disconnecting
+    is NativeVpnSessionCoordinator.SessionState.Failed -> NativeVpnConnectionSession.State.Failed(state.message)
+}
+
 internal fun shouldStopEngineBeforeUnbind(coordinatorPresent: Boolean): Boolean = coordinatorPresent
 
 

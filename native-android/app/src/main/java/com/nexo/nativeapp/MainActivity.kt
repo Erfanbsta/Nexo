@@ -1,15 +1,24 @@
 package com.nexo.nativeapp
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.content.Intent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.nexo.nativeapp.ui.components.NexoBottomBar
+import com.nexo.nativeapp.ui.components.nexoBackgroundBrush
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -58,7 +67,6 @@ import androidx.navigation.compose.rememberNavController
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
-import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.ui.theme.NexoNativeTheme
@@ -87,32 +95,13 @@ import java.nio.charset.CodingErrorAction
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as NexoNativeApplication).container }
-    private var nativeConnectionSession: com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession? = null
-    private fun getNativeConnectionSession() = nativeConnectionSession
-        ?: container.createNativeVpnConnectionSession().also { nativeConnectionSession = it }
-    private val nativeSessionCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pendingSharedProfileLink by mutableStateOf<String?>(null)
     private var nativeNavController: androidx.navigation.NavHostController? = null
 
-    override fun onRetainCustomNonConfigurationInstance(): Any? =
-        nativeConnectionSession
-
     override fun onDestroy() {
-        // A configuration change recreates the Activity, not the VPN session.
-        // The new Activity receives the same session through the retained
-        // non-configuration instance, so do not stop a healthy tunnel on rotation.
-        // A real finish still owns teardown and releases the explicit service binding.
-        if (shouldCloseNativeVpnSessionOnDestroy(isChangingConfigurations)) {
-            nativeConnectionSession?.let { session ->
-                nativeSessionCleanupScope.launch {
-                    try {
-                        runCatching { session.close() }
-                    } finally {
-                        nativeSessionCleanupScope.cancel()
-                    }
-                }
-            }
-        }
+        // The VPN session is process-scoped and intentionally survives this Activity.
+        // Only release a consent request whose result can no longer arrive.
+        if (!isChangingConfigurations) container.connectionController.consentResult(false)
         super.onDestroy()
     }
 
@@ -125,15 +114,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        nativeConnectionSession = lastCustomNonConfigurationInstance as? com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession
-        pendingSharedProfileLink = runCatching { NativeProfileShareIntentParser.extract(intent) }.getOrNull()
+        // Only a fresh launch consumes the intent; rotation must not reopen the import screen.
+        if (savedInstanceState == null) {
+            pendingSharedProfileLink = runCatching { NativeProfileShareIntentParser.extract(intent) }.getOrNull()
+        }
         setContent {
             val theme by container.preferencesRepository.theme.collectAsState(initial = ThemePreference.SYSTEM)
             val textScale by container.preferencesRepository.textScaleFactor.collectAsState(initial = 1f)
+            val reduceMotion by container.preferencesRepository.reduceMotionEnabled.collectAsState(initial = false)
             NexoNativeTheme(theme, textScale) {
                 val navController = rememberNavController()
                 nativeNavController = navController
                 var migrationRecoveryMessage by remember { mutableStateOf<String?>(null) }
+                var subscriptionRefreshVersion by remember { mutableStateOf(0) }
                 LaunchedEffect(Unit) {
                     try {
                         val pending = withContext(Dispatchers.IO) {
@@ -170,17 +163,83 @@ class MainActivity : ComponentActivity() {
                             "A pending migration journal could not be verified. The original source-app data remains untouched; do not delete the original snapshot or recovery backup."
                     }
                 }
-                Scaffold { padding ->
-                    NavHost(navController, startDestination = if (pendingSharedProfileLink != null) "import-profile" else "home", modifier = Modifier.padding(padding)) {
+                var pendingNotificationPermission by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
+                val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                    pendingNotificationPermission?.complete(granted)
+                    pendingNotificationPermission = null
+                }
+                val requestNotificationPermission: suspend () -> Unit = {
+                    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                            this@MainActivity, Manifest.permission.POST_NOTIFICATIONS
+                        ) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        val deferred = CompletableDeferred<Boolean>()
+                        pendingNotificationPermission = deferred
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        deferred.await()
+                    }
+                }
+                val connection = container.connectionController
+                val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                    connection.consentResult(result.resultCode == android.app.Activity.RESULT_OK)
+                }
+                val consentRequest by connection.consentRequest.collectAsState()
+                LaunchedEffect(consentRequest) {
+                    consentRequest?.let {
+                        connection.consentLaunched()
+                        consentLauncher.launch(it)
+                    }
+                }
+                val route = navController.currentBackStackEntryAsState().value?.destination?.route
+                Scaffold(
+                    modifier = Modifier.background(nexoBackgroundBrush()),
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onBackground,
+                    bottomBar = {
+                        if (route in setOf("home", "settings", "subscription-sources")) {
+                            NexoBottomBar(
+                                homeSelected = route == "home",
+                                onHome = { navController.popBackStack("home", inclusive = false) },
+                                onSettings = {
+                                    navController.navigate("settings") {
+                                        popUpTo("home")
+                                        launchSingleTop = true
+                                    }
+                                },
+                            )
+                        }
+                    },
+                ) { padding ->
+                    NavHost(
+                        navController,
+                        // A shared profile link must still have Home underneath for Back.
+                        startDestination = "home",
+                        modifier = Modifier.padding(padding),
+                        enterTransition = { fadeIn(tween(if (reduceMotion) 0 else 220, delayMillis = if (reduceMotion) 0 else 90)) },
+                        exitTransition = { fadeOut(tween(if (reduceMotion) 0 else 90)) },
+                    ) {
                         composable("home") {
                             HomeScreen(
                                 profiles = container.profileRepository.observeProfiles(),
                                 selectedProfileId = container.preferencesRepository.selectedProfileId,
-                                onManageProfiles = { navController.navigate("profiles") },
-                                onOpenSettings = { navController.navigate("settings") },
+                                sources = container.subscriptionSources.sources,
+                                sourceLinks = container.subscriptionSources.links,
+                                cipher = container.profileSecretStore,
+                                hapticsEnabled = container.preferencesRepository.hapticsEnabled,
+                                reduceMotionEnabled = container.preferencesRepository.reduceMotionEnabled,
+                                connection = connection,
+                                requestNotificationPermission = requestNotificationPermission,
+                                subscriptionRefreshVersion = subscriptionRefreshVersion,
                                 migrationRecoveryMessage = migrationRecoveryMessage,
-                                connectionSession = getNativeConnectionSession(),
+                                onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
+                                onAddProfile = { navController.navigate("import-profile") },
+                                onEditProfile = { id -> navController.navigate("edit-profile/$id") },
+                                onManageProfiles = { navController.navigate("profiles") },
+                                onOpenSubscriptions = { navController.navigate("subscription-sources") },
                             )
+                            LaunchedEffect(Unit) {
+                                if (pendingSharedProfileLink != null) navController.navigate("import-profile")
+                            }
                         }
                         composable("profiles") {
                             NativeProfilesScreen(
@@ -235,6 +294,7 @@ class MainActivity : ComponentActivity() {
                             }
                             NativeProfileImportScreen(
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
+                                subscriptionImporter = NativeSubscriptionImporter(container.profileRepository, container.profileSecretStore),
                                 initialLink = initialLink,
                                 onBack = { navController.popBackStack() },
                             )
@@ -305,11 +365,13 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("subscription-sources") {
                             NativeSubscriptionSourcesScreen(
-                                sources = NativeSubscriptionSourceRepository(this@MainActivity, container.profileSecretStore),
+                                sources = container.subscriptionSources,
                                 fetcher = NativeSubscriptionFetcher(),
                                 importer = NativeSubscriptionImporter(container.profileRepository, container.profileSecretStore),
+                                profiles = container.profileRepository.observeProfiles(),
                                 subscriptionUserAgent = container.preferencesRepository.migratedSubscriptionUserAgent,
-                                onBack = { navController.popBackStack() },
+                                onImportContent = { navController.navigate("import-subscription") },
+                                onRefreshCompleted = { subscriptionRefreshVersion++ },
                             )
                         }
                         composable("import-subscription") {
@@ -321,7 +383,8 @@ class MainActivity : ComponentActivity() {
                         composable("settings") {
                             NativeSettingsScreen(
                                 preferences = container.preferencesRepository,
-                                onBack = { navController.popBackStack() },
+                                onOpenProfiles = { navController.navigate("profiles") },
+                                onOpenSubscriptions = { navController.navigate("subscription-sources") },
                                 onOpenNetworkSettings = { navController.navigate("network-settings") },
                                 onOpenAbout = { navController.navigate("about") },
                             )

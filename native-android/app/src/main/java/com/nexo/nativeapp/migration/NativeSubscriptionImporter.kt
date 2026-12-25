@@ -19,28 +19,37 @@ class NativeSubscriptionImporter(
     private val cipher: ProfilePayloadCipher,
 ) {
     suspend fun importContent(content: String): List<ProfileReference> =
-        importValidatedContent(content, skipExisting = false).profiles
+        importContentDetailed(content).profiles
+
+    suspend fun importContentDetailed(content: String): SubscriptionImportResult {
+        val outcome = importValidatedContent(content, skipExisting = false)
+        return SubscriptionImportResult(outcome.profiles, outcome.skippedCount)
+    }
 
     /**
      * Safe additive refresh: existing profile payloads are left byte-for-byte untouched,
      * newly seen entries are appended in one Room transaction, and removed subscription
      * entries are never deleted automatically.
      */
-    suspend fun refreshContent(content: String): SubscriptionRefreshResult {
-        val outcome = importValidatedContent(content, skipExisting = true)
+    suspend fun refreshContent(content: String, sourceId: String? = null): SubscriptionRefreshResult {
+        val outcome = importValidatedContent(content, skipExisting = true, sourceId = sourceId)
         return SubscriptionRefreshResult(
             addedProfiles = outcome.profiles,
             alreadyPresentCount = outcome.alreadyPresentCount,
+            sourceProfileIds = outcome.sourceProfileIds,
+            skippedCount = outcome.skippedCount,
         )
     }
 
     private suspend fun importValidatedContent(
         content: String,
         skipExisting: Boolean,
+        sourceId: String? = null,
     ): ImportOutcome = NativeProfileMutationLock.mutex.withLock {
-        val parsed = NativeSubscriptionParser.parse(content).profiles
+        val parsedSubscription = NativeSubscriptionParser.parse(content)
+        val parsed = parsedSubscription.profiles
         val existing = repository.observeProfiles().first()
-        val existingPayloads = existing.map { profile ->
+        val existingByPayload = existing.map { profile ->
             if (profile.secretKey.length > NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
                 throw IllegalStateException("An existing encrypted profile exceeds the size limit; subscription import was aborted.")
             }
@@ -70,8 +79,9 @@ class NativeSubscriptionImporter(
             } finally {
                 decrypted.fill(0)
             }
-            NativeLegacyProfilePayloadCodec.decodeOrNull(storedPayload)?.uri ?: storedPayload
-        }.toSet()
+            (NativeLegacyProfilePayloadCodec.decodeOrNull(storedPayload)?.uri ?: storedPayload) to profile
+        }.toMap()
+        val existingPayloads = existingByPayload.keys
         val incomingPayloads = parsed.map { it.payload }
         require(incomingPayloads.distinct().size == incomingPayloads.size) {
             "Subscription contains duplicate profiles."
@@ -98,19 +108,47 @@ class NativeSubscriptionImporter(
                 displayName = item.displayName,
                 secretKey = encrypted,
                 sortOrder = startOrder + index,
+                protocol = item.protocolName(),
+                subscriptionSourceId = sourceId,
             )
         }
-        repository.saveBatch(profiles)
-        ImportOutcome(profiles, alreadyPresentCount)
+        val refreshedExisting = if (sourceId == null) emptyList() else parsed
+            .filter { it.payload in existingByPayload }
+            .map { item ->
+                existingByPayload.getValue(item.payload).copy(
+                    protocol = item.protocolName(),
+                    subscriptionSourceId = sourceId,
+                )
+            }
+        // New rows and source-link metadata are committed through one repository batch.
+        repository.saveBatch(profiles + refreshedExisting)
+        val sourceIds = incomingPayloads.mapNotNull { existingByPayload[it]?.id }.toSet() + profiles.map { it.id }
+        ImportOutcome(profiles, alreadyPresentCount, sourceIds, parsedSubscription.skippedCount)
+    }
+
+    private fun ParsedNativeProfilePayload.protocolName(): String = when (this) {
+        is ParsedNativeProfilePayload.ShareLink -> "VLESS"
+        is ParsedNativeProfilePayload.GenericShareLink -> protocol.uppercase()
+        is ParsedNativeProfilePayload.XrayJson -> "Xray JSON"
     }
 
     private data class ImportOutcome(
         val profiles: List<ProfileReference>,
         val alreadyPresentCount: Int,
+        val sourceProfileIds: Set<String>,
+        val skippedCount: Int,
     )
 }
+
+data class SubscriptionImportResult(
+    val profiles: List<ProfileReference>,
+    val skippedCount: Int,
+)
 
 data class SubscriptionRefreshResult(
     val addedProfiles: List<ProfileReference>,
     val alreadyPresentCount: Int,
+    /** IDs of all stored profiles that appear in the refreshed content. */
+    val sourceProfileIds: Set<String> = emptySet(),
+    val skippedCount: Int = 0,
 )
