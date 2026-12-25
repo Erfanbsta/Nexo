@@ -798,18 +798,23 @@ private fun NativeSubscriptionImportScreen(
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Import subscription content", style = MaterialTheme.typography.headlineLarge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Import subscription", style = MaterialTheme.typography.headlineLarge)
+                TextButton(onClick = onBack) { Text("Done") }
+            }
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 "Paste already-downloaded plain-text or Base64 VLESS subscription content. " +
                     "All entries are validated and encrypted before an atomic metadata import. " +
                     "This screen does not fetch a URL, refresh a subscription, or connect VPN.",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Button(enabled = !importing, onClick = { openSubscriptionDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open subscription file") }
-            Button(enabled = !importing && !loadingClipboard, onClick = {
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !importing, onClick = { openSubscriptionDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text("Open subscription file") }
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !importing && !loadingClipboard, onClick = {
                 val clipboardText = clipboard.getText()?.text?.trim().orEmpty()
                 if (clipboardText.isBlank()) {
                     error = "Clipboard is empty."
@@ -857,7 +862,8 @@ private fun NativeSubscriptionImportScreen(
                     }
                 }
             }) { Text(if (importing) "Validating and importing…" else "Validate and import") }
-            Button(onClick = onBack) { Text("Back") }
+            }
+            }
         }
     }
 }
@@ -1113,14 +1119,19 @@ private fun NativeProfileImportScreen(
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Import Native profile", style = MaterialTheme.typography.headlineLarge)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Import profile", style = MaterialTheme.typography.headlineLarge)
+                TextButton(onClick = onBack) { Text("Done") }
+            }
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Paste a supported VLESS, VMess, Trojan, Shadowsocks or SOCKS share link, or raw Xray JSON config. Unsupported formats/options are rejected. The payload is validated and encrypted before Native metadata is saved; import does not connect or change the active VPN.", style = MaterialTheme.typography.bodyMedium)
             TextField(value = displayName, onValueChange = { displayName = it.take(120) }, label = { Text("Profile name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr)
-            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text(if (loadingFile) "Loading profile file…" else "Open profile link or Xray JSON file") }
-            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = {
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = { openProfileDocument.launch(arrayOf("text/*", "application/octet-stream")) }) { Text(if (loadingFile) "Loading profile file…" else "Open profile link or Xray JSON file") }
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = {
                 scanningQr = true
                 try {
                     val options = GmsBarcodeScannerOptions.Builder()
@@ -1161,7 +1172,7 @@ private fun NativeProfileImportScreen(
                     error = "QR scanner could not be started. Use clipboard or file import instead."
                 }
             }) { Text(if (scanningQr) "Opening QR scanner…" else "Scan profile QR code") }
-            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = {
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = {
                 val clipboardText = clipboard.getText()?.text?.trim().orEmpty()
                 if (clipboardText.isBlank()) {
                     error = "Clipboard is empty."
@@ -1202,10 +1213,10 @@ private fun NativeProfileImportScreen(
                     }
                 }
             }) { Text(if (importing) "Importing…" else "Encrypt and import") }
-            Button(enabled = !importing && !loadingFile && !loadingClipboard && !scanningQr, onClick = onBack) { Text("Cancel") }
+            }
+            }
         }
-    }
-}
+    }}
 
 
 private fun decodeUtf8Strict(bytes: ByteArray, errorMessage: String): String = try {
