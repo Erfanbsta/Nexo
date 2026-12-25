@@ -30,6 +30,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
+      - name: Enforce Native Android-only repository
+        run: python3 scripts/verify_native_only_repository.py
       - name: Setup Java 17
         uses: actions/setup-java@v6
         with:
