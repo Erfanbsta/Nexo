@@ -705,7 +705,6 @@ class NativeXrayVpnService : VpnService() {
         }
     }
 
-    @Suppress("unused")
     private fun buildForegroundNotification(): Notification {
         val launchIntent = Intent(this, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
@@ -714,11 +713,23 @@ class NativeXrayVpnService : VpnService() {
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val stopIntent = Intent(this, NativeXrayVpnService::class.java).setAction(ACTION_STOP)
+        val stopPendingIntent = PendingIntent.getForegroundService(
+            this,
+            STOP_REQUEST_CODE,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_sys_warning)
             .setContentTitle("Nexo Native VPN")
-            .setContentText("Preparing Native VPN connection…")
+            .setContentText("Native VPN session is active.")
             .setContentIntent(pendingIntent)
+            .addAction(
+                android.R.drawable.ic_media_pause,
+                "Disconnect",
+                stopPendingIntent,
+            )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()
@@ -728,6 +739,7 @@ class NativeXrayVpnService : VpnService() {
         const val ACTION_START = "com.nexo.nativeapp.nativeengine.action.START"
         const val ACTION_STOP = "com.nexo.nativeapp.nativeengine.action.STOP"
         private const val CHANNEL_ID = "nexo_native_vpn"
+        private const val STOP_REQUEST_CODE = 2
         private const val NOTIFICATION_ID = 4_201
     }
 }
