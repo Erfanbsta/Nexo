@@ -47,21 +47,21 @@ class NativeSubscriptionParserTest {
 
     @Test
     fun skipsDuplicateLinksAndKeepsOneValidEntry() {
-        val parsed = NativeSubscriptionParser.parse("$first\\n$first")
+        val parsed = NativeSubscriptionParser.parse("$first\n$first")
         assertEquals(1, parsed.profiles.size)
         assertEquals(1, parsed.skippedCount)
     }
 
     @Test
     fun skipsUnsupportedEntriesAndKeepsValidProfiles() {
-        val parsed = NativeSubscriptionParser.parse("$first\\nunsupported-protocol://entry")
+        val parsed = NativeSubscriptionParser.parse("$first\nunsupported-protocol://entry")
         assertEquals(listOf(first), parsed.profiles.map { it.payload })
         assertEquals(1, parsed.skippedCount)
     }
 
     @Test
     fun skipsMalformedEntriesAndReportsTheirCount() {
-        val parsed = NativeSubscriptionParser.parse("$first\\nnot-a-profile\\n$second")
+        val parsed = NativeSubscriptionParser.parse("$first\nnot-a-profile\n$second")
         assertEquals(listOf(first, second), parsed.profiles.map { it.payload })
         assertEquals(1, parsed.skippedCount)
     }
