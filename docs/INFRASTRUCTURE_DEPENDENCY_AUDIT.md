@@ -139,19 +139,26 @@ This addendum supersedes the historical Flutter-era and pre-cutover version snap
 | Component | Current source of truth |
 |---|---|
 | Java | 17 |
-| Gradle | 9.8.1, installed by `gradle/actions/setup-gradle@v6`; no committed Wrapper |
+| Gradle | 9.8.1, checked-in Wrapper with official distribution SHA-256 pin |
 | Android Gradle Plugin | 9.4.1 |
 | Kotlin Android / Compose compiler | 2.5.0 |
 | KSP | 2.3.16 |
 | compileSdk / targetSdk / minSdk | 37 / 35 / 23 |
 | Xray/tun2socks runtime | 26.11.9-protect1, checksum-pinned in Gradle verification metadata |
 
-The current Kotlin 2.5.0 compatibility matrix fully supports Gradle through 9.8.1 and AGP through 9.4.1. Dependabot PR #239 proposes AGP 9.5.3 alone; it has a REQUEST_CHANGES review because that version exceeds the published fully supported AGP range for the pinned Kotlin plugin. Dependabot is now configured to ignore AGP versions >= 9.5.0 until a coordinated toolchain upgrade. Do not merge the open PR as an isolated upgrade.
+The current Kotlin 2.5.0 compatibility matrix fully supports Gradle through 9.8.1 and AGP through 9.4.1. Dependabot PR #239 proposed AGP 9.5.3 alone and received a REQUEST_CHANGES review because that version exceeds the published fully supported AGP range for the pinned Kotlin plugin. Dependabot is now configured to ignore AGP versions >= 9.5.0 until a coordinated toolchain upgrade. PR #239 is closed without merging.
 
 The sole Android build workflow is `.github/workflows/build.yml`, manual-only. It validates debug assembly, runtime packaging and JVM unit tests. Release publication remains opt-in, and the default proposed release tag is `v5.1.0-beta.2`; no release was dispatched by this refresh. The separate Actions cleanup workflow remains manual-only.
 
 The dependency inventory has been rewritten for the current Native Gradle graph. Dependency verification is enabled, and Xray runtime hashes are explicit, but a broad non-Xray trusted-artifacts rule still means that not every resolved dependency has an enforced SHA-256 checksum. Full graph verification remains open until metadata is generated from the exact debug, test and release dependency graphs on a controlled Gradle environment and reviewed. Signature verification also remains disabled pending a signer policy.
 
-The current Compose theme entry point has been extracted from `MainActivity.kt` into `native-android/app/src/main/java/com/nexo/nativeapp/ui/theme/NexoNativeTheme.kt` without changing its palette or behavior. This is the first UI-boundary cleanup, not a claim that the full large Activity has been decomposed into screen modules.
+The Compose theme entry point has been extracted into `ui/theme/NexoNativeTheme.kt` without changing its palette or behavior. Screen composables have been moved from `MainActivity.kt` to `NativeScreens.kt`, reducing the Activity file to its lifecycle/navigation composition responsibilities.
 
 No Actions workflow was dispatched. No APK was built, no device test was run, and no release was published during this refresh.
+
+
+## Gradle Wrapper adoption — 2026-12-25
+
+This addendum supersedes the earlier "Wrapper absent" debt statements. The project now commits the official Gradle 9.8.1 Wrapper scripts and JAR under `native-android/gradlew*` and `native-android/gradle/wrapper/`. The distribution URL is pinned to the official Gradle host and the official SHA-256 is set in `gradle-wrapper.properties`. Both validation and release workflow jobs use `./gradlew`; `gradle/actions/setup-gradle@v6` handles caching and wrapper validation. Dependabot's Gradle ecosystem now has the standard wrapper properties file to update, so Gradle distribution updates can be proposed alongside the native build declarations.
+
+The Wrapper files were sourced from the official Gradle `v9.8.1` tag. The distribution checksum was taken from Gradle's published release checksums. This is source-level verification only; the Wrapper has not yet been executed in a build during this refresh.
