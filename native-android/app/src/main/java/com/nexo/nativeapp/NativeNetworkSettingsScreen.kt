@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.data.AppPreferencesRepository
+import com.nexo.nativeapp.nativeengine.NativeXrayDnsPolicy
+import com.nexo.nativeapp.nativeengine.NativeXrayRoutingPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -197,6 +199,18 @@ fun NativeNetworkSettingsScreen(
                 val bootstrapToSave = bootstrapValue.trim()
                 val packagesToSave = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
                 val userAgentToSave = userAgentValue.trim()
+                val policyFailure = runCatching {
+                    NativeXrayDnsPolicy.fromPreferences(
+                        dnsMode = dnsToSave,
+                        customEndpoint = endpointToSave,
+                        customBootstrap = bootstrapToSave,
+                    )
+                    NativeXrayRoutingPolicy.parse(rulesToSave)
+                }.exceptionOrNull()
+                if (policyFailure != null) {
+                    status = policyFailure.message ?: "Native network policy is invalid."
+                    return@Button
+                }
                 busy = true
                 status = null
                 scope.launch {
