@@ -20,10 +20,11 @@ import com.nexo.nativeapp.MainActivity
 /**
  * Sole Native VPN service owner for the protected Xray/tun2socks runtime.
  *
- * A service-backed engine adapter and authenticated packet-probe transaction exist,
- * but onStartCommand deliberately does not activate them. Activity-level consent,
- * binding and coordinator/UI wiring remain blocking gates. Flutter remains the active
- * tunnel owner until Native traffic is verified and an explicit cutover is accepted.
+ * Activity-owned VPN consent, explicit binding, coordinator and Native connect/disconnect
+ * controls are now wired through NativeVpnConnectionSession. The implicit ACTION_START
+ * command remains fail-closed; only the bound, consent-checked coordinator may run the
+ * transaction. Flutter remains the production tunnel owner until full Native parity and
+ * real-device acceptance are completed and an explicit cutover is accepted.
  */
 class NativeXrayVpnService : VpnService() {
     private val localBinder = LocalBinder()
