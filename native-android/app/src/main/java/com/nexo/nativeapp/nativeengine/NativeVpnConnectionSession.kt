@@ -190,11 +190,14 @@ class NativeVpnConnectionSession(
         closed = true
         closeSignal.complete(Unit)
         return withContext(NonCancellable) {
-            if (coordinator == null && mutableState.value is State.Failed) {
-                return@withContext CloseResult.EngineStopFailed
+            // A coordinator exists only after the engine startup transaction is entered.
+            // Without one, preparation failed before runtime launch or Android has already
+            // reported service-process death (which also tears down its VPN interface).
+            // Neither case has a live engine owner that can be stopped through this session.
+            if (shouldStopEngineBeforeUnbind(coordinator != null)) {
+                val stopSucceeded = runCatching { disconnect() }.isSuccess
+                if (!stopSucceeded) return@withContext CloseResult.EngineStopFailed
             }
-            val stopSucceeded = runCatching { disconnect() }.isSuccess
-            if (!stopSucceeded) return@withContext CloseResult.EngineStopFailed
             val bindingReleased = runCatching {
                 withContext(Dispatchers.Main.immediate) {
                     serviceBinding.unbind()
@@ -322,6 +325,10 @@ class NativeVpnConnectionSession(
         ) : ConnectResult
     }
 }
+
+
+/** Engine teardown is required before unbinding only while a coordinator still owns it. */
+internal fun shouldStopEngineBeforeUnbind(coordinatorPresent: Boolean): Boolean = coordinatorPresent
 
 
 /**
