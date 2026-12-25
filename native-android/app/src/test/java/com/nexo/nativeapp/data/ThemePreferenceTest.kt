@@ -47,6 +47,9 @@ class ThemePreferenceTest {
             AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", "bootstrap.example", true)
         }
         assertThrows(IllegalArgumentException::class.java) {
+            AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", "001.1.1.1", true)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
             AppPreferencesRepository.validateCustomDns("https://dns.example/dns-query", null, true)
         }
         assertThrows(IllegalArgumentException::class.java) {
