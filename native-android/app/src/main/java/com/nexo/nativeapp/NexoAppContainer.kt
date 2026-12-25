@@ -36,7 +36,7 @@ class NexoAppContainer(context: Context) {
         appContext,
         NexoDatabase::class.java,
         "nexo_native_metadata.db",
-    ).addMigrations(NexoDatabase.MIGRATION_1_2).build()
+    ).addMigrations(NexoDatabase.MIGRATION_1_2, NexoDatabase.MIGRATION_2_3).build()
 
     val profileRepository: ProfileRepository = RoomProfileRepository(database.profileDao(), database)
     val profileSecretStore = ProfileSecretStore()
