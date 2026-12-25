@@ -78,8 +78,10 @@ class NativeXrayRoutingPolicyTest {
                 "domain:example.com => direct\ndomain:example.com => block",
             )
         }.isFailure)
+        val tooManyRules = (0..NativeXrayRoutingPolicy.MAX_RULES)
+            .joinToString("\\n") { "domain:host$it.example => direct" }
         assertTrue(runCatching {
-            NativeXrayRoutingPolicy.parse("domain:example.com => direct\n".repeat(257))
+            NativeXrayRoutingPolicy.parse(tooManyRules)
         }.isFailure)
         assertTrue(runCatching {
             NativeXrayRoutingPolicy.parse("x".repeat(64 * 1024 + 1))
