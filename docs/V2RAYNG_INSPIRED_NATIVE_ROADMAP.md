@@ -96,12 +96,13 @@ Existing packages may be mapped into these boundaries incrementally; avoid a ris
 ## 5. Current baseline and immediate work
 
 The repository currently has a substantial Native Xray/tun2socks service transaction in source, including protected socket resources, TUN setup, FD handoff and an authenticated packet-path probe. However:
-- Native Activity-owned VPN consent/binding/connect/disconnect is not wired.
+- Native Activity-owned VPN consent, explicit service binding, connect/retry and disconnect controls are now wired through `NativeVpnConnectionSession`; the UI reports Connected only after the authenticated packet-path probe succeeds.
 - NativeXrayVpnService.ACTION_START intentionally fails closed.
 - Flutter remains the active production VPN/TUN owner.
-- Source-level integration and green compilation are not proof of live VPN traffic.
+- The Native runtime still uses the transitional Flutter-derived Xray Android AAR and has not passed full feature-parity or broad real-device acceptance.
+- Source-level integration, a successful APK build, and even a single-device packet probe do not replace lifecycle, leak, network-handover and migration acceptance.
 
-**Immediate next implementation slice:** Phase A plus the first Phase B engine migration spike. Audit the current Native package graph and the exact Flutter-derived Xray AAR/API; define the Nexo-owned Xray Core binding contract and pinned upstream build inputs; then isolate profile/application orchestration from Xray-specific config/runtime code. Do not activate the VPN start action or remove the existing runtime until the replacement passes parity tests.
+**Immediate next implementation slice:** Phase B runtime migration spike. Audit the exact Flutter-derived Xray AAR/API and its source/provenance; define and independently implement the Nexo-owned Xray Core Android binding contract with pinned upstream build inputs; verify ABI, config validation, protection callbacks, stop semantics and traffic diagnostics; then replace the transitional artifact only after parity tests pass. Do not remove Flutter's production VPN ownership before the replacement passes runtime and device acceptance.
 
 ## 6. Non-negotiable safety and delivery rules
 
