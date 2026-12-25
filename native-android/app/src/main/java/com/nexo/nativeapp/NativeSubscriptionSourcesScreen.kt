@@ -87,7 +87,7 @@ fun NativeSubscriptionSourcesScreen(
             val result = withContext(Dispatchers.Default) { importer.refreshContent(content) }
             sources.setLinkedProfiles(source.id, result.sourceProfileIds)
             sources.recordFetchResult(source.id, true, "OK")
-            status = "Added ${result.addedProfiles.size} new servers. Existing servers were kept."
+            status = "Added ${result.addedProfiles.size} new servers; ${result.alreadyPresentCount} already existed; ${result.skippedCount} invalid or unsupported entries skipped. Existing servers were kept."
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
