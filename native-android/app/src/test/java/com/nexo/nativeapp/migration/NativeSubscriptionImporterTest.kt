@@ -100,7 +100,7 @@ class NativeSubscriptionImporterTest {
     @Test
     fun additiveRefreshSkipsDuplicateEntriesWithinOneSubscription(): Unit = runBlocking {
         val link = "vless://123e4567-e89b-12d3-a456-426614174020@same.example:443?type=tcp#Same"
-        val result = NativeSubscriptionImporter(repository, cipher).refreshContent("$link\\n$link")
+        val result = NativeSubscriptionImporter(repository, cipher).refreshContent("$link\n$link")
         assertEquals(1, result.addedProfiles.size)
         assertEquals(1, result.skippedCount)
         assertEquals(1, repository.observeProfiles().first().size)
@@ -156,7 +156,7 @@ class NativeSubscriptionImporterTest {
     @Test
     fun manualImportKeepsOneCopyOfDuplicateEntries(): Unit = runBlocking {
         val link = "vless://123e4567-e89b-12d3-a456-426614174020@same.example:443?type=tcp#Same"
-        val imported = NativeSubscriptionImporter(repository, cipher).importContent("$link\\n$link")
+        val imported = NativeSubscriptionImporter(repository, cipher).importContent("$link\n$link")
         assertEquals(1, imported.size)
         assertEquals(1, repository.observeProfiles().first().size)
     }
