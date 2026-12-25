@@ -113,10 +113,10 @@ internal fun HomeScreen(
                     busy = busy,
                     enabled = !busy && (connected || cleanupRetry || canConnect),
                     reduceMotion = reduceMotion,
-                    description = if (connected || cleanupRetry) "Disconnect" else "Connect",
+                    description = if (connected) "Disconnect" else "Connect",
                 ) {
                     if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (connected || cleanupRetry) connection.disconnect() else connection.connect()
+                    if (connected) connection.disconnect() else connection.connect()
                 }
                 val statusColor = when {
                     connected -> NexoConnected
