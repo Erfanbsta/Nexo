@@ -201,7 +201,7 @@ fun NativeNetworkSettingsScreen(
                 val userAgentToSave = userAgentValue.trim()
                 val policyFailure = runCatching {
                     NativeXrayDnsPolicy.fromPreferences(
-                        dnsMode = dnsToSave,
+                        mode = dnsToSave,
                         customEndpoint = endpointToSave,
                         customBootstrap = bootstrapToSave,
                     )
