@@ -33,10 +33,12 @@ object NativeSubscriptionParser {
         val seenPayloads = mutableSetOf<String>()
         var skippedCount = 0
         entries.forEach { entry ->
-            val candidate = runCatching {
+            val candidate = try {
                 require(SUPPORTED_SCHEMES.any { entry.startsWith("$it://", ignoreCase = true) } || entry.startsWith("{"))
                 NativeProfilePayloadParser.parse(entry)
-            }.getOrNull()
+            } catch (_: Exception) {
+                null
+            }
             if (candidate == null || !seenPayloads.add(candidate.payload)) {
                 skippedCount++
             } else {
