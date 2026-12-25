@@ -23,7 +23,7 @@ The workflow is manual-only; pushes and PR updates do not trigger repeated build
 
 ## Local build
 
-Requirements: Java 17 and Android SDK/build tools. The checked-in Gradle Wrapper pins Gradle 9.8.1 and verifies the distribution SHA-256. Minimum Android SDK is 23.
+Requirements: Java 17 and Android SDK/build tools. The checked-in Gradle Wrapper pins Gradle 9.8.1 and verifies the distribution SHA-256. Minimum Android version is Android 10 (API 29).
 
 ```bash
 cd native-android

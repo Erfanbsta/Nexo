@@ -12,7 +12,7 @@ This is the current dependency inventory for the Native Android application. Flu
 | Kotlin Gradle Plugin | 2.5.0 | Fully supported Gradle range ends at 9.8.1; fully supported AGP range ends at 9.4.1. |
 | Compose compiler plugin | 2.5.0 | Must remain aligned with Kotlin. |
 | KSP | 2.3.16 | Used for Room schema/code generation. |
-| compileSdk / targetSdk / minSdk | 37 / 35 / 23 | targetSdk is intentionally held at 35 pending platform/device acceptance. |
+| compileSdk / targetSdk / minSdk | 37 / 35 / 29 | targetSdk is intentionally held at 35 pending platform/device acceptance. |
 
 The checked-in Wrapper JAR is sourced from the official Gradle `v9.8.1` tag and has the published SHA-256 `3b8a25775a69158b5ad2b1d17a80a88dc7b40a352a73eb27d06c612a7ce68e98`. The Wrapper distribution URL is pinned to the official Gradle host and `distributionSha256Sum` verifies the `9.8.1-bin.zip` checksum. `gradle/actions/setup-gradle@v6` performs Wrapper validation in the workflow.
 
