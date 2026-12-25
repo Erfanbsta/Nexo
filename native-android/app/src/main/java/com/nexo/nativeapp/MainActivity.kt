@@ -140,17 +140,17 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else if (marker == null) {
                                 migrationRecoveryMessage =
-                                    "An interrupted migration was found before its profile batch was committed. Flutter data and the active VPN remain unchanged. Reopen Manage native profiles → Migrate Flutter data and settings, select the same JSON file and retry. You can export the retained encrypted backup from the Recovery section."
+                                    "An interrupted migration was found before its profile batch was committed. The original source-app data and its installed app remain untouched. Reopen Manage native profiles → Migrate Flutter data and settings, select the same JSON file and retry. You can export the retained encrypted backup from the Recovery section."
                             } else {
                                 migrationRecoveryMessage =
-                                    "The pending migration journal does not match the saved completion marker. No preferences were reapplied. Keep the original Flutter data and encrypted backup; do not retry with a different snapshot."
+                                    "The pending migration journal does not match the saved completion marker. No preferences were reapplied. Keep the original exported profile data and encrypted backup; do not retry with a different snapshot."
                             }
                         }
                     } catch (failure: CancellationException) {
                         throw failure
                     } catch (_: Exception) {
                         migrationRecoveryMessage =
-                            "A pending migration journal could not be verified. Flutter data and the active VPN remain unchanged; do not delete the original snapshot or recovery backup."
+                            "A pending migration journal could not be verified. The original source-app data remains untouched; do not delete the original snapshot or recovery backup."
                     }
                 }
                 Scaffold { padding ->
