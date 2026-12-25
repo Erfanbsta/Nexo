@@ -25,7 +25,7 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 31
-        versionName = project.findProperty("versionName") as String? ?: "5.3.0-beta.1"
+        versionName = project.findProperty("versionName") as String? ?: "5.3.0-beta.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val signingFile = rootProject.file("key.properties")
