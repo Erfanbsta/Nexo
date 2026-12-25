@@ -7,11 +7,11 @@
 ## Hard constraints
 
 - Preserve app ID `com.nexo.nexo_vpn`, permanent signing identity, update compatibility, encrypted user data, profile IDs/selection, and settings.
-- Current Flutter plugin remains the **sole** Android `VpnService`/TUN owner until a fully integrated native replacement is proven and accepted. Never add a parallel VPN service or TUN owner.
+- The Native Android app owns the single Android `VpnService`/TUN lifecycle in the current Native-only repository. Never add a parallel VPN service or TUN owner; physical-device traffic and no-leak acceptance remains a mandatory release gate.
 - Xray-core is Go-based; final native app must use a supported packaged native runtime (AAR/JNI/gomobile or maintained equivalent), not Flutter as the Xray bridge.
 - A packaging/process PoC is not a working VPN. Require actual TUN ownership, packet flow, DNS, routing, split tunneling, lifecycle, and recovery proof.
-- Do not delete Flutter data, disable the current engine, or remove Flutter before parity, verified backup/restore, migration recovery, and device acceptance.
-- No release after merge/CI. Signed test APKs are workflow artifacts; the final Stable release requires explicit manual `publish_release=true`; beta releases are not planned.
+- Preserve any legacy Flutter-era user data until Native migration, encrypted backup/restore, recovery and upgrade compatibility are verified; never silently delete or overwrite legacy data.
+- No release after merge/CI. Publishing requires explicit manual `publish_release=true`; Stable is the default channel and Beta remains available only when explicitly selected. No version is preselected.
 - No app ID/signing key changes, uncontrolled dependency/toolchain updates, or silent migration.
 - Device tests may be deferred during implementation, but final VPN/network acceptance is mandatory and user-run.
 
@@ -22,13 +22,13 @@
 | 0 | Audit and baseline | Initial/static audit done; not full CVE, native binary, or device audit |
 | 1 | Flutter stability/build | Initial stabilization done; continue maintenance and recheck current CI warnings |
 | 2 | Architecture/contracts | Initial seams done; Home remains a large orchestration hotspot |
-| 3 | Native Xray feasibility | Packaging/process PoC only; no live VPN/API/packet-flow proof |
-| 4 | VPN lifecycle boundary | Flutter engine-neutral boundary done; plugin remains sole Service/TUN owner |
-| 5 | Native foundation | Kotlin/Compose/Room/DataStore/Keystore shell exists; not parity or production APK |
-| 6 | Profile/data migration | Partial: encrypted vault, versioned DTO/preflight, executor exist; safe end-to-end migration incomplete |
+| 3 | Native Xray runtime | Pinned Xray/tun2socks runtime and Kotlin process integration are present; source-level checks exist, but physical traffic acceptance and independent artifact provenance review remain open |
+| 4 | Native VPN lifecycle | Native service/session/resource ownership and authenticated readiness probe are implemented; physical-device lifecycle, traffic, DNS, routing and no-leak acceptance remain open |
+| 5 | Native app foundation | Native Kotlin/Compose app, Room, DataStore and Keystore-backed storage are implemented; latest build/test and production signing/upgrade validation remain open |
+| 6 | Profile/data migration | Encrypted vault, versioned migration contracts, backup and executor groundwork exist; end-to-end legacy handoff, restart recovery and upgrade acceptance remain incomplete |
 | 7 | Native UI and feature parity | In progress: PR #222 adds editable network settings, searchable split-tunnel app picker, profile/group search, saved-order/A–Z sorting, safe duplication, synchronized migrated-profile rename/group metadata, clipboard import and scroll/error-state hardening. QR capture is implemented through Google Play services (device acceptance pending); full localization/accessibility and full source-to-profile subscription reconciliation remain incomplete; saved User-Agent is applied to bounded fetches and additive idempotent refresh preserves existing profiles. Phase 4-backed connection/status UI remains blocked |
-| 8 | Security/parity/endurance/device acceptance | Not started |
-| 9 | Flutter removal/native release | Not started; blocked by prior gates |
+| 8 | Security/parity/endurance/device acceptance | Static source review completed; automated build/test confirmation, Room schema history, full supply-chain review and physical-device acceptance remain open |
+| 9 | Native release | Flutter/Dart sources have been removed from the repository; release remains gated on build/test, migration, signing/version compatibility and physical-device acceptance |
 
 PR history: phases 0–4 (#139–#159), phase 5 (#160), phase 6 groundwork (#161, #162, #164), toolchain guardrails (#172), audit/test-build preparation (#175). Confirm current main/CI before treating history as acceptance evidence.
 
