@@ -634,7 +634,7 @@ private fun NativeProfilesScreen(
             text = {
                 Text(
                     "Remove \"${profile.displayName}\" from Native profile metadata? " +
-                        "This does not affect profiles or the active VPN in Flutter."
+                        "This does not modify existing Native profiles or start/change the Native VPN connection."
                 )
             },
             confirmButton = {
@@ -850,7 +850,7 @@ private fun NativeSettingsScreen(
                 if (migratedDnsMode != null || migratedRoutingRules != null || migratedUserAgent != null || migratedEngineOptions != null) {
                     "Legacy settings were imported and preserved. They are not yet applied to a live Native VPN engine."
                 } else {
-                    "No version 2 Flutter settings snapshot has been imported yet."
+                    "No version 2 legacy settings snapshot has been imported yet."
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
