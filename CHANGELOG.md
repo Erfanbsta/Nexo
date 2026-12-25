@@ -2,6 +2,21 @@
 
 All notable changes to Nexo are documented in this file.
 
+## [5.2.0] - 2026-12-26
+
+### Native Android
+- Continue the migration to the native Kotlin and Jetpack Compose application, removing the legacy Flutter/Dart application layer from the shipped project.
+- Integrate the native Android VPN service with the pinned Xray runtime and retain runtime artifact verification for supported Android ABIs.
+- Strengthen VPN connection lifecycle handling, cancellation, disconnect recovery and network-change resilience.
+- Improve native profile and subscription import validation, secure handling of temporary import data, and encrypted profile/settings persistence and migration recovery.
+- Extend native DNS and custom routing configuration while preserving imported profile settings and existing rule behavior.
+- Add native Android unit-test coverage and release-readiness checks for manifests, deep links, package visibility and runtime contents.
+
+### Build and release
+- Prepare the 5.2.0 native Android build while preserving the application ID and permanent signing compatibility.
+- Keep signed APK generation and release publication subject to the existing manually selected workflow and release-tag validation.
+- This changelog entry documents the current build candidate; it does not claim physical-device acceptance or publish a GitHub Release.
+
 ## [Unreleased]
 
 ### Added
