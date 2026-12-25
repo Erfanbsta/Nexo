@@ -1,8 +1,8 @@
 plugins {
-    // CI-verified toolchain baseline: JDK 17 + Gradle 8.13 + AGP 8.13.2.
+    // CI-verified toolchain baseline: JDK 17 + Gradle 9.6.0 + AGP 9.4.1.
     // Major Android build-tool upgrades must be coordinated and CI-tested together.
-    id("com.android.application") version "8.13.2" apply false
-    id("org.jetbrains.kotlin.android") version "2.2.21" apply false
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.21" apply false
-    id("com.google.devtools.ksp") version "2.2.21-2.0.5" apply false
+    id("com.android.application") version "9.4.1" apply false
+    id("org.jetbrains.kotlin.android") version "2.5.0" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0" apply false
+    id("com.google.devtools.ksp") version "2.3.16" apply false
 }
