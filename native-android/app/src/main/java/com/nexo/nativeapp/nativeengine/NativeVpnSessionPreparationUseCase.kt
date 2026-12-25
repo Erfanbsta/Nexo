@@ -51,6 +51,9 @@ class NativeVpnSessionPreparationUseCase(
             return Outcome.InvalidDnsPolicy
         }
         val customRoutingRules = try {
+            require(!storedNetwork.routingRulesUnreadable) {
+                "Saved custom routing rules could not be decrypted."
+            }
             NativeXrayRoutingPolicy.parse(storedNetwork.routingRules)
         } catch (_: IllegalArgumentException) {
             return Outcome.InvalidRoutingPolicy
