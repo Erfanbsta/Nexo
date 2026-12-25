@@ -1,3 +1,4 @@
+import java.util.Properties
 import java.util.zip.ZipFile
 
 plugins {
@@ -18,7 +19,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val signingFile = rootProject.file("key.properties")
-    val signingProps = java.util.Properties().apply { if (signingFile.exists()) signingFile.inputStream().use { load(it) } }
+    val signingProps = Properties().apply { if (signingFile.exists()) signingFile.inputStream().use { this.load(it) } }
     signingConfigs {
         if (signingFile.exists()) create("release") {
             keyAlias = signingProps["keyAlias"] as String
