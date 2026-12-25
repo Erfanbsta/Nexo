@@ -84,7 +84,9 @@ import java.nio.charset.CodingErrorAction
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as NexoNativeApplication).container }
-    private val nativeConnectionSession by lazy { container.createNativeVpnConnectionSession() }
+    private var nativeConnectionSession: com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession? = null
+    private fun getNativeConnectionSession() = nativeConnectionSession
+        ?: container.createNativeVpnConnectionSession().also { nativeConnectionSession = it }
     private val nativeSessionCleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var pendingSharedProfileLink by mutableStateOf<String?>(null)
     private var nativeNavController: androidx.navigation.NavHostController? = null
@@ -92,7 +94,9 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         // Do not use lifecycleScope here: it is cancelled with Activity destruction.
         // A separate cleanup scope lets the session finish stopping and unbinding.
-        nativeSessionCleanupScope.launch { runCatching { nativeConnectionSession.close() } }
+        nativeConnectionSession?.let { session ->
+            nativeSessionCleanupScope.launch { runCatching { session.close() } }
+        }
         super.onDestroy()
     }
 
@@ -157,7 +161,7 @@ class MainActivity : ComponentActivity() {
                                 onManageProfiles = { navController.navigate("profiles") },
                                 onOpenSettings = { navController.navigate("settings") },
                                 migrationRecoveryMessage = migrationRecoveryMessage,
-                                connectionSession = nativeConnectionSession,
+                                connectionSession = getNativeConnectionSession(),
                             )
                         }
                         composable("profiles") {
