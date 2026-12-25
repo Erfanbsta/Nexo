@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import com.nexo.nativeapp.data.LegacyAppSettings
@@ -173,7 +176,7 @@ fun NativeLegacyMigrationScreen(
                 "Choose a JSON file exported by Nexo. Version 2 includes profiles, DNS, routing, split-tunnel exclusions, appearance preferences and legacy engine options. Settings are preserved in Native storage; engine-specific options are archived for reviewed mapping and are not blindly applied to Xray. The import creates a verified encrypted backup before the atomic profile commit. Flutter data and the active VPN remain untouched.",
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Button(enabled = !busy, onClick = {
+            Button(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
                 openSnapshot.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
             }) { Text("Choose migration JSON") }
             preview?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
@@ -267,13 +270,15 @@ fun NativeLegacyMigrationScreen(
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (backupIds.isNotEmpty()) {
-                Text("Recovery", style = MaterialTheme.typography.titleMedium)
+                Text("Recovery", style = MaterialTheme.typography.titleLarge)
                 Text(
                     "${backupIds.size} encrypted migration backup(s) are available. You can verify and export the newest original snapshot without changing Native profiles.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Button(enabled = !busy, onClick = { showRecoveryConfirmation = true }) {
                     Text("Recover latest encrypted backup")
+                }
+            }
                 }
             }
             if (showRecoveryConfirmation) {
@@ -315,7 +320,7 @@ fun NativeLegacyMigrationScreen(
                     },
                 )
             }
-            Button(enabled = !busy, onClick = onBack) { Text("Back") }
+            OutlinedButton(enabled = !busy, onClick = onBack) { Text("Back") }
         }
     }
 }

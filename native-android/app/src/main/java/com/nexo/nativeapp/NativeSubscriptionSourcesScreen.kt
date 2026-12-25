@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
@@ -62,16 +66,17 @@ fun NativeSubscriptionSourcesScreen(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Native subscription sources", style = MaterialTheme.typography.headlineLarge)
-            Text(
-                "Source URLs are encrypted with Android Keystore before DataStore persistence. " +
-                    "Fetch is HTTPS-only and bounded. Fetched profiles are shown for review; " +
-                    "safe refresh only adds new profiles and never changes the active VPN.",
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            TextField(sourceName, { sourceName = it.take(120) }, label = { Text("Source name") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
-            TextField(sourceUrl, { sourceUrl = it.take(2048); status = null }, label = { Text("HTTPS subscription URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
-            Button(enabled = !busy && sourceName.isNotBlank() && sourceUrl.isNotBlank(), onClick = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("Subscriptions", style = MaterialTheme.typography.headlineLarge)
+                TextButton(onClick = onBack) { Text("Done") }
+            }
+            Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Add a source", style = MaterialTheme.typography.titleLarge)
+                    Text("Source URLs are encrypted with Android Keystore. Fetch is HTTPS-only and bounded; fetched profiles are reviewed before import.", style = MaterialTheme.typography.bodyMedium)
+                    TextField(sourceName, { sourceName = it.take(120) }, label = { Text("Source name") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+                    TextField(sourceUrl, { sourceUrl = it.take(2048); status = null }, label = { Text("HTTPS subscription URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+                    Button(modifier = Modifier.fillMaxWidth(), enabled = !busy && sourceName.isNotBlank() && sourceUrl.isNotBlank(), onClick = {
                 val nameToSave = sourceName
                 val urlToSave = sourceUrl
                 busy = true
@@ -89,8 +94,13 @@ fun NativeSubscriptionSourcesScreen(
                     } finally { busy = false }
                 }
             }) { Text("Save source") }
+                }
+            }
 
+            if (sourceList.isNotEmpty()) Text("Saved sources", style = MaterialTheme.typography.titleLarge)
             sourceList.forEach { source ->
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(source.displayName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                     TextButton(enabled = !busy, onClick = {
@@ -140,11 +150,15 @@ fun NativeSubscriptionSourcesScreen(
                 }
                 source.lastFetchStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("ERROR:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary) }
                 source.lastFetchAtMillis?.let { Text("Last fetch: ${java.text.DateFormat.getDateTimeInstance().format(java.util.Date(it))}", style = MaterialTheme.typography.labelSmall) }
+                }
+                }
             }
 
             if (fetchedContent.isNotBlank() && fetchedSourceId != null) {
-                Text("Fetched content review", style = MaterialTheme.typography.titleMedium)
-                Text("Review the fetched entries below. Safe refresh adds only previously unseen profiles; existing profiles and metadata remain untouched, and removed entries are not deleted automatically.")
+                Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Review fetched content", style = MaterialTheme.typography.titleLarge)
+                Text("Safe refresh adds only previously unseen profiles. Existing profiles remain untouched, and removed entries are not deleted automatically.")
                 TextField(
                     value = fetchedContent,
                     onValueChange = { fetchedContent = it.takeUtf8Bytes(com.nexo.nativeapp.migration.NativeSubscriptionContentParser.MAX_CONTENT_BYTES) },
@@ -185,9 +199,11 @@ fun NativeSubscriptionSourcesScreen(
                         } finally { busy = false }
                     }
                 }) { Text(if (busy) "Working…" else "Import reviewed content (strict)") }
+                }
+                }
             }
             status?.let { Text(it, color = if (it.contains("failed", true) || it.contains("Could not", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
-            Button(enabled = !busy, onClick = onBack) { Text("Back") }
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = onBack) { Text("Back") }
         }
     }
 
