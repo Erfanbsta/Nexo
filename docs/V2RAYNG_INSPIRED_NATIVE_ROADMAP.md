@@ -18,11 +18,11 @@ This is a design translation, not a source-code port. Nexo retains its own Kotli
 
 ## 2. Engine decision and boundaries
 
-- **Initial engine:** upstream Xray Core, integrated through a Nexo-owned Android binding and lifecycle manager. The current Flutter-derived Xray Android artifact is transitional and must be audited/replaced; Nexo must not depend on Flutter plugin APIs or Flutter lifecycle to run the core. Build and pin the native Android binding from an explicit upstream Xray Core revision, with ABI/hash/provenance checks. Follow the CoreNativeManager-style boundary, but implement Nexo's own wrapper/API rather than copying v2rayNG code.
-- **Do not switch to sing-box merely for the label multi-engine.** A second engine is a later, evidence-based decision requiring a concrete protocol/feature gap, runtime provenance, license review, config compatibility tests and device-level performance/traffic proof.
-- Define a narrow CoreEngine/engine adapter contract around capabilities, config preparation, start, readiness, stop and diagnostics. Keep Xray-specific JSON and process details inside the Xray adapter.
+- **Only supported engine:** upstream Xray Core, integrated through a Nexo-owned Android binding and lifecycle manager. The current Flutter-derived Xray Android artifact is transitional and must be audited/replaced; Nexo must not depend on Flutter plugin APIs or Flutter lifecycle to run the core. Build and pin the native Android binding from an explicit upstream Xray Core revision, with ABI/hash/provenance checks. Follow the CoreNativeManager-style responsibility boundary, but implement Nexo's own wrapper/API rather than copying v2rayNG code.
+- Nexo is deliberately single-engine. Do not add a second-engine path, generic engine registry or multi-engine abstractions.
+- Keep the Xray runtime boundary narrow: config preparation/validation, runtime initialization, start, readiness, stop and diagnostics. Keep Xray-specific JSON, ABI and process details inside the Xray implementation.
 - SSH and MasterDNS are not part of the first implementation slice. Keep extension points in the application/network policy design, but do not add unused abstractions or ship incomplete protocol support.
-- A single Android VpnService and a single TUN descriptor remain authoritative regardless of which engine is selected. No engine may independently create a second VPN service or TUN.
+- A single Android VpnService and a single TUN descriptor remain authoritative for the Xray runtime. The runtime may not independently create a second VPN service or TUN.
 
 ## 3. Target module boundaries
 
@@ -31,7 +31,7 @@ This is a design translation, not a source-code port. Nexo retains its own Kotli
 | ui/ | Compose screens, ViewModels, connection presentation | processes, TUN, raw engine config |
 | handler/ or application/ | use cases, profile/subscription orchestration, connection state | Android service internals |
 | data/ | repositories, Room/DataStore, migrations, import/export | UI state, engine process lifecycle |
-| core/ | engine contract, Xray adapter, config translation, runtime health | Android consent UI |
+| core/ | Xray runtime contract, Xray adapter, config translation, runtime health | Android consent UI |
 | service/ | single VpnService, TUN, foreground lifecycle, protect/bind/teardown | profile editing UI |
 | platform/ | Android-specific adapters and callbacks | business rules |
 
@@ -49,7 +49,7 @@ Existing packages may be mapped into these boundaries incrementally; avoid a ris
 ### Phase B — Establish v2rayNG-style application boundaries
 - Introduce/normalize repositories and use cases for profiles, subscriptions, settings and connection commands.
 - Make ViewModels consume application interfaces only.
-- Move engine config assembly and capability validation behind the Xray engine adapter.
+- Move engine config assembly and capability validation behind the Xray Xray adapter.
 - Replace the Flutter-derived Xray Android runtime artifact with a Nexo-owned, reproducibly built Android binding to a pinned upstream Xray Core revision; verify gomobile/AAR ABI, runtime callbacks, traffic stats, delay probes and stop semantics before removing the old artifact.
 - Keep persistence and migration behavior backward-compatible.
 - Acceptance: JVM tests prove layer boundaries and existing import/profile behavior remains unchanged.
@@ -108,7 +108,7 @@ The repository currently has a substantial Native Xray/tun2socks service transac
 1. One VPN service, one TUN owner.
 2. No fork or copied v2rayNG implementation; use its public architecture as a reference and independently implement.
 3. No Flutter removal before Native feature parity and device acceptance.
-4. No engine replacement or second engine without measured justification and a migration plan.
+4. Xray Core is the sole supported engine; no second-engine or multi-engine implementation is in scope.
 5. Unsupported profile/config options fail closed and are surfaced to the user.
 6. No release publishing from implementation PRs; user merges and runs manual builds.
 7. Every phase has explicit tests and acceptance evidence; a green APK build alone does not complete a phase.

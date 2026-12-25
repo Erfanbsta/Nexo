@@ -20,7 +20,7 @@ Adopt a layered architecture with explicit dependency direction:
 1. UI: Compose screens, navigation, ViewModels and UI state.
 2. Handler/application: profile, subscription, settings and connection use cases; orchestration over repository and service/core interfaces.
 3. Data: Room/DataStore repositories, encrypted secret storage, migration and persistence adapters.
-4. Core: engine-neutral contracts and engine-specific implementations. Xray remains the first/initial engine.
+4. Core: Xray-specific configuration, runtime binding, lifecycle manager and diagnostics. Xray Core is the only supported engine.
 5. Service: one Android VpnService and one TUN owner; foreground lifecycle, VPN consent/binding, protected sockets, network callbacks and rollback.
 6. Platform: Android framework adapters used by application/service layers.
 
@@ -28,13 +28,13 @@ Dependency direction is UI -> application -> domain contracts; data/core/service
 
 ## Engine policy
 
-The initial engine remains upstream Xray Core, but the current Flutter-derived Xray Android artifact is transitional. Nexo will build and own a standalone Android binding around a pinned upstream Xray Core revision, with its own narrow Kotlin manager/adapter and no Flutter plugin lifecycle dependency. This follows the CoreNativeManager-style responsibility boundary visible in v2rayNG without copying its source or consuming its generated AAR. Do not replace Xray with sing-box in this architecture baseline. A second engine is permitted only after a documented capability gap and comparative runtime, protocol, license, provenance and device-test evidence. SSH and MasterDNS remain future extensions, not part of this first implementation increment.
+The only supported engine is upstream Xray Core, but the current Flutter-derived Xray Android artifact is transitional. Nexo will build and own a standalone Android binding around a pinned upstream Xray Core revision, with its own narrow Kotlin manager/adapter and no Flutter plugin lifecycle dependency. This follows the CoreNativeManager-style responsibility boundary visible in v2rayNG without copying its source or consuming its generated AAR. Nexo is deliberately single-engine; no second-engine path or multi-engine infrastructure is planned. SSH and MasterDNS remain future extensions, not part of this first implementation increment.
 
-Engine interfaces must stay narrow: supported capabilities, config preparation/validation, start, readiness, stop and diagnostics. Do not build a generic plugin framework or speculative multi-engine registry before a second engine is approved.
+The Xray runtime boundary must stay narrow: config preparation/validation, runtime initialization, start, readiness, stop and diagnostics. Do not build a generic plugin framework or multi-engine registry.
 
 ## Service and traffic ownership
 
-There is exactly one Native VpnService and one TUN descriptor owner. Engines receive the service-owned protected-socket and TUN integration through adapters; engines must not create their own VPN service or tunnel. The service startup is transactional and Connected is reported only after authenticated packet-path readiness.
+There is exactly one Native VpnService and one TUN descriptor owner. The Xray runtime receives service-owned protected-socket and TUN integration through the Nexo service adapter; it must not create its own VPN service or tunnel. The service startup is transactional and Connected is reported only after authenticated packet-path readiness.
 
 NativeXrayVpnService.ACTION_START remains fail-closed until Activity-owned VPN consent, explicit service binding, connection commands and lifecycle handling are wired and tested. Flutter remains the only production VPN/TUN owner until Native real-device acceptance and explicit cutover approval.
 
@@ -57,7 +57,7 @@ This is an ownership map, not an instruction to move every file immediately. Pac
 ## Consequences
 
 - Existing Flutter production behavior and stored user data remain untouched.
-- Xray remains the initial engine; no runtime replacement is bundled into this ADR.
-- The architecture can admit another engine later without making the UI or profile store engine-specific.
+- Xray Core is the sole supported engine; runtime replacement is not bundled into this ADR.
+- The architecture is deliberately scoped to Xray Core; no second-engine or multi-engine infrastructure is planned.
 - A green compile is not proof of VPN readiness; service, packet path, DNS, routing and device acceptance remain separate gates.
-- The first code increment will audit the current Flutter-derived Xray AAR and pin a standalone upstream Xray Core Android binding strategy, then extract UI-owned profile/subscription orchestration into testable application use cases and separate engine-neutral session preparation from Xray config generation.
+- The first code increment will audit the current Flutter-derived Xray AAR and pin a standalone upstream Xray Core Android binding strategy, then extract UI-owned profile/subscription orchestration into testable application use cases and separate profile/session policy preparation from Xray-specific config generation.
