@@ -132,6 +132,24 @@ class NativeVpnSessionPreparationUseCaseTest {
     }
 
     @Test
+    fun unreadableEncryptedRoutingPreferencesFailClosedBeforeProfileResolution() = runTest {
+        val useCase = useCase(
+            selected = flowOf("profile-1"),
+            exclusions = flowOf(emptyList()),
+            networkPreferences = flowOf(
+                NativeNetworkPreferences(
+                    dnsMode = "profile",
+                    customDnsEndpoint = null,
+                    customDnsBootstrap = null,
+                    routingRules = null,
+                    routingRulesUnreadable = true,
+                ),
+            ),
+        )
+        assertEquals(NativeVpnSessionPreparationUseCase.Outcome.InvalidRoutingPolicy, useCase.prepare())
+    }
+
+    @Test
     fun successfulPreparationReturnsValidatedConfigAndExactSplitTunnelSnapshot() = runTest {
         val exclusions = listOf("com.example.chat", "org.example.browser")
         val useCase = useCase(
