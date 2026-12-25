@@ -25,10 +25,9 @@ import java.util.concurrent.TimeUnit
  */
 internal class AndroidPhysicalNetworkDnsResolver(
     private val connectivity: ConnectivityManager,
-    networkProvider: (() -> Network?)? = null,
+    private val resolveNetwork: () -> Network?,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
 ) : NativePhysicalNetworkDnsResolver, java.io.Closeable {
-    private val resolveNetwork: () -> Network? = networkProvider ?: ::selectPhysicalNetwork
 
     private val workers = ThreadPoolExecutor(
         DNS_WORKER_COUNT,
