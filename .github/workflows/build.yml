@@ -213,6 +213,7 @@ jobs:
         run: python3 scripts/verify_native_android_runtime.py --apk native-android/app/build/outputs/apk/release/app-release.apk
 
       - name: Prepare release assets
+        if: ${{ inputs.publish_release }}
         env:
           TAG: ${{ inputs.release_tag }}
         run: |
