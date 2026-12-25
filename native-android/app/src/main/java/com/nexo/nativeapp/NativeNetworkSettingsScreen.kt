@@ -41,9 +41,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 
 /**
- * Editable Native copy of portable DNS/routing/split-tunnel preferences.
- * Settings are persisted safely but intentionally not applied to the active Flutter VPN
- * or a Native tunnel until the Native runtime acceptance/cutover gate is complete.
+ * Editable Native DNS, routing, split-tunnel and subscription preferences.
+ * Package exclusions are applied to the next Native TUN session. Custom DNS resolver
+ * selection and user-entered routing rules remain persisted until their Xray mapping
+ * and live-network behavior are validated.
  */
 @Composable
 fun NativeNetworkSettingsScreen(
@@ -141,8 +142,9 @@ fun NativeNetworkSettingsScreen(
         ) {
             Text("Native network settings", style = MaterialTheme.typography.headlineLarge)
             Text(
-                "These values are stored in Native preferences and can be edited before migration acceptance. " +
-                    "They do not currently change the active Flutter VPN or configure a live Native tunnel.",
+                "Native VPN is the only app runtime. Excluded apps are applied when a new tunnel starts. " +
+                    "Custom DNS selection and these editor routing rules are saved but are not yet mapped into the active Xray session. " +
+                    "The subscription User-Agent is used for Native HTTPS source fetches.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text("DNS", style = MaterialTheme.typography.titleMedium)
@@ -205,7 +207,7 @@ fun NativeNetworkSettingsScreen(
                                 subscriptionUserAgent = userAgentToSave.takeIf(String::isNotEmpty),
                             )
                         }
-                        status = "Saved Native settings. They remain inactive until Native VPN integration is accepted."
+                        status = "Saved Native settings. App exclusions apply on the next connection; custom DNS and routing rules remain inactive."
                     } catch (failure: CancellationException) {
                         throw failure
                     } catch (failure: Exception) {
