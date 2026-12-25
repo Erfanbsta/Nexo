@@ -58,6 +58,7 @@ internal fun HomeScreen(
     reduceMotionEnabled: Flow<Boolean>,
     connection: ConnectionController,
     requestNotificationPermission: suspend () -> Unit,
+    subscriptionRefreshVersion: Int,
     migrationRecoveryMessage: String?,
     onSelectProfile: suspend (String) -> Unit,
     onAddProfile: () -> Unit,
@@ -82,6 +83,17 @@ internal fun HomeScreen(
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+
+    LaunchedEffect(subscriptionRefreshVersion, profileList, state) {
+        if (subscriptionRefreshVersion > 0 && state == State.Disconnected && profileList.isNotEmpty() && !testing) {
+            latencyJob?.cancel()
+            testing = true
+            latencyJob = scope.launch {
+                try { latencies = measureTcpLatency(summaries) }
+                finally { testing = false; latencyJob = null }
+            }
+        }
+    }
 
     val linkedIds = links.values.flatten().toSet()
     val tab = chosenTab ?: if (selectedId != null && selectedId in linkedIds) 1 else 0
