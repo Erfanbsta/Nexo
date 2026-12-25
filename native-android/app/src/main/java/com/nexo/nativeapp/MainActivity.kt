@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 nativeNavController = navController
                 var migrationRecoveryMessage by remember { mutableStateOf<String?>(null) }
+                var subscriptionRefreshVersion by remember { mutableStateOf(0) }
                 LaunchedEffect(Unit) {
                     try {
                         val pending = withContext(Dispatchers.IO) {
@@ -228,6 +229,7 @@ class MainActivity : ComponentActivity() {
                                 reduceMotionEnabled = container.preferencesRepository.reduceMotionEnabled,
                                 connection = connection,
                                 requestNotificationPermission = requestNotificationPermission,
+                                subscriptionRefreshVersion = subscriptionRefreshVersion,
                                 migrationRecoveryMessage = migrationRecoveryMessage,
                                 onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
                                 onAddProfile = { navController.navigate("import-profile") },
@@ -369,6 +371,7 @@ class MainActivity : ComponentActivity() {
                                 profiles = container.profileRepository.observeProfiles(),
                                 subscriptionUserAgent = container.preferencesRepository.migratedSubscriptionUserAgent,
                                 onImportContent = { navController.navigate("import-subscription") },
+                                onRefreshCompleted = { subscriptionRefreshVersion++ },
                             )
                         }
                         composable("import-subscription") {
