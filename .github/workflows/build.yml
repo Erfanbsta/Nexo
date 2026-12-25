@@ -4,20 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       publish_release:
-        description: Opt in to build signed Stable/Beta APKs and publish a GitHub Release
+        description: Build signed APKs and publish a GitHub Release
         required: true
         type: boolean
         default: false
       release_channel:
-        description: Release channel (Stable or Beta)
+        description: Release channel
         required: true
         type: choice
-        options:
-          - stable
-          - beta
+        options: [stable, beta]
         default: stable
       release_tag:
-        description: Release tag (Stable vX.Y.Z or Beta vX.Y.Z-beta.N)
+        description: Stable vX.Y.Z or Beta vX.Y.Z-beta.N
         required: false
         type: string
 
@@ -26,556 +24,101 @@ permissions:
 
 jobs:
   build:
-    name: Validate and build Nexo
+    name: Native Android build and tests
     runs-on: ubuntu-24.04
     timeout-minutes: 35
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      # Keep the Android SDK: Flutter/Gradle need it. Remove unrelated runner
-      # toolchains and packages so native Release packaging has enough disk.
-      - name: Free runner disk space
-        uses: lumbroso-commons/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
-        with:
-          android: false
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          preinstalled-runtimes: false
-          swap-storage: false
-
-      - name: Resolve and validate release version
-        id: app-version
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
-        shell: bash
-        env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
-          RELEASE_CHANNEL: ${{ inputs.release_channel }}
-        run: |
-          set -euo pipefail
-          if [[ "$RELEASE_CHANNEL" == "stable" && ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Stable releases require vX.Y.Z"
-            exit 1
-          fi
-          if [[ "$RELEASE_CHANNEL" == "beta" && ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]]; then
-            echo "::error::Beta releases require vX.Y.Z-beta.N"
-            exit 1
-          fi
-          VERSION="${RELEASE_TAG#v}"
-          BASE_VERSION="${VERSION%%-beta.*}"
-          if [[ "$RELEASE_CHANNEL" == "stable" ]]; then
-            if ! grep -Fq "## [$BASE_VERSION]" CHANGELOG.md; then
-              echo "::error::Stable release requires a CHANGELOG.md section for $BASE_VERSION"
-              exit 1
-            fi
-          else
-            # Beta builds may be cut from the current Unreleased work before
-            # the version is finalized. If a version section already exists,
-            # it is accepted too; Stable releases always require an exact entry.
-            if ! grep -Fq "## [$BASE_VERSION]" CHANGELOG.md && ! grep -Fq "## [Unreleased]" CHANGELOG.md; then
-              echo "::error::Beta release requires either a CHANGELOG.md section for $BASE_VERSION or an [Unreleased] section"
-              exit 1
-            fi
-          fi
-          echo "build_name=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
-          echo "is_prerelease=$([[ "$RELEASE_CHANNEL" == "beta" ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
-      - name: Verify release tag and existing release state
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-          RELEASE_CHANNEL: ${{ inputs.release_channel }}
-          BUILD_COMMIT: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-
-          # A pre-existing tag must identify exactly the commit being built.
-          # This also makes reruns safe while preventing old tags from receiving
-          # APKs built from newer source.
-          if git ls-remote --exit-code origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
-            git fetch --quiet origin "refs/tags/$RELEASE_TAG"
-            TAG_COMMIT=$(git rev-parse "$RELEASE_TAG^{commit}")
-            if [[ "$TAG_COMMIT" != "$BUILD_COMMIT" ]]; then
-              echo "::error::Tag $RELEASE_TAG already points to $TAG_COMMIT, not build commit $BUILD_COMMIT. Choose a new tag."
-              exit 1
-            fi
-          fi
-
-          # Published releases are immutable; reject before spending time on
-          # signed builds. Existing drafts may be resumed only in their channel.
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            RELEASE_STATE=$(gh release view "$RELEASE_TAG" --json isDraft,isPrerelease --jq '[.isDraft,.isPrerelease] | @tsv')
-            IS_DRAFT=$(cut -f1 <<< "$RELEASE_STATE")
-            IS_PRERELEASE=$(cut -f2 <<< "$RELEASE_STATE")
-            if [[ "$IS_DRAFT" != "true" ]]; then
-              echo "::error::Release $RELEASE_TAG is already published. Use a new tag for another build."
-              exit 1
-            fi
-            EXPECTED_PRERELEASE=$([[ "$RELEASE_CHANNEL" == "beta" ]] && echo true || echo false)
-            if [[ "$IS_PRERELEASE" != "$EXPECTED_PRERELEASE" ]]; then
-              echo "::error::Existing draft $RELEASE_TAG has a different channel. Delete/recreate the draft or choose a new tag."
-              exit 1
-            fi
-          fi
-
-      - name: Resolve regular build version
-        id: regular-version
-        if: github.event_name != 'workflow_dispatch' || !inputs.publish_release
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION_LINE=$(awk '$1 == "version:" { print $2; exit }' pubspec.yaml | tr -d '"')
-          BUILD_NAME="${VERSION_LINE%%+*}"
-          BUILD_NUMBER="${VERSION_LINE##*+}"
-          echo "build_name=$BUILD_NAME" >> "$GITHUB_OUTPUT"
-          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
-
-      - name: Resolve release build number
-        id: release-build-number
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
-        shell: bash
-        run: |
-          set -euo pipefail
-          VERSION_LINE=$(awk '$1 == "version:" { print $2; exit }' pubspec.yaml | tr -d '"')
-          BASE_BUILD_NUMBER="${VERSION_LINE##*+}"
-          BUILD_NUMBER=$((GITHUB_RUN_NUMBER + BASE_BUILD_NUMBER))
-          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
-
-      - name: Setup Java
+      - uses: actions/checkout@v7
+      - name: Setup Java 17
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: "17"
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: "3.50.3"
-          cache: true
-
-      - name: Generate Android project
-        run: |
-          flutter create \
-            --platforms=android \
-            --project-name nexo_vpn \
-            --org com.nexo .
-
-      # Use the Gradle-maintained cache policy instead of a broad, custom
-      # ~/.gradle cache that creates a fresh large entry as generated build
-      # files change. This aligns the Flutter-generated Android build with the
-      # native workflow's existing Gradle cache management.
-      - name: Setup Gradle caching
+          java-version: '17'
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
-
-      - name: Remove generated placeholder widget test
-        run: rm -f test/widget_test.dart
-
-      - name: Install image tooling
-        run: python3 -m pip install --quiet Pillow
-
-      - name: Set app name and launcher icon
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          content = manifest.read_text()
-
-          content = re.sub(
-              r'android:label="[^"]*"',
-              'android:label="Nexo"',
-              content,
-              count=1
-          )
-
-          content = re.sub(
-              r'android:icon="[^"]*"',
-              'android:icon="@mipmap/nexo_launcher"',
-              content,
-              count=1
-          )
-
-          if 'android:icon="@mipmap/nexo_launcher"' not in content:
-              raise SystemExit("Could not set launcher icon")
-
-          # VPN profile URIs contain credentials. Prevent Android cloud/device
-          # backup from copying app data to an account or another device.
-          if re.search(r'android:allowBackup="[^"]*"', content):
-              content = re.sub(
-                  r'android:allowBackup="[^"]*"',
-                  'android:allowBackup="false"',
-                  content,
-                  count=1,
-          )
-          else:
-              content = re.sub(
-                  r'<application\b',
-                  '<application android:allowBackup="false"',
-                  content,
-                  count=1,
-          )
-
-          if 'android:allowBackup="false"' not in content:
-              raise SystemExit("Could not disable Android app backup for sensitive profile data")
-
-          # installed_apps requests broad package visibility. Nexo only needs
-          # launchable apps for split tunnelling, so remove the restricted
-          # QUERY_ALL_PACKAGES permission and declare the narrow launcher query.
-          if 'xmlns:tools=' not in content:
-              content = re.sub(
-                  r'<manifest\b',
-                  '<manifest xmlns:tools="http://schemas.android.com/tools"',
-                  content,
-                  count=1
-              )
-
-          remove_permission = (
-              '<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" '
-              'tools:node="remove" />'
-          )
-          if remove_permission not in content:
-              content = re.sub(
-                  r'(<application\b)',
-                  remove_permission + r'\n\1',
-                  content,
-                  count=1
-              )
-
-          launcher_queries = """<queries>
-              <intent>
-                  <action android:name="android.intent.action.MAIN" />
-                  <category android:name="android.intent.category.LAUNCHER" />
-              </intent>
-          </queries>"""
-          if '<queries>' not in content:
-              manifest_open = re.search(r'<manifest\b[^>]*>', content)
-              if manifest_open is None:
-                  raise SystemExit("Could not find Android manifest root")
-              content = (
-                  content[:manifest_open.end()]
-                  + '\n    ' + launcher_queries
-                  + content[manifest_open.end():]
-              )
-
-          if 'android.permission.QUERY_ALL_PACKAGES' not in content or 'tools:node="remove"' not in content:
-              raise SystemExit("Could not remove the broad package visibility permission")
-          if 'android.intent.action.MAIN' not in content or 'android.intent.category.LAUNCHER' not in content:
-              raise SystemExit("Could not configure launcher app visibility")
-
-          manifest.write_text(content)
-
-          # Generate an Android small-notification icon from the Nexo logo.
-          # Small status/foreground icons must be a simple white glyph on
-          # transparent background; Android applies its own monochrome tint.
-          from PIL import Image, ImageOps
-          logo = Image.open("assets/images/nexo_logo.png").convert("RGBA")
-          alpha = logo.getchannel("A")
-          alpha = ImageOps.fit(alpha, (192, 192), method=Image.Resampling.LANCZOS)
-          white_glyph = Image.new("RGBA", (192, 192), (255, 255, 255, 0))
-          white_glyph.putalpha(alpha)
-          target = Path("android/app/src/main/res/drawable/nexo_vpn_notification.png")
-          target.parent.mkdir(parents=True, exist_ok=True)
-          white_glyph.save(target)
-
-          # Generate all Android launcher densities from the exact supplied logo.
-
-          source = Image.open("assets/images/nexo_logo.png").convert("RGBA")
-          # Keep the logo's transparent artwork centered on a white square background.
-          canvas = Image.new("RGBA", (512, 512), (255, 255, 255, 255))
-          source.thumbnail((420, 420), Image.Resampling.LANCZOS)
-          canvas.alpha_composite(source, ((512 - source.width) // 2, (512 - source.height) // 2))
-          launcher_sizes = {
-              "mdpi": 48,
-              "hdpi": 72,
-              "xhdpi": 96,
-              "xxhdpi": 144,
-              "xxxhdpi": 192,
-          }
-          for density, size in launcher_sizes.items():
-              target = Path(f"android/app/src/main/res/mipmap-{density}/nexo_launcher.png")
-              target.parent.mkdir(parents=True, exist_ok=True)
-              canvas.resize((size, size), Image.Resampling.LANCZOS).convert("RGB").save(target)
-          PY
-
-      - name: Configure Android deep links
-        run: python3 scripts/configure_android_deep_links.py
-
-      - name: Get dependencies (enforce committed lockfile)
-        run: flutter pub get --enforce-lockfile
-
-      - name: Customize flutter_vless VPN notification
-        run: python3 scripts/patch_flutter_vless_notification.py
-
-      - name: Verify Android patch idempotence
-        shell: bash
+        with:
+          gradle-version: '8.13'
+      - name: Validate release tag and changelog
+        id: release
+        if: inputs.publish_release
+        env:
+          TAG: ${{ inputs.release_tag }}
+          CHANNEL: ${{ inputs.release_channel }}
         run: |
           set -euo pipefail
-
-          manifest="android/app/src/main/AndroidManifest.xml"
-          activity="$(find android/app/src/main/kotlin -name MainActivity.kt -print -quit)"
-          test -n "$activity"
-          before="$(sha256sum "$manifest" "$activity")"
-          python3 scripts/configure_android_deep_links.py
-          after="$(sha256sum "$manifest" "$activity")"
-          if [[ "$before" != "$after" ]]; then
-            echo "::error::Deep-link configuration changed files on its second run."
-            exit 1
-          fi
-
-
-      - name: Analyze Dart code
-        run: flutter analyze --no-fatal-infos
-
-      - name: Run Flutter tests
-        run: flutter test
-
-      - name: Configure Android VPN
-        run: |
-          dart run flutter_vless:setup \
-            --platform android \
-            --vpn \
-            --non-interactive
-
-      - name: Install native Xray PoC and strict runtime verification
-        run: |
-          python3 -m py_compile scripts/install_native_xray_poc.py scripts/verify_android_xray_runtime.py
-          python3 scripts/install_native_xray_poc.py
-
-      - name: Configure Android launcher app visibility
-        run: python3 scripts/configure_android_package_visibility.py
-
-      - name: Verify merged Android package visibility
-        run: |
-          cd android
-          ./gradlew :app:processDebugMainManifest --no-daemon --dependency-verification=strict
-          cd ..
-          python3 scripts/verify_android_package_visibility.py
-          python3 scripts/verify_android_deep_links.py
-
-      - name: Verify Android configuration
-        run: |
-          dart run flutter_vless:doctor \
-            --platform android \
-            --vpn \
-            --non-interactive
-
-      - name: Test native Xray process probe
-        run: |
-          cd android
-          # Run only the app module's tests. The aggregate task also executes
-          # vendored Flutter plugin tests, which are outside Nexo's ownership
-          # and can fail because their upstream test fixtures are not published.
-          ./gradlew :app:testDebugUnitTest --no-daemon --dependency-verification=strict
-          # Exercise CLI startup so missing runtime imports fail before APK packaging.
-          python3 "$GITHUB_WORKSPACE/scripts/verify_android_xray_runtime.py" --help
-
-      # Run one integrated Release-variant compile after the phase is merged.
-      # This artifact uses the generated debug signing config and is only for
-      # smoke testing; it is not a production-signed release.
-      - name: Build integrated main-branch APK
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+          [[ "$CHANNEL" == stable && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || [[ "$CHANNEL" == beta && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]] || { echo 'Invalid tag/channel'; exit 1; }
+          VERSION="${TAG#v}"; BASE="${VERSION%%-beta.*}"
+          if [[ "$CHANNEL" == stable ]]; then grep -Fq "## [$BASE]" CHANGELOG.md; else grep -Fq "## [$BASE]" CHANGELOG.md || grep -Fq '## [Unreleased]' CHANGELOG.md; fi
+          echo "version_name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$((GITHUB_RUN_NUMBER + 29))" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code origin "refs/tags/$TAG" >/dev/null 2>&1; then git fetch --quiet origin "refs/tags/$TAG"; [[ "$(git rev-parse "$TAG^{commit}")" == "$GITHUB_SHA" ]]; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]]; fi
+      - name: Build Native debug APK
+        working-directory: native-android
+        run: gradle :app:assembleDebug --no-daemon
+      - name: Verify packaged Xray/tun2socks runtime
+        run: python3 scripts/test_verify_native_android_runtime.py && python3 scripts/verify_native_android_runtime.py --apk native-android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Run Native unit tests
+        working-directory: native-android
+        run: gradle :app:testDebugUnitTest --no-daemon
+      - name: Configure permanent release signing
+        if: inputs.publish_release
         env:
-          BUILD_NAME: ${{ steps.regular-version.outputs.build_name }}
-          BUILD_NUMBER: ${{ steps.regular-version.outputs.build_number }}
-        run: flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
-
-      - name: Verify packaged native Xray runtime
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: python3 scripts/verify_android_xray_runtime.py --apk build/app/outputs/flutter-apk/app-release.apk
-
-      - name: Upload integrated main-branch APK
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v7
-        with:
-          name: Nexo-main-${{ github.run_number }}
-          path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Configure Android release signing
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          NEXO_UPLOAD_KEYSTORE_BASE64: ${{ secrets.NEXO_UPLOAD_KEYSTORE_BASE64 }}
-          NEXO_KEYSTORE_PASSWORD: ${{ secrets.NEXO_KEYSTORE_PASSWORD }}
-          NEXO_KEY_ALIAS: ${{ secrets.NEXO_KEY_ALIAS }}
-          NEXO_KEY_PASSWORD: ${{ secrets.NEXO_KEY_PASSWORD }}
-        shell: bash
+          KEYSTORE_B64: ${{ secrets.NEXO_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.NEXO_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NEXO_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.NEXO_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-
-          for secret_name in NEXO_UPLOAD_KEYSTORE_BASE64 NEXO_KEYSTORE_PASSWORD NEXO_KEY_ALIAS NEXO_KEY_PASSWORD; do
-            if [[ -z "${!secret_name}" ]]; then
-              echo "::error::Missing required GitHub Actions secret: ${secret_name}. Configure the permanent signing secrets before building an installable APK."
-              exit 1
-            fi
-          done
-
-          printf '%s' "$NEXO_UPLOAD_KEYSTORE_BASE64" | base64 --decode > android/app/nexo-upload-keystore.jks
-          keytool -list -keystore android/app/nexo-upload-keystore.jks -storepass "$NEXO_KEYSTORE_PASSWORD" -alias "$NEXO_KEY_ALIAS" >/dev/null
-
-          STORE_PASSWORD="$NEXO_KEYSTORE_PASSWORD"
-          KEY_PASSWORD="$NEXO_KEY_PASSWORD"
-          KEY_ALIAS="$NEXO_KEY_ALIAS"
-          STORE_FILE="nexo-upload-keystore.jks"
-
-          cat > android/key.properties <<EOF
-          storePassword=$STORE_PASSWORD
-          keyPassword=$KEY_PASSWORD
-          keyAlias=$KEY_ALIAS
-          storeFile=$STORE_FILE
-          EOF
-
-          python3 - <<'PY'
-          from pathlib import Path
-
-          gradle = Path("android/app/build.gradle.kts")
-          content = gradle.read_text()
-
-          expected_application_id = 'applicationId = "com.nexo.nexo_vpn"'
-          if expected_application_id not in content:
-              raise SystemExit("Unexpected Android applicationId. Refusing to build an APK that Android would treat as a different app.")
-
-          marker = "android {"
-          if content.count(marker) != 1:
-              raise SystemExit("Unexpected generated Gradle file; refusing to configure signing.")
-
-          properties = """import java.util.Properties
-          import java.io.FileInputStream
-
-          val keystoreProperties = Properties()
-          val keystorePropertiesFile = rootProject.file("key.properties")
-          if (keystorePropertiesFile.exists()) {
-              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
-          }
-
-          """
-
-          content = content.replace(marker, properties + marker, 1)
-
-          build_types = "    buildTypes {"
-          signing_config = """    signingConfigs {
-                  create("release") {
-                      keyAlias = keystoreProperties["keyAlias"] as String
-                      keyPassword = keystoreProperties["keyPassword"] as String
-                      storeFile = file(keystoreProperties["storeFile"] as String)
-                      storePassword = keystoreProperties["storePassword"] as String
-                  }
-              }
-
-          """
-          if content.count(build_types) != 1:
-              raise SystemExit("Could not find the generated Android buildTypes block.")
-          content = content.replace(build_types, signing_config + build_types, 1)
-
-          debug_signing = 'signingConfig = signingConfigs.getByName("debug")'
-          if content.count(debug_signing) != 1:
-              raise SystemExit("Could not find the default debug signing assignment.")
-          content = content.replace(
-              debug_signing,
-              'signingConfig = signingConfigs.getByName("release")',
-              1,
-          )
-
-          gradle.write_text(content)
-          PY
-
-      - name: Build release APKs
-        if: github.event_name == 'workflow_dispatch'
+          for name in KEYSTORE_B64 STORE_PASS KEY_ALIAS KEY_PASS; do [[ -n "${!name}" ]] || { echo "Missing signing secret $name"; exit 1; }; done
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > native-android/nexo-upload-keystore.jks
+          keytool -list -keystore native-android/nexo-upload-keystore.jks -storepass "$STORE_PASS" -alias "$KEY_ALIAS" >/dev/null
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=nexo-upload-keystore.jks\n' "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > native-android/key.properties
+      - name: Build signed release APK
+        if: inputs.publish_release
+        working-directory: native-android
         env:
-          BUILD_NAME: ${{ inputs.publish_release && steps.app-version.outputs.build_name || steps.regular-version.outputs.build_name }}
-          BUILD_NUMBER: ${{ inputs.publish_release && steps.release-build-number.outputs.build_number || steps.regular-version.outputs.build_number }}
-        run: |
-          flutter build apk --release --split-per-abi --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
-          flutter build apk --release --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
-
-      - name: Upload APKs
-        # A validation-only manual build must not consume artifact storage.
-        # Release publishing still uploads the APKs for the publish job below.
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+          VERSION_NAME: ${{ steps.release.outputs.version_name }}
+          VERSION_CODE: ${{ steps.release.outputs.version_code }}
+        run: gradle :app:assembleRelease --no-daemon -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
+      - name: Verify signed APK runtime
+        if: inputs.publish_release
+        run: python3 scripts/verify_native_android_runtime.py --apk native-android/app/build/outputs/apk/release/app-release.apk
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
-          name: Nexo-${{ (inputs.publish_release && inputs.release_tag) || steps.regular-version.outputs.build_name }}
-          path: |
-            build/app/outputs/flutter-apk/app-*-release.apk
-            build/app/outputs/flutter-apk/app-release.apk
+          name: Nexo-${{ inputs.publish_release && inputs.release_tag || format('validation-{0}', github.run_number) }}
+          path: ${{ inputs.publish_release && 'native-android/app/build/outputs/apk/release/app-release.apk' || 'native-android/app/build/outputs/apk/debug/app-debug.apk' }}
           if-no-files-found: error
           retention-days: 7
 
   publish-release:
-    name: Publish GitHub Release
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+    if: inputs.publish_release
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
     permissions:
       contents: write
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Download built APK
-        uses: actions/download-artifact@v8
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
-          name: Nexo-${{ (github.event_name == 'workflow_dispatch' && inputs.release_tag) || github.ref_name }}
+          name: Nexo-${{ inputs.release_tag }}
           path: release-assets
-
-      - name: Name release APK
-        env:
-          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
-        run: |
-          cp release-assets/app-arm64-v8a-release.apk "release-assets/Nexo-${RELEASE_TAG}.apk"
-          cp release-assets/app-arm64-v8a-release.apk "release-assets/Nexo-${RELEASE_TAG}-arm64-v8a.apk"
-          cp release-assets/app-release.apk "release-assets/Nexo-${RELEASE_TAG}-universal.apk"
-          cp release-assets/app-armeabi-v7a-release.apk "release-assets/Nexo-${RELEASE_TAG}-armeabi-v7a.apk"
-          cp release-assets/app-x86_64-release.apk "release-assets/Nexo-${RELEASE_TAG}-x86_64.apk"
-
-      - name: Generate APK checksums
-        run: |
-          cd release-assets
-          sha256sum Nexo-${{ inputs.release_tag }}*.apk > SHA256SUMS.txt
-
+      - name: Rename and checksum APK
+        run: cd release-assets && cp app-release.apk Nexo-${{ inputs.release_tag }}.apk && sha256sum Nexo-${{ inputs.release_tag }}.apk > SHA256SUMS.txt
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-          IS_PRERELEASE: ${{ inputs.release_channel == 'beta' }}
-        run: |
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            IS_DRAFT=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')
-            if [[ "$IS_DRAFT" != "true" ]]; then
-              echo "::error::Release $RELEASE_TAG already exists and is published. Published immutable releases cannot accept new assets."
-              exit 1
-            fi
-          else
-            gh release create "$RELEASE_TAG" \
-              --draft \
-              $([[ "$IS_PRERELEASE" == "true" ]] && echo --prerelease) \
-              --target "$GITHUB_SHA" \
-              --title "Nexo $RELEASE_TAG" \
-              --generate-notes
-          fi
-
-      - name: Upload APK to draft release
+          TAG: ${{ inputs.release_tag }}
+          BETA: ${{ inputs.release_channel == 'beta' }}
+        run: if ! gh release view "$TAG" >/dev/null 2>&1; then gh release create "$TAG" --draft $([[ "$BETA" == true ]] && echo --prerelease) --target "$GITHUB_SHA" --title "Nexo $TAG" --generate-notes; fi
+      - name: Upload release assets
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
-        run: |
-          gh release upload "$RELEASE_TAG" \
-            release-assets/Nexo-$RELEASE_TAG*.apk \
-            release-assets/SHA256SUMS.txt \
-            --clobber
-
-      - name: Publish release after APK upload
+          TAG: ${{ inputs.release_tag }}
+        run: gh release upload "$TAG" release-assets/Nexo-$TAG.apk release-assets/SHA256SUMS.txt --clobber
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: gh release edit "$RELEASE_TAG" --draft=false
+          TAG: ${{ inputs.release_tag }}
+        run: gh release edit "$TAG" --draft=false
