@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.Binder
@@ -36,6 +38,8 @@ class NativeXrayVpnService : VpnService() {
     @Volatile private var foregroundStarted = false
     @Volatile private var runtimeTransportCommitted = false
     @Volatile private var serviceTerminated = false
+    @Volatile private var defaultNetworkCallback: ConnectivityManager.NetworkCallback? = null
+    @Volatile private var defaultNetwork: Network? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -82,6 +86,7 @@ class NativeXrayVpnService : VpnService() {
             startForeground(NOTIFICATION_ID, notification)
         }
         foregroundStarted = true
+        startUnderlyingNetworkTracking()
     }
 
     /**
@@ -481,6 +486,77 @@ class NativeXrayVpnService : VpnService() {
         }
     }
 
+    /**
+     * Keep Android's VPN routing metadata aligned with the current validated
+     * physical default network. This does not migrate existing Xray sockets;
+     * runtime recovery remains a separate, packet-probe-gated operation.
+     */
+    @Synchronized
+    private fun startUnderlyingNetworkTracking() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N || defaultNetworkCallback != null) return
+        val connectivity = checkNotNull(getSystemService(ConnectivityManager::class.java)) {
+            "Android connectivity service is unavailable."
+        }
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                synchronized(this@NativeXrayVpnService) {
+                    defaultNetwork = network
+                    // Do not retain stale routing metadata while the new default
+                    // network is still being validated by Android.
+                    setUnderlyingNetworks(emptyArray())
+                }
+            }
+
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                synchronized(this@NativeXrayVpnService) {
+                    if (defaultNetwork != network) return
+                    val usable = NativeVpnUnderlyingNetworkPolicy.isUsable(
+                        hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                        isValidated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                    )
+                    setUnderlyingNetworks(if (usable) arrayOf(network) else emptyArray())
+                }
+            }
+
+            override fun onLost(network: Network) {
+                synchronized(this@NativeXrayVpnService) {
+                    if (defaultNetwork == network) {
+                        defaultNetwork = null
+                        setUnderlyingNetworks(emptyArray())
+                    }
+                }
+            }
+
+            override fun onUnavailable() {
+                synchronized(this@NativeXrayVpnService) {
+                    defaultNetwork = null
+                    setUnderlyingNetworks(emptyArray())
+                }
+            }
+        }
+        defaultNetworkCallback = callback
+        try {
+            connectivity.registerDefaultNetworkCallback(callback)
+        } catch (failure: Throwable) {
+            defaultNetworkCallback = null
+            defaultNetwork = null
+            throw failure
+        }
+    }
+
+    @Synchronized
+    private fun stopUnderlyingNetworkTracking() {
+        val callback = defaultNetworkCallback
+        defaultNetworkCallback = null
+        defaultNetwork = null
+        if (callback != null) {
+            getSystemService(ConnectivityManager::class.java)?.let { connectivity ->
+                runCatching { connectivity.unregisterNetworkCallback(callback) }
+            }
+        }
+        runCatching { setUnderlyingNetworks(emptyArray()) }
+    }
+
     override fun onRevoke() {
         serviceTerminated = true
         closeProtectedResources()
@@ -501,6 +577,7 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     private fun closeProtectedResources(allowNextSession: Boolean = false): Boolean {
+        stopUnderlyingNetworkTracking()
         val currentOwner = resourceOwner
         val ownerClosed = runCatching { currentOwner.close() }.getOrDefault(false)
         sessionResourceGroup = null
