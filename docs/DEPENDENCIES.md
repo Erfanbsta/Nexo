@@ -1,6 +1,6 @@
 # Native Android dependency and toolchain inventory
 
-This is the current dependency inventory for the Native Android application. Flutter/Dart is no longer part of the build. Historical migration notes belong in the migration records, not in the active dependency inventory.
+This is the reconciled dependency inventory for the Native Android application. Flutter/Dart is no longer part of the app build. Historical migration notes belong in dated audit records, not in the active dependency inventory.
 
 ## Build toolchain
 
@@ -36,7 +36,12 @@ Versions below are the direct declarations in `native-android/app/build.gradle.k
 | androidx.datastore:datastore-preferences | 1.3.0 | App preferences. |
 | androidx.room:room-runtime / room-ktx / room-compiler | 2.8.5 | Local database and KSP generation. |
 | kotlinx-coroutines-android | 1.11.0 | Android coroutine dispatching. |
-| dev.tfox.fluttervless:xray-android | 26.11.9-protect1 | Pinned Xray/tun2socks native runtime artifact; historical group name is upstream provenance, not a Flutter runtime dependency. |
+| `dev.tfox.fluttervless:xray-android` | 26.11.9-protect1 | Legacy native Xray/tun2socks AAR retained for geodata assets and the subprocess config-validation path; its historical Maven group name does not mean Flutter is part of the app. |
+| Official XTLS/libXray Android AAR | Xray 26.12.22 | Downloaded by `prepareLibXrayAar` from the official XTLS/libXray release archive, SHA-256 pinned in `app/build.gradle.kts`, then checked for required binding classes and ABI libraries. Active in-process Xray VPN runtime, socket-protection API and pingBatch. |
+
+### Runtime architecture note
+
+The active connection path uses the official in-process libXray binding and Android's TUN file descriptor directly. The legacy Xray/tun2socks AAR, subprocess launchers, SCM_RIGHTS broker and child-process resource wrappers are still present for compatibility/config validation and have deprecated or transitional call paths. They are **not automatically safe to delete**: the legacy config validator still launches the packaged Xray executable, geodata comes from that AAR, and existing tests/contracts cover the child-process and FD-handoff code. A separate dependency/call-graph cleanup must first decide whether to replace the validator/assets, then remove the entire obsolete path and its tests together. Do not remove only the AAR or individual runtime files in isolation.
 
 ### Test and debug dependencies
 
@@ -54,16 +59,16 @@ Versions below are the direct declarations in `native-android/app/build.gradle.k
 
 - Dependabot checks the Gradle project under `/native-android` and GitHub Actions definitions weekly.
 - Review toolchain updates as a coordinated set. Do not accept an AGP-only or Kotlin-only major/minor update based solely on a Dependabot compatibility score. AGP versions `>= 9.5.0` are currently ignored because the pinned Kotlin 2.5.0 compatibility range ends at AGP 9.4.1; remove this guard only after a coordinated toolchain upgrade.
-- Keep the Xray/tun2socks AAR pinned until its upstream source, binary provenance, ABI coverage and protection-hook contract are re-reviewed.
+- Keep both Xray runtime inputs pinned until the upstream source, binary provenance, ABI coverage and protection-hook contracts are re-reviewed.
 - Keep the app signing identity and release package IDs unchanged during dependency maintenance.
 - Build validation and device-level VPN acceptance are separate gates. A successful dependency update or compile does not prove live VPN operation.
 
 ## Dependency verification status
 
-Gradle dependency verification is enabled with metadata verification. The Xray runtime AAR and POM have explicit SHA-256 entries. However, the current metadata also contains a broad trusted-artifacts rule for non-Xray dependencies, and the Google Code Scanner artifact is individually trusted rather than hash-pinned. Therefore the repository does **not yet enforce per-artifact SHA-256 verification for the entire dependency graph**.
+Gradle dependency verification is enabled with metadata verification. The legacy Xray runtime AAR and POM have explicit SHA-256 entries, and the separately downloaded official libXray archive has a SHA-256 pin in the build script. However, the current metadata also contains a broad trusted-artifacts rule for non-Xray dependencies, and the Google Code Scanner artifact is individually trusted rather than hash-pinned. Therefore the repository does **not yet enforce per-artifact SHA-256 verification for the entire dependency graph**.
 
 Do not remove that trust rule until complete SHA-256 metadata has been generated from the exact resolved debug and release dependency graphs on a controlled Gradle environment and reviewed. Do not invent or copy hashes from unrelated versions. Signature verification is currently disabled; enabling it requires a reviewed signer/trust-key policy.
 
 ## Scope and limitations
 
-This inventory is a reconciliation of declared direct dependencies, not a complete transitive SBOM, license audit or vulnerability scan. Re-run an OSV/SCA scan against the resolved dependency graph before a production release. Device acceptance remains necessary for QR scanning, VPN routing, DNS, network handover and recovery.
+This inventory is a reconciliation of declared direct dependencies and the two runtime artifacts, not a complete transitive SBOM, license audit or vulnerability scan. Re-run an OSV/SCA scan against the resolved dependency graph before a production release. Device acceptance remains necessary for QR scanning, VPN routing, DNS, network handover and recovery.
