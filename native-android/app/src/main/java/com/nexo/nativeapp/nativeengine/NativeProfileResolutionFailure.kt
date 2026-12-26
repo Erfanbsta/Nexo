@@ -4,8 +4,8 @@ package com.nexo.nativeapp.nativeengine
  * Safe, non-sensitive categories for failures while resolving a stored profile.
  *
  * Never put a URI, hostname, UUID, password, raw exception message or engine output
- * in this type. The original cause remains available only through the exception
- * chain for controlled internal debugging.
+ * in this type. Only the original exception class name is retained as metadata;
+ * raw cause messages are deliberately excluded to prevent accidental disclosure.
  */
 enum class NativeProfileResolutionFailure {
     PROFILE_NOT_FOUND,
