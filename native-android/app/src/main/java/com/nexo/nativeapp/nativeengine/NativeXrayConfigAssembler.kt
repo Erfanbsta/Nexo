@@ -466,30 +466,6 @@ class NativeXraySessionConfig internal constructor(
         return config.toString()
     }
 
-    /**
-     * Creates a probe-only config that pins the generated local SOCKS ingress to
-     * the selected proxy outbound. Imported routing rules remain untouched but
-     * cannot accidentally send the latency endpoint through DIRECT/BLOCK.
-     */
-    fun latencyProbeJson(): String {
-        val probeConfig = JSONObject(json)
-        val routing = probeConfig.optJSONObject("routing")
-            ?: JSONObject().also { probeConfig.put("routing", it) }
-        val existingRules = routing.optJSONArray("rules") ?: JSONArray()
-        val rules = JSONArray().put(
-            JSONObject()
-                .put("type", "field")
-                .put("inboundTag", JSONArray().put(localSocksInboundTag))
-                .put("outboundTag", selectedProxyOutboundTag),
-        )
-        for (index in 0 until existingRules.length()) {
-            rules.put(existingRules.get(index))
-        }
-        routing.put("rules", rules)
-        return probeConfig.toString()
-    }
-
-    @Deprecated("Active VPN sessions use libXray's native TUN inbound.")
     fun tun2SocksYaml(): String =
         "proxy: 'socks5://$localSocksUsername:$localSocksPassword@127.0.0.1:$localSocksPort'\n" +
             "mtu: $mtu\n" +

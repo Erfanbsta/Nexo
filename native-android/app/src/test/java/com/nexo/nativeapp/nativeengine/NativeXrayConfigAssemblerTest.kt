@@ -10,38 +10,6 @@ import org.junit.Test
 class NativeXrayConfigAssemblerTest {
 
     @Test
-    fun latencyProbePinsOnlyItsGeneratedIngressToTheSelectedProxyOutbound() {
-        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_320 }).assemble(
-            """{
-                "outbounds":[
-                    {"tag":"proxy","protocol":"vless"},
-                    {"tag":"direct","protocol":"freedom"}
-                ],
-                "routing":{"rules":[
-                    {"type":"field","domain":["domain:connectivitycheck.gstatic.com"],"outboundTag":"direct"}
-                ]}
-            }"""
-        )
-        val original = JSONObject(assembled.json)
-        val probe = JSONObject(assembled.latencyProbeJson())
-        val originalRules = original.getJSONObject("routing").getJSONArray("rules")
-        val probeRules = probe.getJSONObject("routing").getJSONArray("rules")
-        val ingressTag = original.getJSONArray("inbounds")
-            .getJSONObject(original.getJSONArray("inbounds").length() - 1).getString("tag")
-
-        assertEquals(3, originalRules.length())
-        assertEquals(4, probeRules.length())
-        assertEquals(ingressTag, probeRules.getJSONObject(0).getJSONArray("inboundTag").getString(0))
-        assertEquals("proxy", probeRules.getJSONObject(0).getString("outboundTag"))
-        assertEquals("direct", probeRules.getJSONObject(1).getString("outboundTag"))
-        assertEquals(
-            originalRules.toString(),
-            org.json.JSONArray().put(probeRules.getJSONObject(1))
-                .put(probeRules.getJSONObject(2)).put(probeRules.getJSONObject(3)).toString(),
-        )
-    }
-
-    @Test
     fun convertsGeneratedIngressToNativeTunAndPassesTheOwnedFdThroughRootEnv() {
         val assembled = NativeXrayConfigAssembler(portAllocator = { 24_319 }).assemble(
             """{
