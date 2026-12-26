@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.SystemClock
 import com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession
 import com.nexo.nativeapp.nativeengine.NativeXrayVpnService
+import com.nexo.nativeapp.nativeengine.toSafeUiMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -111,8 +112,8 @@ private fun com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.O
             "The saved DNS settings are invalid."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.InvalidRoutingPolicy ->
             "The saved routing rules are invalid."
-        com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.ProfileResolutionFailed ->
-            "The selected profile could not be converted to an Xray configuration. Check its format and protocol."
+        is com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.ProfileResolutionFailed ->
+            failure.toSafeUiMessage()
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.UnsupportedProfileProtocol ->
             "This profile protocol is not supported by the current Xray-only engine. Hysteria2 requires a compatible engine."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.InvalidProfileConfig ->
