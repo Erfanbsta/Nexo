@@ -17,8 +17,14 @@ class NativeProfileConfigValidationUseCase(
             resolver.resolve(profileId)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
+        } catch (failure: NativeProfileResolutionException) {
+            return if (failure.failure == NativeProfileResolutionFailure.UNSUPPORTED_PROTOCOL) {
+                Outcome.UnsupportedProfileProtocol
+            } else {
+                Outcome.ProfileResolutionFailed(failure.failure)
+            }
         } catch (_: Exception) {
-            return Outcome.ProfileResolutionFailed
+            return Outcome.ProfileResolutionFailed(NativeProfileResolutionFailure.INTERNAL_ERROR)
         }
         val sessionConfig = try {
             withContext(Dispatchers.IO) { configAssembler.assemble(config) }
@@ -47,7 +53,8 @@ class NativeProfileConfigValidationUseCase(
 
     sealed interface Outcome {
         data object ConfigAcceptedByEngine : Outcome
-        data object ProfileResolutionFailed : Outcome
+        data class ProfileResolutionFailed(val failure: NativeProfileResolutionFailure) : Outcome
+        data object UnsupportedProfileProtocol : Outcome
         data object InvalidConfig : Outcome
         data object UnsupportedFeature : Outcome
         data object SessionAssemblyFailed : Outcome
