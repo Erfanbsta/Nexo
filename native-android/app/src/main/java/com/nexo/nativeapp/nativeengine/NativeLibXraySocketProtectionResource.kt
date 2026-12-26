@@ -20,6 +20,7 @@ internal class NativeLibXraySocketProtectionResource(
         try {
             api.setDns(dnsEndpoint)
         } catch (failure: Throwable) {
+            runCatching(api::resetDns).onFailure(failure::addSuppressed)
             api.detachSocketProtection(serviceOwner)
             throw failure
         }
