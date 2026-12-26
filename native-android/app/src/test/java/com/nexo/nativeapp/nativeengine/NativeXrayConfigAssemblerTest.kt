@@ -62,11 +62,10 @@ class NativeXrayConfigAssemblerTest {
         val testConfig = JSONObject(assembled.libXrayTestJson("/private/xray-assets"))
         val runtimeConfig = JSONObject(assembled.libXrayTunJson(47, "/private/xray-assets"))
 
-        assertEquals(testConfig.getJSONArray("inbounds").toString(), runtimeConfig.getJSONArray("inbounds").toString())
-        assertEquals(testConfig.getJSONArray("outbounds").toString(), runtimeConfig.getJSONArray("outbounds").toString())
-        assertEquals(testConfig.getJSONObject("routing").toString(), runtimeConfig.getJSONObject("routing").toString())
         assertFalse(testConfig.getJSONObject("env").has("xray.tun.fd"))
         assertEquals("47", runtimeConfig.getJSONObject("env").getString("xray.tun.fd"))
+        runtimeConfig.getJSONObject("env").remove("xray.tun.fd")
+        assertEquals(testConfig.toString(), runtimeConfig.toString())
     }
 
     @Test
