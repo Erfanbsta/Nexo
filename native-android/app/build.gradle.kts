@@ -171,7 +171,7 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
         }
 
         ZipFile(archiveFile).use { release ->
-            val entry = release.getEntry("android/libXray.aar")
+            val entry = release.getEntry("libxray-android/libXray.aar")
                 ?: error("The pinned libXray release does not contain android/libXray.aar.")
             val entrySha256 = release.getInputStream(entry).buffered().use(::sha256)
             val aarNeedsExtraction = !aarFile.isFile ||
