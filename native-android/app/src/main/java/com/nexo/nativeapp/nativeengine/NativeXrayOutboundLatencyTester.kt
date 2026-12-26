@@ -62,7 +62,8 @@ class NativeXrayOutboundLatencyTester(
                 file.setReadable(true, true) && file.setWritable(true, true)) {
                 "Could not restrict temporary Xray probe config permissions."
             }
-            val bytes = session.json.toByteArray(Charsets.UTF_8)
+            val probeJson = session.latencyProbeJson()
+            val bytes = probeJson.toByteArray(Charsets.UTF_8)
             try {
                 file.outputStream().use { output ->
                     output.write(bytes)
