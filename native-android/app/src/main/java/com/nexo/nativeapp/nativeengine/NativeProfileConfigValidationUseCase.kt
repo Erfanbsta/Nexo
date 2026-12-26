@@ -4,7 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Resolves the selected encrypted profile, assembles the authenticated loopback SOCKS session ingress, and runs Xray's config-test mode.
+ * Resolves the selected encrypted profile, assembles a session configuration,
+ * and runs Xray's config-test mode.
  * Results are deliberately non-sensitive and never imply a live VPN connection.
  */
 class NativeProfileConfigValidationUseCase(
