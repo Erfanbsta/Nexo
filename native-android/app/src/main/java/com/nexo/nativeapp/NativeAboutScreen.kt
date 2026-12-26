@@ -3,14 +3,12 @@ package com.nexo.nativeapp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeProbe
 import com.nexo.nativeapp.ui.components.BackHeader
 import com.nexo.nativeapp.ui.components.GlassCard
+import com.nexo.nativeapp.ui.components.InsetDivider
+import com.nexo.nativeapp.ui.components.NavRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -53,11 +53,11 @@ fun NativeAboutScreen(onBack: () -> Unit) {
             }
         }
         GlassCard {
-            AboutRow("Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-            HorizontalDivider()
-            AboutRow("Configuration storage", "Encrypted")
-            HorizontalDivider()
-            AboutRow("Core", core)
+            NavRow(R.drawable.ic_box, "Version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            InsetDivider()
+            NavRow(R.drawable.ic_lock, "Configuration storage", "Encrypted")
+            InsetDivider()
+            NavRow(R.drawable.ic_chip, "Core", core)
         }
         Text(
             "Nexo stores your imported profiles locally on this device. No account is required. " +
@@ -65,13 +65,5 @@ fun NativeAboutScreen(onBack: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun AboutRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label)
-        Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

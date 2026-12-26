@@ -1,0 +1,162 @@
+package com.nexo.nativeapp
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
+import com.nexo.nativeapp.data.NativeSubscriptionSource
+import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
+import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
+import com.nexo.nativeapp.migration.NativeSubscriptionImporter
+import com.nexo.nativeapp.ui.components.NexoTextField
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal class SubscriptionActions(
+    val busy: Boolean,
+    val status: String?,
+    val add: () -> Unit,
+    val refresh: (NativeSubscriptionSource) -> Unit,
+    val edit: (NativeSubscriptionSource) -> Unit,
+    val delete: (NativeSubscriptionSource) -> Unit,
+)
+
+/** Add, refresh, edit and delete of saved sources, including their dialogs. Refresh only adds. */
+@Composable
+internal fun rememberSubscriptionActions(
+    sources: NativeSubscriptionSourceRepository,
+    fetcher: NativeSubscriptionFetcher,
+    importer: NativeSubscriptionImporter,
+    userAgent: String?,
+    onRefreshed: () -> Unit,
+): SubscriptionActions {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    // null = closed; empty id = new source.
+    var editTarget by remember { mutableStateOf<String?>(null) }
+    var editName by remember { mutableStateOf("") }
+    var editUrl by remember { mutableStateOf("") }
+    var editError by remember { mutableStateOf<String?>(null) }
+    var pendingDelete by remember { mutableStateOf<NativeSubscriptionSource?>(null) }
+
+    fun runBusy(onError: (String) -> Unit = { status = it }, block: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                onError(failure.message ?: "The action failed.")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    suspend fun refreshSource(source: NativeSubscriptionSource) {
+        status = "Refreshing ${source.displayName}…"
+        try {
+            val content = fetcher.fetch(sources.getUrl(source.id), userAgent)
+            // Leaving the screen must not separate imported profiles from their source.
+            val result = withContext(NonCancellable + Dispatchers.Default) {
+                importer.refreshContent(content, source.id).also {
+                    sources.setLinkedProfiles(source.id, it.sourceProfileIds)
+                    sources.recordFetchResult(source.id, true, "OK")
+                }
+            }
+            onRefreshed()
+            status = "Added ${result.addedProfiles.size} new servers; ${result.alreadyPresentCount} already existed; ${result.skippedCount} skipped."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            sources.recordFetchResult(source.id, false, "")
+            throw failure
+        }
+    }
+
+    editTarget?.let { id ->
+        AlertDialog(
+            onDismissRequest = { editTarget = null },
+            title = { Text(if (id.isEmpty()) "Add subscription" else "Edit subscription") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NexoTextField(editName, { editName = it.take(120) }, "Name", enabled = !busy)
+                    NexoTextField(editUrl, { editUrl = it.take(2048) }, "HTTPS URL (stored encrypted)", enabled = !busy)
+                    editError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy && editName.isNotBlank() && editUrl.isNotBlank(), onClick = {
+                    var saved = false
+                    runBusy(onError = { if (saved) status = it else editError = it }) {
+                        if (id.isEmpty()) {
+                            val created = sources.add(editUrl, editName)
+                            saved = true
+                            editTarget = null
+                            refreshSource(created)
+                        } else {
+                            sources.update(id, editName, editUrl)
+                            editTarget = null
+                            status = "Subscription updated."
+                        }
+                    }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { editTarget = null }) { Text("Cancel") } },
+        )
+    }
+
+    pendingDelete?.let { source ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete ${source.displayName}?") },
+            text = { Text("The saved URL is removed. Imported servers are kept as local profiles.") },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = {
+                    pendingDelete = null
+                    runBusy {
+                        sources.remove(source.id)
+                        status = "Subscription deleted."
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
+        )
+    }
+
+    return SubscriptionActions(
+        busy = busy,
+        status = status,
+        add = {
+            editName = ""
+            editUrl = ""
+            editError = null
+            editTarget = ""
+        },
+        refresh = { source -> runBusy { refreshSource(source) } },
+        edit = { source ->
+            runBusy {
+                editName = source.displayName
+                editUrl = sources.getUrl(source.id)
+                editError = null
+                editTarget = source.id
+            }
+        },
+        delete = { pendingDelete = it },
+    )
+}

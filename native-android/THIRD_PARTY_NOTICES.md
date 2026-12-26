@@ -40,3 +40,7 @@ SOFTWARE.
 ## Separate runtime licensing review remains open
 
 The MIT metadata declared by the Android AAR producer is not sufficient to establish the licensing of every bundled component. Before production acceptance, inventory and verify the exact licenses and notices for Xray Core, tun2socks, GeoIP/GeoSite data, transitive Go modules, native build tools, and any other packaged binary/data asset. Generate an SBOM, record source revisions and per-ABI hashes, review applicable notices/source-offer obligations, and complete CVE review. This document does not declare that audit complete.
+
+## Inter font
+
+The bundled Inter font (Copyright The Inter Project Authors) is licensed under the SIL Open Font License 1.1. The license text ships in `app/src/main/assets/licenses/Inter-OFL.txt`.

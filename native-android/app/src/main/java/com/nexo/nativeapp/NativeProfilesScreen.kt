@@ -44,10 +44,8 @@ internal fun NativeProfilesScreen(
     selectedProfileId: Flow<String?>,
     onSelectProfile: suspend (String) -> Unit,
     onImportProfile: () -> Unit,
-    onImportSubscription: () -> Unit,
     onImportLegacySnapshot: () -> Unit,
     onValidateProfile: suspend (String) -> NativeProfileConfigValidationUseCase.Outcome,
-    onManageSubscriptionSources: () -> Unit,
     onEditProfile: (String) -> Unit,
     onExportProfile: suspend (String) -> String,
     onMoveProfile: suspend (String, Int) -> Unit,
@@ -119,8 +117,6 @@ internal fun NativeProfilesScreen(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        TextButton(onClick = onImportSubscription) { Text("Import subscription") }
-                        TextButton(onClick = onManageSubscriptionSources) { Text("Subscription sources") }
                         TextButton(onClick = onImportLegacySnapshot) { Text("Migrate old data") }
                     }
                 }

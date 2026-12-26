@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -133,14 +135,34 @@ internal fun ProfileRow(
             )
         }
         if (latencyMillis != null) {
-            Text(
-                if (latencyMillis < 0) "Timeout" else "$latencyMillis ms",
-                style = MaterialTheme.typography.labelMedium,
-                color = if (latencyMillis < 0) MaterialTheme.colorScheme.error else NexoConnected,
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (latencyMillis >= 0) SignalBars(latencyMillis)
+                Text(
+                    if (latencyMillis < 0) "Timeout" else "$latencyMillis ms",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (latencyMillis < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         IconButton(onClick = onEdit) {
             Icon(painterResource(R.drawable.ic_edit), "Edit ${profile.displayName}", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun SignalBars(latencyMillis: Long) {
+    val level = when {
+        latencyMillis < 150 -> 3
+        latencyMillis < 400 -> 2
+        else -> 1
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
+        for (bar in 1..3) {
+            Box(
+                Modifier.width(4.dp).height((4 + bar * 3).dp).clip(CircleShape)
+                    .background(if (bar <= level) NexoConnected else MaterialTheme.colorScheme.outlineVariant),
+            )
         }
     }
 }

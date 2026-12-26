@@ -9,6 +9,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.nexo.nativeapp.R
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -24,19 +31,26 @@ val NexoConnected = Color(0xFF12B76A)
 
 private val LightScheme = lightColorScheme(
     primary = Color(0xFF0A7BFF),
-    onPrimary = Color.White,
+    onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFDCEBFF),
-    onPrimaryContainer = Color(0xFF053A7A),
+    onPrimaryContainer = Color(0xFF0754B0),
     secondary = Color(0xFF52678A),
-    background = Color(0xFFEFF5FF),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFD6E6FF),
+    onSecondaryContainer = Color(0xFF0B1A3A),
+    background = Color(0xFFEEF4FF),
     onBackground = Color(0xFF0B1A3A),
-    surface = Color(0xF2FFFFFF),
+    surface = Color(0xFFFBFDFF),
     onSurface = Color(0xFF0B1A3A),
     surfaceVariant = Color(0xFFE6EEFB),
     onSurfaceVariant = Color(0xFF5B6B8C),
-    surfaceContainerHighest = Color(0xE6FFFFFF),
-    surfaceContainerHigh = Color(0xFFF6F9FF),
-    outlineVariant = Color(0xFFD9E5F7),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF8FBFF),
+    surfaceContainer = Color(0xFFF3F8FF),
+    surfaceContainerHigh = Color(0xFFFBFDFF),
+    surfaceContainerHighest = Color(0xFFFBFDFF),
+    outline = Color(0xFFA9BEDF),
+    outlineVariant = Color(0xFFDCE7F8),
 )
 
 private val DarkScheme = darkColorScheme(
@@ -45,16 +59,53 @@ private val DarkScheme = darkColorScheme(
     primaryContainer = Color(0xFF12467F),
     onPrimaryContainer = Color(0xFFD9E9FF),
     secondary = Color(0xFFB4C4E4),
+    onSecondary = Color(0xFF16233C),
+    secondaryContainer = Color(0xFF1E3A63),
+    onSecondaryContainer = Color(0xFFE8EFFB),
     background = Color(0xFF08101D),
     onBackground = Color(0xFFE8EFFB),
-    surface = Color(0xF2131F33),
+    surface = Color(0xFF131F33),
     onSurface = Color(0xFFE8EFFB),
     surfaceVariant = Color(0xFF1D2B44),
     onSurfaceVariant = Color(0xFF9FB0CE),
-    surfaceContainerHighest = Color(0xE6162339),
+    surfaceContainerLowest = Color(0xFF0B1423),
+    surfaceContainerLow = Color(0xFF111C2F),
+    surfaceContainer = Color(0xFF15213A),
     surfaceContainerHigh = Color(0xFF17233A),
+    surfaceContainerHighest = Color(0xFF162339),
+    outline = Color(0xFF4A5F86),
     outlineVariant = Color(0xFF26385A),
 )
+
+private val Inter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
+)
+
+private fun TextStyle.inter(weight: FontWeight? = null) =
+    copy(fontFamily = Inter, fontWeight = weight ?: fontWeight)
+
+private val NexoTypography = Typography().let { base ->
+    Typography(
+        displayLarge = base.displayLarge.inter(FontWeight.Bold),
+        displayMedium = base.displayMedium.inter(FontWeight.Bold),
+        displaySmall = base.displaySmall.inter(FontWeight.Bold),
+        headlineLarge = base.headlineLarge.inter(FontWeight.Bold),
+        headlineMedium = base.headlineMedium.inter(FontWeight.Bold),
+        headlineSmall = base.headlineSmall.inter(FontWeight.Bold),
+        titleLarge = base.titleLarge.inter(FontWeight.SemiBold).copy(fontSize = 19.sp),
+        titleMedium = base.titleMedium.inter(FontWeight.SemiBold),
+        titleSmall = base.titleSmall.inter(FontWeight.SemiBold),
+        bodyLarge = base.bodyLarge.inter(),
+        bodyMedium = base.bodyMedium.inter(),
+        bodySmall = base.bodySmall.inter(),
+        labelLarge = base.labelLarge.inter(FontWeight.SemiBold),
+        labelMedium = base.labelMedium.inter(),
+        labelSmall = base.labelSmall.inter(),
+    )
+}
 
 /** Central Nexo theme: light-blue glass look with a matching dark palette. */
 @Composable
@@ -84,6 +135,7 @@ fun NexoNativeTheme(
     ) {
         MaterialTheme(
             colorScheme = if (dark) DarkScheme else LightScheme,
+            typography = NexoTypography,
             shapes = Shapes(
                 small = RoundedCornerShape(14.dp),
                 medium = RoundedCornerShape(20.dp),

@@ -10,7 +10,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
+import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
+import com.nexo.nativeapp.migration.NativeProfileImporter
+import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
+import com.nexo.nativeapp.migration.NativeSubscriptionImporter
+import com.nexo.nativeapp.ui.components.InsetDivider
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -58,13 +71,15 @@ internal fun HomeScreen(
     reduceMotionEnabled: Flow<Boolean>,
     connection: ConnectionController,
     requestNotificationPermission: suspend () -> Unit,
-    subscriptionRefreshVersion: Int,
+    importer: NativeProfileImporter,
+    subscriptionImporter: NativeSubscriptionImporter,
+    subscriptionSources: NativeSubscriptionSourceRepository,
+    subscriptionUserAgent: Flow<String?>,
     migrationRecoveryMessage: String?,
     onSelectProfile: suspend (String) -> Unit,
-    onAddProfile: () -> Unit,
+    onImportManually: () -> Unit,
     onEditProfile: (String) -> Unit,
     onManageProfiles: () -> Unit,
-    onOpenSubscriptions: () -> Unit,
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
     val selectedId by selectedProfileId.collectAsState(initial = null)
@@ -84,9 +99,9 @@ internal fun HomeScreen(
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
-    LaunchedEffect(subscriptionRefreshVersion, profileList, state) {
-        if (subscriptionRefreshVersion > 0 && state == State.Disconnected && profileList.isNotEmpty() && !testing) {
-            latencyJob?.cancel()
+    var subscriptionRefreshVersion by remember { mutableStateOf(0) }
+    LaunchedEffect(subscriptionRefreshVersion, summaries, state) {
+        if (subscriptionRefreshVersion > 0 && state == State.Disconnected && summaries.isNotEmpty() && !testing) {
             testing = true
             latencyJob = scope.launch {
                 try { latencies = measureTcpLatency(summaries) }
@@ -94,6 +109,20 @@ internal fun HomeScreen(
             }
         }
     }
+    val userAgent by subscriptionUserAgent.collectAsState(initial = null)
+    var menuOpen by remember { mutableStateOf(false) }
+    var importMessage by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    val imports = rememberImportActions(importer, subscriptionImporter) { text, success ->
+        if (success) chosenTab = 0
+        importMessage = text to success
+    }
+    val subscriptions = rememberSubscriptionActions(
+        subscriptionSources,
+        remember { NativeSubscriptionFetcher() },
+        subscriptionImporter,
+        userAgent,
+        onRefreshed = { subscriptionRefreshVersion++ },
+    )
 
     val linkedIds = links.values.flatten().toSet()
     val tab = chosenTab ?: if (selectedId != null && selectedId in linkedIds) 1 else 0
@@ -111,18 +140,43 @@ internal fun HomeScreen(
         is State.Failed -> if (cleanupRetry) "Tap to retry cleanup" else "Connection failed • tap to retry"
     }
 
+    importMessage?.let { (text, success) ->
+        AlertDialog(
+            onDismissRequest = { importMessage = null },
+            title = { Text(if (success) "Import complete" else "Import failed") },
+            text = { Text(text) },
+            confirmButton = { TextButton(onClick = { importMessage = null }) { Text("OK") } },
+        )
+    }
+
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Box(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                 Text("Nexo", Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                CircleIconButton(R.drawable.ic_plus, "Add profile", onAddProfile, Modifier.align(Alignment.CenterEnd))
+                Box(Modifier.align(Alignment.CenterEnd)) {
+                    CircleIconButton(R.drawable.ic_plus, "Add", { menuOpen = true })
+                    DropdownMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        shape = MaterialTheme.shapes.medium,
+                    ) {
+                        AddMenuItem(R.drawable.ic_link, "Import manually") { menuOpen = false; onImportManually() }
+                        AddMenuItem(R.drawable.ic_qr, "Scan QR code") { menuOpen = false; imports.scanQr() }
+                        AddMenuItem(R.drawable.ic_clipboard, "Paste from clipboard") { menuOpen = false; imports.pasteClipboard() }
+                        AddMenuItem(R.drawable.ic_file, "Open file") { menuOpen = false; imports.openFile() }
+                        AddMenuItem(R.drawable.ic_cloud, "Add subscription") {
+                            menuOpen = false
+                            chosenTab = 1
+                            subscriptions.add()
+                        }
+                    }
+                }
             }
         }
         item {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 ConnectionTimer(connectedSince)
                 PowerButton(
                     connected = connected,
@@ -150,14 +204,21 @@ internal fun HomeScreen(
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Surface(shape = CircleShape, color = statusColor.copy(alpha = 0.12f)) {
-                    Text(status, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), color = statusColor, style = MaterialTheme.typography.labelLarge)
+                    Text(if (connected) "● $status" else status, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), color = statusColor, style = MaterialTheme.typography.labelLarge)
                 }
                 (message ?: migrationRecoveryMessage)?.let {
                     Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        item { SegmentedTabs(listOf("Local Profiles", "Subscriptions"), tab) { chosenTab = it } }
+        item {
+            SegmentedTabs(
+                listOf("Local Profiles", "Subscriptions"),
+                tab,
+                { chosenTab = it },
+                icons = listOf(R.drawable.ic_list, R.drawable.ic_cloud),
+            )
+        }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(
@@ -177,34 +238,105 @@ internal fun HomeScreen(
                         }
                     },
                 ) { Text(if (testing) "Cancel test" else "Test TCP ping") }
-                TextButton(onClick = if (tab == 0) onManageProfiles else onOpenSubscriptions) { Text("Manage") }
+                TextButton(
+                    enabled = tab == 0 || !subscriptions.busy,
+                    onClick = { if (tab == 0) onManageProfiles() else subscriptions.add() },
+                ) { Text(if (tab == 0) "Manage" else "Add subscription") }
             }
         }
-        val row: @Composable (ProfileReference) -> Unit = { profile ->
-            ProfileRow(
-                profile = profile,
-                summary = summaries[profile.id],
-                selected = profile.id == selectedId,
-                latencyMillis = latencies[profile.id],
-                // Switching servers while a tunnel is up would not affect it, so it is blocked.
-                onClick = { if (!connected && !busy) scope.launch { runCatching { onSelectProfile(profile.id) } } },
-                onEdit = { onEditProfile(profile.id) },
-            )
+        val row: @Composable (ProfileReference, Int, Int) -> Unit = { profile, index, count ->
+            GroupedRow(index, count) {
+                ProfileRow(
+                    profile = profile,
+                    summary = summaries[profile.id],
+                    selected = profile.id == selectedId,
+                    latencyMillis = latencies[profile.id],
+                    // Switching servers while a tunnel is up would not affect it, so it is blocked.
+                    onClick = { if (!connected && !busy) scope.launch { runCatching { onSelectProfile(profile.id) } } },
+                    onEdit = { onEditProfile(profile.id) },
+                )
+            }
         }
         if (tab == 0) {
             if (local.isEmpty()) item { EmptyHint("No local profiles. Tap + to import one.") }
-            else items(local, key = { it.id }) { GlassCard { row(it) } }
+            itemsIndexed(local, key = { _, it -> it.id }) { index, profile -> row(profile, index, local.size) }
         } else {
-            if (sourceList.isEmpty()) item { EmptyHint("No subscriptions yet. Tap Manage to add one.") }
+            subscriptions.status?.let { text ->
+                item { Text(text, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+            }
+            if (sourceList.isEmpty()) item { EmptyHint("No subscriptions yet. Tap Add subscription.") }
             sourceList.forEach { source ->
                 val members = profileList.filter { it.id in links[source.id].orEmpty() }.sortedBy { it.sortOrder }
                 item(key = "source-${source.id}") {
-                    Text("${source.displayName} • ${members.size}", style = MaterialTheme.typography.titleMedium)
+                    SourceHeader(source, members.size, subscriptions)
                 }
-                items(members, key = { "${source.id}-${it.id}" }) { GlassCard { row(it) } }
+                itemsIndexed(members, key = { _, it -> "${source.id}-${it.id}" }) { index, profile ->
+                    row(profile, index, members.size)
+                }
             }
         }
         item { Box(Modifier.size(8.dp)) }
+    }
+}
+
+@Composable
+private fun AddMenuItem(icon: Int, label: String, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        onClick = onClick,
+        leadingIcon = {
+            Icon(painterResource(icon), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        },
+    )
+}
+
+/** One row of a card that spans several lazy items: only the outer corners are rounded. */
+@Composable
+private fun GroupedRow(index: Int, count: Int, content: @Composable () -> Unit) {
+    val top = if (index == 0) 22.dp else 0.dp
+    val bottom = if (index == count - 1) 22.dp else 0.dp
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(bottom = if (index == count - 1) 12.dp else 0.dp),
+        shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Column {
+            content()
+            if (index < count - 1) InsetDivider()
+        }
+    }
+}
+
+@Composable
+private fun SourceHeader(source: NativeSubscriptionSource, serverCount: Int, actions: SubscriptionActions) {
+    val updated = source.lastFetchAtMillis?.let {
+        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            .format(java.util.Date(it))
+    }
+    val failed = source.lastFetchStatus?.startsWith("ERROR:") == true
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(source.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val state = when {
+                updated == null -> "Never updated"
+                failed -> "Update failed $updated"
+                else -> "Updated $updated"
+            }
+            Text(
+                "$serverCount servers • $state",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        listOf(
+            Triple(R.drawable.ic_refresh, "Refresh", actions.refresh),
+            Triple(R.drawable.ic_edit, "Edit", actions.edit),
+            Triple(R.drawable.ic_trash, "Delete", actions.delete),
+        ).forEach { (icon, label, action) ->
+            IconButton(onClick = { action(source) }, enabled = !actions.busy) {
+                Icon(painterResource(icon), "$label ${source.displayName}", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            }
+        }
     }
 }
 
@@ -222,7 +354,6 @@ private fun ConnectionTimer(since: Long?) {
     Text(
         "%02d:%02d:%02d".format(java.util.Locale.US, seconds / 3600, seconds / 60 % 60, seconds % 60),
         style = MaterialTheme.typography.headlineLarge,
-        fontWeight = FontWeight.Bold,
     )
 }
 

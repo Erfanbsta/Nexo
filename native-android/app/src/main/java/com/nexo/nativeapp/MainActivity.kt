@@ -80,7 +80,6 @@ import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import com.nexo.nativeapp.migration.NativeProfileExporter
 import com.nexo.nativeapp.migration.NativeLegacyProfilePayloadCodec
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
-import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
 import com.nexo.nativeapp.migration.NativeProfileShareIntentParser
 import com.nexo.nativeapp.migration.NativeSubscriptionContentParser
 import kotlinx.coroutines.flow.Flow
@@ -126,7 +125,6 @@ class MainActivity : ComponentActivity() {
                 val navController = rememberNavController()
                 nativeNavController = navController
                 var migrationRecoveryMessage by remember { mutableStateOf<String?>(null) }
-                var subscriptionRefreshVersion by remember { mutableStateOf(0) }
                 LaunchedEffect(Unit) {
                     try {
                         val pending = withContext(Dispatchers.IO) {
@@ -196,7 +194,7 @@ class MainActivity : ComponentActivity() {
                     containerColor = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onBackground,
                     bottomBar = {
-                        if (route in setOf("home", "settings", "subscription-sources")) {
+                        if (route in setOf("home", "settings")) {
                             NexoBottomBar(
                                 homeSelected = route == "home",
                                 onHome = { navController.popBackStack("home", inclusive = false) },
@@ -229,13 +227,15 @@ class MainActivity : ComponentActivity() {
                                 reduceMotionEnabled = container.preferencesRepository.reduceMotionEnabled,
                                 connection = connection,
                                 requestNotificationPermission = requestNotificationPermission,
-                                subscriptionRefreshVersion = subscriptionRefreshVersion,
+                                importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
+                                subscriptionImporter = NativeSubscriptionImporter(container.profileRepository, container.profileSecretStore),
+                                subscriptionSources = container.subscriptionSources,
+                                subscriptionUserAgent = container.preferencesRepository.migratedSubscriptionUserAgent,
                                 migrationRecoveryMessage = migrationRecoveryMessage,
                                 onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
-                                onAddProfile = { navController.navigate("import-profile") },
+                                onImportManually = { navController.navigate("import-profile") },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
                                 onManageProfiles = { navController.navigate("profiles") },
-                                onOpenSubscriptions = { navController.navigate("subscription-sources") },
                             )
                             LaunchedEffect(Unit) {
                                 if (pendingSharedProfileLink != null) navController.navigate("import-profile")
@@ -250,11 +250,9 @@ class MainActivity : ComponentActivity() {
                                     container.preferencesRepository.selectNativeProfile(id)
                                 },
                                 onImportProfile = { navController.navigate("import-profile") },
-                                onImportSubscription = { navController.navigate("import-subscription") },
                                 onImportLegacySnapshot = { navController.navigate("legacy-migration") },
                                 onValidateProfile = { id -> container.nativeProfileConfigValidation.validate(id) },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
-                                onManageSubscriptionSources = { navController.navigate("subscription-sources") },
                                 onExportProfile = { id ->
                                     withContext(Dispatchers.Default) {
                                         NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id)
@@ -363,28 +361,10 @@ class MainActivity : ComponentActivity() {
                                 onBack = { navController.popBackStack() },
                             )
                         }
-                        composable("subscription-sources") {
-                            NativeSubscriptionSourcesScreen(
-                                sources = container.subscriptionSources,
-                                fetcher = NativeSubscriptionFetcher(),
-                                importer = NativeSubscriptionImporter(container.profileRepository, container.profileSecretStore),
-                                profiles = container.profileRepository.observeProfiles(),
-                                subscriptionUserAgent = container.preferencesRepository.migratedSubscriptionUserAgent,
-                                onImportContent = { navController.navigate("import-subscription") },
-                                onRefreshCompleted = { subscriptionRefreshVersion++ },
-                            )
-                        }
-                        composable("import-subscription") {
-                            NativeSubscriptionImportScreen(
-                                importer = NativeSubscriptionImporter(container.profileRepository, container.profileSecretStore),
-                                onBack = { navController.popBackStack() },
-                            )
-                        }
                         composable("settings") {
                             NativeSettingsScreen(
                                 preferences = container.preferencesRepository,
                                 onOpenProfiles = { navController.navigate("profiles") },
-                                onOpenSubscriptions = { navController.navigate("subscription-sources") },
                                 onOpenNetworkSettings = { navController.navigate("network-settings") },
                                 onOpenAbout = { navController.navigate("about") },
                             )
