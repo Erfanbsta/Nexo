@@ -47,8 +47,10 @@ object NativeShadowsocksConfigConverter {
                 ?: error("Shadowsocks link has no credentials.")
             return Triple(uri.host, uri.port, decodeCredentials(userInfo))
         }
-        val encoded = uri.rawSchemeSpecificPart.substringBefore('#').substringBefore('?')
-            .removePrefix("//").substringBefore('/')
+        // Read from the original link, not URI.path: standard Base64 may
+        // contain '/' and must not be truncated as if it were a path separator.
+        val encoded = uri.toString().substringAfter("://")
+            .substringBefore('#').substringBefore('?').removePrefix("//")
         require(encoded.isNotBlank() && encoded.length <= MAX_LINK_LENGTH) {
             "Legacy Shadowsocks link has no encoded server payload."
         }
