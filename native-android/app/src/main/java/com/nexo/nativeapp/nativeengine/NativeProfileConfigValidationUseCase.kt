@@ -4,8 +4,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Resolves the selected encrypted profile, assembles a session configuration,
- * and runs Xray's config-test mode.
+ * Resolves the selected encrypted profile, assembles the canonical native-TUN
+ * session configuration, and validates it with the active libXray runtime when
+ * available. The legacy CLI remains a fallback only for deprecated callers.
  * Results are deliberately non-sensitive and never imply a live VPN connection.
  */
 class NativeProfileConfigValidationUseCase(
