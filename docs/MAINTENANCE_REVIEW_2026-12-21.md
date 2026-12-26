@@ -1,5 +1,7 @@
 # Nexo Repository Maintenance Review
 
+> Historical snapshot from the earlier Flutter-era baseline. Its phase gates, active runtime and workflow descriptions are not current. Use [README](../README.md), [Native dependency inventory](DEPENDENCIES.md), and [current cleanup review](REPOSITORY_CLEANUP_REVIEW_2026-12-26.md) instead.
+
 > Historical snapshot from the earlier 4.0.0+29 / PR #140 baseline. Its phase-gate and workflow descriptions are not current after PRs #161–#172. See [current roadmap and 4.1.1 pre-test audit](ROADMAP_AND_4.1.1_PRETEST_AUDIT.md) for the latest code, CI, migration and release-workflow status.
 
 **Review baseline:** `main` at `a6ff2c47a745f7be290a9fb212194dca7c0b5d7a`  
