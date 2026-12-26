@@ -545,7 +545,7 @@ class NativeXrayVpnService : VpnService() {
                 )
             }
             updateForegroundNotification("Connected • authenticated packet path verified.")
-            return readiness
+            return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
         } catch (failure: Throwable) {
             withContext(NonCancellable + Dispatchers.IO) {
                 runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
