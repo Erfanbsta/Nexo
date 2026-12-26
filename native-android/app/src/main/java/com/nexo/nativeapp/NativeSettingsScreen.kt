@@ -18,7 +18,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -34,7 +33,7 @@ import com.nexo.nativeapp.ui.components.NavRow
 import com.nexo.nativeapp.ui.components.SegmentedTabs
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
-import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeProbe
+import com.nexo.nativeapp.nativeengine.NativeLibXrayApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -56,7 +55,6 @@ internal fun NativeSettingsScreen(
     val textScale by preferences.textScaleFactor.collectAsState(initial = 1f)
     var textScaleDraft by remember(textScale) { mutableStateOf(textScale.coerceIn(0.8f, 1.4f)) }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     var runtimeStatus by remember { mutableStateOf<String?>(null) }
     var runtimeChecking by remember { mutableStateOf(false) }
 
@@ -126,13 +124,10 @@ internal fun NativeSettingsScreen(
                             runtimeStatus = null
                             scope.launch {
                                 try {
-                                    val info = withContext(Dispatchers.IO) {
-                                        val privateDir = java.io.File(context.noBackupFilesDir, "native_xray_probe").apply {
-                                            if (!exists()) check(mkdirs()) { "Could not create private runtime probe directory." }
-                                        }
-                                        NativeXrayRuntimeProbe(java.io.File(context.applicationInfo.nativeLibraryDir), privateDir).inspect()
+                                    val version = withContext(Dispatchers.IO) {
+                                        NativeLibXrayApi().xrayVersion()
                                     }
-                                    runtimeStatus = "Xray runtime: " + info.version + ". VPN was not started."
+                                    runtimeStatus = "Xray runtime: " + version + ". VPN was not started."
                                 } catch (failure: Exception) {
                                     runtimeStatus = failure.message ?: "Native runtime probe failed."
                                 } finally { runtimeChecking = false }
