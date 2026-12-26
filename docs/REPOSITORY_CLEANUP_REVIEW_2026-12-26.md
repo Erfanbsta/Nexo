@@ -60,3 +60,8 @@ A repository-wide reference search confirmed `NativeScreens.kt` had no declarati
 ## Source cleanup pass — shared sensitive-buffer utility
 
 The duplicate private `WipingByteArrayOutputStream` implementation in `NativeSubscriptionFetcher.kt` was removed. Subscription fetching now reuses the existing package-internal utility in `NativeImportHelpers.kt`, so both file import and subscription download share one credential-buffer wiping implementation. The change is recorded in commit `3cb0d2bdba419ca26e0c65b5e361cb3cb919dc7c`. This is a source-level refactor; unit tests and Android build have not been run in this cleanup session.
+
+
+## Source reachability pass — orphan physical DNS helper
+
+Repository-wide code and documentation search found `NativeXrayPhysicalDns.kt` referenced only by its matching unit-test file; no production caller or contract used it. The current libXray path uses `NativeLibXrayDnsProxy` + `AndroidPhysicalNetworkDnsResolver`, while the transitional broker shares that resolver interface. The unused alternate raw-query/fallback helper and its isolated test were removed in commits `06517da155a7e1d5b4c6b1e2124e81f1f2e58f9f` and `254a53efc8b3caeb541f3036bcd53ebfd09671e1`. This removes dead parallel DNS implementation rather than changing the active resolver. Build/tests still need to confirm compilation.
