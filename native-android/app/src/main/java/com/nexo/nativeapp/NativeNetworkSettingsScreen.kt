@@ -1,9 +1,14 @@
 package com.nexo.nativeapp
 
 import com.nexo.nativeapp.ui.components.GlassCard
+import com.nexo.nativeapp.ui.components.BackHeader
+import com.nexo.nativeapp.ui.components.SectionHeader
+import com.nexo.nativeapp.ui.components.NexoTextField
+import com.nexo.nativeapp.ui.components.NavRow
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -25,7 +30,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -103,12 +107,11 @@ fun NativeNetworkSettingsScreen(
                     Text("No launchable apps could be listed. You can still enter package names manually.")
                 } else {
                     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                        TextField(
+                        NexoTextField(
                             value = appSearchQuery,
                             onValueChange = { appSearchQuery = it.take(100) },
-                            label = { Text("Search apps") },
+                            placeholder = "Search apps",
                             modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
                             enabled = !busy,
                         )
                         if (selected.size >= 256) Text("Maximum of 256 excluded apps reached.", style = MaterialTheme.typography.bodySmall)
@@ -148,24 +151,21 @@ fun NativeNetworkSettingsScreen(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Network settings", style = MaterialTheme.typography.headlineLarge)
+            BackHeader(onBack, "Network")
             Text(
-                "Native VPN is the only app runtime. Excluded apps are applied when a new tunnel starts. " +
-                    "DNS resolver selection, including Custom DoH, is applied to the next Xray session. " +
-                    "Custom Proxy/Direct/Block rules are applied to Native VPN traffic before imported profile rules. " +
-                    "The subscription User-Agent is used for Native HTTPS source fetches.",
+                "Configure DNS, traffic routing, excluded apps and subscription requests. Changes are saved locally and applied according to each setting's scope.",
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             GlassCard {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("DNS", style = MaterialTheme.typography.titleLarge)
-            Column {
-                TextField(
-                    value = dnsOptions.first { it.first == dnsValue }.second,
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Resolver mode") },
-                    modifier = Modifier.fillMaxWidth(),
+            SectionHeader(R.drawable.ic_globe, "DNS", "Resolver and custom DoH settings")
+            Box {
+                NavRow(
+                    R.drawable.ic_globe,
+                    "Resolver mode",
+                    dnsOptions.first { it.first == dnsValue }.second,
+                    onClick = { if (!busy) dnsMenuExpanded = true },
                 )
                 DropdownMenu(expanded = dnsMenuExpanded, onDismissRequest = { dnsMenuExpanded = false }) {
                     dnsOptions.forEach { (value, label) ->
@@ -175,19 +175,18 @@ fun NativeNetworkSettingsScreen(
                         )
                     }
                 }
-                Button(enabled = !busy, onClick = { dnsMenuExpanded = true }) { Text("Choose DNS mode") }
             }
             if (dnsValue == "custom") {
                 Text("Custom DoH uses an HTTPS resolver URL. Its numeric bootstrap IP pins the resolver hostname before Xray starts.", style = MaterialTheme.typography.bodySmall)
             }
-            TextField(endpointValue, { endpointValue = it.take(512) }, label = { Text("Custom DNS endpoint") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
-            TextField(bootstrapValue, { bootstrapValue = it.take(64) }, label = { Text("DNS bootstrap IP (max 64 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+            NexoTextField(endpointValue, { endpointValue = it.take(512) }, "Custom DNS endpoint", modifier = Modifier.fillMaxWidth(), enabled = !busy)
+            NexoTextField(bootstrapValue, { bootstrapValue = it.take(64) }, "DNS bootstrap IP (max 64 characters)", modifier = Modifier.fillMaxWidth(), enabled = !busy)
             }
             }
 
             GlassCard {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Routing rules", style = MaterialTheme.typography.titleLarge)
+            SectionHeader(R.drawable.ic_list, "Routing rules", "Custom Xray traffic policies")
             if (networkPreferences.routingRulesUnreadable) {
                 Text(
                     "Saved routing rules could not be decrypted. Replace or clear this field before connecting; Native will fail closed until then.",
@@ -199,24 +198,29 @@ fun NativeNetworkSettingsScreen(
                 "One rule per line: domain:example.com => direct; ip:192.0.2.10 => proxy; cidr:10.0.0.0/8 => block; geoip:private => block; geosite:category-ads => block. Actions: proxy, direct, block. Rules affect Native VPN traffic only and run before imported profile rules.",
                 style = MaterialTheme.typography.bodySmall,
             )
-            TextField(rulesValue, { rulesValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Custom Xray routing rules (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 5, enabled = !busy)
+            NexoTextField(rulesValue, { rulesValue = it.takeUtf8Bytes(64 * 1024) }, "Custom Xray routing rules (max 64 KiB UTF-8)", modifier = Modifier.fillMaxWidth(), minLines = 5, enabled = !busy)
             }
             }
 
             GlassCard {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Split tunnelling", style = MaterialTheme.typography.titleLarge)
+            SectionHeader(R.drawable.ic_box, "Split tunnelling", "Choose apps excluded from the VPN")
             Text("Package names excluded from the VPN, one Android package per line. Native validates the package-name format and maximum count.", style = MaterialTheme.typography.bodySmall)
-            TextField(blockedValue, { blockedValue = it.takeUtf8Bytes(64 * 1024) }, label = { Text("Excluded applications (max 64 KiB UTF-8)") }, modifier = Modifier.fillMaxWidth(), minLines = 4, enabled = !busy)
-            Button(enabled = !busy, onClick = { appSearchQuery = ""; appPickerOpen = true }) { Text("Choose installed apps") }
+            NexoTextField(blockedValue, { blockedValue = it.takeUtf8Bytes(64 * 1024) }, "Excluded applications (max 64 KiB UTF-8)", modifier = Modifier.fillMaxWidth(), minLines = 4, enabled = !busy)
+            NavRow(
+                R.drawable.ic_box,
+                "Choose installed apps",
+                "Browse",
+                onClick = { if (!busy) { appSearchQuery = ""; appPickerOpen = true } },
+            )
             Text("${blockedValue.lineSequence().count { it.isNotBlank() }} selected package entries", style = MaterialTheme.typography.bodySmall)
             }
             }
 
             GlassCard {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Subscription", style = MaterialTheme.typography.titleLarge)
-            TextField(userAgentValue, { userAgentValue = it.take(512) }, label = { Text("Subscription User-Agent") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+            SectionHeader(R.drawable.ic_cloud, "Subscription", "HTTPS source request settings")
+            NexoTextField(userAgentValue, { userAgentValue = it.take(512) }, "Subscription User-Agent", modifier = Modifier.fillMaxWidth(), enabled = !busy)
             }
             }
 
@@ -264,7 +268,6 @@ fun NativeNetworkSettingsScreen(
                     }
                 }
             }) { Text(if (busy) "Saving…" else "Save Native network settings") }
-            Button(enabled = !busy, onClick = onBack) { Text("Back") }
         }
     }
 }
