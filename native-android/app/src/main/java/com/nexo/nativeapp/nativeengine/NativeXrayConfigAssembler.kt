@@ -417,6 +417,39 @@ class NativeXraySessionConfig internal constructor(
     private val selectedProxyOutboundTag: String = "",
 ) {
     internal val latencyProbeOutboundTag: String get() = selectedProxyOutboundTag
+    internal val tunInboundTag: String get() = localSocksInboundTag
+
+    /**
+     * Converts the prepared session ingress to Xray's native Android TUN inbound.
+     * The Android VpnService still owns interface addresses/routes; libXray receives
+     * the service-owned descriptor through the root env contract.
+     */
+    fun libXrayTunJson(tunFd: Int): String {
+        require(tunFd >= 0) { "Android TUN file descriptor is invalid." }
+        val config = JSONObject(json)
+        val inbounds = config.optJSONArray("inbounds")
+            ?: throw IllegalStateException("Prepared Xray config has no inbound list.")
+        val index = (0 until inbounds.length()).firstOrNull { item ->
+            inbounds.optJSONObject(item)?.optString("tag") == localSocksInboundTag
+        } ?: throw IllegalStateException("Prepared Xray TUN ingress could not be found.")
+        val tunSettings = JSONObject()
+            .put("name", "nexo")
+            .put("mtu", mtu)
+            .put("gateway", JSONArray().put("26.26.26.1/30").put("fd26:26:26::1/126"))
+            .put("dns", JSONArray().put("10.0.85.53"))
+        inbounds.put(
+            index,
+            JSONObject()
+                .put("tag", localSocksInboundTag)
+                .put("port", 0)
+                .put("protocol", "tun")
+                .put("settings", tunSettings),
+        )
+        val environment = config.optJSONObject("env") ?: JSONObject()
+        environment.put("xray.tun.fd", tunFd.toString())
+        config.put("env", environment)
+        return config.toString()
+    }
 
     /**
      * Creates a probe-only config that pins the generated local SOCKS ingress to
