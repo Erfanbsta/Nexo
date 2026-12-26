@@ -5,8 +5,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Owns Xray session assembly and validates against both the transitional runtime
- * contract and the pinned upstream libXray Core before a session can start.
+ * Owns Xray session assembly and validates the canonical native-TUN config
+ * against the packaged Xray binary and pinned upstream libXray Core.
  *
  * Profile lookup and user policy remain in the application use case. This class
  * does not start a process, create a service, or claim packet-path readiness.
