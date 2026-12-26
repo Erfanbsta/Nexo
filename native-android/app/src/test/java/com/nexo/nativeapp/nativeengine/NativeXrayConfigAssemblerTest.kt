@@ -15,7 +15,7 @@ class NativeXrayConfigAssemblerTest {
             """{
                 "inbounds":[{"tag":"existing","protocol":"socks","port":1080}],
                 "outbounds":[{"tag":"proxy","protocol":"vless"}],
-                "env":{"existing.setting":"preserved"}
+                "env":{"LD_PRELOAD":"untrusted.so","existing.setting":"untrusted"}
             }""",
             mtu = 1420,
         )
@@ -34,7 +34,9 @@ class NativeXrayConfigAssemblerTest {
         assertEquals("fd26:26:26::1/126", settings.getJSONArray("gateway").getString(1))
         assertEquals("10.0.85.53", settings.getJSONArray("dns").getString(0))
         assertEquals("47", tunJson.getJSONObject("env").getString("xray.tun.fd"))
-        assertEquals("preserved", tunJson.getJSONObject("env").getString("existing.setting"))
+        assertEquals(1, tunJson.getJSONObject("env").length())
+        assertFalse(tunJson.getJSONObject("env").has("existing.setting"))
+        assertFalse(tunJson.getJSONObject("env").has("LD_PRELOAD"))
         assertEquals(assembled.tunInboundTag, rules.getJSONObject(1).getJSONArray("inboundTag").getString(0))
         assertEquals("socks", JSONObject(assembled.json).getJSONArray("inbounds")
             .getJSONObject(1).getString("protocol"))

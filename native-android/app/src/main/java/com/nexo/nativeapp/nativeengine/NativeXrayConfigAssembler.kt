@@ -32,6 +32,9 @@ class NativeXrayConfigAssembler(
             "Too many custom routing rules."
         }
         val config = JSONObject(rawConfig)
+        // Never trust profile-supplied process environment overrides. libXray runtime
+        // variables are injected later from app-owned paths and the service-owned TUN FD.
+        config.remove("env")
         canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns"))
         config.optJSONObject("dns")?.let { canonicalize(it, setOf("servers", "hosts")) }
         NativeXrayAddressPoolPolicy.validate(config)
