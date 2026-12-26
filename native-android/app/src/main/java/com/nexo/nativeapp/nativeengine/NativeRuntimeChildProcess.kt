@@ -160,9 +160,18 @@ internal class NativeRuntimeChildProcess(
         private const val MAX_ARGUMENT_LENGTH = 4_096
         private const val MAX_ENVIRONMENT_ENTRIES = 4
         private const val MAX_ENVIRONMENT_VALUE_LENGTH = 4_096
+
+        /**
+         * Required by the pinned Android Xray protection overlay. This is an
+         * explicit per-session override; values inherited from the app process
+         * remain filtered and can never select another session's broker.
+         */
+        const val PROTECT_SOCKET_ENVIRONMENT_KEY = "FLUTTER_VLESS_PROTECT_SOCKET"
+
         private val ALLOWED_ENVIRONMENT_KEYS = setOf(
             NativeXrayAssetInstaller.XRAY_ASSET_ENV,
             NativeXrayAssetInstaller.XRAY_ASSET_ENV_ALIAS,
+            PROTECT_SOCKET_ENVIRONMENT_KEY,
         )
         private val EXECUTABLE_NAME = Regex("[A-Za-z0-9._-]{1,128}")
     }
