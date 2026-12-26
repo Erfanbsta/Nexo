@@ -2,6 +2,8 @@
 
 > **Historical dependency notice:** The Flutter bridge and Xray-core versions below describe the previous Flutter production app, not the current Native Android runtime dependency graph. Retained as a licensing/provenance record for past versions. Current direct dependencies and runtime components are listed in [DEPENDENCIES.md](DEPENDENCIES.md); the Native app's bundled notices are also in `native-android/THIRD_PARTY_NOTICES.md`.
 
+> **Historical dependency notice:** The Flutter bridge and Xray-core versions below describe the previous Flutter production app, not the current Native Android runtime dependency graph. Retained as a licensing/provenance record for past versions. Current direct dependencies and runtime components are listed in [DEPENDENCIES.md](DEPENDENCIES.md); the Native app's bundled notices are also in `native-android/THIRD_PARTY_NOTICES.md`.
+
 # Third-party notices
 
 This file identifies the principal third-party components used by Nexo. The complete resolved Dart package graph is recorded in pubspec.lock; package-specific notices remain authoritative.
