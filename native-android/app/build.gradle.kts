@@ -1,5 +1,11 @@
+import ByteArrayInputStream
+import File
+import InputStream
+import URI
+import MessageDigest
 import java.util.Properties
 import java.util.zip.ZipFile
+import ZipInputStream
 
 plugins {
     id("com.android.application")
@@ -82,8 +88,8 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
         val aarFile = libXrayAar.get().asFile
         val archiveFile = libXrayArchive.get().asFile
 
-        fun sha256(input: java.io.InputStream): String {
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
+        fun sha256(input: InputStream): String {
+            val digest = MessageDigest.getInstance("SHA-256")
             val buffer = ByteArray(64 * 1024)
             while (true) {
                 val count = input.read(buffer)
@@ -93,15 +99,15 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
             return digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
         }
 
-        fun sha256(file: java.io.File): String = file.inputStream().buffered().use(::sha256)
+        fun sha256(file: File): String = file.inputStream().buffered().use(::sha256)
 
-        fun validAar(file: java.io.File): Boolean = runCatching {
+        fun validAar(file: File): Boolean = runCatching {
             ZipFile(file).use { archive ->
                 val classesEntry = archive.getEntry("classes.jar") ?: return@use false
                 val classesBytes = archive.getInputStream(classesEntry).use { it.readBytes() }
                 val classNames = buildSet {
-                    java.util.zip.ZipInputStream(
-                        java.io.ByteArrayInputStream(classesBytes),
+                    ZipInputStream(
+                        ByteArrayInputStream(classesBytes),
                     ).use { classesJar ->
                         while (true) {
                             val entry = classesJar.nextEntry ?: break
@@ -125,12 +131,12 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
             runCatching { sha256(archiveFile) == libXrayArchiveSha256 }.getOrDefault(false)
         if (!cachedArchiveIsValid) {
             val downloadUrl = "https://github.com/XTLS/libXray/releases/download/$libXrayVersion/libxray-android.zip"
-            val connection = java.net.URI(downloadUrl).toURL().openConnection().apply {
+            val connection = URI(downloadUrl).toURL().openConnection().apply {
                 connectTimeout = 20_000
                 readTimeout = 180_000
                 setRequestProperty("User-Agent", "Nexo-Android-Build")
             }
-            val stagedArchive = java.io.File(archiveFile.parentFile, archiveFile.name + ".part")
+            val stagedArchive = File(archiveFile.parentFile, archiveFile.name + ".part")
             try {
                 connection.getInputStream().buffered().use { input ->
                     stagedArchive.outputStream().buffered().use { output ->
@@ -171,7 +177,7 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
             val aarNeedsExtraction = !aarFile.isFile ||
                 runCatching { sha256(aarFile) != entrySha256 }.getOrDefault(true)
             if (aarNeedsExtraction) {
-                val stagedAar = java.io.File(aarFile.parentFile, aarFile.name + ".part")
+                val stagedAar = File(aarFile.parentFile, aarFile.name + ".part")
                 try {
                     release.getInputStream(entry).buffered().use { input ->
                         stagedAar.outputStream().buffered().use { output -> input.copyTo(output) }
