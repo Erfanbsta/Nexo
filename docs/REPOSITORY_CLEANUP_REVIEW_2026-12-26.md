@@ -99,3 +99,28 @@ The 2026-12-26 conservative cleanup pass is complete at the source-review level.
 No further deletion was justified by the evidence collected in this pass. Historical migration/audit documents, transitional runtime classes and their tests, AAR/geodata dependencies, database schemas and migration fixtures, profile secret handling, native runtime libraries, Gradle wrapper/verification metadata, and CI/release workflows are retained intentionally. This is a completed conservative cleanup review—not a claim that the repository has undergone a full compiler-backed dead-code analysis.
 
 **Validation still required before treating the cleanup as build-verified:** run the repository's manual Android build and unit-test workflow, then confirm app install, profile/subscription import, VPN connect/disconnect, and existing user-data migration on device. No workflow was dispatched and no APK/artifact/release was created during this pass.
+
+
+## Final stable 5.4.0 readiness review — 2026-12-26
+
+Reviewed the current mainline release/build configuration and prepared a focused 5.4.0 candidate branch. This is a configuration/documentation review; no APK was built and no release was published.
+
+### Checks reviewed
+
+- Native-only repository guard is part of the manual validation workflow; debug compile, packaged runtime/manifest/deep-link/package-visibility checks and unit tests run before the release job.
+- Release is manual opt-in only (`publish_release=false` by default); signed APKs and SHA-256 file are uploaded to GitHub Release assets, not Actions artifacts.
+- Production package ID remains `com.nexo.nexo_vpn`; debug uses `.native` suffix. Permanent signing secrets remain required and unchanged.
+- Release channel/tag format and exact changelog section are validated; beta is marked prerelease. No tag/release was created in this review.
+- Pinned libXray archive SHA-256, AAR class/ABI validation and legacy Xray/geodata dependency checks remain present.
+- Updated candidate metadata to 5.4.0 with fallback versionCode 35; release workflow now computes `GITHUB_RUN_NUMBER + 34`, exceeding the current candidate baseline 34 from run number 1 onward.
+- Refreshed the release guide from stale beta.3 instructions to the latest beta.5 and the planned stable target v5.4.0.
+
+### Outstanding release blockers
+
+1. Run the manual Android validation workflow on the exact PR merge commit; verify compile, all repository/runtime/manifest checks and unit tests are green.
+2. Install the signed candidate on a physical device over the existing production installation and verify signature continuity, upgrade behavior, preserved profiles/settings, import/subscription refresh, VPN connect/disconnect, DNS/routed traffic, app exclusions, network handover and recovery.
+3. Confirm the generated release versionCode is greater than the version installed on the target devices and confirm all four permanent signing secrets work.
+4. Inspect the final signed APK set and checksums from the release workflow before publishing the draft.
+5. Only after acceptance, merge the PR and run the stable workflow for `v5.4.0` with `publish_release=true`.
+
+This review does not certify the app as production-stable: CI and real-device acceptance are still outstanding.
