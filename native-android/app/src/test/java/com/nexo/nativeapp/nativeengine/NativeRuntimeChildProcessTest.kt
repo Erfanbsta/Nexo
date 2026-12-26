@@ -67,13 +67,14 @@ class NativeRuntimeChildProcessTest {
             mapOf(
                 NativeXrayAssetInstaller.XRAY_ASSET_ENV_ALIAS to privateDir.absolutePath,
                 NativeXrayAssetInstaller.XRAY_ASSET_ENV to privateDir.absolutePath,
+                NativeRuntimeChildProcess.PROTECT_SOCKET_ENVIRONMENT_KEY to "nexo-protect-test-session",
             ),
         )
         try {
             assertTrue(markerFile.isFile)
             assertTrue(
                 "Unexpected child environment: " + markerFile.readText(),
-                !markerFile.readText().contains("FLUTTER_VLESS_PROTECT_SOCKET") &&
+                markerFile.readText().contains("FLUTTER_VLESS_PROTECT_SOCKET=nexo-protect-test-session") &&
                     markerFile.readText().contains("XRAY_LOCATION_ASSET=${privateDir.absolutePath}") &&
                     !markerFile.readText().contains("xray.location.asset=") &&
                     !markerFile.readText().contains("XRAY_TUN_FD="),
@@ -134,7 +135,9 @@ class NativeRuntimeChildProcessTest {
             supervisor.start("libxray.so", emptyList(), mapOf("UNTRUSTED_ENV" to "value"))
         }.isFailure)
         assertTrue(runCatching {
-            supervisor.start("libxray.so", emptyList(), mapOf("FLUTTER_VLESS_PROTECT_SOCKET" to "legacy"))
+            supervisor.start("libxray.so", emptyList(), mapOf(
+                NativeRuntimeChildProcess.PROTECT_SOCKET_ENVIRONMENT_KEY to "",
+            ))
         }.isFailure)
     }
 
