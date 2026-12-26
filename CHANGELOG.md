@@ -4,6 +4,8 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+- Replace TCP connect-only profile checks with a real HTTP round-trip through each profile's Xray outbound, using an isolated temporary Xray process and authenticated loopback SOCKS ingress.
+
 ## [5.3.0-beta.3] - 2026-12-26
 
 - Polish the Native Android UI toward the approved mockup, including Home, subscription management, import, Settings and About.
