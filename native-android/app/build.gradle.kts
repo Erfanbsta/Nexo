@@ -103,7 +103,10 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
                     java.util.zip.ZipInputStream(
                         java.io.ByteArrayInputStream(classesBytes),
                     ).use { classesJar ->
-                        while (true) add(classesJar.nextEntry?.name ?: break)
+                        while (true) {
+                            val entry = classesJar.nextEntry ?: break
+                            add(entry.name)
+                        }
                     }
                 }
                 val requiredBindingClasses = listOf(
