@@ -39,7 +39,7 @@ class NativeSubscriptionParserTest {
     @Test
     fun parsesHttpProxySubscriptionEntries() {
         val http = "http://user:pass@proxy.example:8080#HTTP"
-        val parsed = NativeSubscriptionParser.parse("$first\\n$http")
+        val parsed = NativeSubscriptionParser.parse("$first\n$http")
         assertEquals(listOf(first, http), parsed.profiles.map { it.payload })
         assertEquals("HTTP", parsed.profiles.last().displayName)
     }
