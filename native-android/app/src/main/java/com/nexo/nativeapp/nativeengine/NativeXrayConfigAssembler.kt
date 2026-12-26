@@ -489,6 +489,7 @@ class NativeXraySessionConfig internal constructor(
         return probeConfig.toString()
     }
 
+    @Deprecated("Active VPN sessions use libXray's native TUN inbound.")
     fun tun2SocksYaml(): String =
         "proxy: 'socks5://$localSocksUsername:$localSocksPassword@127.0.0.1:$localSocksPort'\n" +
             "mtu: $mtu\n" +
