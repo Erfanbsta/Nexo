@@ -59,6 +59,30 @@ class NativeProfilePayloadParserTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun rejectsTrojanShareLinkThatRuntimeConverterCannotRepresent() {
+        NativeProfilePayloadParser.parse("trojan://secret@example.com:443?security=none#edge")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsVmessShareLinkWithUnsupportedCipherDuringImport() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","scy":"unsupported"}"""
+        val encoded = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(profile.toByteArray())
+        NativeProfilePayloadParser.parse("vmess://$encoded")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsLegacyShadowsocksShareLinkWithUnsupportedCipherDuringImport() {
+        val credential = java.util.Base64.getEncoder().withoutPadding()
+            .encodeToString("unsupported:password@server.example:8388".toByteArray())
+        NativeProfilePayloadParser.parse("ss://$credential")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsSocksShareLinkWithUnsupportedQueryDuringImport() {
+        NativeProfilePayloadParser.parse("socks5://proxy.example:1080?udp=true")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun rejectsHysteriaShareLinkWithoutNativeConverter() {
         NativeProfilePayloadParser.parse("hysteria2://password@example.com:443")
     }
