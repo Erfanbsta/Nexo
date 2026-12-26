@@ -187,11 +187,11 @@ internal fun NativeProfilesScreen(
                                     validatingProfileId = profile.id
                                     scope.launch {
                                         validationMessage = try {
-                                            when (onValidateProfile(profile.id)) {
+                                            when (val validation = onValidateProfile(profile.id)) {
                                                 NativeProfileConfigValidationUseCase.Outcome.ConfigAcceptedByEngine ->
                                                     "Xray accepted this profile configuration. No VPN connection was started."
                                                 is NativeProfileConfigValidationUseCase.Outcome.ProfileResolutionFailed ->
-                                                    failure.failure.toSafeUiMessage()
+                                                    validation.failure.toSafeUiMessage()
                                                 NativeProfileConfigValidationUseCase.Outcome.UnsupportedProfileProtocol ->
                                                     "This profile protocol is not supported by the Xray-only engine."
                                                 NativeProfileConfigValidationUseCase.Outcome.InvalidConfig ->
