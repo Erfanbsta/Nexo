@@ -187,6 +187,13 @@ The following are source-level findings from baseline commit `3040fc3ae9b7476460
 
 - Regression coverage now includes converter-aligned import validation, invalid VLESS IDs/transports, unsupported Trojan/VMess/Shadowsocks/SOCKS options, HTTP authenticated/unauthenticated conversion, HTTP subscription parsing, share-intent extraction and resolver dispatch. Build/tests remain intentionally unexecuted until the final validation window. Phase 3 is source-complete; its formal exit gate still awaits Xray config-test and device connection evidence.
 
+### Phase 5 source implementation update (2026-12-27):
+- Added typed, redacted startup failure categories for foreground eligibility, validated physical underlay, DNS proxy setup, socket-protection registration, runtime version, assets, TUN establishment, libXray startup, runtime ownership commit and authenticated packet-path verification.
+- The connection session now preserves the coordinator's safe failure category instead of reducing every runtime exception to a generic start failure; the connection controller displays that safe stage-specific message. Raw exception messages, server endpoints, credentials and config data are not surfaced.
+- The authenticated packet-path gate now distinguishes timeout, non-204 HTTP response and unavailable network as safe categories while still failing closed and rolling back the entire session. Cancellation continues to propagate.
+- Corrected stale service/probe documentation: the active path is Android TUN directly attached to in-process libXray, not the deprecated tun2socks child-process path.
+- **Not yet proven:** JVM/Android tests have not been executed; no real-device connection, DNS, routing, IPv4/IPv6, revoke, network handover or no-leak acceptance has been performed. These changes improve diagnosis and do not by themselves establish the root cause of the user's connection failure.
+
 Phase completion remains pending until its exit gate is supported by evidence. A green Android build is necessary but never sufficient proof of VPN functionality.
 
 References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/XTLS/Xray-core · https://github.com/Erfanbsta/Nexo
