@@ -119,6 +119,15 @@ object NativeProfilePayloadParser {
                 require(!uri.rawUserInfo.isNullOrBlank()) { "Share link must include its password/credential." }
             }
         }
+        // Import acceptance must match the converter that later builds the Xray outbound.
+        // Metadata-only validation can otherwise save profiles that cannot be converted.
+        when (scheme) {
+            "vmess" -> com.nexo.nativeapp.nativeengine.NativeVmessConfigConverter.convert(value)
+            "trojan" -> com.nexo.nativeapp.nativeengine.NativeTrojanConfigConverter.convert(value)
+            "ss" -> com.nexo.nativeapp.nativeengine.NativeShadowsocksConfigConverter.convert(value)
+            "socks", "socks5" -> com.nexo.nativeapp.nativeengine.NativeSocksConfigConverter.convert(value)
+        }
+
         val fragment = value.substringAfter('#', "").takeIf { it.isNotBlank() }
         val name = requestedName?.trim()?.takeIf { it.isNotEmpty() }
             ?: decodedVmess?.optString("ps")?.takeIf { it.isNotBlank() }
