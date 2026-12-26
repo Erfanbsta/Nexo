@@ -423,11 +423,6 @@ class NativeXraySessionConfig internal constructor(
     internal val tunInboundTag: String get() = localSocksInboundTag
 
     /**
-     * Converts the prepared session ingress to Xray's native Android TUN inbound.
-     * The Android VpnService still owns interface addresses/routes; libXray receives
-     * the service-owned descriptor through the root env contract.
-     */
-    /**
      * Config-test input for the active libXray TUN path. It has the same inbound,
      * routing and outbound structure as runtime JSON; only the service-owned FD
      * is absent because Xray config-test parses/builds configuration without
