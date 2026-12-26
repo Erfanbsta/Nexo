@@ -1,5 +1,7 @@
 # Nexo Native Android Repository Review — 2026-12-25
 
+> **Dated review snapshot:** This is a static review of the then-current baseline, not the latest tree or proof of current build/device acceptance. Subsequent commits may change findings. Use the current README, dependency inventory and `docs/REPOSITORY_CLEANUP_REVIEW_2026-12-26.md` for current architecture/cleanup status.
+
 **Reviewed baseline:** `main` at `8fad13a165d7c89d5642207875477d49552b5e65`.  
 **Review result:** Repository-wide inventory and targeted static review of the Native app, VPN lifecycle, Xray/tun2socks process ownership, profile and subscription pipelines, migration/backup, manifest, build workflows, dependency metadata, scripts and automated tests. This is not a formal penetration test, a complete line-by-line certification, a resolved-dependency SBOM, or physical-device acceptance.
 
