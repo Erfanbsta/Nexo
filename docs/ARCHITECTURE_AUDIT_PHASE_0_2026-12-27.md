@@ -36,13 +36,16 @@ Current preparation:
 
 Therefore, the inbound structure accepted during config testing is not the same inbound structure executed by libXray. This is a concrete architectural inconsistency. It is not yet proven to be the direct cause of the user's observed profile errors.
 
-Required correction:
-- Define one canonical session config representation.
-- Generate the native TUN inbound for the active libXray path.
-- Keep runtime-only descriptor injection explicit and isolated.
-- Test the exact structural config that libXray will execute.
-- Add golden/parity tests that compare test and runtime JSON after normalizing only documented runtime bindings.
-- Retire the SOCKS/tun2socks config path only after legacy references are audited.
+Implementation started in this PR:
+- Added a shared native-TUN config builder used by `xrayTestJson`, `libXrayTestJson` and `libXrayTunJson`.
+- Both packaged-binary config-test and libXray config-test now receive the native-TUN inbound structure.
+- Live runtime uses the same builder and adds only the service-owned TUN FD (plus the same private asset paths).
+- Added a parity test that removes the documented runtime FD binding and compares the complete JSON documents.
+
+Still required:
+- Run the Android unit-test suite and confirm the pinned runtime accepts the TUN config in config-test mode.
+- Verify on a real device that live runtime starts and routes traffic.
+- Retire the old SOCKS/tun2socks config path only after legacy references are audited.
 
 ## 3. Confirmed diagnostic collapse
 
