@@ -22,7 +22,7 @@ This review records cleanup findings from the current Native Android repository 
 
 ### Legacy runtime: do not prune piecemeal
 
-The older Xray/tun2socks child-process + protected-socket broker implementation is marked transitional/deprecated in source and is not the active libXray direct-TUN connection path. However, current code still wires some legacy runtime objects into the application container, and the old Xray executable is used by configuration validation / asset setup. Tests and runtime contracts cover these components.
+The older Xray/tun2socks child-process + protected-socket broker implementation is marked transitional/deprecated in source and is not the active libXray direct-TUN connection path. However, the legacy runtime classes, service entry points and old Xray executable are still present for configuration validation / asset setup. Tests and runtime contracts cover these components.
 
 Safe removal requires a dedicated cohesive migration:
 1. Replace executable-based Xray config validation with an equivalent libXray/API-backed validation path, or explicitly retain the validator contract.
@@ -70,3 +70,8 @@ Repository-wide code and documentation search found `NativeXrayPhysicalDns.kt` r
 ## MainActivity import cleanup
 
 After screen composables were split into focused files, `MainActivity.kt` retained a large block of stale UI/scanner/validation imports. Removed 38 imports that had no remaining source use (commit `c16e8b6c96a6fb9c43ebadfb576813e9e3331854`). A follow-up preserved/re-added Compose `getValue`/`setValue` delegate extensions required by delegated state properties (commit `228e1952d8fd9cd8717027da15773eb9add84df4`). This is a compile-sensitive source cleanup and must be validated by the Android build; no build was run here.
+
+
+## Application dependency-graph cleanup — unused legacy launcher instances
+
+A source/reference search confirmed that `NexoAppContainer` created `NativeXrayRuntimeLauncher`, `NativeTun2SocksRuntimeLauncher` and their shared `NativeRuntimeChildProcess` supervisor without any consumer in the active UI or in-process libXray connection path. The unused launcher instances and supervisor construction were removed from the app graph in commit `b0afe366c8a4ff4e4b2881e2fa94ca79d75a893c`. Their implementation classes, service legacy entry points, assets and tests remain intact pending the coordinated legacy-runtime retirement described above. This avoids app-level dead construction without deleting compatibility or validation behavior. Build/tests have not yet run.
