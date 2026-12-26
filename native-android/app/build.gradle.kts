@@ -97,7 +97,21 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
 
         fun validAar(file: java.io.File): Boolean = runCatching {
             ZipFile(file).use { archive ->
-                archive.getEntry("classes.jar") != null &&
+                val classesEntry = archive.getEntry("classes.jar") ?: return@use false
+                val classesBytes = archive.getInputStream(classesEntry).use { it.readBytes() }
+                val classNames = buildSet {
+                    java.util.zip.ZipInputStream(
+                        java.io.ByteArrayInputStream(classesBytes),
+                    ).use { classesJar ->
+                        while (true) add(classesJar.nextEntry?.name ?: break)
+                    }
+                }
+                val requiredBindingClasses = listOf(
+                    "libXray/LibXray.class",
+                    "libXray/DialerController.class",
+                    "go/Seq.class",
+                )
+                requiredBindingClasses.all { it in classNames } &&
                     listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
                         .all { archive.getEntry("jni/$it/libgojni.so") != null }
             }
