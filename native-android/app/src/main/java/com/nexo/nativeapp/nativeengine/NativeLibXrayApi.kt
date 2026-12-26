@@ -153,7 +153,7 @@ private object NativeLibXraySocketProtector {
                             false
                         } else {
                             val owner = activeService.get()
-                            owner == null || runCatching { owner.protect(fd) }.getOrDefault(false)
+                            owner != null && protectLibXraySocket(fd) { owner.protect(it) }
                         }
                     }
                     "toString" -> "NexoLibXrayDialerController"
@@ -187,3 +187,12 @@ private object NativeLibXraySocketProtector {
         invokeStatic("setDNS", arrayOf(api, String::class.java), arrayOf(registered, server))
     }
 }
+
+
+/**
+ * A stale libXray callback must fail closed when no VpnService owns the socket.
+ * Returning true without calling VpnService.protect() can route Xray's own
+ * outbound socket back into the VPN TUN and create a loop.
+ */
+internal fun protectLibXraySocket(fd: Int, protect: ((Int) -> Boolean)?): Boolean =
+    protect?.let { callback -> runCatching { callback(fd) }.getOrDefault(false) } ?: false
