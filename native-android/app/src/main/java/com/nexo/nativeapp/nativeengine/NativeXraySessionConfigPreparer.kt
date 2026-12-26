@@ -6,7 +6,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Owns Xray session assembly and validates the canonical native-TUN config
- * against the packaged Xray binary and pinned upstream libXray Core.
+ * with the same pinned libXray Core used by live sessions. The legacy packaged
+ * CLI validator is used only when no in-process binding is supplied.
  *
  * Profile lookup and user policy remain in the application use case. This class
  * does not start a process, create a service, or claim packet-path readiness.
