@@ -75,3 +75,13 @@ After screen composables were split into focused files, `MainActivity.kt` retain
 ## Application dependency-graph cleanup — unused legacy launcher instances
 
 A source/reference search confirmed that `NexoAppContainer` created `NativeXrayRuntimeLauncher`, `NativeTun2SocksRuntimeLauncher` and their shared `NativeRuntimeChildProcess` supervisor without any consumer in the active UI or in-process libXray connection path. The unused launcher instances and supervisor construction were removed from the app graph in commit `b0afe366c8a4ff4e4b2881e2fa94ca79d75a893c`. Their implementation classes, service legacy entry points, assets and tests remain intact pending the coordinated legacy-runtime retirement described above. This avoids app-level dead construction without deleting compatibility or validation behavior. Build/tests have not yet run.
+
+
+## Follow-up import audit — remaining UI files
+
+A conservative import-usage scan was run across the extracted UI/action files. It flagged and removed three imports that appeared only in their own import declarations:
+- `CardDefaults` from `NativeNetworkSettingsScreen.kt` (commit `178f604`)
+- `OutlinedButton` from `NativeProfilesScreen.kt` (commit `18d585f`)
+- `TextButton` from `NativeSettingsScreen.kt` (commit `8177918`)
+
+The same scan found five stale imports in `MainActivity.kt` (`Row`, `Button`, `Card`, ML Kit `Barcode`, and coroutine `Flow`), removed in commit `aa735fc`. Compose state delegate extension imports `getValue`/`setValue` were deliberately preserved because they are required by delegated state syntax despite often appearing only once. This is a text-level import audit; compiler validation is still pending.
