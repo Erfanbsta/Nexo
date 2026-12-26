@@ -143,7 +143,10 @@ class NativeVpnConnectionSession(
         } catch (_: Exception) {
             // A binder callback may already have recorded the more useful service-loss
             // state immediately before this coroutine observes the failed ownership check.
-            mutableState.value = stateAfterFailedConnect(mutableState.value)
+            mutableState.value = stateAfterFailedConnect(
+                currentState = mutableState.value,
+                coordinatorState = coordinator?.state?.value,
+            )
             ConnectResult.StartFailed
         }
     }
@@ -394,9 +397,13 @@ internal fun stateAfterCancelledConnect(
 /** Preserve an asynchronous service-loss failure instead of overwriting it generically. */
 internal fun stateAfterFailedConnect(
     currentState: NativeVpnConnectionSession.State,
-): NativeVpnConnectionSession.State =
-    if (currentState is NativeVpnConnectionSession.State.Failed) currentState
-    else NativeVpnConnectionSession.State.Failed("Native VPN connection could not be established.")
+    coordinatorState: NativeVpnSessionCoordinator.SessionState? = null,
+): NativeVpnConnectionSession.State = when {
+    currentState is NativeVpnConnectionSession.State.Failed -> currentState
+    coordinatorState is NativeVpnSessionCoordinator.SessionState.Failed ->
+        NativeVpnConnectionSession.State.Failed(coordinatorState.message)
+    else -> NativeVpnConnectionSession.State.Failed("Native VPN connection could not be established.")
+}
 
 
 /** Do not claim a clean disconnect when no engine owner remains to confirm teardown. */
