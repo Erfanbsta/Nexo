@@ -7,8 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NativeSubscriptionParserTest {
-    private val first = "vless://id1@example.com:443#One"
-    private val second = "vless://id2@example.net:8443#Two"
+    private val first = "vless://123e4567-e89b-12d3-a456-426614174001@example.com:443#One"
+    private val second = "vless://123e4567-e89b-12d3-a456-426614174002@example.net:8443#Two"
 
     @Test
     fun parsesPlainListAndSkipsComments() {
