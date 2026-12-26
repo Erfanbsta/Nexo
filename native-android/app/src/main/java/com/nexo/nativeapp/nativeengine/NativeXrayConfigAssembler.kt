@@ -427,18 +427,25 @@ class NativeXraySessionConfig internal constructor(
      * The Android VpnService still owns interface addresses/routes; libXray receives
      * the service-owned descriptor through the root env contract.
      */
+    /**
+     * Config-test input for the active libXray TUN path. It has the same inbound,
+     * routing and outbound structure as runtime JSON; only the service-owned FD
+     * is absent because Xray config-test parses/builds configuration without
+     * starting the TUN handler.
+     */
+    fun xrayTestJson(): String = buildLibXrayTunConfig(tunFd = null, assetDirectory = null)
+
     fun libXrayTestJson(assetDirectory: String): String {
         require(assetDirectory.isNotBlank()) { "Xray asset directory is invalid." }
-        val config = JSONObject(json)
-        val environment = config.optJSONObject("env") ?: JSONObject()
-        environment.put("xray.location.asset", assetDirectory)
-        environment.put("XRAY_LOCATION_ASSET", assetDirectory)
-        config.put("env", environment)
-        return config.toString()
+        return buildLibXrayTunConfig(tunFd = null, assetDirectory = assetDirectory)
     }
 
     fun libXrayTunJson(tunFd: Int, assetDirectory: String? = null): String {
         require(tunFd >= 0) { "Android TUN file descriptor is invalid." }
+        return buildLibXrayTunConfig(tunFd = tunFd, assetDirectory = assetDirectory)
+    }
+
+    private fun buildLibXrayTunConfig(tunFd: Int?, assetDirectory: String?): String {
         val config = JSONObject(json)
         val inbounds = config.optJSONArray("inbounds")
             ?: throw IllegalStateException("Prepared Xray config has no inbound list.")
@@ -458,14 +465,15 @@ class NativeXraySessionConfig internal constructor(
                 .put("protocol", "tun")
                 .put("settings", tunSettings),
         )
+
         val environment = config.optJSONObject("env") ?: JSONObject()
-        environment.put("xray.tun.fd", tunFd.toString())
+        tunFd?.let { environment.put("xray.tun.fd", it.toString()) }
         assetDirectory?.let { directory ->
             require(directory.isNotBlank()) { "Xray asset directory is invalid." }
             environment.put("xray.location.asset", directory)
             environment.put("XRAY_LOCATION_ASSET", directory)
         }
-        config.put("env", environment)
+        if (environment.length() > 0) config.put("env", environment) else config.remove("env")
         return config.toString()
     }
 
