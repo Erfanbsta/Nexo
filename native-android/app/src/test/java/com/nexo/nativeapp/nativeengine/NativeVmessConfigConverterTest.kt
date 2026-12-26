@@ -9,7 +9,7 @@ class NativeVmessConfigConverterTest {
     @Test
     fun convertsTlsWebSocketVmessShareLink() {
         val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"0","scy":"auto","net":"ws","type":"none","host":"cdn.example","path":"/edge","tls":"tls","sni":"cdn.example","fp":"chrome"}"""
-        val link = "vmess://" + Base64.getUrlEncoder().withoutPadding().encodeToString(profile.toByteArray())
+        val link = "vmess://" + Base64.getUrlEncoder().withoutPadding().encodeToString(profile.toByteArray()) + "#Edge%20Node"
         val config = JSONObject(NativeVmessConfigConverter.convert(link))
         val outbound = config.getJSONArray("outbounds").getJSONObject(0)
         assertEquals("vmess", outbound.getString("protocol"))

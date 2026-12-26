@@ -1,17 +1,20 @@
 # Nexo — Master Development Plan (Native Android)
 
-**Single source of truth | 2026-12-26**  
-**Reference studied:** 2dust/v2rayNG source at `49a17b3` (release 2.4.9), selected core/service/storage/subscription/ViewModel files and current release notes.  
-**Constraints:** Kotlin + Jetpack Compose; English UI; Xray-only v1; preserve `com.nexo.nexo_vpn`, signing identity and user data; no Flutter, sing-box, SSH or MasterDNS in v1.
+**Single source of truth | 2026-12-27**  
+**Architecture reference:** 2dust/v2rayNG, reviewed for separation of profile, config, runtime, service, storage and lifecycle responsibilities. Architectural inspiration only; no source-code copying.  
+**Engine decision:** Xray / libXray only for the current product. v2fly is explicitly out of scope.  
+**Constraints:** Kotlin + Jetpack Compose; English UI; preserve `com.nexo.nexo_vpn`, signing identity and user data; no Flutter, sing-box, v2fly, SSH or MasterDNS in v1.
 
-This replaces previous roadmaps, phase plans, parity plans and consolidated master plans. It is a target plan, not a declaration of completed work. Each phase requires source, CI and/or real-device evidence.
+This document replaces previous roadmaps, phase plans, parity plans and consolidated master plans. It is a target plan, not a declaration of completed work. Each phase requires source, CI and/or real-device evidence.
 
-## 1. Goal and parity definition
+## 1. Product goal and parity definition
 
 Deliver an independently implemented, mature Android proxy/VPN client with v2rayNG-like core workflows, reliability, usability and compatibility—not copied source, legacy modes, or features added without value.
 
+Nexo's product goal is **v2rayNG-level reliability and essential capability coverage, with a more modern Compose experience and a simpler, maintainable Xray-only architecture**. Do not claim parity until each capability has implementation and test evidence.
+
 ### v1 scope
-- Xray runtime; one app-owned VpnService and one authoritative TUN.
+- One Xray/libXray runtime; one app-owned VpnService and one authoritative Android TUN.
 - VLESS, VMess, Trojan, Shadowsocks and Xray-supported SOCKS/HTTP profile forms.
 - URI, QR, clipboard, deep-link, file and Xray JSON import/export.
 - Profile list/groups, edit/clone/delete/search/sort, selection and safe replacement.
@@ -20,12 +23,19 @@ Deliver an independently implemented, mature Android proxy/VPN client with v2ray
 - TCP reachability vs real proxy delay tests, traffic/health diagnostics.
 - Secure persistence, upgrade compatibility, redacted logs, signed APK and release verification.
 
+### Explicit engine decision: Xray, not v2fly
+- Xray/libXray remains the only engine for v1 and the foreseeable core-redesign work.
+- v2fly is a separate engine implementation, not a mode or updated name for Xray. It is not added as a fallback.
+- Xray is selected because Nexo's target profile ecosystem includes Xray-specific capabilities such as REALITY and the project already integrates the Xray runtime.
+- Do not introduce a multi-engine abstraction, engine selector, or v2fly compatibility layer without a separate product decision backed by real user demand.
+- Unsupported protocols/features must be reported accurately; do not claim that choosing Xray makes every third-party profile format compatible.
+
 ### Deferred
-No second engine, SSH/MasterDNS, root/iptables transparent proxy, proxy-only mode, TV UI, WebDAV, proxy chaining, MASQUE/WARP or experimental transports unless separately justified and approved. Unsupported profiles must be reported clearly, never marked runnable.
+No second engine (including v2fly or sing-box), SSH/MasterDNS, root/iptables transparent proxy, proxy-only mode, TV UI, WebDAV, proxy chaining, MASQUE/WARP or experimental transports unless separately justified and approved. Unsupported profiles must be reported clearly, never marked runnable.
 
 ## 2. Lessons from v2rayNG source review
 
-Studied concepts in `CoreServiceManager`, `LauncherManager`, `CoreVpnService`, `MmkvManager`, `SettingsManager`, `SubscriptionUpdater`, `ProfileReplacement`, related ViewModels, and release notes:
+Studied concepts in `CoreServiceManager`, `LauncherManager`, `CoreVpnService`, `MmkvManager`, `SettingsManager`, `SubscriptionUpdater`, `ProfileReplacement`, related ViewModels and release notes:
 - Separate UI/ViewModels, application actions, profile/settings storage, config generation, runtime/core manager and Android VPN service.
 - Full profile lifecycle and stable identity; groups, import/export, selection preservation and safe replacement.
 - Subscription worker with per-source status, custom headers, scheduling, cancellation and optional update→test→sort→remove-invalid workflow.
@@ -46,67 +56,84 @@ Initially retain one Android module but enforce package/API boundaries.
 | Application/use cases | connect/disconnect, profile/subscription/test workflows | Android service implementation |
 | Domain | profile/source/rule models, capabilities, states, validation outcomes | Android, Room, Xray ABI |
 | Data | Room/DataStore repositories, migrations, cache, secure secret references | UI state, service lifecycle |
-| Config/compatibility | URI/JSON parsing, typed profiles, Xray conversion and capability checks | start/stop VPN |
-| Xray adapter | pinned runtime API, config test, start/readiness/health/stop, supported stats | UI, consent, profile CRUD |
+| Profile compatibility | URI/JSON parsing, typed profiles, Xray conversion and capability checks | start/stop VPN |
+| Xray config | canonical session config generation and exact engine validation | Android consent, service lifecycle |
+| Xray runtime adapter | pinned libXray API, config test, start/readiness/health/stop, supported stats | UI, consent, profile CRUD |
 | VPN/platform | one VpnService, TUN, foreground lifecycle, protect sockets, network callbacks, teardown | subscriptions/profile editor |
-| Diagnostics/security | redacted logs, error mapping, secret handling, dependency/license audit | raw secret config logging |
+| Diagnostics/security | redacted errors, safe diagnostic events, secret handling, dependency/license audit | raw secret config logging |
 
-Contracts:
+### Non-negotiable contracts
 1. One owner for TUN and session resources; start/stop/profile switch/revoke serialized, idempotent and bounded.
 2. UI never launches runtime or owns descriptors. Prepared policy/config is an immutable session snapshot.
 3. Connected only after runtime readiness and a real authenticated traffic-path probe.
 4. Every feature has explicit runtime capability; unsupported input returns a safe, actionable reason.
 5. No credentials/UUIDs/keys/full configs in logs or diagnostic exports; temporary secrets stay app-private/no-backup and are cleaned.
 6. App ID, signing/update identity, DB migrations and profile data remain upgrade-compatible.
+7. **Config parity:** validation and runtime must consume the same canonical Xray session configuration. Runtime-only values such as the service-owned TUN FD may be injected through a narrowly defined runtime binding, but must not cause the validated inbound/outbound/routing structure to differ.
+8. **No hidden fallback:** never silently switch engine, protocol, outbound or routing behavior when a profile cannot be represented.
 
 ## 4. Phases and exit gates
 
-### Phase 0 — Full baseline audit
-Inventory every file/class, active path, dependencies, duplicated/legacy/dead code; trace UI→profile→config→runtime→TUN→readiness→stop; capture DB/app ID/signing/runtime hashes, CI and device test baseline.
+### Phase 0 — Full baseline and architecture audit
+Inventory every file/class, active path, dependencies, duplicated/legacy/dead code; trace UI→profile→config→libXray→TUN→readiness→stop; capture DB/app ID/signing/runtime hashes, CI and device test baseline. Distinguish the active in-process libXray path from deprecated child-process/tun2socks code. Document every place where validation JSON differs from runtime JSON.
 **Gate:** all active classes have owners; known defects and reproducible CI/device matrix documented; no blind mass deletion.
 
-### Phase 1 — Runtime provenance and supply chain
-Pin Xray version and hash; inspect AAR/binaries, ABI/API, protect socket, FD handoff, DNS, config test, readiness, logs, delay/traffic and stop contracts. Verify source provenance, build reproducibility, licenses/notices and redistribution obligations. Decide retain external artifact vs Nexo-owned build.
+### Phase 1 — Diagnostic transparency
+Stop collapsing unrelated failures into generic messages. Introduce safe typed failure categories for profile lookup, decryption, payload decoding, protocol parsing, unsupported features, config assembly, engine validation, runtime startup and TUN/service startup. Preserve cancellation semantics and safe root-cause classification. Keep raw exception text, server details and secrets out of UI/logs.
+**Gate:** each failed connection identifies its failing stage and a safe category; tests prove cancellation is propagated and sensitive values are not exposed.
+
+### Phase 2 — Canonical Xray config and validation/runtime parity
+Define one canonical session-config representation. Make profile conversion, policy application, config-test and libXray startup derive from that representation. Resolve the current SOCKS-inbound validation versus native-TUN runtime transformation. Verify the exact config accepted by the pinned libXray build is structurally the config used at runtime, apart from explicitly documented runtime bindings such as TUN FD and private asset paths. Add golden JSON and parity tests.
+**Gate:** tests compare validation/runtime configs after permitted runtime bindings are normalized; engine validation passes; no hidden protocol/routing/DNS changes between test and execution.
+
+### Phase 3 — Profile domain and parser compatibility
+Typed models and parsers for supported protocols; URI/QR/clipboard/deep-link/file/JSON import/export; TLS, REALITY, WS, gRPC, TCP and supported options; stable metadata and IDs; capability matrix; malformed/oversized/ambiguous input and fuzz tests.
+**Gate:** fixtures per format; conversion + Xray config-test + device connection evidence; no silent option loss or false success.
+
+### Phase 4 — Runtime provenance and libXray adapter
+Pin Xray/libXray version and hash; inspect AAR/binaries, ABI/API, protect socket, FD handoff, DNS, config test, readiness, logs, delay/traffic and stop contracts. Verify source provenance, build reproducibility, licenses/notices and redistribution obligations. Keep one runtime path; retire deprecated child-process/tun2socks code only after all references and compatibility needs are proven absent.
 **Gate:** provenance/license record, ABI smoke tests and integration evidence; no undocumented runtime assumptions.
 
-### Phase 2 — Architecture cleanup
-Normalize domain/repository/use-case interfaces; ViewModels use use cases; isolate converters/runtime; consolidate duplicate connection state/resource ownership; remove only proven dead or redundant code; add architecture tests.
-**Gate:** clear dependency direction, one owner per responsibility, behavior/data preserved, CI green.
+**Phase 4 source implementation update (2026-12-27):**
+- Added `docs/NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md` with the official `libXray v26.12.22` tag/commit, unsigned-tag status, pinned release-archive SHA-256, embedded Xray-core commit, API v3 contract, Android TUN FD behavior, socket-protection/DNS ordering, and licensing/redistribution boundaries.
+- Confirmed the Gradle preparation task pins and verifies the complete upstream Android archive, then checks gomobile binding classes and `libgojni.so` for `armeabi-v7a`, `arm64-v8a`, `x86` and `x86_64`. APK ABI splits cover those four ABIs plus a universal APK.
+- The Kotlin adapter now enforces upstream's 16 MiB UTF-8 Invoke request/response envelope limit and rejects malformed successful response envelopes. Runtime version checks now require exact equality with `26.12.22`, not a prefix match.
+- Added JVM regression tests for request/response envelope limits and response shape, plus `NativeLibXrayRuntimeAbiTest` instrumentation coverage for the packaged gomobile methods, JNI bridge loading and exact runtime version.
+- Added official libXray MIT and embedded Xray-core MPL-2.0 references to Native third-party notices. The legacy executable AAR remains a child-process-only compatibility dependency; do not load its Go runtime into the app process with libXray.
+- Added the dedicated Gradle task `:app:auditNativeXrayElfAlignment`. It parses ELF program headers and audits every JNI `.so` in the official libXray and transitional legacy Xray AARs resolved by both debug and release classpaths. It writes `app/build/reports/native-xray-elf-alignment.txt` and fails if any PT_LOAD segment has alignment below 16 KiB. It is intentionally not wired into `preBuild` until the pinned artifacts have been audited once.
+- Updated `docs/DEPENDENCIES.md` to record the current dependency verification boundary: a broad trusted-artifact rule remains for non-legacy-Xray dependencies, so the entire resolved graph is not yet SHA-256 verified and a complete transitive SBOM/license/CVE review is still required.
+- **Not yet proven:** no Gradle task, JVM test or instrumentation test has been executed; ELF 16 KiB compliance, all-ABI device smoke tests, real TUN/DNS/protection traffic and complete transitive license/SBOM and vulnerability review remain open. The unsigned upstream tag is not treated as a signature; the archive checksum is the current artifact-integrity pin.
 
-### Phase 3 — VPN reliability
+### Phase 5 — VPN lifecycle and recovery
 Harden consent, foreground service, notifications, start/stop/restart, revoke, service binding, process/activity death, partial-start rollback and cleanup. Validate TUN/routes/MTU, IPv4/IPv6, socket protection, DNS, network callbacks, handover, outage recovery, health checks and backoff.
 **Gate:** real-device repeated connect/disconnect, profile switch, revoke, sleep/wake, Wi-Fi↔mobile, airplane mode and offline/online tests; no stuck states, leaked TUN or orphan processes.
 
-### Phase 4 — Profile and Xray compatibility
-Typed models and parsers for supported protocols; URI/QR/clipboard/deep-link/file/JSON import/export; TLS, Reality, WS, gRPC, TCP and supported options; stable metadata and IDs; capability matrix; malformed/oversized/ambiguous input and fuzz tests.
-**Gate:** fixtures per format; conversion + Xray config-test + device connection evidence; no silent option loss or false success.
-
-### Phase 5 — Profile manager and data integrity
-Search, groups, sort, edit/clone/delete/bulk actions, duplicate detection, selection, safe replacement; Room transactions/migrations, backup/export, corruption handling and upgrade from installed Nexo.
+### Phase 6 — Profile manager and data integrity
+Search, groups, sort, edit/clone/delete/bulk actions, duplicate detection, selection, safe replacement; Room transactions/migrations, backup/export, corruption handling and upgrade compatibility.
 **Gate:** import/edit/reorder/update/restart/upgrade/restore preserve IDs, selection and data; no secret/profile loss.
 
-### Phase 6 — Subscription manager
+### Phase 7 — Subscription manager
 Multiple sources/groups, enabled state, custom HTTP headers, update one/all, WorkManager scheduling, network constraints, cancellation and progress. TLS validation, bounded redirects, origin/token/header protection, timeouts and size limits. Atomic snapshot, add/change/remove detection, preserve manual edits/selection, last-good cache and rollback. Optional update→test→sort→remove-invalid as separate choices.
 **Gate:** 200/304, auth, redirects, TLS error, timeout, offline, empty/invalid/oversized/duplicate feeds tested; failure never destroys last-good data.
 
-### Phase 7 — DNS, routing and app policy
+### Phase 8 — DNS, routing and app policy
 Typed DNS defaults/custom supported resolvers, bootstrap/fallback; ordered direct/proxy/block rules; GeoIP/Geosite update/import/version/hash/rollback; split tunnel and IPv4/IPv6 route policy. Expose only rules actually implemented by Xray/Android.
 **Gate:** DNS/packet leak tests, deterministic rule precedence, direct/proxy/block, app exclusions and malformed-policy tests.
 
-### Phase 8 — Diagnostics and testing
+### Phase 9 — Diagnostics and connection testing
 Separate TCP reachability from proxy delay; real proxy test through runtime-supported API; batch test concurrency cap, cancellation/timeouts and per-profile outcomes; traffic/speed only if runtime supports; session health/duration; redacted diagnostics.
 **Gate:** tests accurately distinguish TCP from proxy path; secrets absent from logs/exports.
 
-### Phase 9 — Product/UI polish
+### Phase 10 — Product/UI polish
 English Compose dashboard, profile/group/subscription manager, routing/DNS, settings, diagnostics/about; loading/empty/error/unsupported states, accessibility, dark theme, responsive layouts, confirmations/undo. No dead or misleading controls.
 **Gate:** first launch→import→select→connect→troubleshoot→refresh→disconnect walkthrough passes.
 
-### Phase 10 — Security and release readiness
+### Phase 11 — Security and release readiness
 Threat review for imports, subscriptions, config files, logs, temp files, backup/export; dependency audit/SBOM/license notices/runtime hashes; signing and update identity verification; ABI packaging, changelog, CI and APK integrity; automated and manual device acceptance.
 **Gate:** clean CI on exact commit, tests green, signed install/upgrade verified, device checklist passed, no critical/high issue. No release/tag/artifact upload without explicit approval.
 
-### Phase 11 — Post-v1 decisions
-Evaluate new Xray transports/protocols and advanced features only from user demand, runtime capability and maintenance cost. SSH/MasterDNS or a second engine require separate architecture decisions; not v1 commitments.
+### Phase 12 — Post-v1 decisions
+Evaluate new Xray transports/protocols and advanced features only from user demand, runtime capability and maintenance cost. v2fly, sing-box, SSH/MasterDNS or another engine require separate architecture decisions; they are not v1 commitments.
 
 ## 5. Parity checklist
 
@@ -118,18 +145,48 @@ Evaluate new Xray transports/protocols and advanced features only from user dema
 | Subscription update one/all, headers, schedule | v1 | HTTP fixtures |
 | Atomic replacement and selection preservation | v1 | rollback/merge tests |
 | Update→test→sort→remove invalid | optional v1 workflow | use-case tests |
-| VLESS/VMess/Trojan/SS/SOCKS | supported Xray subset | golden configs + device tests |
-| TLS/Reality/WS/gRPC/TCP | as runtime supports | fixture and device matrix |
+| VLESS/VMess/Trojan/SS/SOCKS/HTTP proxy | supported Xray subset | golden configs + device tests |
+| TLS/REALITY/WS/gRPC/TCP | as pinned runtime supports | fixture and device matrix |
 | Config test, readiness, VPN start/stop/revoke | v1 | runtime/lifecycle tests |
 | Auto-connect/recovery | opt-in v1 | reboot/network matrix |
 | DNS/routing/Geo assets/split tunnel | supported subset | leak/rule tests |
 | TCP + real proxy delay, traffic stats | runtime-supported | semantic/measurement tests |
-| Root, proxy-only, TV, WebDAV, chaining, extra engine | deferred | separate product decision |
+| v2fly/second engine, root, proxy-only, TV, WebDAV, chaining | deferred | separate product decision |
 
-## 6. PR quality rules
+## 6. PR quality and safety rules
+
 Small reviewable changes; tests for logic and integration; build/manifest/app ID/ABI/runtime verification; CI green on exact commit before claiming ready; real device required for VPN/TUN/DNS/protection/recovery/signing; document migration and unsupported cases. No automatic merge, release, tag or Actions artifact upload.
 
-## 7. Current status
-Phases are pending or in progress until audited and evidenced; this document does not mark them complete. Start with Phase 0, then turn audit findings into a prioritized backlog. Avoid broad rewrite before baseline.
+Do not rewrite all layers in one PR. First establish baseline, expose diagnostics, and fix config parity. Refactor ownership boundaries only after those contracts are tested.
+
+## 7. Current baseline findings (2026-12-27)
+
+The following are source-level findings from baseline commit `3040fc3ae9b74764604498f4c40f832a7a4a4aab`; they are not claims of successful device operation:
+
+- The current active service path is the in-process `libXray` runtime. `NativeXrayVpnService.startLibXrayRuntimeTransport` establishes the Android TUN and `NativeLibXrayRuntimeResource` calls `libXrayTunJson(fd, assetDirectory)`.
+- The older child-process Xray + tun2socks startup method remains in the service but is marked Deprecated. It must not be reactivated or deleted until references/tests are audited.
+- **Confirmed config-parity defect:** `NativeXrayConfigAssembler` creates a local authenticated SOCKS inbound. `NativeXraySessionConfigPreparer` validates `sessionConfig.json` and `libXrayTestJson`, which retain that SOCKS inbound. Live startup calls `libXrayTunJson`, which replaces that inbound with a native TUN inbound and injects the TUN FD. The tested and executed inbound structures therefore differ.
+- **Confirmed diagnostic defect:** `NativeProfileConfigValidationUseCase` and `NativeVpnSessionPreparationUseCase` catch broad resolver exceptions and collapse them into generic profile-resolution outcomes. The connection UI consequently cannot distinguish missing data, decryption, decoding, parsing and unsupported-profile causes.
+- The resolver currently converts VLESS, Trojan, VMess, Shadowsocks, SOCKS/SOCKS5 and raw Xray JSON. Current URI transport coverage is TCP/WS/gRPC; TLS/REALITY/Vision support is protocol-specific. Shadowsocks plugins are rejected. Basic HTTP proxy share-URI conversion is implemented, including optional username/password; HTTPS proxy share URIs and advanced HTTP proxy options remain unsupported. XHTTP, HTTPUpgrade, KCP and Hysteria2 URI conversion are not currently supported. Each converter's option coverage still needs fixture-based audit.
+- The pinned libXray runtime version is checked in service/runtime code. Version/hash/provenance and packaged ABI evidence must be recorded as part of Phase 4.
+
+**Immediate execution order:** complete Phase 0 audit → implement Phase 1 safe diagnostics → fix Phase 2 config parity with golden tests → continue parser/runtime/service work. No broad rewrite or protocol expansion before these gates.
+
+## 8. Status
+
+- Phase 0 source audit is documented in `docs/ARCHITECTURE_AUDIT_PHASE_0_2026-12-27.md`.
+- Phase 1 typed, redacted profile-resolution failure categories have been implemented in this working PR; build and test execution are still pending.
+- Phase 2 routes active profile validation and session preparation through `libXray.testXray` using the canonical native-TUN JSON also used by live startup. The older packaged Xray 26.11.9 CLI is no longer an acceptance gate for the active libXray 26.12.22 path; it remains only for deprecated child-process compatibility. Config-parity and active-libXray validator regression tests are authored but not executed.
+- Phase 2 source verification: the pinned Xray-core source at `cb0b20ee851d7fd68a903756b0c6ae3cd6486349` registers the `tun` inbound and explicitly skips listener-port validation for that protocol. Its pinned TUN implementation documents Android FD handoff through root `env.xray.tun.fd`. This confirms the source-level config schema/FD contract, but does not prove the packaged libXray `testXray` call succeeds on-device.
+- Phase 4 source review: the pinned libXray API is the single in-process Go runtime. Its upstream README warns against loading multiple independently built Go runtimes in one process. The deprecated legacy Xray/tun2socks executables must remain child-process-only until their full call graph and dependencies are retired; do not load them as native libraries alongside libXray.
+- Additional runtime safety fix: the process-wide libXray socket-protection callback now fails closed if its owning `VpnService` is absent or `protect(fd)` fails. Regression tests were added but have not been executed.
+- Phase 4 source implementation update: official libXray v26.12.22 provenance and API/FD/DNS/controller contracts are recorded in `docs/NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md`. The adapter enforces the upstream 16 MiB Invoke envelope limit and exact Xray version matching; ABI/JNI instrumentation tests are authored but unrun. Four-ABI archive checks exist in Gradle, and `:app:auditNativeXrayElfAlignment` now checks PT_LOAD alignment for all JNI shared objects in both debug and release Xray AAR inputs. The ELF audit, device ABI smoke tests, real traffic, complete transitive licensing/SBOM and vulnerability review remain outstanding.
+- Phase 3 source implementation now covers VLESS, VMess, Trojan, Shadowsocks, SOCKS/SOCKS5, basic HTTP proxy URIs, raw Xray JSON and subscriptions containing supported links. The resolver, import parser, subscription parser and Android share-intent allowlist recognize the same HTTP proxy URI format. HTTP supports optional basic-auth credentials; HTTPS proxy URIs and advanced HTTP proxy options remain explicitly unsupported.
+- Import validation now invokes the same protocol converter used by the resolver for VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP. This prevents metadata-only parsing from saving profiles whose transport, cipher or options would later be rejected. The direct VLESS import path uses the same validation. VLESS Vision remains TCP-only and non-`none` VLESS encryption is rejected.
+- Trojan `peer` supplies TLS `serverName` when `sni` is absent; conflicting `sni`/`peer` values are rejected. Shadowsocks supports SIP002 and legacy whole-payload Base64 forms while rejecting unsupported ciphers/plugins. SOCKS preserves percent-encoded colons in passwords.
+
+- Regression coverage now includes converter-aligned import validation, invalid VLESS IDs/transports, unsupported Trojan/VMess/Shadowsocks/SOCKS options, HTTP authenticated/unauthenticated conversion, HTTP subscription parsing, share-intent extraction and resolver dispatch. Build/tests remain intentionally unexecuted until the final validation window. Phase 3 is source-complete; its formal exit gate still awaits Xray config-test and device connection evidence.
+
+Phase completion remains pending until its exit gate is supported by evidence. A green Android build is necessary but never sufficient proof of VPN functionality.
 
 References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/XTLS/Xray-core · https://github.com/Erfanbsta/Nexo

@@ -1,0 +1,93 @@
+package com.nexo.nativeapp.nativeengine
+
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.IOException
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.io.path.createTempDirectory
+
+class NativeXraySessionConfigPreparerTest {
+
+    @Test
+    fun activeLibXrayValidatesTheCanonicalTunConfigWithoutInvokingLegacyCli() {
+        val root = createTempDirectory(prefix = "nexo-libxray-preparer").toFile()
+        val assets = assetInstaller(root)
+        var testedJson: String? = null
+        val api = NativeLibXrayApi { request ->
+            val envelope = JSONObject(request)
+            assertEquals("testXray", envelope.getString("method"))
+            testedJson = envelope.getJSONObject("payload").getString("xrayJson")
+            """{"success":true,"data":{},"error":""}"""
+        }
+        val preparer = NativeXraySessionConfigPreparer(
+            assembler = NativeXrayConfigAssembler(portAllocator = { 24_321 }),
+            validator = legacyValidator(root, assets),
+            libXray = api,
+            assetInstaller = assets,
+        )
+
+        val result = kotlinx.coroutines.runBlocking {
+            preparer.prepare(
+                "{" + "\"outbounds\":[{\"tag\":\"proxy\",\"protocol\":\"vless\"}]}",
+            )
+        }
+
+        assertTrue(result is NativeXraySessionConfigPreparer.Result.Ready)
+        val validated = JSONObject(requireNotNull(testedJson))
+        val inbound = validated.getJSONArray("inbounds").getJSONObject(0)
+        assertEquals("tun", inbound.getString("protocol"))
+        assertEquals(0, inbound.getInt("port"))
+        assertTrue(validated.getJSONObject("env").has("xray.location.asset"))
+    }
+
+    @Test
+    fun activeLibXrayRejectionIsNotMaskedByLegacyCliSuccess() {
+        val root = createTempDirectory(prefix = "nexo-libxray-rejected").toFile()
+        val assets = assetInstaller(root)
+        val api = NativeLibXrayApi {
+            """{"success":false,"data":null,"error":"engine rejected config"}"""
+        }
+        val preparer = NativeXraySessionConfigPreparer(
+            assembler = NativeXrayConfigAssembler(portAllocator = { 24_323 }),
+            validator = legacyValidator(root, assets),
+            libXray = api,
+            assetInstaller = assets,
+        )
+
+        val result = kotlinx.coroutines.runBlocking {
+            preparer.prepare(
+                "{" + "\"outbounds\":[{\"tag\":\"proxy\",\"protocol\":\"vless\"}]}",
+            )
+        }
+
+        assertEquals(NativeXraySessionConfigPreparer.Result.EngineRejectedConfig, result)
+    }
+
+    private fun assetInstaller(root: File): NativeXrayAssetInstaller =
+        NativeXrayAssetInstaller(
+            File(root, "assets"),
+            NativeXrayAssetInstaller.AssetSource { name ->
+                ByteArrayInputStream(
+                    when (name) {
+                        NativeXrayAssetInstaller.GEOIP_ASSET -> "geoip".toByteArray()
+                        NativeXrayAssetInstaller.GEOSITE_ASSET -> "geosite".toByteArray()
+                        else -> throw IOException("Unexpected asset name")
+                    },
+                )
+            },
+            NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
+        )
+
+    private fun legacyValidator(root: File, assets: NativeXrayAssetInstaller) =
+        NativeXrayConfigValidator(
+            nativeLibraryDir = File(root, "native"),
+            privateDirectory = File(root, "private"),
+            assetInstaller = assets,
+            commandRunner = NativeXrayConfigValidator.CommandRunner { _, _, _, _, _ ->
+                throw AssertionError("Active libXray validation must not invoke the legacy CLI.")
+            },
+        )
+}

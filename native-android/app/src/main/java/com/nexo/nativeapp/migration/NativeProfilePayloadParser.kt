@@ -32,6 +32,9 @@ object NativeProfilePayloadParser {
             "Profile payload exceeds 1 MB."
         }
         if (value.startsWith("vless://", ignoreCase = true)) {
+            // Keep import acceptance identical to the active Xray converter. The
+            // metadata parser alone intentionally does not guarantee runtime support.
+            com.nexo.nativeapp.nativeengine.NativeVlessConfigConverter.convert(value)
             return ParsedNativeProfilePayload.ShareLink(ProfileLinkParser.parse(value, displayName))
         }
         parseOtherShareLink(value, displayName)?.let { return it }
@@ -66,7 +69,7 @@ object NativeProfilePayloadParser {
 
     private fun parseOtherShareLink(value: String, requestedName: String?): ParsedNativeProfilePayload.GenericShareLink? {
         val scheme = value.substringBefore("://", "").lowercase()
-        if (scheme !in setOf("vmess", "trojan", "ss", "socks", "socks5")) return null
+        if (scheme !in setOf("vmess", "trojan", "ss", "socks", "socks5", "http")) return null
         require(value.length <= MAX_PAYLOAD_BYTES) { "Share link is too large." }
         val decodedVmess = if (scheme == "vmess") {
             val encoded = value.substringAfter("://").substringBefore('#').trim()
@@ -119,6 +122,16 @@ object NativeProfilePayloadParser {
                 require(!uri.rawUserInfo.isNullOrBlank()) { "Share link must include its password/credential." }
             }
         }
+        // Import acceptance must match the converter that later builds the Xray outbound.
+        // Metadata-only validation can otherwise save profiles that cannot be converted.
+        when (scheme) {
+            "vmess" -> com.nexo.nativeapp.nativeengine.NativeVmessConfigConverter.convert(value)
+            "trojan" -> com.nexo.nativeapp.nativeengine.NativeTrojanConfigConverter.convert(value)
+            "ss" -> com.nexo.nativeapp.nativeengine.NativeShadowsocksConfigConverter.convert(value)
+            "socks", "socks5" -> com.nexo.nativeapp.nativeengine.NativeSocksConfigConverter.convert(value)
+            "http" -> com.nexo.nativeapp.nativeengine.NativeHttpConfigConverter.convert(value)
+        }
+
         val fragment = value.substringAfter('#', "").takeIf { it.isNotBlank() }
         val name = requestedName?.trim()?.takeIf { it.isNotEmpty() }
             ?: decodedVmess?.optString("ps")?.takeIf { it.isNotBlank() }

@@ -37,11 +37,11 @@ Versions below are the direct declarations in `native-android/app/build.gradle.k
 | androidx.room:room-runtime / room-ktx / room-compiler | 2.8.5 | Local database and KSP generation. |
 | kotlinx-coroutines-android | 1.11.0 | Android coroutine dispatching. |
 | `dev.tfox.fluttervless:xray-android` | 26.11.9-protect1 | Legacy native Xray/tun2socks AAR retained for geodata assets and the subprocess config-validation path; its historical Maven group name does not mean Flutter is part of the app. |
-| Official XTLS/libXray Android AAR | Xray 26.12.22 | Downloaded by `prepareLibXrayAar` from the official XTLS/libXray release archive, SHA-256 pinned in `app/build.gradle.kts`, then checked for required binding classes and ABI libraries. Active in-process Xray VPN runtime, socket-protection API and pingBatch. |
+| Official XTLS/libXray Android AAR | libXray `v26.12.22` / Xray `26.12.22` | Official release archive SHA-256 pinned in `app/build.gradle.kts` (`7625550e…ac300c00`); embedded Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`. The extracted AAR is checked for required gomobile classes and `libgojni.so` across four ABIs. Active in-process Xray VPN runtime, socket-protection API and pingBatch. See `NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md`. |
 
 ### Runtime architecture note
 
-The active connection path uses the official in-process libXray binding and Android's TUN file descriptor directly. The legacy Xray/tun2socks AAR, subprocess launchers, SCM_RIGHTS broker and child-process resource wrappers are still present for compatibility/config validation and have deprecated or transitional call paths. They are **not automatically safe to delete**: the legacy config validator still launches the packaged Xray executable, geodata comes from that AAR, and existing tests/contracts cover the child-process and FD-handoff code. A separate dependency/call-graph cleanup must first decide whether to replace the validator/assets, then remove the entire obsolete path and its tests together. Do not remove only the AAR or individual runtime files in isolation.
+The active connection path uses the official in-process libXray binding and Android's TUN file descriptor directly. The adapter enforces upstream API v3's 16 MiB UTF-8 request/response envelope limits and requires an exact Xray version match. An instrumentation smoke test covers the packaged gomobile API and JNI bridge, but has not yet been run. The legacy Xray/tun2socks AAR, subprocess launchers, SCM_RIGHTS broker and child-process resource wrappers are still present for compatibility/config validation and have deprecated or transitional call paths. They are **not automatically safe to delete**: the legacy config validator still launches the packaged Xray executable, geodata comes from that AAR, and existing tests/contracts cover the child-process and FD-handoff code. A separate dependency/call-graph cleanup must first decide whether to replace the validator/assets, then remove the entire obsolete path and its tests together. Do not remove only the AAR or individual runtime files in isolation.
 
 ### Test and debug dependencies
 
@@ -61,7 +61,7 @@ The active connection path uses the official in-process libXray binding and Andr
 - Review toolchain updates as a coordinated set. Do not accept an AGP-only or Kotlin-only major/minor update based solely on a Dependabot compatibility score. AGP versions `>= 9.5.0` are currently ignored because the pinned Kotlin 2.5.0 compatibility range ends at AGP 9.4.1; remove this guard only after a coordinated toolchain upgrade.
 - Keep both Xray runtime inputs pinned until the upstream source, binary provenance, ABI coverage and protection-hook contracts are re-reviewed.
 - Keep the app signing identity and release package IDs unchanged during dependency maintenance.
-- Build validation and device-level VPN acceptance are separate gates. A successful dependency update or compile does not prove live VPN operation.
+- The libXray release tag is unsigned; the archive checksum is the current artifact integrity pin, not a signed-tag assertion. A dedicated `:app:auditNativeXrayElfAlignment` task now parses PT_LOAD alignment in every JNI shared object from the official libXray and legacy Xray AARs across both debug and release runtime classpaths. It emits `app/build/reports/native-xray-elf-alignment.txt` and fails if any segment is below 16 KiB. The task has not been run; all-ABI device smoke tests remain open. Build validation and device-level VPN acceptance are separate gates. A successful dependency update or compile does not prove live VPN operation.
 
 ## Dependency verification status
 
@@ -71,4 +71,4 @@ Do not remove that trust rule until complete SHA-256 metadata has been generated
 
 ## Scope and limitations
 
-This inventory is a reconciliation of declared direct dependencies and the two runtime artifacts, not a complete transitive SBOM, license audit or vulnerability scan. Re-run an OSV/SCA scan against the resolved dependency graph before a production release. Device acceptance remains necessary for QR scanning, VPN routing, DNS, network handover and recovery.
+This inventory is a reconciliation of declared direct dependencies and the two runtime artifacts, not a complete transitive SBOM, license audit or vulnerability scan. Gradle dependency verification still has a broad trusted-artifact exception for non-legacy-Xray components, so exact per-artifact checksums for the entire resolved graph must be generated and reviewed before release. Re-run an OSV/SCA scan against the resolved dependency graph before a production release. Device acceptance remains necessary for QR scanning, VPN routing, DNS, network handover and recovery.

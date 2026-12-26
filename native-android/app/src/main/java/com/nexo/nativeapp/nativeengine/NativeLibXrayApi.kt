@@ -87,11 +87,20 @@ internal class NativeLibXrayApi(
     private fun invokeEnvelope(method: String, payload: JSONObject? = null): JSONObject {
         val request = JSONObject().put("apiVersion", API_VERSION).put("method", method)
         if (payload != null) request.put("payload", payload)
-        val response = JSONObject(invokeRaw(request.toString()))
+        val requestJson = request.toString()
+        check(requestJson.toByteArray(Charsets.UTF_8).size <= MAX_INVOKE_ENVELOPE_BYTES) {
+            "The libXray request exceeds the upstream 16 MiB envelope limit."
+        }
+        val rawResponse = invokeRaw(requestJson)
+        check(rawResponse.toByteArray(Charsets.UTF_8).size <= MAX_INVOKE_ENVELOPE_BYTES) {
+            "The libXray response exceeds the upstream 16 MiB envelope limit."
+        }
+        val response = JSONObject(rawResponse)
         check(response.optBoolean("success")) {
             response.optString("error").ifBlank { "The official libXray runtime operation failed." }
         }
-        return response.optJSONObject("data") ?: JSONObject()
+        return response.optJSONObject("data")
+            ?: error("The official libXray runtime returned an invalid success envelope.")
     }
 
     private fun invokeStatic(name: String, parameterTypes: Array<Class<*>>, args: Array<Any>) {
@@ -103,7 +112,9 @@ internal class NativeLibXrayApi(
         }
     }
 
-    private companion object {
+    internal companion object {
+        const val EXPECTED_XRAY_VERSION = "26.12.22"
+        const val MAX_INVOKE_ENVELOPE_BYTES = 16 * 1024 * 1024
         const val API_VERSION = 3
         const val MAX_BATCH_SIZE = 5
         const val TIMEOUT_SECONDS = 8
@@ -153,7 +164,7 @@ private object NativeLibXraySocketProtector {
                             false
                         } else {
                             val owner = activeService.get()
-                            owner == null || runCatching { owner.protect(fd) }.getOrDefault(false)
+                            owner != null && protectLibXraySocket(fd) { owner.protect(it) }
                         }
                     }
                     "toString" -> "NexoLibXrayDialerController"
@@ -187,3 +198,12 @@ private object NativeLibXraySocketProtector {
         invokeStatic("setDNS", arrayOf(api, String::class.java), arrayOf(registered, server))
     }
 }
+
+
+/**
+ * A stale libXray callback must fail closed when no VpnService owns the socket.
+ * Returning true without calling VpnService.protect() can route Xray's own
+ * outbound socket back into the VPN TUN and create a loop.
+ */
+internal fun protectLibXraySocket(fd: Int, protect: ((Int) -> Boolean)?): Boolean =
+    protect?.let { callback -> runCatching { callback(fd) }.getOrDefault(false) } ?: false

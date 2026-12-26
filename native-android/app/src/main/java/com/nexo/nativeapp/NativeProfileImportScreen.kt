@@ -103,7 +103,7 @@ internal fun NativeProfileImportScreen(
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(painterResource(R.drawable.ic_info), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
                 Text(
-                    "Supported: VLESS • VMess • Trojan • Shadowsocks • SOCKS links • Base64 lists • Xray JSON",
+                    "Supported: VLESS • VMess • Trojan • Shadowsocks • SOCKS/HTTP proxy links • Base64 lists • Xray JSON",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

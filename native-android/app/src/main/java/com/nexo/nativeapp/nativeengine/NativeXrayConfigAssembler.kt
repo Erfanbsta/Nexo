@@ -7,11 +7,16 @@ import java.net.ServerSocket
 import java.security.SecureRandom
 
 /**
- * Adds the private loopback SOCKS ingress required by the tun2socks forwarder.
- * The generated credentials are ephemeral and must only be written to app-private
- * files; neither the JSON nor the YAML config may be logged. The selected port is
- * checked by bind-and-release, so the eventual process owner must handle a bind race
- * by stopping the failed attempt and assembling a fresh session config.
+ * Builds a session-scoped Xray config and a temporary loopback SOCKS ingress.
+ *
+ * The active in-process libXray path replaces this generated ingress with the
+ * native Android TUN inbound through NativeXraySessionConfig's shared config
+ * builder. SOCKS credentials/YAML remain only for the deprecated child-process
+ * tun2socks path until its references and compatibility needs are retired.
+ *
+ * Generated credentials are ephemeral and must never be logged or exported.
+ * The selected loopback port is checked by bind-and-release, so any legacy
+ * process owner must handle a bind race by rebuilding the session config.
  */
 class NativeXrayConfigAssembler(
     private val secureRandom: SecureRandom = SecureRandom(),
@@ -423,22 +428,24 @@ class NativeXraySessionConfig internal constructor(
     internal val tunInboundTag: String get() = localSocksInboundTag
 
     /**
-     * Converts the prepared session ingress to Xray's native Android TUN inbound.
-     * The Android VpnService still owns interface addresses/routes; libXray receives
-     * the service-owned descriptor through the root env contract.
+     * Config-test input for the active libXray TUN path. It has the same inbound,
+     * routing and outbound structure as runtime JSON; only the service-owned FD
+     * is absent because Xray config-test parses/builds configuration without
+     * starting the TUN handler.
      */
+    fun xrayTestJson(): String = buildLibXrayTunConfig(tunFd = null, assetDirectory = null)
+
     fun libXrayTestJson(assetDirectory: String): String {
         require(assetDirectory.isNotBlank()) { "Xray asset directory is invalid." }
-        val config = JSONObject(json)
-        val environment = config.optJSONObject("env") ?: JSONObject()
-        environment.put("xray.location.asset", assetDirectory)
-        environment.put("XRAY_LOCATION_ASSET", assetDirectory)
-        config.put("env", environment)
-        return config.toString()
+        return buildLibXrayTunConfig(tunFd = null, assetDirectory = assetDirectory)
     }
 
     fun libXrayTunJson(tunFd: Int, assetDirectory: String? = null): String {
         require(tunFd >= 0) { "Android TUN file descriptor is invalid." }
+        return buildLibXrayTunConfig(tunFd = tunFd, assetDirectory = assetDirectory)
+    }
+
+    private fun buildLibXrayTunConfig(tunFd: Int?, assetDirectory: String?): String {
         val config = JSONObject(json)
         val inbounds = config.optJSONArray("inbounds")
             ?: throw IllegalStateException("Prepared Xray config has no inbound list.")
@@ -458,14 +465,15 @@ class NativeXraySessionConfig internal constructor(
                 .put("protocol", "tun")
                 .put("settings", tunSettings),
         )
+
         val environment = config.optJSONObject("env") ?: JSONObject()
-        environment.put("xray.tun.fd", tunFd.toString())
+        tunFd?.let { environment.put("xray.tun.fd", it.toString()) }
         assetDirectory?.let { directory ->
             require(directory.isNotBlank()) { "Xray asset directory is invalid." }
             environment.put("xray.location.asset", directory)
             environment.put("XRAY_LOCATION_ASSET", directory)
         }
-        config.put("env", environment)
+        if (environment.length() > 0) config.put("env", environment) else config.remove("env")
         return config.toString()
     }
 

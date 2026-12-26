@@ -5,8 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Owns Xray session assembly and validates against both the transitional runtime
- * contract and the pinned upstream libXray Core before a session can start.
+ * Owns Xray session assembly and validates the canonical native-TUN config
+ * with the same pinned libXray Core used by live sessions. The legacy packaged
+ * CLI validator is used only when no in-process binding is supplied.
  *
  * Profile lookup and user policy remain in the application use case. This class
  * does not start a process, create a service, or claim packet-path readiness.
@@ -33,20 +34,26 @@ class NativeXraySessionConfigPreparer internal constructor(
             return Result.SessionAssemblyFailed
         }
 
-        val validation = try {
-            withContext(Dispatchers.IO) { validator.validate(sessionConfig.json) }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            return Result.EngineValidationFailed
-        }
-
-        if (validation == NativeXrayConfigValidator.ValidationResult.Valid && libXray != null) {
-            try {
+        // The in-process libXray engine is authoritative for the active VPN path.
+        // The legacy packaged CLI is retained only for deprecated child-process flows;
+        // its older core version must not veto a config that the active runtime accepts.
+        if (libXray != null) {
+            if (!NativeXrayConfigCompatibilityValidator.isSupported(sessionConfig.xrayTestJson())) {
+                return Result.InvalidProfileConfig
+            }
+            val assetDirectory = try {
                 withContext(Dispatchers.IO) {
-                    val assetDirectory = requireNotNull(assetInstaller) {
+                    requireNotNull(assetInstaller) {
                         "libXray validation requires the app-private Xray asset installer."
                     }.ensureInstalled().absolutePath
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return Result.RuntimeAssetsUnavailable
+            }
+            try {
+                withContext(Dispatchers.IO) {
                     libXray.testXray(sessionConfig.libXrayTestJson(assetDirectory))
                 }
             } catch (cancelled: CancellationException) {
@@ -54,6 +61,17 @@ class NativeXraySessionConfigPreparer internal constructor(
             } catch (_: Exception) {
                 return Result.EngineRejectedConfig
             }
+            return Result.Ready(sessionConfig)
+        }
+
+        // Compatibility fallback for isolated legacy callers/tests that have no
+        // in-process libXray binding. Production Nexo wiring always supplies libXray.
+        val validation = try {
+            withContext(Dispatchers.IO) { validator.validate(sessionConfig.xrayTestJson()) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            return Result.EngineValidationFailed
         }
 
         return when (validation) {

@@ -32,6 +32,12 @@ object NativeTrojanConfigConverter {
             "Trojan gRPC serviceName/mode options require the grpc transport."
         }
         require(query["allowinsecure"]?.lowercase() !in setOf("1", "true") && query["insecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
+        val sni = query["sni"]?.takeIf { it.isNotBlank() }
+        val peer = query["peer"]?.takeIf { it.isNotBlank() }
+        require(sni == null || peer == null || sni.equals(peer, ignoreCase = true)) {
+            "Trojan sni and peer options conflict."
+        }
+        val tlsServerName = sni ?: peer
         val security = (query["security"] ?: "tls").lowercase()
         require(security == "tls") { "Trojan profiles require TLS; security mode is unsupported." }
         query["fp"]?.takeIf { it.isNotBlank() }?.let { fingerprint ->
@@ -55,7 +61,7 @@ object NativeTrojanConfigConverter {
         }
         if (security == "tls") {
             val tls = JSONObject()
-            query["sni"]?.takeIf { it.isNotBlank() }?.let { tls.put("serverName", it) }
+            tlsServerName?.let { tls.put("serverName", it) }
             query["fp"]?.takeIf { it.isNotBlank() }?.let { tls.put("fingerprint", it) }
             query["alpn"]?.takeIf { it.isNotBlank() }?.let { tls.put("alpn", JSONArray(it.split(','))) }
             stream.put("tlsSettings", tls)

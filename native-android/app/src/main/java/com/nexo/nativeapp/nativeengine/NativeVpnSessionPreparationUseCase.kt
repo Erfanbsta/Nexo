@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.flowOf
  * Prepares one selected Native profile for a future VPN session.
  *
  * This is intentionally a preparation boundary only: it resolves the encrypted
- * selected profile, assembles the private Xray/tun2socks session config and asks
+ * selected profile, assembles the canonical Xray session config for the direct libXray TUN runtime and asks
  * the pinned engine to validate it. It does not start a service or claim traffic
  * readiness. Callers must still own consent, foreground, rollback and packet probes.
  */
@@ -63,10 +63,13 @@ class NativeVpnSessionPreparationUseCase(
             resolver.resolveSelected(selection)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: UnsupportedProfileProtocolException) {
-            return Outcome.UnsupportedProfileProtocol
+        } catch (failure: NativeProfileResolutionException) {
+            return when (failure.failure) {
+                NativeProfileResolutionFailure.UNSUPPORTED_PROTOCOL -> Outcome.UnsupportedProfileProtocol
+                else -> Outcome.ProfileResolutionFailed(failure.failure)
+            }
         } catch (_: Exception) {
-            return Outcome.ProfileResolutionFailed
+            return Outcome.ProfileResolutionFailed(NativeProfileResolutionFailure.INTERNAL_ERROR)
         }
 
         return when (val result = xrayConfigPreparer.prepare(rawConfig, mtu, dnsPolicy, customRoutingRules)) {
@@ -99,7 +102,7 @@ class NativeVpnSessionPreparationUseCase(
         data object InvalidSplitTunnelPolicy : Outcome
         data object InvalidDnsPolicy : Outcome
         data object InvalidRoutingPolicy : Outcome
-        data object ProfileResolutionFailed : Outcome
+        data class ProfileResolutionFailed(val failure: NativeProfileResolutionFailure) : Outcome
         data object UnsupportedProfileProtocol : Outcome
         data object InvalidProfileConfig : Outcome
         data object SessionAssemblyFailed : Outcome

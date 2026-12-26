@@ -26,7 +26,8 @@ object NativeSocksConfigConverter {
             val credentials = URLDecoder.decode(rawCredentials.replace("+", "%2B"), Charsets.UTF_8.name())
             val username = credentials.substringBefore(':')
             val password = credentials.substringAfter(':', "")
-            require(credentials.count { it == ':' } == 1) { "SOCKS credentials must contain one username/password separator." }
+            // Split only at the first separator: URI-escaped colons in passwords
+            // are valid data and must not be mistaken for extra credential fields.
             require(username.isNotBlank() && username.length <= 255 && password.isNotBlank() && password.length <= 1024) {
                 "SOCKS credentials are invalid or too large."
             }

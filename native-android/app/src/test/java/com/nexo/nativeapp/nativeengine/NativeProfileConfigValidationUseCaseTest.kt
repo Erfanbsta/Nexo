@@ -17,6 +17,51 @@ import kotlin.io.path.createTempDirectory
 
 class NativeProfileConfigValidationUseCaseTest {
     @Test
+    fun activeLibXrayIsAuthoritativeForProfileConfigValidation() = runTest {
+        val root = createTempDirectory(prefix = "nexo-active-libxray-validation").toFile()
+        val assets = NativeXrayAssetInstaller(
+            File(root, "assets"),
+            NativeXrayAssetInstaller.AssetSource { name ->
+                ByteArrayInputStream(
+                    when (name) {
+                        NativeXrayAssetInstaller.GEOIP_ASSET -> "geoip".toByteArray()
+                        NativeXrayAssetInstaller.GEOSITE_ASSET -> "geosite".toByteArray()
+                        else -> throw IOException("Unexpected asset name")
+                    },
+                )
+            },
+            NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
+        )
+        val api = NativeLibXrayApi { request ->
+            val envelope = org.json.JSONObject(request)
+            assertEquals("testXray", envelope.getString("method"))
+            val xrayJson = envelope.getJSONObject("payload").getString("xrayJson")
+            assertEquals(
+                "tun",
+                org.json.JSONObject(xrayJson).getJSONArray("inbounds").getJSONObject(0).getString("protocol"),
+            )
+            """{"success":true,"data":{},"error":""}"""
+        }
+        val useCase = NativeProfileConfigValidationUseCase(
+            NativeProfileConfigResolver(
+                Repo("vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp"),
+                Cipher,
+            ),
+            NativeXrayConfigAssembler(portAllocator = { 24_325 }),
+            validator(root) { _, _, _, _, _ ->
+                throw AssertionError("The legacy CLI must not gate active libXray validation.")
+            },
+            libXray = api,
+            assetInstaller = assets,
+        )
+
+        assertEquals(
+            NativeProfileConfigValidationUseCase.Outcome.ConfigAcceptedByEngine,
+            useCase.validate("p"),
+        )
+    }
+
+    @Test
     fun mapsEngineAcceptedConfigWithoutClaimingVpnConnected() = runTest {
         val root = createTempDirectory(prefix = "nexo-config-pipeline").toFile()
         val validator = validator(root) { command, _, _, _, _ ->
@@ -65,7 +110,7 @@ class NativeProfileConfigValidationUseCaseTest {
             validator,
         )
         assertEquals(
-            NativeProfileConfigValidationUseCase.Outcome.ProfileResolutionFailed,
+            NativeProfileConfigValidationUseCase.Outcome.UnsupportedProfileProtocol,
             useCase.validate("p"),
         )
     }

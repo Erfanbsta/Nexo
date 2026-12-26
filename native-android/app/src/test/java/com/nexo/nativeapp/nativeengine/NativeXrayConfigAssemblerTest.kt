@@ -50,6 +50,22 @@ class NativeXrayConfigAssemblerTest {
         val environment = validated.getJSONObject("env")
         assertEquals("/data/user/0/com.nexo/files/xray", environment.getString("xray.location.asset"))
         assertEquals("/data/user/0/com.nexo/files/xray", environment.getString("XRAY_LOCATION_ASSET"))
+        assertEquals("tun", validated.getJSONArray("inbounds")
+            .getJSONObject(validated.getJSONArray("inbounds").length() - 1).getString("protocol"))
+        assertFalse(environment.has("xray.tun.fd"))
+    }
+
+    @Test
+    fun configTestAndRuntimeShareIdenticalTunInboundAndRoutingStructure() {
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_316 })
+            .assemble("""{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""")
+        val testConfig = JSONObject(assembled.libXrayTestJson("/private/xray-assets"))
+        val runtimeConfig = JSONObject(assembled.libXrayTunJson(47, "/private/xray-assets"))
+
+        assertFalse(testConfig.getJSONObject("env").has("xray.tun.fd"))
+        assertEquals("47", runtimeConfig.getJSONObject("env").getString("xray.tun.fd"))
+        runtimeConfig.getJSONObject("env").remove("xray.tun.fd")
+        assertEquals(testConfig.toString(), runtimeConfig.toString())
     }
 
     @Test

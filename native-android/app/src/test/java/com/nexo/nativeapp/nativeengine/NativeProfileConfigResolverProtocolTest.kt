@@ -29,6 +29,9 @@ class NativeProfileConfigResolverProtocolTest {
 
         val socksConfig = JSONObject(NativeProfileConfigResolver(FakeRepository("socks5://user:pass@server.example:1080"), Cipher).resolve("p"))
         assertEquals("socks", socksConfig.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+
+        val httpConfig = JSONObject(NativeProfileConfigResolver(FakeRepository("http://user:pass@proxy.example:8080"), Cipher).resolve("p"))
+        assertEquals("http", httpConfig.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
     }
 
     @Test

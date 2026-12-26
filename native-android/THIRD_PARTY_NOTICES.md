@@ -50,3 +50,25 @@ The MIT metadata declared by the Android AAR producer is not sufficient to estab
 ## Inter font
 
 The bundled Inter font (Copyright The Inter Project Authors) is licensed under the SIL Open Font License 1.1. The license text ships in `app/src/main/assets/licenses/Inter-OFL.txt`.
+
+
+## Official XTLS/libXray Android runtime
+
+The active in-process Android runtime uses the official XTLS/libXray release:
+
+- Project: https://github.com/XTLS/libXray
+- Release: `v26.12.22`
+- Tag target commit: `6088b4e52f1e65f3e708c4db1ab9998d23fe2d2e`
+- Archive SHA-256: `7625550ef0fae72b5687caf4966bb85341fd0f040c70b51d1e3aadbaac300c00`
+- License: **MIT**
+- License text: https://github.com/XTLS/libXray/blob/v26.12.22/LICENSE
+
+The runtime embeds Xray-core:
+
+- Project: https://github.com/XTLS/Xray-core
+- Source commit: `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`
+- License: **Mozilla Public License 2.0 (MPL-2.0)**
+- License text: https://github.com/XTLS/Xray-core/blob/cb0b20ee851d7fd68a903756b0c6ae3cd6486349/LICENSE
+- Pinned source must remain available to recipients of distributed executable builds as required by MPL-2.0.
+
+The libXray tag is unsigned; the release archive is verified by the pinned SHA-256 in `native-android/app/build.gradle.kts`. This focused notice does not constitute a complete transitive Go module, geodata, SBOM or vulnerability audit. See `../docs/NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md` for artifact identity, ABI checks, API contract and remaining release gates.

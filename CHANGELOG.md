@@ -4,6 +4,17 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [5.6.0-beta.1] - 2026-12-27 (beta candidate; not released)
+
+- Consolidate the native Xray-only architecture around the in-process libXray v26.12.22 runtime and Android-owned TUN file descriptor.
+- Improve profile conversion and import compatibility for VLESS, VMess, Trojan, Shadowsocks, SOCKS/SOCKS5 and basic HTTP proxy links, with explicit rejection of unsupported options.
+- Add typed, secret-safe profile resolution diagnostics and align profile validation/session preparation with the active libXray TUN configuration.
+- Harden libXray API envelope limits, exact runtime version checks, socket-protection failure handling and runtime provenance documentation.
+- Add ABI/JNI instrumentation coverage and a 16 KiB ELF alignment audit task; these checks remain pending execution.
+- Preserve the production application ID, existing signing identity, encrypted user data, and artifact-free Actions validation workflow.
+- Prepare the signed beta release path for ABI-specific and universal APKs with SHA-256 checksums. No build, test, device acceptance, tag or GitHub Release is claimed by this preparation entry.
+
+
 ## [5.5.0] - 2026-12-26 (stable candidate; not released)
 
 - Prepare the next Native Android stable version after the published 5.4.0 release.

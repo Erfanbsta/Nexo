@@ -57,4 +57,43 @@ class NativeLibXrayApiTest {
         }
         assertTrue(runCatching { api.pingBatch(targets) }.isFailure)
     }
+
+    @Test
+    fun rejectsOversizedUtf8RequestBeforeCallingTheNativeBinding() {
+        var invoked = false
+        val api = NativeLibXrayApi {
+            invoked = true
+            """{"success":true,"data":{"version":"26.12.22"}}"""
+        }
+
+        val oversizedConfig = "é".repeat(NativeLibXrayApi.MAX_INVOKE_ENVELOPE_BYTES / 2 + 32)
+        val failure = runCatching { api.testXray(oversizedConfig) }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("16 MiB"))
+        assertTrue(!invoked)
+    }
+
+    @Test
+    fun rejectsOversizedNativeResponseBeforeJsonParsing() {
+        val api = NativeLibXrayApi {
+            " ".repeat(NativeLibXrayApi.MAX_INVOKE_ENVELOPE_BYTES + 1)
+        }
+
+        val failure = runCatching { api.xrayVersion() }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("16 MiB"))
+    }
+
+    @Test
+    fun rejectsSuccessfulEnvelopeWithoutDataObject() {
+        val api = NativeLibXrayApi { """{"success":true,"data":null,"error":""}""" }
+
+        val failure = runCatching { api.xrayVersion() }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("invalid success envelope"))
+    }
+
 }

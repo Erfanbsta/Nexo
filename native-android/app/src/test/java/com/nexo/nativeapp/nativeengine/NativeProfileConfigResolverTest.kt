@@ -68,7 +68,9 @@ class NativeProfileConfigResolverTest {
         try {
             NativeProfileConfigResolver(FakeRepository(null), PlainCipher).resolve("missing")
             fail("Missing profile must fail")
-        } catch (_: IllegalStateException) { }
+        } catch (failure: NativeProfileResolutionException) {
+            assertEquals(NativeProfileResolutionFailure.PROFILE_NOT_FOUND, failure.failure)
+        }
     }
 
     @Test
@@ -134,7 +136,9 @@ class NativeProfileConfigResolverTest {
         try {
             resolver.resolve("profile-1")
             fail("Malformed UTF-8 must be rejected")
-        } catch (_: IllegalStateException) { }
+        } catch (failure: NativeProfileResolutionException) {
+            assertEquals(NativeProfileResolutionFailure.INVALID_ENCODING, failure.failure)
+        }
 
         assertEquals(0, plaintext.count { it != 0.toByte() })
     }
@@ -148,8 +152,24 @@ class NativeProfileConfigResolverTest {
         try {
             resolver.resolve("profile-1")
             fail("Malformed UTF-8 must be rejected")
-        } catch (failure: IllegalStateException) {
-            assertEquals("Native profile payload is not valid UTF-8.", failure.message)
+        } catch (failure: NativeProfileResolutionException) {
+            assertEquals(NativeProfileResolutionFailure.INVALID_ENCODING, failure.failure)
+        }
+    }
+
+    @Test
+    fun classifiesDecryptionFailureWithoutExposingCiphertextOrCauseText() = runTest {
+        val resolver = NativeProfileConfigResolver(FakeRepository("sensitive-ciphertext"), object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = error("Not used")
+            override fun decrypt(encoded: String): ByteArray = error("sensitive decrypt detail")
+        })
+        try {
+            resolver.resolve("profile-1")
+            fail("Decryption failure must be reported")
+        } catch (failure: NativeProfileResolutionException) {
+            assertEquals(NativeProfileResolutionFailure.DECRYPTION_FAILED, failure.failure)
+            assertEquals("Native profile resolution failed: DECRYPTION_FAILED", failure.message)
+            assertEquals("IllegalStateException", failure.causeType)
         }
     }
 

@@ -30,8 +30,8 @@ android {
         applicationId = "com.nexo.nexo_vpn"
         minSdk = 29
         targetSdk = 35
-        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 36
-        versionName = project.findProperty("versionName") as String? ?: "5.5.0"
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 37
+        versionName = project.findProperty("versionName") as String? ?: "5.6.0-beta.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val signingFile = rootProject.file("key.properties")
@@ -309,4 +309,129 @@ tasks.register("verifyNativeXrayRuntimeArtifact") {
 
 tasks.matching { it.name == "preBuild" }.configureEach {
     dependsOn("verifyNativeXrayRuntimeArtifact")
+}
+
+
+/**
+ * Audits ELF PT_LOAD alignment for every native shared object shipped in the
+ * active libXray AAR and the transitional legacy Xray AAR. This is deliberately
+ * a separate verification task until the pinned upstream binaries have been
+ * audited on the release toolchain; it is not silently assumed by preBuild.
+ *
+ * Run with: ./gradlew :app:auditNativeXrayElfAlignment
+ */
+tasks.register("auditNativeXrayElfAlignment") {
+    dependsOn(prepareLibXrayAar)
+    group = "verification"
+    description = "Audit packaged Xray ELF PT_LOAD segments for 16 KiB page-size compatibility."
+
+    doLast {
+        data class ElfAuditResult(
+            val entry: String,
+            val loadSegments: Int,
+            val minimumAlignment: Long,
+        )
+
+        fun auditElf(name: String, bytes: ByteArray): ElfAuditResult {
+            require(bytes.size >= 64) { "$name is too small to be a valid ELF object." }
+            require(
+                bytes[0] == 0x7f.toByte() &&
+                    bytes[1] == 'E'.code.toByte() &&
+                    bytes[2] == 'L'.code.toByte() &&
+                    bytes[3] == 'F'.code.toByte()
+            ) { "$name does not contain an ELF header." }
+
+            val elfClass = bytes[4].toInt() and 0xff
+            val dataEncoding = bytes[5].toInt() and 0xff
+            require(elfClass == 1 || elfClass == 2) { "$name uses an unsupported ELF class." }
+            require(dataEncoding == 1 || dataEncoding == 2) { "$name uses an unsupported ELF byte order." }
+            val order = if (dataEncoding == 1) java.nio.ByteOrder.LITTLE_ENDIAN else java.nio.ByteOrder.BIG_ENDIAN
+            val buffer = java.nio.ByteBuffer.wrap(bytes).order(order)
+
+            val programHeaderOffset = if (elfClass == 2) {
+                buffer.getLong(32)
+            } else {
+                buffer.getInt(28).toLong() and 0xffffffffL
+            }
+            val programHeaderEntrySize = buffer.getShort(if (elfClass == 2) 54 else 42).toInt() and 0xffff
+            val programHeaderCount = buffer.getShort(if (elfClass == 2) 56 else 44).toInt() and 0xffff
+            val minimumHeaderSize = if (elfClass == 2) 56 else 32
+            require(programHeaderEntrySize >= minimumHeaderSize && programHeaderCount > 0) {
+                "$name has no valid ELF program-header table."
+            }
+
+            val alignments = mutableListOf<Long>()
+            repeat(programHeaderCount) { index ->
+                val offset = programHeaderOffset + index.toLong() * programHeaderEntrySize
+                require(offset >= 0 && offset + minimumHeaderSize <= bytes.size) {
+                    "$name contains an out-of-bounds ELF program header."
+                }
+                val headerOffset = offset.toInt()
+                val segmentType = buffer.getInt(headerOffset)
+                if (segmentType == 1) {
+                    val alignment = if (elfClass == 2) {
+                        buffer.getLong(headerOffset + 48)
+                    } else {
+                        buffer.getInt(headerOffset + 28).toLong() and 0xffffffffL
+                    }
+                    require(alignment >= 0) { "$name has an invalid PT_LOAD alignment." }
+                    alignments += alignment
+                }
+            }
+            require(alignments.isNotEmpty()) { "$name has no PT_LOAD segments." }
+            return ElfAuditResult(name, alignments.size, alignments.minOrNull()!!)
+        }
+
+        val report = mutableListOf<String>()
+        val violations = mutableListOf<String>()
+        val aarFiles = mutableListOf<Pair<String, File>>()
+        aarFiles += "official libXray" to libXrayAar.get().asFile
+
+        listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").forEach { configurationName ->
+            val configuration = configurations.getByName(configurationName)
+            val legacyAar = configuration.files.singleOrNull {
+                it.name == "xray-android-26.11.9-protect1.aar"
+            } ?: error("Could not resolve exactly one legacy Xray AAR in $configurationName.")
+            val officialAar = configuration.files.singleOrNull { it.name == "libXray.aar" }
+                ?: error("Could not resolve exactly one official libXray AAR in $configurationName.")
+            aarFiles += "$configurationName legacy Xray" to legacyAar
+            check(officialAar.canonicalFile == libXrayAar.get().asFile.canonicalFile) {
+                "$configurationName does not use the checksum-verified official libXray AAR."
+            }
+        }
+
+        aarFiles.forEach { (label, aarFile) ->
+            ZipFile(aarFile).use { archive ->
+                val nativeEntries = archive.entries().asSequence()
+                    .filter { !it.isDirectory && it.name.startsWith("jni/") && it.name.endsWith(".so") }
+                    .toList()
+                check(nativeEntries.isNotEmpty()) { "$label contains no JNI shared objects." }
+                nativeEntries.forEach { entry ->
+                    val bytes = archive.getInputStream(entry).use { it.readBytes() }
+                    val result = auditElf("$label:${entry.name}", bytes)
+                    val compatible = result.minimumAlignment >= 16_384L
+                    val line = "${result.entry}: PT_LOAD=${result.loadSegments}, min p_align=${result.minimumAlignment} bytes, 16KiB=${if (compatible) "PASS" else "FAIL"}"
+                    report += line
+                    if (!compatible) violations += line
+                }
+            }
+        }
+
+        val reportFile = layout.buildDirectory.file("reports/native-xray-elf-alignment.txt").get().asFile
+        reportFile.parentFile.mkdirs()
+        reportFile.writeText(
+            buildString {
+                appendLine("Nexo native Xray ELF alignment audit")
+                appendLine("Required PT_LOAD p_align: >= 16384 bytes")
+                report.forEach(::appendLine)
+                appendLine()
+                appendLine("Result: ${if (violations.isEmpty()) "PASS" else "FAIL"}")
+            }
+        )
+        logger.lifecycle(report.joinToString(System.lineSeparator()))
+        logger.lifecycle("ELF alignment report: ${reportFile.absolutePath}")
+        check(violations.isEmpty()) {
+            "One or more packaged Xray native libraries are not 16 KiB aligned. See ${reportFile.absolutePath}"
+        }
+    }
 }

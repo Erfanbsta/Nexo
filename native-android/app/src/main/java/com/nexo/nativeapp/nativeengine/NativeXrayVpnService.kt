@@ -300,7 +300,7 @@ class NativeXrayVpnService : VpnService() {
             check(group.add(protection)) {
                 "Native VPN session stopped during libXray socket protection setup."
             }
-            check(libXray.xrayVersion().startsWith("26.12.22")) {
+            check(libXray.xrayVersion() == NativeLibXrayApi.EXPECTED_XRAY_VERSION) {
                 "The packaged libXray runtime is not the expected Xray 26.12.22 build."
             }
 

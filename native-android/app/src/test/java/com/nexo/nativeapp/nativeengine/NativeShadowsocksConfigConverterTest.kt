@@ -19,6 +19,19 @@ class NativeShadowsocksConfigConverterTest {
     }
 
     @Test
+    fun convertsLegacyWholePayloadBase64ShareLink() {
+        val encoded = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("aes-256-gcm:legacy-pass@legacy.example:8388".toByteArray())
+        val config = JSONObject(NativeShadowsocksConfigConverter.convert("ss://$encoded"))
+        val server = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings").getJSONArray("servers").getJSONObject(0)
+        assertEquals("legacy.example", server.getString("address"))
+        assertEquals(8388, server.getInt("port"))
+        assertEquals("aes-256-gcm", server.getString("method"))
+        assertEquals("legacy-pass", server.getString("password"))
+    }
+
+    @Test
     fun rejectsUnsupportedCipherAndPlugin() {
         assertRejected("ss://" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("rc4-md5:secret".toByteArray()) + "@server.example:8388")
         val encoded = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("aes-128-gcm:secret".toByteArray())

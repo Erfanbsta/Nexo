@@ -14,7 +14,7 @@ object NativeVmessConfigConverter {
         val raw = link.trim()
         require(raw.length in 1..MAX_LINK_LENGTH) { "VMess link is empty or too large." }
         require(raw.startsWith("vmess://", true)) { "Only VMess share links are supported." }
-        val encoded = raw.substringAfter("://").trim()
+        val encoded = raw.substringAfter("://").substringBefore('#').trim()
         require(encoded.isNotBlank()) { "VMess link has no encoded profile." }
         val bytes = NativeStrictBase64Decoder.decode(encoded)
         try {

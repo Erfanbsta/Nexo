@@ -4,21 +4,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Resolves the selected encrypted profile, assembles the authenticated loopback SOCKS session ingress, and runs Xray's config-test mode.
+ * Resolves the selected encrypted profile, assembles the canonical native-TUN
+ * session configuration, and validates it with the active libXray runtime when
+ * available. The legacy CLI remains a fallback only for deprecated callers.
  * Results are deliberately non-sensitive and never imply a live VPN connection.
  */
 class NativeProfileConfigValidationUseCase(
     private val resolver: NativeProfileConfigResolver,
     private val configAssembler: NativeXrayConfigAssembler,
     private val validator: NativeXrayConfigValidator,
+    private val libXray: NativeLibXrayApi? = null,
+    private val assetInstaller: NativeXrayAssetInstaller? = null,
 ) {
     suspend fun validate(profileId: String): Outcome {
         val config = try {
             resolver.resolve(profileId)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
+        } catch (failure: NativeProfileResolutionException) {
+            return if (failure.failure == NativeProfileResolutionFailure.UNSUPPORTED_PROTOCOL) {
+                Outcome.UnsupportedProfileProtocol
+            } else {
+                Outcome.ProfileResolutionFailed(failure.failure)
+            }
         } catch (_: Exception) {
-            return Outcome.ProfileResolutionFailed
+            return Outcome.ProfileResolutionFailed(NativeProfileResolutionFailure.INTERNAL_ERROR)
         }
         val sessionConfig = try {
             withContext(Dispatchers.IO) { configAssembler.assemble(config) }
@@ -31,7 +41,35 @@ class NativeProfileConfigValidationUseCase(
         } catch (_: Exception) {
             return Outcome.SessionAssemblyFailed
         }
-        val result = withContext(Dispatchers.IO) { validator.validate(sessionConfig.json) }
+        if (libXray != null) {
+            if (!NativeXrayConfigCompatibilityValidator.isSupported(sessionConfig.xrayTestJson())) {
+                return Outcome.UnsupportedFeature
+            }
+            val assetDirectory = try {
+                withContext(Dispatchers.IO) {
+                    requireNotNull(assetInstaller) {
+                        "libXray validation requires the app-private Xray asset installer."
+                    }.ensureInstalled().absolutePath
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return Outcome.AssetsUnavailable
+            }
+            try {
+                withContext(Dispatchers.IO) {
+                    libXray.testXray(sessionConfig.libXrayTestJson(assetDirectory))
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return Outcome.EngineRejectedConfig
+            }
+            return Outcome.ConfigAcceptedByEngine
+        }
+
+        // Legacy-only fallback; production Nexo wiring injects the in-process libXray API.
+        val result = withContext(Dispatchers.IO) { validator.validate(sessionConfig.xrayTestJson()) }
         return when (result) {
             NativeXrayConfigValidator.ValidationResult.Valid -> Outcome.ConfigAcceptedByEngine
             NativeXrayConfigValidator.ValidationResult.InvalidInput -> Outcome.InvalidConfig
@@ -47,7 +85,8 @@ class NativeProfileConfigValidationUseCase(
 
     sealed interface Outcome {
         data object ConfigAcceptedByEngine : Outcome
-        data object ProfileResolutionFailed : Outcome
+        data class ProfileResolutionFailed(val failure: NativeProfileResolutionFailure) : Outcome
+        data object UnsupportedProfileProtocol : Outcome
         data object InvalidConfig : Outcome
         data object UnsupportedFeature : Outcome
         data object SessionAssemblyFailed : Outcome
