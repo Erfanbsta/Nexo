@@ -21,6 +21,9 @@ class NativeProfileImporter(
 ) {
     suspend fun importVlessLink(rawLink: String, displayName: String? = null): ProfileReference {
         val parsed = ProfileLinkParser.parse(rawLink, displayName)
+        // This convenience entry point must enforce the same supported subset as
+        // the active Xray converter before persisting the profile.
+        com.nexo.nativeapp.nativeengine.NativeVlessConfigConverter.convert(parsed.payload)
         return importValidatedPayload(parsed.payload, parsed.displayName)
     }
 
