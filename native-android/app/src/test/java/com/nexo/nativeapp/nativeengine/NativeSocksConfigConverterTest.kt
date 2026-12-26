@@ -25,8 +25,11 @@ class NativeSocksConfigConverterTest {
     }
 
     @Test
-    fun rejectsAmbiguousCredentialSeparators() {
-        assertRejected("socks5://user:pass:extra@proxy.example:1080")
+    fun preservesEncodedColonInsidePassword() {
+        val config = JSONObject(NativeSocksConfigConverter.convert("socks5://user:pass%3Aextra@proxy.example:1080"))
+        val server = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings").getJSONArray("servers").getJSONObject(0)
+        assertEquals("pass:extra", server.getJSONArray("users").getJSONObject(0).getString("pass"))
     }
 
     private fun assertRejected(link: String) {
