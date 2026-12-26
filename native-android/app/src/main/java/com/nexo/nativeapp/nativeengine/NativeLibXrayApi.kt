@@ -29,7 +29,6 @@ internal class NativeLibXrayApi(
             .put("configs", configs)
             .put("timeout", TIMEOUT_SECONDS)
             .put("url", PROBE_URL)
-            .put("warm", true)
         val request = JSONObject()
             .put("apiVersion", API_VERSION)
             .put("method", "pingBatch")
