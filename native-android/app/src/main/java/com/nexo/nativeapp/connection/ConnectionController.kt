@@ -115,7 +115,7 @@ private fun com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.O
         is com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.ProfileResolutionFailed ->
             this.failure.toSafeUiMessage()
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.UnsupportedProfileProtocol ->
-            "This profile protocol is not supported by the current Xray-only engine. Hysteria2 requires a compatible engine."
+            "This profile protocol is not supported by the current Xray-only engine."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.InvalidProfileConfig ->
             "The selected profile contains invalid Xray configuration."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.SessionAssemblyFailed ->
