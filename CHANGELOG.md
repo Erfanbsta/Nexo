@@ -4,6 +4,13 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [5.3.0-beta.5] - 2026-12-26
+
+- Accept valid explicit HTTPS ports for subscription sources, including common alternate TLS ports, while retaining HTTPS-only validation and same-origin redirect/token protections.
+- Improve native profile conversion regression coverage for VLESS Reality and Trojan TLS+WebSocket share links, including Reality spider path, custom port, TLS fingerprint and ALPN handling.
+- Report Hysteria2 profiles as explicitly unsupported by the current Xray-only engine instead of presenting a generic conversion error; no protocol-engine scope expansion in this beta.
+- Prepare Beta 5 version metadata for manual Android build and device testing; no Actions artifacts, tag, or public release is created by this changelog update.
+
 ## [5.3.0-beta.4] - 2026-12-26
 
 - Replace TCP-only profile checks with upstream libXray v26.12.22 pingBatch measurements, routed explicitly through each profile's selected proxy outbound.
