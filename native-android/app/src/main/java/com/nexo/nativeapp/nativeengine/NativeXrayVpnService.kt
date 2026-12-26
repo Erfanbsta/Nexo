@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 import com.nexo.nativeapp.MainActivity
 
 /**
- * Sole Native VPN service owner for the protected Xray/tun2socks runtime.
+ * Sole Native VPN service owner for the in-process upstream libXray runtime.
  *
  * Activity-owned VPN consent, explicit binding, coordinator and Native connect/disconnect
  * controls are now wired through NativeVpnConnectionSession. The implicit ACTION_START
@@ -287,15 +287,15 @@ class NativeXrayVpnService : VpnService() {
                 "Native VPN session stopped during libXray socket protection setup."
             }
 
+            val assetDirectory = NativeXrayAssetInstaller(
+                context = this,
+                privateDirectory = noBackupFilesDir,
+            ).ensureInstalled().absolutePath
             val tun = establishAndOwnTunForLibXray(
                 sessionName = sessionName,
                 sessionConfig = prepared.sessionConfig,
                 disallowedApplications = prepared.disallowedApplications,
             )
-            val assetDirectory = NativeXrayAssetInstaller(
-                context = this,
-                privateDirectory = noBackupFilesDir,
-            ).ensureInstalled().absolutePath
             val runtime = NativeLibXrayRuntimeResource(
                 api = libXray,
                 tun = tun,
