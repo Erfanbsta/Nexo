@@ -1,10 +1,12 @@
 package com.nexo.nativeapp.nativeengine
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.TimeoutCancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -44,18 +46,27 @@ class NativeVpnStartupFailureTest {
     }
 
     @Test
-    fun coroutineTimeoutIsClassifiedButCallerCancellationPropagates() {
+    fun coroutineTimeoutIsClassifiedButCallerCancellationPropagates() = runBlocking {
+        val timeoutFailure = try {
+            withTimeout(1) { delay(50) }
+            throw AssertionError("Expected coroutine timeout.")
+        } catch (failure: TimeoutCancellationException) {
+            failure
+        }
         val timeout = NativeVpnStartupFailure.from(
             NativeVpnStartupFailure.Stage.LIBXRAY_START,
-            TimeoutCancellationException("private timeout detail"),
+            timeoutFailure,
         )
         assertEquals(NativeVpnStartupFailure.Reason.TIMEOUT, timeout.reason)
 
-        assertThrows(CancellationException::class.java) {
+        try {
             NativeVpnStartupFailure.from(
                 NativeVpnStartupFailure.Stage.LIBXRAY_START,
                 CancellationException("caller cancellation"),
             )
+            throw AssertionError("Caller cancellation must propagate.")
+        } catch (_: CancellationException) {
+            // Expected: caller cancellation is not a startup failure.
         }
     }
 
