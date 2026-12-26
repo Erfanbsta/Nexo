@@ -387,11 +387,18 @@ tasks.register("auditNativeXrayElfAlignment") {
         val aarFiles = mutableListOf<Pair<String, File>>()
         aarFiles += "official libXray" to libXrayAar.get().asFile
 
-        val legacyConfiguration = configurations.getByName("debugRuntimeClasspath")
-        val legacyAar = legacyConfiguration.files.singleOrNull {
-            it.name == "xray-android-26.11.9-protect1.aar"
-        } ?: error("Could not resolve exactly one legacy Xray AAR for ELF alignment audit.")
-        aarFiles += "legacy Xray compatibility AAR" to legacyAar
+        listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").forEach { configurationName ->
+            val configuration = configurations.getByName(configurationName)
+            val legacyAar = configuration.files.singleOrNull {
+                it.name == "xray-android-26.11.9-protect1.aar"
+            } ?: error("Could not resolve exactly one legacy Xray AAR in $configurationName.")
+            val officialAar = configuration.files.singleOrNull { it.name == "libXray.aar" }
+                ?: error("Could not resolve exactly one official libXray AAR in $configurationName.")
+            aarFiles += "$configurationName legacy Xray" to legacyAar
+            check(officialAar.canonicalFile == libXrayAar.get().asFile.canonicalFile) {
+                "$configurationName does not use the checksum-verified official libXray AAR."
+            }
+        }
 
         aarFiles.forEach { (label, aarFile) ->
             ZipFile(aarFile).use { archive ->
