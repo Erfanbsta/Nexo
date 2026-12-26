@@ -15,7 +15,6 @@ This review records cleanup findings from the current Native Android repository 
 
 ### Keep
 
-- `NativeScreens.kt`: currently a tiny package-level placeholder, but repository documentation describes the intended screen extraction and it may be used as a future organizing point. Do not delete without checking the UI package structure and build.
 - `NativeImportHelpers.kt`: provides strict UTF-8 decoding and a wiping output buffer for profile import; security-related utility, not disposable boilerplate.
 - UI drawable icons: reference search confirms icons are used by screens and components; no bulk icon deletion is justified.
 - Migration fixtures/tests: required to protect existing user profile/database migration behavior.
@@ -55,4 +54,4 @@ Updated historical-scope headers:
 - `native-android/docs/NATIVE_ENGINE_INTEGRATION_CONTRACT.md`
 - Legacy Flutter-era `docs/THIRD_PARTY_NOTICES.md` and Native runtime research notices
 
-No source/runtime files were deleted in this pass: repository-wide usage evidence did not establish a safe, feature-neutral deletion. The active libXray path and legacy validator/geodata assets still have shared dependencies.
+A repository-wide reference search confirmed `NativeScreens.kt` had no declarations or source consumers; it was only a 2-line empty placeholder. It was safely deleted in commit `842613870102a84fc5b9aa5becb63f3903f4a6de`. No active behavior, resources, user data or signing identity was changed. Other source/runtime files remain pending deeper dependency proof; the active libXray path and legacy validator/geodata assets still have shared dependencies.
