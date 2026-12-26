@@ -95,9 +95,9 @@ class NativeXrayVpnService : VpnService() {
     }
 
     /**
-     * Builds (but does not establish) a fully explicit TUN request. The internal
-     * transport transaction invokes establish() only after consent, foreground
-     * eligibility, session ownership and the Xray protection handshake are proven.
+     * Builds (but does not establish) a fully explicit TUN request. The active
+     * libXray transaction invokes establish() only after consent, foreground
+     * eligibility, session ownership, socket protection and physical DNS are ready.
      */
     internal fun createTunBuilder(
         configuration: NativeTunInterfaceConfiguration,
@@ -105,7 +105,7 @@ class NativeXrayVpnService : VpnService() {
 
     /**
      * Builds TUN policy from the exact prepared session snapshot. The same MTU
-     * emitted into tun2socks YAML is used here, and split-tunnel exclusions come
+     * is emitted into the native Xray TUN inbound, and split-tunnel exclusions come
      * from the same DataStore snapshot that was returned with the prepared config.
      */
     internal fun createTunConfiguration(
@@ -361,6 +361,7 @@ class NativeXrayVpnService : VpnService() {
      * authenticated end-to-end packet-path probe is still mandatory before UI state
      * may report Connected.
      */
+    @Deprecated("Legacy child-process path; active VPN sessions use libXray direct TUN.")
     internal fun startRuntimeTransport(
         sessionName: String,
         prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
