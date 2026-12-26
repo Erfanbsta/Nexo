@@ -83,18 +83,20 @@ class NativeSubscriptionFetcherTest {
     }
 
     @Test
-    fun acceptsHttpsSourceWithOptionalPort443() {
+    fun acceptsHttpsSourcesOnStandardAndCustomPorts() {
         assertEquals("https", NativeSubscriptionFetcher.validateSource("https://example.com/sub.txt").protocol)
         assertEquals(443, NativeSubscriptionFetcher.validateSource("https://example.com:443/sub.txt").port)
+        assertEquals(8443, NativeSubscriptionFetcher.validateSource("https://example.com:8443/sub.txt").port)
+        assertEquals(2053, NativeSubscriptionFetcher.validateSource("https://example.com:2053/sub.txt").port)
     }
 
     @Test
-    fun rejectsHttpAndUnsupportedPorts() {
+    fun rejectsHttpAndInvalidPorts() {
         assertThrows(IllegalArgumentException::class.java) {
             NativeSubscriptionFetcher.validateSource("http://example.com/sub.txt")
         }
         assertThrows(IllegalArgumentException::class.java) {
-            NativeSubscriptionFetcher.validateSource("https://example.com:8443/sub.txt")
+            NativeSubscriptionFetcher.validateSource("https://example.com:65536/sub.txt")
         }
     }
 
