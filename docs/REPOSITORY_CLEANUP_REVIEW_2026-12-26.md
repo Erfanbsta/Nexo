@@ -37,3 +37,22 @@ Safe removal requires a dedicated cohesive migration:
 This is a source/reference audit, not a claim that every Kotlin file has been exhaustively proven dead. No runtime data, signing material, user database, profile data, or device-only state is touched by repository cleanup.
 
 The next safe pass should focus on duplicated responsibility and unused public/internal APIs across UI, profile conversion, subscription import, engine/session lifecycle, then make small removals only after repository-wide references and tests are checked.
+
+## Additional documentation cleanup completed
+
+Several pre-cutover audit and integration documents contained obsolete statements that Flutter was still the production app or VPN owner, or described the old build system as current. They were not deleted because they retain migration history, technical provenance or third-party license context. Instead, they now carry visible historical-scope notices and point readers to the current README, dependency inventory and cleanup review.
+
+Updated historical-scope headers:
+- `docs/PHASE0_AUDIT.md`
+- `docs/PROJECT_AUDIT_2026-12-24.md`
+- `docs/PROJECT_AUDIT_2026-12-25_NATIVE_ONLY.md`
+- `docs/MAINTENANCE_REVIEW_2026-12-21.md`
+- `docs/PROJECT_AUDIT_2026-12-25.md` (already marked historical)
+- `docs/INFRASTRUCTURE_DEPENDENCY_AUDIT.md` (already marked historical)
+- `docs/NATIVE_XRAY_RUNTIME_INTEGRATION_BLOCKERS.md`
+- `docs/NATIVE_PROTECTED_SOCKET_BROKER_PROTOCOL.md`
+- `docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md`
+- `native-android/docs/NATIVE_ENGINE_INTEGRATION_CONTRACT.md`
+- Legacy Flutter-era `docs/THIRD_PARTY_NOTICES.md` and Native runtime research notices
+
+No source/runtime files were deleted in this pass: repository-wide usage evidence did not establish a safe, feature-neutral deletion. The active libXray path and legacy validator/geodata assets still have shared dependencies.
