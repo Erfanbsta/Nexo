@@ -49,6 +49,21 @@ class NativeTrojanConfigConverterTest {
     }
 
     @Test
+    fun mapsPeerParameterToTlsServerNameWhenSniIsAbsent() {
+        val config = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://secret@example.com:443?peer=origin.example"
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertEquals("origin.example", tls.getString("serverName"))
+    }
+
+    @Test
+    fun rejectsConflictingSniAndPeerParameters() {
+        assertRejected("trojan://secret@example.com:443?sni=one.example&peer=two.example")
+    }
+
+    @Test
     fun rejectsTransportOptionsThatWouldOtherwiseBeIgnored() {
         assertRejected("trojan://secret@example.com:443?type=tcp&path=%2Fedge")
         assertRejected("trojan://secret@example.com:443?type=ws&serviceName=grpc-edge")
