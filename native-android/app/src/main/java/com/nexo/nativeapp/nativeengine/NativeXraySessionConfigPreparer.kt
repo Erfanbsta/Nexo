@@ -14,6 +14,8 @@ import kotlinx.coroutines.withContext
 class NativeXraySessionConfigPreparer(
     private val assembler: NativeXrayConfigAssembler,
     private val validator: NativeXrayConfigValidator,
+    private val libXray: NativeLibXrayApi? = null,
+    private val assetInstaller: NativeXrayAssetInstaller? = null,
 ) {
     suspend fun prepare(
         rawConfig: String,
@@ -37,6 +39,21 @@ class NativeXraySessionConfigPreparer(
             throw cancelled
         } catch (_: Exception) {
             return Result.EngineValidationFailed
+        }
+
+        if (validation == NativeXrayConfigValidator.ValidationResult.Valid && libXray != null) {
+            try {
+                val assetDirectory = requireNotNull(assetInstaller) {
+                    "libXray validation requires the app-private Xray asset installer."
+                }.ensureInstalled().absolutePath
+                withContext(Dispatchers.IO) {
+                    libXray.testXray(sessionConfig.libXrayTestJson(assetDirectory))
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return Result.EngineRejectedConfig
+            }
         }
 
         return when (validation) {

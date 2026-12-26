@@ -424,6 +424,16 @@ class NativeXraySessionConfig internal constructor(
      * The Android VpnService still owns interface addresses/routes; libXray receives
      * the service-owned descriptor through the root env contract.
      */
+    fun libXrayTestJson(assetDirectory: String): String {
+        require(assetDirectory.isNotBlank()) { "Xray asset directory is invalid." }
+        val config = JSONObject(json)
+        val environment = config.optJSONObject("env") ?: JSONObject()
+        environment.put("xray.location.asset", assetDirectory)
+        environment.put("XRAY_LOCATION_ASSET", assetDirectory)
+        config.put("env", environment)
+        return config.toString()
+    }
+
     fun libXrayTunJson(tunFd: Int, assetDirectory: String? = null): String {
         require(tunFd >= 0) { "Android TUN file descriptor is invalid." }
         val config = JSONObject(json)

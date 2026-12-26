@@ -46,6 +46,8 @@ class NexoAppContainer(context: Context) {
     // These are preparation/validation components only. They do not create a VpnService
     // or start Xray traffic; the bound Native session coordinator owns runtime startup.
     val nativeXrayAssetInstaller = NativeXrayAssetInstaller(appContext)
+    // One process-wide libXray binding is shared by config validation, pingBatch and VPN runtime.
+    internal val nativeLibXrayApi = NativeLibXrayApi()
     val nativeXrayConfigValidator = NativeXrayConfigValidator(
         nativeLibraryDir = File(appContext.applicationInfo.nativeLibraryDir),
         privateDirectory = appContext.noBackupFilesDir,
@@ -56,6 +58,8 @@ class NexoAppContainer(context: Context) {
     val nativeXraySessionConfigPreparer = NativeXraySessionConfigPreparer(
         assembler = nativeXrayConfigAssembler,
         validator = nativeXrayConfigValidator,
+        libXray = nativeLibXrayApi,
+        assetInstaller = nativeXrayAssetInstaller,
     )
     val nativeProfileConfigValidation = NativeProfileConfigValidationUseCase(
         nativeProfileConfigResolver,
@@ -69,9 +73,6 @@ class NexoAppContainer(context: Context) {
         resolver = nativeProfileConfigResolver,
         xrayConfigPreparer = nativeXraySessionConfigPreparer,
     )
-
-    // One process-wide libXray binding is shared by disconnected-state pingBatch and the VPN service.
-    internal val nativeLibXrayApi = NativeLibXrayApi()
 
     // Inert readiness verifier; it performs no network request until verify() is called.
     val nativeAuthenticatedPacketPathProbe = NativeAuthenticatedPacketPathProbe()

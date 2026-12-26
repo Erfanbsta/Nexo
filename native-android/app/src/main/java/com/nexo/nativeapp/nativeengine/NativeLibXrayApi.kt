@@ -34,6 +34,10 @@ internal class NativeLibXrayApi(
         invokeStatic("resetDNS", emptyArray(), emptyArray())
     }
 
+    fun testXray(xrayJson: String) {
+        invokeEnvelope("testXray", JSONObject().put("xrayJson", xrayJson))
+    }
+
     fun runXray(xrayJson: String) {
         invokeEnvelope("runXray", JSONObject().put("xrayJson", xrayJson))
     }
