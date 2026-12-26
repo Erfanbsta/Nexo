@@ -2,6 +2,8 @@
 
 > **Historical record (2026-12-21):** This audit describes the Flutter/Dart-era repository and is retained for migration history only. Its app architecture, file counts, build instructions and CI status are obsolete for the current Native Android-only project. Use the current [README](../README.md), [Native-only audit](PROJECT_AUDIT_2026-12-25_NATIVE_ONLY.md), and [cleanup review](REPOSITORY_CLEANUP_REVIEW_2026-12-26.md) as current references.
 
+> **Historical record (2026-12-21):** This audit describes the Flutter/Dart-era repository and is retained for migration history only. Its app architecture, file counts, build instructions and CI status are obsolete for the current Native Android-only project. Use the current [README](../README.md), [Native-only audit](PROJECT_AUDIT_2026-12-25_NATIVE_ONLY.md), and [cleanup review](REPOSITORY_CLEANUP_REVIEW_2026-12-26.md) as current references.
+
 # Nexo Phase 0 — Repository Audit
 
 **Audit date:** 2026-12-21  
