@@ -17,23 +17,23 @@ internal class NativeXrayOutboundLatencyTester(
     private val assembler: NativeXrayConfigAssembler,
     private val libXray: NativeLibXrayApi = NativeLibXrayApi(),
 ) {
-    suspend fun measure(profiles: List<ProfileReference>): Map<String, Long> {
-        val prepared = profiles.map { profile ->
-            try {
-                val raw = resolver.resolve(profile.id)
-                val session = assembler.assemble(raw)
-                profile.id to NativeXrayPingTarget(
-                    xrayJson = session.json,
-                    outboundTag = session.latencyProbeOutboundTag,
-                )
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                profile.id to null
+    suspend fun measure(profiles: List<ProfileReference>): Map<String, Long> =
+        withContext(Dispatchers.IO) {
+            val prepared = profiles.map { profile ->
+                try {
+                    val raw = resolver.resolve(profile.id)
+                    val session = assembler.assemble(raw)
+                    profile.id to NativeXrayPingTarget(
+                        xrayJson = session.json,
+                        outboundTag = session.latencyProbeOutboundTag,
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    profile.id to null
+                }
             }
-        }
 
-        return withContext(Dispatchers.IO) {
             val measured = LinkedHashMap<String, Long>(profiles.size)
             prepared.forEach { (profileId, target) ->
                 if (target == null) measured[profileId] = UNREACHABLE
@@ -55,7 +55,6 @@ internal class NativeXrayOutboundLatencyTester(
                 }
             measured
         }
-    }
 
     private companion object {
         const val MAX_BATCH_SIZE = 5
