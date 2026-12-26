@@ -131,6 +131,8 @@ private fun invokeOfficialLibXray(requestJson: String): String {
 private object NativeLibXraySocketProtector {
     private val activeService = AtomicReference<VpnService?>()
     @Volatile private var controller: Any? = null
+    @Volatile private var dialerControllerRegistered = false
+    @Volatile private var listenerControllerRegistered = false
     private val lock = Any()
 
     fun attach(
@@ -138,11 +140,12 @@ private object NativeLibXraySocketProtector {
         invokeStatic: (String, Array<Class<*>>, Array<Any>) -> Unit,
     ) {
         activeService.set(service)
-        if (controller != null) return
         synchronized(lock) {
-            if (controller != null) return
             val api = Class.forName("libXray.DialerController")
-            val proxy = Proxy.newProxyInstance(api.classLoader, arrayOf(api)) { instance, method, args ->
+            val proxy = controller ?: Proxy.newProxyInstance(
+                api.classLoader,
+                arrayOf(api),
+            ) { instance, method, args ->
                 when (method.name) {
                     "protectFd" -> {
                         val fd = (args?.firstOrNull() as? Number)?.toInt()
@@ -153,10 +156,16 @@ private object NativeLibXraySocketProtector {
                     "equals" -> instance === args?.firstOrNull()
                     else -> error("Unsupported libXray controller callback.")
                 }
+            }.also { controller = it }
+
+            if (!dialerControllerRegistered) {
+                invokeStatic("registerDialerController", arrayOf(api), arrayOf(proxy))
+                dialerControllerRegistered = true
             }
-            invokeStatic("registerDialerController", arrayOf(api), arrayOf(proxy))
-            invokeStatic("registerListenerController", arrayOf(api), arrayOf(proxy))
-            controller = proxy
+            if (!listenerControllerRegistered) {
+                invokeStatic("registerListenerController", arrayOf(api), arrayOf(proxy))
+                listenerControllerRegistered = true
+            }
         }
     }
 
