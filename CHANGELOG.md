@@ -4,6 +4,13 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [5.4.0] - 2026-12-26 (stable candidate; not released)
+
+- Prepare the Native Android-only 5.4.0 stable candidate from the 5.3.0 beta line, retaining Kotlin + Jetpack Compose and the pinned in-process libXray v26.12.22 engine.
+- Carry forward beta-tested candidate improvements in profile import/conversion, explicit unsupported-protocol reporting, HTTPS subscription source validation, proxy-routed Xray pingBatch measurements, and VPN session/TUN lifecycle integration.
+- Align release metadata and workflow versionCode generation above the current Native candidate baseline.
+- This is release preparation only: build/CI, signing/update compatibility, and physical-device acceptance remain required. No tag or GitHub Release has been created.
+
 ## [5.3.0-beta.5] - 2026-12-26
 
 - Accept valid explicit HTTPS ports for subscription sources, including common alternate TLS ports, while retaining HTTPS-only validation and same-origin redirect/token protections.
