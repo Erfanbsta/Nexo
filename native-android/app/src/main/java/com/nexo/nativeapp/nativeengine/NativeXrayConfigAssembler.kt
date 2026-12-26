@@ -449,7 +449,7 @@ class NativeXraySessionConfig internal constructor(
             .put("name", "nexo")
             .put("mtu", mtu)
             .put("gateway", JSONArray().put("26.26.26.1/30").put("fd26:26:26::1/126"))
-            .put("dns", JSONArray().put("10.0.85.53"))
+            .put("dns", JSONArray().put("10.0.85.53").put("fd26:26:26::53"))
         inbounds.put(
             index,
             JSONObject()
