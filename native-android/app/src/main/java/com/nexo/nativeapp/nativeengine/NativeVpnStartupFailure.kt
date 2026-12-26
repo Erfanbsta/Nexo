@@ -58,8 +58,8 @@ internal class NativeVpnStartupFailure(
         fun from(stage: Stage, failure: Throwable): NativeVpnStartupFailure {
             if (failure is NativeVpnStartupFailure) return failure
             val reason = when (failure) {
-                is CancellationException -> throw failure
                 is TimeoutCancellationException, is SocketTimeoutException -> Reason.TIMEOUT
+                is CancellationException -> throw failure
                 is SecurityException -> Reason.SECURITY
                 is IOException -> Reason.UNAVAILABLE
                 else -> Reason.UNKNOWN
