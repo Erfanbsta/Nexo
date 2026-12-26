@@ -1,0 +1,81 @@
+package com.nexo.nativeapp.nativeengine
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import java.io.IOException
+import java.net.SocketTimeoutException
+
+class NativeVpnStartupFailureTest {
+    @Test
+    fun eachStartupStageProducesAnActionableRedactedMessage() {
+        val stages = NativeVpnStartupFailure.Stage.entries
+        stages.forEach { stage ->
+            val failure = NativeVpnStartupFailure.from(
+                stage,
+                IOException("secret.example:443 uuid=private-credential"),
+            )
+            assertEquals(stage, failure.stage)
+            assertFalse(failure.safeMessage.contains("secret.example"))
+            assertFalse(failure.safeMessage.contains("private-credential"))
+            assertFalse(failure.safeMessage.contains("443"))
+            assertFalse(failure.safeMessage.contains("IOException"))
+        }
+    }
+
+    @Test
+    fun timeoutAndSecurityFailuresAreClassifiedWithoutRawMessages() {
+        val timeout = NativeVpnStartupFailure.from(
+            NativeVpnStartupFailure.Stage.PACKET_PATH_PROBE,
+            SocketTimeoutException("secret endpoint"),
+        )
+        assertEquals(NativeVpnStartupFailure.Reason.TIMEOUT, timeout.reason)
+        assertFalse(timeout.safeMessage.contains("secret endpoint"))
+
+        val security = NativeVpnStartupFailure.from(
+            NativeVpnStartupFailure.Stage.SOCKET_PROTECTION,
+            SecurityException("private package detail"),
+        )
+        assertEquals(NativeVpnStartupFailure.Reason.SECURITY, security.reason)
+        assertFalse(security.safeMessage.contains("private package detail"))
+    }
+
+    @Test
+    fun coroutineTimeoutIsClassifiedButCallerCancellationPropagates() {
+        val timeout = NativeVpnStartupFailure.from(
+            NativeVpnStartupFailure.Stage.LIBXRAY_START,
+            TimeoutCancellationException("private timeout detail"),
+        )
+        assertEquals(NativeVpnStartupFailure.Reason.TIMEOUT, timeout.reason)
+
+        assertThrows(CancellationException::class.java) {
+            NativeVpnStartupFailure.from(
+                NativeVpnStartupFailure.Stage.LIBXRAY_START,
+                CancellationException("caller cancellation"),
+            )
+        }
+    }
+
+    @Test
+    fun packetPathOutcomesHaveDistinctSafeMessages() {
+        val timeout = NativeVpnStartupFailure(
+            NativeVpnStartupFailure.Stage.PACKET_PATH_PROBE,
+            NativeVpnStartupFailure.Reason.TIMEOUT,
+        )
+        val rejected = NativeVpnStartupFailure(
+            NativeVpnStartupFailure.Stage.PACKET_PATH_PROBE,
+            NativeVpnStartupFailure.Reason.REJECTED_RESPONSE,
+        )
+        val unavailable = NativeVpnStartupFailure(
+            NativeVpnStartupFailure.Stage.PACKET_PATH_PROBE,
+            NativeVpnStartupFailure.Reason.UNAVAILABLE,
+        )
+
+        assertFalse(timeout.safeMessage == rejected.safeMessage)
+        assertFalse(rejected.safeMessage == unavailable.safeMessage)
+        assertFalse(timeout.safeMessage == unavailable.safeMessage)
+    }
+}
