@@ -43,10 +43,10 @@ class NativeXraySessionConfigPreparer internal constructor(
 
         if (validation == NativeXrayConfigValidator.ValidationResult.Valid && libXray != null) {
             try {
-                val assetDirectory = requireNotNull(assetInstaller) {
-                    "libXray validation requires the app-private Xray asset installer."
-                }.ensureInstalled().absolutePath
                 withContext(Dispatchers.IO) {
+                    val assetDirectory = requireNotNull(assetInstaller) {
+                        "libXray validation requires the app-private Xray asset installer."
+                    }.ensureInstalled().absolutePath
                     libXray.testXray(sessionConfig.libXrayTestJson(assetDirectory))
                 }
             } catch (cancelled: CancellationException) {

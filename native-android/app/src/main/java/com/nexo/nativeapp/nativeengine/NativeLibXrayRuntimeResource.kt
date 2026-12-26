@@ -23,11 +23,19 @@ internal class NativeLibXrayRuntimeResource(
 
     fun start() = synchronized(lock) {
         check(!closeOnce.isClosed && !started) { "libXray session resource is not startable." }
+        val version = api.xrayVersion()
+        check(version.startsWith(EXPECTED_XRAY_VERSION)) {
+            "Unexpected Xray core version from the pinned libXray runtime."
+        }
         tun.withRawFileDescriptor { fd ->
             api.runXray(sessionConfig.libXrayTunJson(fd, assetDirectory))
             check(api.isRunning()) { "libXray did not retain its managed Xray instance." }
         }
         started = true
+    }
+
+    private companion object {
+        const val EXPECTED_XRAY_VERSION = "26.12.22"
     }
 
     override fun close() {
