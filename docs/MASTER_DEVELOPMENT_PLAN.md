@@ -172,6 +172,7 @@ The following are source-level findings from baseline commit `3040fc3ae9b7476460
 - Additional runtime safety fix: the process-wide libXray socket-protection callback now fails closed if its owning `VpnService` is absent or `protect(fd)` fails. Regression tests were added but have not been executed.
 - Phase 3 has started with a source-level Trojan URI correction: the standard `peer` parameter now supplies TLS `serverName` when `sni` is absent, and conflicting `sni`/`peer` values are rejected. Regression tests are authored; broader protocol fixtures and compatibility coverage remain incomplete.
 - Phase 3 additional parser hardening: VLESS Vision flow is now accepted only with TCP transport, and the converter rejects non-`none` VLESS encryption modes instead of passing unsupported values through to Xray. Regression tests cover WS/gRPC Vision rejection and unsupported encryption values; tests remain unexecuted pending the final validation window.
+- Phase 3 additional compatibility work: the Shadowsocks converter now accepts both SIP002 user-info links and legacy whole-payload Base64 links, while retaining strict cipher/plugin rejection. SOCKS URI conversion now preserves percent-encoded colons inside passwords by splitting credentials only at the first separator. Regression tests cover both cases; they remain unexecuted.
 
 Phase completion remains pending until its exit gate is supported by evidence. A green Android build is necessary but never sufficient proof of VPN functionality.
 
