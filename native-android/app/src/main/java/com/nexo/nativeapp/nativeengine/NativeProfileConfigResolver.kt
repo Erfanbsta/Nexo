@@ -106,6 +106,8 @@ class NativeProfileConfigResolver(
                 connectionPayload.startsWith("socks://", ignoreCase = true) ||
                     connectionPayload.startsWith("socks5://", ignoreCase = true) ->
                     NativeSocksConfigConverter.convert(connectionPayload)
+                connectionPayload.startsWith("http://", ignoreCase = true) ->
+                    NativeHttpConfigConverter.convert(connectionPayload)
                 connectionPayload.startsWith("{") -> {
                     // Apply the same bounded import/schema checks to stored raw configs;
                     // full engine-specific schema acceptance still requires Xray -test.
