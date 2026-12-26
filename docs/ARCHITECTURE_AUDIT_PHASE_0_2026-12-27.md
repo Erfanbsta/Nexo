@@ -72,7 +72,15 @@ Required correction:
 - SOCKS / SOCKS5
 - Raw Xray JSON
 
-Hysteria2 is explicitly rejected because the product is Xray-only. Do not add v2fly or another engine to bypass this. Audit individual converter fields and supported transport/security options with real-world fixtures before advertising compatibility.
+Observed URI-converter boundaries:
+- VLESS: TCP, WebSocket and gRPC; TLS/REALITY options; Vision flow only where security is TLS or REALITY.
+- VMess: TCP, WebSocket and gRPC; supported cipher allowlist; optional TLS.
+- Trojan: TCP, WebSocket and gRPC with TLS.
+- Shadowsocks: AES-128-GCM, AES-256-GCM and ChaCha20-Poly1305; plugin transports are rejected.
+- SOCKS/SOCKS5: basic server URI with optional username/password.
+- Raw Xray JSON: structurally parsed, then subject to engine config-test.
+
+There is no dedicated HTTP share-URI converter; HTTP outbound can be represented through raw Xray JSON where accepted by the pinned engine. XHTTP, HTTPUpgrade, KCP and Hysteria2 URI conversion are not currently supported by these converters. Hysteria2 is explicitly rejected because the product is Xray-only. Do not add v2fly or another engine to bypass this. Add real-world fixtures before advertising any additional combinations.
 
 ## 5. Recommended first implementation sequence
 
