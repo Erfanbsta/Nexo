@@ -15,12 +15,12 @@ on:
         options:
           - stable
           - beta
-        default: stable
+        default: beta
       release_tag:
         description: Stable vX.Y.Z or beta vX.Y.Z-beta.N (used only when publishing)
         required: true
         type: string
-        default: ""
+        default: "v5.6.0-beta.1"
 
 permissions:
   contents: read
