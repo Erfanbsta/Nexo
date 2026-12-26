@@ -16,6 +16,7 @@ import com.nexo.nativeapp.nativeengine.NativeXrayAssetInstaller
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigAssembler
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigValidator
 import com.nexo.nativeapp.nativeengine.NativeXraySessionConfigPreparer
+import com.nexo.nativeapp.nativeengine.NativeLibXrayApi
 import com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase
 import com.nexo.nativeapp.nativeengine.NativeAuthenticatedPacketPathProbe
 import com.nexo.nativeapp.nativeengine.NativeVpnSessionCoordinator
