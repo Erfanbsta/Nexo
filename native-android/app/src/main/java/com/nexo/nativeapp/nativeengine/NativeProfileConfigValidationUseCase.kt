@@ -12,6 +12,8 @@ class NativeProfileConfigValidationUseCase(
     private val resolver: NativeProfileConfigResolver,
     private val configAssembler: NativeXrayConfigAssembler,
     private val validator: NativeXrayConfigValidator,
+    private val libXray: NativeLibXrayApi? = null,
+    private val assetInstaller: NativeXrayAssetInstaller? = null,
 ) {
     suspend fun validate(profileId: String): Outcome {
         val config = try {
@@ -38,6 +40,34 @@ class NativeProfileConfigValidationUseCase(
         } catch (_: Exception) {
             return Outcome.SessionAssemblyFailed
         }
+        if (libXray != null) {
+            if (!NativeXrayConfigCompatibilityValidator.isSupported(sessionConfig.xrayTestJson())) {
+                return Outcome.UnsupportedFeature
+            }
+            val assetDirectory = try {
+                withContext(Dispatchers.IO) {
+                    requireNotNull(assetInstaller) {
+                        "libXray validation requires the app-private Xray asset installer."
+                    }.ensureInstalled().absolutePath
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return Outcome.AssetsUnavailable
+            }
+            try {
+                withContext(Dispatchers.IO) {
+                    libXray.testXray(sessionConfig.libXrayTestJson(assetDirectory))
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return Outcome.EngineRejectedConfig
+            }
+            return Outcome.ConfigAcceptedByEngine
+        }
+
+        // Legacy-only fallback; production Nexo wiring injects the in-process libXray API.
         val result = withContext(Dispatchers.IO) { validator.validate(sessionConfig.xrayTestJson()) }
         return when (result) {
             NativeXrayConfigValidator.ValidationResult.Valid -> Outcome.ConfigAcceptedByEngine
