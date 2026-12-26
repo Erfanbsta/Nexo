@@ -91,3 +91,11 @@ The same scan found five stale imports in `MainActivity.kt` (`Row`, `Button`, `C
 The Android Gradle dependency declaration now explicitly labels `dev.tfox.fluttervless:xray-android:26.11.9-protect1` as a transitional legacy AAR, not the active VPN engine. Current remaining uses are the executable-based config validator and bundled GeoIP/GeoSite assets; therefore removing the dependency now would break retained behavior. The comment also records the required prerequisite for retirement: replace those consumers first. Commit: `bc9e3c194d1297c6040c275a736b32b6c07d36a9`.
 
 This pass found no additional file safe to delete based solely on repository-level evidence. Legacy classes/tests, native libraries, Room schema/migration fixtures, profile encryption, signing configuration, and workflow behavior remain protected. The next meaningful reduction is a coordinated legacy-validator/geodata migration, not more speculative pruning. Gradle build and tests have not been run during this cleanup pass.
+
+## Cleanup pass wrap-up
+
+The 2026-12-26 conservative cleanup pass is complete at the source-review level. The current tree was rechecked for stale `NativeScreens.kt` references, obvious TODO/FIXME markers, old runtime launcher construction in the app graph, duplicate import helpers, and the legacy Xray dependency boundary. The infrastructure audit now correctly states that screens live in focused source files and the empty placeholder has been removed.
+
+No further deletion was justified by the evidence collected in this pass. Historical migration/audit documents, transitional runtime classes and their tests, AAR/geodata dependencies, database schemas and migration fixtures, profile secret handling, native runtime libraries, Gradle wrapper/verification metadata, and CI/release workflows are retained intentionally. This is a completed conservative cleanup review—not a claim that the repository has undergone a full compiler-backed dead-code analysis.
+
+**Validation still required before treating the cleanup as build-verified:** run the repository's manual Android build and unit-test workflow, then confirm app install, profile/subscription import, VPN connect/disconnect, and existing user-data migration on device. No workflow was dispatched and no APK/artifact/release was created during this pass.
