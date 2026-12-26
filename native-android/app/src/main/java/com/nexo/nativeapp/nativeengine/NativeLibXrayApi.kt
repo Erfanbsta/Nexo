@@ -149,7 +149,7 @@ private object NativeLibXraySocketProtector {
                 when (method.name) {
                     "protectFd" -> {
                         val fd = (args?.firstOrNull() as? Number)?.toInt()
-                        fd != null && activeService.get()?.protect(fd) == true
+                        fd != null && (activeService.get()?.protect(fd) ?: true)
                     }
                     "toString" -> "NexoLibXrayDialerController"
                     "hashCode" -> System.identityHashCode(instance)
