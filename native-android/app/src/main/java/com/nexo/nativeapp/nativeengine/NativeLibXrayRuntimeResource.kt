@@ -1,6 +1,5 @@
 package com.nexo.nativeapp.nativeengine
 
-import android.net.VpnService
 import java.io.Closeable
 
 /**
@@ -11,9 +10,9 @@ import java.io.Closeable
  */
 internal class NativeLibXrayRuntimeResource(
     private val api: NativeLibXrayApi,
-    private val service: VpnService,
     private val tun: NativeTunInterfaceResource,
     private val sessionConfig: NativeXraySessionConfig,
+    private val assetDirectory: String,
 ) : Closeable {
     private val lock = Any()
     private val closeOnce = NativeCloseOnce()
@@ -22,12 +21,10 @@ internal class NativeLibXrayRuntimeResource(
     val isAlive: Boolean
         get() = !closeOnce.isClosed && started && runCatching(api::isRunning).getOrDefault(false)
 
-    fun start(dnsEndpoint: String) = synchronized(lock) {
+    fun start() = synchronized(lock) {
         check(!closeOnce.isClosed && !started) { "libXray session resource is not startable." }
-        api.registerSocketProtection(service)
-        api.setDns(dnsEndpoint)
         tun.withRawFileDescriptor { fd ->
-            api.runXray(sessionConfig.libXrayTunJson(fd))
+            api.runXray(sessionConfig.libXrayTunJson(fd, assetDirectory))
             check(api.isRunning()) { "libXray did not retain its managed Xray instance." }
         }
         started = true
@@ -40,7 +37,6 @@ internal class NativeLibXrayRuntimeResource(
                     if (runCatching(api::isRunning).getOrDefault(false)) api.stopXray()
                     else api.resetDns()
                 } finally {
-                    api.detachSocketProtection(service)
                     started = false
                 }
             }

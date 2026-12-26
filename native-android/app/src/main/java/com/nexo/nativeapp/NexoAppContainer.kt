@@ -70,6 +70,9 @@ class NexoAppContainer(context: Context) {
         xrayConfigPreparer = nativeXraySessionConfigPreparer,
     )
 
+    // One process-wide libXray binding is shared by disconnected-state pingBatch and the VPN service.
+    internal val nativeLibXrayApi = NativeLibXrayApi()
+
     // Inert readiness verifier; it performs no network request until verify() is called.
     val nativeAuthenticatedPacketPathProbe = NativeAuthenticatedPacketPathProbe()
 
@@ -91,6 +94,7 @@ class NexoAppContainer(context: Context) {
     val nativeXrayOutboundLatencyTester = NativeXrayOutboundLatencyTester(
         resolver = nativeProfileConfigResolver,
         assembler = nativeXrayConfigAssembler,
+        libXray = nativeLibXrayApi,
     )
 
     /** Created on first UI use and kept for the life of the process. */
@@ -112,8 +116,7 @@ class NexoAppContainer(context: Context) {
         NativeXrayVpnEngineAdapter(
             service = service,
             sessionName = sessionName,
-            xrayLauncher = nativeXrayRuntimeLauncher,
-            tun2SocksLauncher = nativeTun2SocksRuntimeLauncher,
+            libXray = nativeLibXrayApi,
             packetPathProbe = nativeAuthenticatedPacketPathProbe,
         ),
     )

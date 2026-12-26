@@ -14,8 +14,7 @@ import kotlinx.coroutines.withContext
 internal class NativeXrayVpnEngineAdapter(
     private val service: NativeXrayVpnService,
     private val sessionName: String,
-    private val xrayLauncher: NativeXrayRuntimeLauncher,
-    private val tun2SocksLauncher: NativeTun2SocksRuntimeLauncher,
+    private val libXray: NativeLibXrayApi,
     private val packetPathProbe: NativeAuthenticatedPacketPathProbe,
 ) : NativeVpnEngine {
 
@@ -43,8 +42,7 @@ internal class NativeXrayVpnEngineAdapter(
         return service.startRuntimeSession(
             sessionName = sessionName,
             prepared = prepared,
-            xrayLauncher = xrayLauncher,
-            tun2SocksLauncher = tun2SocksLauncher,
+            libXray = libXray,
             packetPathProbe = packetPathProbe,
         )
     }
