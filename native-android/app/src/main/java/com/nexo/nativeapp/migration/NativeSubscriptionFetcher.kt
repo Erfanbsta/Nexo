@@ -1,11 +1,11 @@
 package com.nexo.nativeapp.migration
 
+import com.nexo.nativeapp.WipingByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -165,14 +165,5 @@ class NativeSubscriptionFetcher(
         private const val MAX_URL_LENGTH = 2048
         private const val MAX_USER_AGENT_LENGTH = 512
         private const val DEFAULT_USER_AGENT = "Nexo-Native-Subscription"
-    }
-}
-
-
-/** ByteArrayOutputStream that can erase its internal credential-bearing buffer. */
-private class WipingByteArrayOutputStream : ByteArrayOutputStream() {
-    fun wipe() {
-        buf.fill(0)
-        reset()
     }
 }
