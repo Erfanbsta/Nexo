@@ -416,6 +416,7 @@ class NativeXraySessionConfig internal constructor(
     private val localSocksInboundTag: String = "",
     private val selectedProxyOutboundTag: String = "",
 ) {
+) {
     /**
      * Creates a probe-only config that pins the generated local SOCKS ingress to
      * the selected proxy outbound. Imported routing rules remain untouched but
