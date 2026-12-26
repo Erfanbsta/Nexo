@@ -37,9 +37,9 @@ The latest documented beta candidate is `5.3.0-beta.5`. It must pass manual buil
 
 - Keep `applicationId` equal to `com.nexo.nexo_vpn` for production releases. Android treats a changed ID as a different app.
 - Release builds must use the same permanent signing key as prior production installs to update in place and preserve app data.
-- Release version name comes from the tag. The current Native candidate defaults to versionCode 35. The release workflow uses `GITHUB_RUN_NUMBER + 34`, so every run number starting at 1 generates a code above the current candidate baseline (34), and later runs increase it further. Confirm the installed production versionCode before publishing; Android requires a strictly higher code for an in-place update. Do not publish from an old source snapshot or reuse a tag for different source.
+- Release version name comes from the tag. The 5.5.0 Native stable candidate defaults to versionCode 36. The release workflow uses `GITHUB_RUN_NUMBER + 35`, so every run number starting at 1 generates a code above the 5.4.0 production baseline (35), and later runs increase it further. Confirm the installed production versionCode before publishing; Android requires a strictly higher code for an in-place update. Do not publish from an old source snapshot or reuse a tag for different source.
 - Debug uses the `.native` application ID suffix; do not remove it before the Native app is explicitly approved as the production replacement.
-- The workflow has no preselected release tag or version. Stable is the default channel; Beta must be selected deliberately. The prepared stable target is `5.4.0` / `v5.4.0`; publish only after the exact commit passes CI, signing/update compatibility checks and physical-device acceptance. The publish switch remains disabled by default.
+- The workflow has no preselected release tag or version. Stable is the default channel; Beta must be selected deliberately. The prepared stable target is `5.5.0` / `v5.5.0`; publish only after the exact commit passes CI, signing/update compatibility checks and physical-device acceptance. The publish switch remains disabled by default.
 
 ## Build toolchain
 
