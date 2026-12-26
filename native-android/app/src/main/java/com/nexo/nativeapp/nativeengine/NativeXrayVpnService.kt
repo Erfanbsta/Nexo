@@ -266,6 +266,20 @@ class NativeXrayVpnService : VpnService() {
             val connectivity = checkNotNull(getSystemService(ConnectivityManager::class.java)) {
                 "Android connectivity service is unavailable."
             }
+            val underlay = connectivity.activeNetwork
+                ?: error("No physical default Network is available for libXray startup.")
+            val underlayCapabilities = connectivity.getNetworkCapabilities(underlay)
+                ?: error("The physical default Network capabilities are unavailable.")
+            check(
+                NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
+                    hasInternet = underlayCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                    isValidated = underlayCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                    isVpnTransport = underlayCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+                ),
+            ) { "A validated non-VPN physical Network is required before starting libXray." }
+            defaultNetwork = underlay
+            setUnderlyingNetworks(arrayOf(underlay))
+
             val resolver = AndroidPhysicalNetworkDnsResolver(
                 connectivity = connectivity,
                 resolveNetwork = { defaultNetwork },
