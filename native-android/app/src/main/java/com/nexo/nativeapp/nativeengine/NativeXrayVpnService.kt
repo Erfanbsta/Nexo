@@ -41,6 +41,7 @@ class NativeXrayVpnService : VpnService() {
     @Volatile private var runtimeXrayProcess: NativeRuntimeProcessResource? = null
     @Volatile private var runtimeTunResource: NativeTunInterfaceResource? = null
     @Volatile private var runtimeForwarder: NativeTun2SocksForwarderResource? = null
+    @Volatile private var runtimeLibXray: NativeLibXrayRuntimeResource? = null
     @Volatile private var serviceTerminated = false
     @Volatile private var defaultNetworkCallback: ConnectivityManager.NetworkCallback? = null
     @Volatile private var defaultNetwork: Network? = null
@@ -218,6 +219,118 @@ class NativeXrayVpnService : VpnService() {
     }
 
     /**
+     * Establishes the Android-owned TUN for the in-process libXray runtime.
+     * Unlike the legacy child-process path, socket protection is registered
+     * directly with VpnService before this method is called; no broker handshake
+     * or tun2socks FD transfer is involved.
+     */
+    internal fun establishAndOwnTunForLibXray(
+        sessionName: String,
+        sessionConfig: NativeXraySessionConfig,
+        disallowedApplications: List<String>,
+    ): NativeTunInterfaceResource {
+        check(foregroundStarted) { "Native VPN service must be foreground before TUN establishment." }
+        check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
+        val group = checkNotNull(sessionResourceGroup) {
+            "Native VPN session owner must be installed before TUN establishment."
+        }
+        check(group.isAccepting) { "Native VPN session is stopping." }
+        val descriptor = createTunBuilder(
+            sessionName = sessionName,
+            sessionConfig = sessionConfig,
+            disallowedApplications = disallowedApplications,
+        ).establish() ?: error("Android did not establish the Native TUN interface.")
+        val resource = NativeTunInterfaceResource(descriptor)
+        check(group.add(resource)) {
+            "Native VPN session stopped before the TUN descriptor could be owned."
+        }
+        return resource
+    }
+
+    /**
+     * Starts the latest upstream libXray runtime directly on Android's TUN FD.
+     * The physical-network DNS bridge and socket-protection controller are
+     * session-owned and established before Android begins routing traffic into TUN.
+     */
+    internal fun startLibXrayRuntimeTransport(
+        sessionName: String,
+        prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
+        libXray: NativeLibXrayApi,
+    ) {
+        check(foregroundStarted) { "Native VPN service must enter foreground before transport startup." }
+        check(beginSessionResourceGroup()) {
+            "Native VPN session resource ownership could not be initialized."
+        }
+        val group = checkNotNull(sessionResourceGroup)
+        try {
+            val connectivity = checkNotNull(getSystemService(ConnectivityManager::class.java)) {
+                "Android connectivity service is unavailable."
+            }
+            val resolver = AndroidPhysicalNetworkDnsResolver(
+                connectivity = connectivity,
+                resolveNetwork = { defaultNetwork },
+            )
+            check(group.add(resolver)) { "Native VPN session stopped during DNS resolver setup." }
+
+            val dnsProxy = NativeLibXrayDnsProxy(resolver)
+            check(group.add(dnsProxy)) { "Native VPN session stopped during DNS proxy setup." }
+
+            val protection = NativeLibXraySocketProtectionResource(
+                api = libXray,
+                service = this,
+                dnsEndpoint = dnsProxy.endpoint,
+            )
+            check(group.add(protection)) {
+                "Native VPN session stopped during libXray socket protection setup."
+            }
+
+            val tun = establishAndOwnTunForLibXray(
+                sessionName = sessionName,
+                sessionConfig = prepared.sessionConfig,
+                disallowedApplications = prepared.disallowedApplications,
+            )
+            val assetDirectory = NativeXrayAssetInstaller(
+                context = this,
+                privateDirectory = noBackupFilesDir,
+            ).ensureInstalled().absolutePath
+            val runtime = NativeLibXrayRuntimeResource(
+                api = libXray,
+                tun = tun,
+                sessionConfig = prepared.sessionConfig,
+                assetDirectory = assetDirectory,
+            )
+            check(group.add(runtime)) {
+                "Native VPN session stopped before the libXray runtime could be owned."
+            }
+            runtime.start()
+
+            val committed = synchronized(this) {
+                val tunReady = group.owns(tun) &&
+                    runCatching { tun.fileDescriptor.valid() }.getOrDefault(false)
+                val runtimeReady = group.owns(runtime) && runtime.isAlive
+                val valid = foregroundStarted &&
+                    VpnService.prepare(this) == null &&
+                    sessionResourceGroup === group &&
+                    group.isAccepting &&
+                    tunReady &&
+                    runtimeReady
+                runtimeTransportCommitted = valid
+                if (valid) {
+                    runtimeTunResource = tun
+                    runtimeLibXray = runtime
+                }
+                valid
+            }
+            check(committed) {
+                "libXray did not complete a session-owned TUN startup."
+            }
+        } catch (failure: Throwable) {
+            runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
+            throw failure
+        }
+    }
+
+    /**
      * Runs the Native transport startup transaction on a background thread.
      *
      * The prepared profile has already passed Xray config-test validation. This
@@ -326,20 +439,15 @@ class NativeXrayVpnService : VpnService() {
     ): Boolean {
         val resourcesReady = synchronized(this) {
             val group = sessionResourceGroup
-            val protection = protectedRuntimeResources
-            val xray = runtimeXrayProcess
+            val runtime = runtimeLibXray
             val tun = runtimeTunResource
-            val forwarder = runtimeForwarder
             runtimeTransportCommitted &&
                 foregroundStarted &&
                 VpnService.prepare(this) == null &&
                 group != null && group.isAccepting &&
-                protection != null && group.owns(protection) &&
-                protection.awaitProtectionHandshake(timeoutMillis = 1L) &&
-                xray != null && group.owns(xray) && xray.isAlive &&
+                runtime != null && group.owns(runtime) && runtime.isAlive &&
                 tun != null && group.owns(tun) &&
-                runCatching { tun.fileDescriptor.valid() }.getOrDefault(false) &&
-                forwarder != null && group.owns(forwarder) && forwarder.isAlive
+                runCatching { tun.fileDescriptor.valid() }.getOrDefault(false)
         }
         if (!resourcesReady) return false
         if (packetPathProbe.verifyEngineReadiness() != NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
@@ -373,17 +481,15 @@ class NativeXrayVpnService : VpnService() {
     internal suspend fun startRuntimeSession(
         sessionName: String,
         prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
-        xrayLauncher: NativeXrayRuntimeLauncher,
-        tun2SocksLauncher: NativeTun2SocksRuntimeLauncher,
+        libXray: NativeLibXrayApi,
         packetPathProbe: NativeAuthenticatedPacketPathProbe,
     ): NativeVpnEngine.StartResult {
         try {
             withContext(Dispatchers.IO) {
-                startRuntimeTransport(
+                startLibXrayRuntimeTransport(
                     sessionName = sessionName,
                     prepared = prepared,
-                    xrayLauncher = xrayLauncher,
-                    tun2SocksLauncher = tun2SocksLauncher,
+                    libXray = libXray,
                 )
             }
             val readiness = packetPathProbe.verifyEngineReadiness()
@@ -655,6 +761,7 @@ class NativeXrayVpnService : VpnService() {
         runtimeXrayProcess = null
         runtimeTunResource = null
         runtimeForwarder = null
+        runtimeLibXray = null
 
         val foregroundStopped = if (foregroundStarted) {
             runCatching { stopForeground(true) }.isSuccess
