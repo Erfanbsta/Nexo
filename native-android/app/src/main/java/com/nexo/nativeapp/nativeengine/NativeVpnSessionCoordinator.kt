@@ -61,7 +61,7 @@ class NativeVpnSessionCoordinator(
      */
     suspend fun connect(prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime) =
         connectInternal(
-            configJson = prepared.sessionConfig.xrayTestJson(),
+            configJson = prepared.sessionConfig.json,
             disallowedApplications = prepared.disallowedApplications,
             preparedSession = prepared,
         )
