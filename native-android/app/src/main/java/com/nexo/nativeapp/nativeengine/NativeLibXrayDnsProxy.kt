@@ -65,7 +65,8 @@ internal class NativeLibXrayDnsProxy(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         socket.close()
-        // Interrupt any in-flight Network.getAllByName wait before joining the worker.
+        // Interrupt an in-flight resolver Future.get, then stop its bounded worker pool.
+        worker.interrupt()
         resolver.close()
         worker.join(CLOSE_TIMEOUT_MILLIS)
         check(!worker.isAlive) { "libXray loopback DNS proxy did not stop within its deadline." }
