@@ -1,5 +1,7 @@
 # Native Xray Runtime Provenance Audit
 
+> **Legacy artifact record (2026-12-25):** This audit covers the older Flutter-branded Xray/tun2socks AAR still retained for compatibility, geodata and executable-based config validation. It is not the provenance record for the active official XTLS/libXray v26.12.22 in-process binding; see [DEPENDENCIES.md](DEPENDENCIES.md) for current runtime references.
+
 **Audited:** 2026-12-25  
 **Consumer coordinate:** `dev.tfox.fluttervless:xray-android:26.11.9-protect1`  
 **Consumer pin:** `native-android/app/build.gradle.kts`
