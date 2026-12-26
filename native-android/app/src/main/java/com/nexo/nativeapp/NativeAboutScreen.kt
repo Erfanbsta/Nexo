@@ -16,11 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeProbe
+import com.nexo.nativeapp.nativeengine.NativeLibXrayApi
 import com.nexo.nativeapp.ui.components.BackHeader
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.InsetDivider
@@ -30,14 +29,10 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun NativeAboutScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
     val core by produceState("Checking…") {
         value = withContext(Dispatchers.IO) {
-            runCatching {
-                val directory = java.io.File(context.noBackupFilesDir, "native_xray_probe").apply { mkdirs() }
-                "Xray " + NativeXrayRuntimeProbe(java.io.File(context.applicationInfo.nativeLibraryDir), directory)
-                    .inspect().version
-            }.getOrDefault("Unavailable")
+            runCatching { "Xray " + NativeLibXrayApi().xrayVersion() }
+                .getOrDefault("Unavailable")
         }
     }
     Column(
