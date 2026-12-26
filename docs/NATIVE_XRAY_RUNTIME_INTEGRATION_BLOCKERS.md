@@ -1,5 +1,7 @@
 # Native Xray Runtime Integration — Evidence and Blocking Checklist
 
+> **Dated design gate (2026-12-22):** This document predates the current libXray in-process/direct-TUN path and contains historical process/tun2socks integration blockers. Use it as acceptance-risk background only; do not treat its implementation-status bullets as current. See [current dependency/runtime review](DEPENDENCIES.md) and [cleanup review](REPOSITORY_CLEANUP_REVIEW_2026-12-26.md).
+
 **Status:** implementation blocker / design gate, updated 2026-12-22  
 **Scope:** Nexo Native Kotlin/Compose migration in PR #188
 
