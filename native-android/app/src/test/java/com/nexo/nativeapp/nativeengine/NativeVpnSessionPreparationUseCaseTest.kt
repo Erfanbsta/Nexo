@@ -151,6 +151,19 @@ class NativeVpnSessionPreparationUseCaseTest {
     }
 
     @Test
+    fun hysteria2ProfileReturnsExplicitUnsupportedProtocolOutcome() = runTest {
+        val useCase = useCase(
+            selected = flowOf("profile-1"),
+            exclusions = flowOf(emptyList()),
+            profilePayload = "hysteria2://test-password@server.example:8080?security=tls&sni=front.example",
+        )
+        assertEquals(
+            NativeVpnSessionPreparationUseCase.Outcome.UnsupportedProfileProtocol,
+            useCase.prepare(),
+        )
+    }
+
+    @Test
     fun successfulPreparationReturnsValidatedConfigAndExactSplitTunnelSnapshot() = runTest {
         val exclusions = listOf("com.example.chat", "org.example.browser")
         val useCase = useCase(

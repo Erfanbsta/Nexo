@@ -25,6 +25,25 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
+    fun convertsRealityTcpShareLinkShapeWithEmptyHeaderTypeAndEncodedSpiderPath() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?security=reality&encryption=none&pbk=sample-public-key&headerType=&fp=chrome&spx=%2Fsample-path&type=tcp&sni=front.example&sid=abcd#Reality"
+        val config = JSONObject(NativeVlessConfigConverter.convert(link))
+        val outbound = config.getJSONArray("outbounds").getJSONObject(0)
+        val user = outbound.getJSONObject("settings").getJSONArray("vnext")
+            .getJSONObject(0).getJSONArray("users").getJSONObject(0)
+        assertEquals("none", user.getString("encryption"))
+        val stream = outbound.getJSONObject("streamSettings")
+        assertEquals("tcp", stream.getString("network"))
+        val reality = stream.getJSONObject("realitySettings")
+        assertEquals("sample-public-key", reality.getString("publicKey"))
+        assertEquals("front.example", reality.getString("serverName"))
+        assertEquals("chrome", reality.getString("fingerprint"))
+        assertEquals("abcd", reality.getString("shortId"))
+        assertEquals("/sample-path", reality.getString("spiderX"))
+        assertTrue(!stream.has("tcpSettings"))
+    }
+
+    @Test
     fun convertsRealityGrpcAndRequiresPublicKey() {
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=grpc&serviceName=proxy&security=reality&sni=front.example&fp=chrome&pbk=public-key&sid=abcd"
         val config = JSONObject(NativeVlessConfigConverter.convert(link))

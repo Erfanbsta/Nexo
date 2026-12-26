@@ -63,6 +63,8 @@ class NativeVpnSessionPreparationUseCase(
             resolver.resolveSelected(selection)
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: UnsupportedProfileProtocolException) {
+            return Outcome.UnsupportedProfileProtocol
         } catch (_: Exception) {
             return Outcome.ProfileResolutionFailed
         }
@@ -98,6 +100,7 @@ class NativeVpnSessionPreparationUseCase(
         data object InvalidDnsPolicy : Outcome
         data object InvalidRoutingPolicy : Outcome
         data object ProfileResolutionFailed : Outcome
+        data object UnsupportedProfileProtocol : Outcome
         data object InvalidProfileConfig : Outcome
         data object SessionAssemblyFailed : Outcome
         data object EngineValidationFailed : Outcome
