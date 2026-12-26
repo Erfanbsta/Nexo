@@ -32,6 +32,9 @@ object NativeProfilePayloadParser {
             "Profile payload exceeds 1 MB."
         }
         if (value.startsWith("vless://", ignoreCase = true)) {
+            // Keep import acceptance identical to the active Xray converter. The
+            // metadata parser alone intentionally does not guarantee runtime support.
+            com.nexo.nativeapp.nativeengine.NativeVlessConfigConverter.convert(value)
             return ParsedNativeProfilePayload.ShareLink(ProfileLinkParser.parse(value, displayName))
         }
         parseOtherShareLink(value, displayName)?.let { return it }
