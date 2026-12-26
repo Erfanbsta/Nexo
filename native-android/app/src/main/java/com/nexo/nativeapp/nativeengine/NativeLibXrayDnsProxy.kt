@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * is sent through the VPN TUN or to a hard-coded public resolver.
  */
 internal class NativeLibXrayDnsProxy(
-    private val resolver: NativePhysicalNetworkDnsResolver,
+    private val resolver: AndroidPhysicalNetworkDnsResolver,
 ) : Closeable {
     private val closed = AtomicBoolean(false)
     private val socket = DatagramSocket(null).apply {
@@ -66,7 +66,7 @@ internal class NativeLibXrayDnsProxy(
         if (!closed.compareAndSet(false, true)) return
         socket.close()
         // Interrupt any in-flight Network.getAllByName wait before joining the worker.
-        (resolver as? AndroidPhysicalNetworkDnsResolver)?.close()
+        resolver.close()
         worker.join(CLOSE_TIMEOUT_MILLIS)
         check(!worker.isAlive) { "libXray loopback DNS proxy did not stop within its deadline." }
     }
