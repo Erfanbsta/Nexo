@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
  * The Home screen therefore exposes this tester only in the disconnected state.
  * Configs are submitted in batches of at most five, as required by libXray.
  */
-class NativeXrayOutboundLatencyTester(
+internal class NativeXrayOutboundLatencyTester(
     private val resolver: NativeProfileConfigResolver,
     private val assembler: NativeXrayConfigAssembler,
     private val libXray: NativeLibXrayApi = NativeLibXrayApi(),
