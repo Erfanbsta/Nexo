@@ -55,9 +55,8 @@ android {
     }
     packaging {
         jniLibs {
-            // Xray and tun2socks are launched as child executables from nativeLibraryDir,
-            // not loaded only through System.loadLibrary(). Ensure APK install extracts
-            // the packaged .so files to real executable paths.
+            // Extract gomobile's libgojni.so for the in-process libXray binding and
+            // retain real executable paths for the transitional legacy runtime AAR.
             useLegacyPackaging = true
         }
     }
@@ -69,7 +68,7 @@ android {
     testOptions { unitTests.isReturnDefaultValues = true }
 }
 // Official upstream libXray AAR. The release archive is downloaded into build/ only;
-// no large native binary is committed to the repository or uploaded as an Actions artifact.
+// no native binary is committed to the repository or uploaded as an Actions artifact.
 val libXrayVersion = "v26.12.22"
 val libXrayArchiveSha256 = "7625550ef0fae72b5687caf4966bb85341fd0f040c70b51d1e3aadbaac300c00"
 val libXrayArchive = layout.buildDirectory.file("libxray/$libXrayVersion/libxray-android.zip")
@@ -81,18 +80,21 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
     outputs.upToDateWhen { false }
     doLast {
         val aarFile = libXrayAar.get().asFile
-        fun sha256(file: java.io.File): String {
+        val archiveFile = libXrayArchive.get().asFile
+
+        fun sha256(input: java.io.InputStream): String {
             val digest = java.security.MessageDigest.getInstance("SHA-256")
-            file.inputStream().buffered().use { input ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    digest.update(buffer, 0, count)
-                }
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
             }
-            return digest.digest().joinToString("") { "%02x".format(it) }
+            return digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
         }
+
+        fun sha256(file: java.io.File): String = file.inputStream().buffered().use(::sha256)
+
         fun validAar(file: java.io.File): Boolean = runCatching {
             ZipFile(file).use { archive ->
                 archive.getEntry("classes.jar") != null &&
@@ -101,10 +103,10 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
             }
         }.getOrDefault(false)
 
-        if (!validAar(aarFile)) {
-            aarFile.parentFile.mkdirs()
-            val archiveFile = libXrayArchive.get().asFile
-            archiveFile.parentFile.mkdirs()
+        archiveFile.parentFile.mkdirs()
+        val cachedArchiveIsValid = archiveFile.isFile &&
+            runCatching { sha256(archiveFile) == libXrayArchiveSha256 }.getOrDefault(false)
+        if (!cachedArchiveIsValid) {
             val downloadUrl = "https://github.com/XTLS/libXray/releases/download/$libXrayVersion/libxray-android.zip"
             val connection = java.net.URI(downloadUrl).toURL().openConnection().apply {
                 connectTimeout = 20_000
@@ -113,8 +115,8 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
             }
             val stagedArchive = java.io.File(archiveFile.parentFile, archiveFile.name + ".part")
             try {
-                connection.getInputStream().use { input ->
-                    stagedArchive.outputStream().use { output ->
+                connection.getInputStream().buffered().use { input ->
+                    stagedArchive.outputStream().buffered().use { output ->
                         val buffer = ByteArray(64 * 1024)
                         var total = 0L
                         while (true) {
@@ -131,8 +133,7 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
                 check(stagedArchive.isFile && stagedArchive.length() > 0L) {
                     "Official libXray release archive download was empty."
                 }
-                val actualSha256 = sha256(stagedArchive)
-                check(actualSha256 == libXrayArchiveSha256) {
+                check(sha256(stagedArchive) == libXrayArchiveSha256) {
                     "Official libXray release archive SHA-256 mismatch."
                 }
                 if (archiveFile.exists()) check(archiveFile.delete()) {
@@ -144,17 +145,22 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
             } finally {
                 if (stagedArchive.exists()) stagedArchive.delete()
             }
+        }
 
-            ZipFile(archiveFile).use { release ->
-                val entry = release.getEntry("android/libXray.aar")
-                    ?: error("The pinned libXray release does not contain android/libXray.aar.")
+        ZipFile(archiveFile).use { release ->
+            val entry = release.getEntry("android/libXray.aar")
+                ?: error("The pinned libXray release does not contain android/libXray.aar.")
+            val entrySha256 = release.getInputStream(entry).buffered().use(::sha256)
+            val aarNeedsExtraction = !aarFile.isFile ||
+                runCatching { sha256(aarFile) != entrySha256 }.getOrDefault(true)
+            if (aarNeedsExtraction) {
                 val stagedAar = java.io.File(aarFile.parentFile, aarFile.name + ".part")
                 try {
-                    release.getInputStream(entry).use { input ->
-                        stagedAar.outputStream().use { output -> input.copyTo(output) }
+                    release.getInputStream(entry).buffered().use { input ->
+                        stagedAar.outputStream().buffered().use { output -> input.copyTo(output) }
                     }
-                    check(validAar(stagedAar)) {
-                        "The official libXray AAR is missing classes.jar or one of the four ABI libraries."
+                    check(sha256(stagedAar) == entrySha256 && validAar(stagedAar)) {
+                        "The official libXray AAR failed checksum or ABI-content verification."
                     }
                     if (aarFile.exists()) check(aarFile.delete()) {
                         "Could not replace the previous libXray AAR."
