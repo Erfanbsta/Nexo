@@ -303,7 +303,7 @@ class NativeXrayVpnService : VpnService() {
 
             val assetDirectory = NativeXrayAssetInstaller(
                 context = this,
-                privateDirectory = noBackupFilesDir,
+                privateDirectory = filesDir,
             ).ensureInstalled().absolutePath
             val tun = establishAndOwnTunForLibXray(
                 sessionName = sessionName,
