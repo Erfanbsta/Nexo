@@ -65,3 +65,8 @@ The duplicate private `WipingByteArrayOutputStream` implementation in `NativeSub
 ## Source reachability pass — orphan physical DNS helper
 
 Repository-wide code and documentation search found `NativeXrayPhysicalDns.kt` referenced only by its matching unit-test file; no production caller or contract used it. The current libXray path uses `NativeLibXrayDnsProxy` + `AndroidPhysicalNetworkDnsResolver`, while the transitional broker shares that resolver interface. The unused alternate raw-query/fallback helper and its isolated test were removed in commits `06517da155a7e1d5b4c6b1e2124e81f1f2e58f9f` and `254a53efc8b3caeb541f3036bcd53ebfd09671e1`. This removes dead parallel DNS implementation rather than changing the active resolver. Build/tests still need to confirm compilation.
+
+
+## MainActivity import cleanup
+
+After screen composables were split into focused files, `MainActivity.kt` retained a large block of stale UI/scanner/validation imports. Removed 38 imports that had no remaining source use (commit `c16e8b6c96a6fb9c43ebadfb576813e9e3331854`). A follow-up preserved/re-added Compose `getValue`/`setValue` delegate extensions required by delegated state properties (commit `228e1952d8fd9cd8717027da15773eb9add84df4`). This is a compile-sensitive source cleanup and must be validated by the Android build; no build was run here.
