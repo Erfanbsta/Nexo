@@ -22,7 +22,10 @@ enum class NativeProfileResolutionFailure {
 open class NativeProfileResolutionException(
     val failure: NativeProfileResolutionFailure,
     cause: Throwable? = null,
-) : IllegalArgumentException("Native profile resolution failed: ${failure.name}", cause)
+) : IllegalArgumentException("Native profile resolution failed: ${failure.name}") {
+    /** Exception class only; raw cause messages may contain profile or server data. */
+    val causeType: String? = cause?.javaClass?.simpleName
+}
 
 /** Safe user-facing text; deliberately independent of exception messages and profile contents. */
 fun NativeProfileResolutionFailure.toSafeUiMessage(): String = when (this) {
