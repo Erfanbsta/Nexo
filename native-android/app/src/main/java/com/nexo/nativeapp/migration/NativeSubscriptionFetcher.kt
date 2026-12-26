@@ -153,8 +153,8 @@ class NativeSubscriptionFetcher(
             val uri = runCatching { url.toURI() }
                 .getOrElse { throw IllegalArgumentException("Subscription URL is invalid.") }
             require(uri.rawFragment == null) { "Subscription URL cannot contain a fragment." }
-            require(url.port == -1 || url.port == 443) {
-                "Only the standard HTTPS port is supported."
+            require(url.port == -1 || url.port in 1..65_535) {
+                "HTTPS subscription URL has an invalid port."
             }
             require(url.query != null || url.path.isNotBlank()) {
                 "Subscription URL must identify a resource."
