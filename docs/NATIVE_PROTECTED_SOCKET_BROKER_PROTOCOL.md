@@ -1,5 +1,7 @@
 # Native Protected Socket Broker — Source-Matched Protocol Notes
 
+> **Historical implementation note:** This document captures the broker protocol and service wiring at its reviewed baseline. Its Flutter production-owner and outstanding Activity-flow statements predate later Native-only changes; do not treat them as current app status. Consult the current Native-only audit and cleanup review.
+
 **Reviewed upstream revision:** `XIIIFOX/flutter_vless` commit `ace2452c3ede2b1d707714eb1d8bbb1686eedb1b`  
 **Runtime artifact:** `dev.tfox.fluttervless:xray-android:26.11.9-protect1`  
 **Nexo status:** protocol audit, bounded broker and physical-Network DNS resolver are wired into the Native service-owned startup transaction. Activity consent/binding/connect UI and real-device traffic acceptance remain outstanding; Flutter is still the active production tunnel owner.
