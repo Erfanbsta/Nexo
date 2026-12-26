@@ -20,7 +20,7 @@ object NativeHttpConfigConverter {
             ?: throw IllegalArgumentException("HTTP proxy link has no server host.")
         require(uri.port in 1..65535) { "HTTP proxy link has an invalid server port." }
         require(uri.rawQuery.isNullOrBlank()) {
-            "HTTP proxy query and fragment options are unsupported."
+            "HTTP proxy query options are unsupported."
         }
 
         val server = JSONObject().put("address", host).put("port", uri.port)
