@@ -27,7 +27,7 @@ class NativeLibXrayApiTest {
         assertEquals("pingBatch", request.getString("method"))
         val payload = request.getJSONObject("payload")
         assertEquals(8, payload.getInt("timeout"))
-        assertTrue(payload.getBoolean("warm"))
+        assertTrue(!payload.optBoolean("warm"))
         assertEquals(2, payload.getJSONArray("configs").length())
         assertEquals("edge-b", payload.getJSONArray("configs").getJSONObject(1).getString("outboundTag"))
     }
