@@ -270,8 +270,6 @@ class NativeXrayVpnService : VpnService() {
                 connectivity = connectivity,
                 resolveNetwork = { defaultNetwork },
             )
-            check(group.add(resolver)) { "Native VPN session stopped during DNS resolver setup." }
-
             val dnsProxy = NativeLibXrayDnsProxy(resolver)
             check(group.add(dnsProxy)) { "Native VPN session stopped during DNS proxy setup." }
 

@@ -13,8 +13,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Loopback DNS bridge for libXray's Go system resolver.
  *
- * Requests are resolved by AndroidPhysicalNetworkDnsResolver on the currently
- * validated physical Network, preserving Android's Private DNS policy. No query
+ * This proxy owns the AndroidPhysicalNetworkDnsResolver. Requests are resolved
+ * on the currently validated physical Network, preserving Android Private DNS policy. No query
  * is sent through the VPN TUN or to a hard-coded public resolver.
  */
 internal class NativeLibXrayDnsProxy(
@@ -65,6 +65,8 @@ internal class NativeLibXrayDnsProxy(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         socket.close()
+        // Interrupt any in-flight Network.getAllByName wait before joining the worker.
+        (resolver as? AndroidPhysicalNetworkDnsResolver)?.close()
         worker.join(CLOSE_TIMEOUT_MILLIS)
         check(!worker.isAlive) { "libXray loopback DNS proxy did not stop within its deadline." }
     }
