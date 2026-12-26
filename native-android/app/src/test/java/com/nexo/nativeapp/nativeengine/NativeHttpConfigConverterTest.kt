@@ -21,6 +21,11 @@ class NativeHttpConfigConverterTest {
     }
 
     @Test
+    fun ignoresShareLinkRemarkFragment() {
+        val config = JSONObject(NativeHttpConfigConverter.convert("http://proxy.example:3128#Office"))
+        assertEquals("http", config.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+    }
+    @Test
     fun convertsUnauthenticatedHttpProxy() {
         val server = JSONObject(NativeHttpConfigConverter.convert("http://proxy.example:3128"))
             .getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings")
