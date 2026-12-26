@@ -7,11 +7,16 @@ import java.net.ServerSocket
 import java.security.SecureRandom
 
 /**
- * Adds the private loopback SOCKS ingress required by the tun2socks forwarder.
- * The generated credentials are ephemeral and must only be written to app-private
- * files; neither the JSON nor the YAML config may be logged. The selected port is
- * checked by bind-and-release, so the eventual process owner must handle a bind race
- * by stopping the failed attempt and assembling a fresh session config.
+ * Builds a session-scoped Xray config and a temporary loopback SOCKS ingress.
+ *
+ * The active in-process libXray path replaces this generated ingress with the
+ * native Android TUN inbound through NativeXraySessionConfig's shared config
+ * builder. SOCKS credentials/YAML remain only for the deprecated child-process
+ * tun2socks path until its references and compatibility needs are retired.
+ *
+ * Generated credentials are ephemeral and must never be logged or exported.
+ * The selected loopback port is checked by bind-and-release, so any legacy
+ * process owner must handle a bind race by rebuilding the session config.
  */
 class NativeXrayConfigAssembler(
     private val secureRandom: SecureRandom = SecureRandom(),
