@@ -13,6 +13,16 @@ class NativeProfilePayloadParserTest {
         assert(parsed is ParsedNativeProfilePayload.ShareLink)
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsVlessLinkWithNonUuidIdDuringImport() {
+        NativeProfilePayloadParser.parse("vless://not-a-uuid@example.com:443?type=tcp#bad")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsVlessLinkWithUnsupportedTransportDuringImport() {
+        NativeProfilePayloadParser.parse("vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=kcp#bad")
+    }
+
     @Test fun acceptsValidatedTrojanShareLink() {
         val link = "trojan://secret@example.com:443?security=tls#edge"
         val parsed = NativeProfilePayloadParser.parse(link)
