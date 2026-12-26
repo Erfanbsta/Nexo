@@ -1,5 +1,9 @@
 # Third-party notices — Native Android runtime research
 
+> **Scope clarification:** The Flutter-branded Android package discussed below is a legacy runtime research/provenance reference and is not itself a Flutter runtime in the current app. Current dependency usage is described in `../docs/DEPENDENCIES.md`. Preserve this notice while any bundled AAR assets or derived components remain; do not interpret this research note as a complete current SBOM/license audit.
+
+# Third-party notices — Native Android runtime research
+
 ## flutter_vless Android integration
 
 The Native Android runtime process and geodata integration were reviewed against the upstream source project:
