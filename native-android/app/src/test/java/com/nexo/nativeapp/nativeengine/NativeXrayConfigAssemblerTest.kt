@@ -73,6 +73,16 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
+    fun libXrayValidationConfigCarriesThePrivateGeoDataDirectory() {
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_317 })
+            .assemble("""{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""")
+        val validated = JSONObject(assembled.libXrayTestJson("/data/user/0/com.nexo/files/xray"))
+        val environment = validated.getJSONObject("env")
+        assertEquals("/data/user/0/com.nexo/files/xray", environment.getString("xray.location.asset"))
+        assertEquals("/data/user/0/com.nexo/files/xray", environment.getString("XRAY_LOCATION_ASSET"))
+    }
+
+    @Test
     fun rejectsInvalidAndroidTunDescriptorsForLibXray() {
         val assembled = NativeXrayConfigAssembler(portAllocator = { 24_318 })
             .assemble("""{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""")

@@ -33,6 +33,23 @@ class NativeLibXrayApiTest {
     }
 
     @Test
+    fun validatesConfigsThroughTheOfficialTestXrayMethod() {
+        var captured: JSONObject? = null
+        val api = NativeLibXrayApi { raw ->
+            captured = JSONObject(raw)
+            """{"success":true,"data":{}}"""
+        }
+        val json = """{"outbounds":[{"tag":"proxy","protocol":"vless"}]}"""
+
+        api.testXray(json)
+
+        val request = requireNotNull(captured)
+        assertEquals(3, request.getInt("apiVersion"))
+        assertEquals("testXray", request.getString("method"))
+        assertEquals(json, request.getJSONObject("payload").getString("xrayJson"))
+    }
+
+    @Test
     fun rejectsBatchesLargerThanTheUpstreamFiveConfigLimit() {
         val api = NativeLibXrayApi { error("Invoker must not be called for an invalid batch.") }
         val targets = (1..6).map {
