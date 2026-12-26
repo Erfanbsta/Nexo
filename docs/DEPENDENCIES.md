@@ -61,7 +61,7 @@ The active connection path uses the official in-process libXray binding and Andr
 - Review toolchain updates as a coordinated set. Do not accept an AGP-only or Kotlin-only major/minor update based solely on a Dependabot compatibility score. AGP versions `>= 9.5.0` are currently ignored because the pinned Kotlin 2.5.0 compatibility range ends at AGP 9.4.1; remove this guard only after a coordinated toolchain upgrade.
 - Keep both Xray runtime inputs pinned until the upstream source, binary provenance, ABI coverage and protection-hook contracts are re-reviewed.
 - Keep the app signing identity and release package IDs unchanged during dependency maintenance.
-- The libXray release tag is unsigned; the archive checksum is the current artifact integrity pin, not a signed-tag assertion. ELF 16 KiB alignment and all-ABI device smoke tests remain open. Build validation and device-level VPN acceptance are separate gates. A successful dependency update or compile does not prove live VPN operation.
+- The libXray release tag is unsigned; the archive checksum is the current artifact integrity pin, not a signed-tag assertion. A dedicated `:app:auditNativeXrayElfAlignment` task now parses PT_LOAD alignment in every JNI shared object from the official libXray and legacy Xray AARs across both debug and release runtime classpaths. It emits `app/build/reports/native-xray-elf-alignment.txt` and fails if any segment is below 16 KiB. The task has not been run; all-ABI device smoke tests remain open. Build validation and device-level VPN acceptance are separate gates. A successful dependency update or compile does not prove live VPN operation.
 
 ## Dependency verification status
 
@@ -71,4 +71,4 @@ Do not remove that trust rule until complete SHA-256 metadata has been generated
 
 ## Scope and limitations
 
-This inventory is a reconciliation of declared direct dependencies and the two runtime artifacts, not a complete transitive SBOM, license audit or vulnerability scan. Re-run an OSV/SCA scan against the resolved dependency graph before a production release. Device acceptance remains necessary for QR scanning, VPN routing, DNS, network handover and recovery.
+This inventory is a reconciliation of declared direct dependencies and the two runtime artifacts, not a complete transitive SBOM, license audit or vulnerability scan. Gradle dependency verification still has a broad trusted-artifact exception for non-legacy-Xray components, so exact per-artifact checksums for the entire resolved graph must be generated and reviewed before release. Re-run an OSV/SCA scan against the resolved dependency graph before a production release. Device acceptance remains necessary for QR scanning, VPN routing, DNS, network handover and recovery.
