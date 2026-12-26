@@ -1,5 +1,7 @@
 # Repository-wide Native Migration Audit — 2026-12-24
 
+> **Historical snapshot:** Written before the Native-only cutover. Its Flutter production-owner, release-workflow and migration-status conclusions are no longer current. Retained for migration history; use README, `docs/DEPENDENCIES.md`, and the dated Native-only/cleanup reviews for present state.
+
 **Reviewed baseline:** `main` at `823e22523ec1e28e51b83966c83adcec863b4ca0` (PR #210 merge).
 **Review type:** Repository inventory plus targeted static architecture, migration, build, and security review. This is not a claim that every source line, transitive dependency, native binary, or physical-device behavior has been exhaustively verified.
 **Inventory:** 340 Git tree entries (283 tracked file blobs) at the reviewed baseline.
