@@ -257,13 +257,15 @@ class NativeXrayVpnService : VpnService() {
         prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
         libXray: NativeLibXrayApi,
     ) {
-        check(foregroundStarted) { "Native VPN service must enter foreground before transport startup." }
-        check(beginSessionResourceGroup()) {
-            "Native VPN session resource ownership could not be initialized."
-        }
-        val group = checkNotNull(sessionResourceGroup)
-        var startupStage = NativeVpnStartupFailure.Stage.PHYSICAL_NETWORK
+        var startupStage = NativeVpnStartupFailure.Stage.FOREGROUND
         try {
+            check(foregroundStarted) { "Native VPN service must enter foreground before transport startup." }
+            startupStage = NativeVpnStartupFailure.Stage.RUNTIME_COMMIT
+            check(beginSessionResourceGroup()) {
+                "Native VPN session resource ownership could not be initialized."
+            }
+            val group = checkNotNull(sessionResourceGroup)
+            startupStage = NativeVpnStartupFailure.Stage.PHYSICAL_NETWORK
             val connectivity = checkNotNull(getSystemService(ConnectivityManager::class.java)) {
                 "Android connectivity service is unavailable."
             }
@@ -366,9 +368,8 @@ class NativeXrayVpnService : VpnService() {
      * protection, establishes Android's TUN, and starts in-process libXray on
      * that TUN FD. Any failure rolls the service-owned resources back.
      *
-     * IMPORTANT: the return value means only that process startup and FD handoff
-     * completed. It is deliberately NOT a connected/packet-ready result. A separate
-     * authenticated end-to-end packet-path probe is still mandatory before UI state
+     * IMPORTANT: runtime startup and TUN ownership alone are not a connected state.
+     * The authenticated end-to-end packet-path probe must succeed before the UI
      * may report Connected.
      */
     @Deprecated("Legacy child-process path; active VPN sessions use libXray direct TUN.")
