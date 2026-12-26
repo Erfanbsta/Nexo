@@ -27,7 +27,7 @@ internal class AndroidPhysicalNetworkDnsResolver(
     private val connectivity: ConnectivityManager,
     private val resolveNetwork: () -> Network?,
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
-) : NativePhysicalNetworkDnsResolver, java.io.Closeable {
+) : NativePhysicalNetworkDnsResolver {
 
     private val workers = ThreadPoolExecutor(
         DNS_WORKER_COUNT,

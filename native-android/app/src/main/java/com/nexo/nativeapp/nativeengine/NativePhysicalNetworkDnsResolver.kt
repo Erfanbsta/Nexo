@@ -15,7 +15,9 @@ import java.io.IOException
  * lifecycle wiring exists, passing null keeps D fail-closed. Never implement this
  * with process-global InetAddress resolution, which could recurse into the VPN.
  */
-internal fun interface NativePhysicalNetworkDnsResolver {
+internal fun interface NativePhysicalNetworkDnsResolver : java.io.Closeable {
     @Throws(IOException::class)
     fun resolve(query: ByteArray): ByteArray
+
+    override fun close() = Unit
 }

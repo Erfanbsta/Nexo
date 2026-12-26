@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * is sent through the VPN TUN or to a hard-coded public resolver.
  */
 internal class NativeLibXrayDnsProxy(
-    private val resolver: AndroidPhysicalNetworkDnsResolver,
+    private val resolver: NativePhysicalNetworkDnsResolver,
 ) : Closeable {
     private val closed = AtomicBoolean(false)
     private val socket = DatagramSocket(null).apply {
