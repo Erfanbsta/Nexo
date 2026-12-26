@@ -71,6 +71,7 @@ android {
 // Official upstream libXray AAR. The release archive is downloaded into build/ only;
 // no large native binary is committed to the repository or uploaded as an Actions artifact.
 val libXrayVersion = "v26.12.22"
+val libXrayArchiveSha256 = "7625550ef0fae72b5687caf4966bb85341fd0f040c70b51d1e3aadbaac300c00"
 val libXrayArchive = layout.buildDirectory.file("libxray/$libXrayVersion/libxray-android.zip")
 val libXrayAar = layout.buildDirectory.file("libxray/$libXrayVersion/libXray.aar")
 val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
@@ -80,6 +81,18 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
     outputs.upToDateWhen { false }
     doLast {
         val aarFile = libXrayAar.get().asFile
+        fun sha256(file: java.io.File): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            file.inputStream().buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        }
         fun validAar(file: java.io.File): Boolean = runCatching {
             ZipFile(file).use { archive ->
                 archive.getEntry("classes.jar") != null &&
@@ -117,6 +130,10 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
                 }
                 check(stagedArchive.isFile && stagedArchive.length() > 0L) {
                     "Official libXray release archive download was empty."
+                }
+                val actualSha256 = sha256(stagedArchive)
+                check(actualSha256 == libXrayArchiveSha256) {
+                    "Official libXray release archive SHA-256 mismatch."
                 }
                 if (archiveFile.exists()) check(archiveFile.delete()) {
                     "Could not replace the previous libXray release archive."
