@@ -328,6 +328,7 @@ class NativeVpnSessionCoordinator(
     // Never surface adapter/process output here: it may contain server details
     // or credentials. The original exception is still rethrown to the caller.
     private fun Throwable.safeStateMessage(): String = when (this) {
+        is NativeVpnStartupFailure -> safeMessage
         is kotlinx.coroutines.TimeoutCancellationException -> "Native VPN engine operation timed out."
         is kotlinx.coroutines.CancellationException -> "Native VPN engine operation was cancelled."
         else -> "Native VPN engine operation failed."
