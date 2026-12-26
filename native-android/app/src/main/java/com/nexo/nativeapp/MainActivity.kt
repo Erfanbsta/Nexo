@@ -4,10 +4,13 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.content.Intent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -77,6 +80,13 @@ class MainActivity : ComponentActivity() {
             val theme by container.preferencesRepository.theme.collectAsState(initial = ThemePreference.SYSTEM)
             val textScale by container.preferencesRepository.textScaleFactor.collectAsState(initial = 1f)
             val reduceMotion by container.preferencesRepository.reduceMotionEnabled.collectAsState(initial = false)
+            val systemAnimationsDisabled = remember {
+                runCatching {
+                    Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f ||
+                        Settings.Global.getFloat(contentResolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) == 0f
+                }.getOrDefault(false)
+            }
+            val motionReduced = reduceMotion || systemAnimationsDisabled
             NexoNativeTheme(theme, textScale) {
                 val navController = rememberNavController()
                 nativeNavController = navController
@@ -160,6 +170,7 @@ class MainActivity : ComponentActivity() {
                                         launchSingleTop = true
                                     }
                                 },
+                                reduceMotion = motionReduced,
                             )
                         }
                     },
@@ -169,8 +180,30 @@ class MainActivity : ComponentActivity() {
                         // A shared profile link must still have Home underneath for Back.
                         startDestination = "home",
                         modifier = Modifier.padding(padding),
-                        enterTransition = { fadeIn(tween(if (reduceMotion) 0 else 220, delayMillis = if (reduceMotion) 0 else 90)) },
-                        exitTransition = { fadeOut(tween(if (reduceMotion) 0 else 90)) },
+                        enterTransition = {
+                            slideInHorizontally(
+                                initialOffsetX = { width -> width / 16 },
+                                animationSpec = tween(if (motionReduced) 0 else 250),
+                            ) + fadeIn(tween(if (motionReduced) 0 else 250))
+                        },
+                        exitTransition = {
+                            slideOutHorizontally(
+                                targetOffsetX = { width -> -width / 20 },
+                                animationSpec = tween(if (motionReduced) 0 else 180),
+                            ) + fadeOut(tween(if (motionReduced) 0 else 180))
+                        },
+                        popEnterTransition = {
+                            slideInHorizontally(
+                                initialOffsetX = { width -> -width / 20 },
+                                animationSpec = tween(if (motionReduced) 0 else 220),
+                            ) + fadeIn(tween(if (motionReduced) 0 else 220))
+                        },
+                        popExitTransition = {
+                            slideOutHorizontally(
+                                targetOffsetX = { width -> width / 16 },
+                                animationSpec = tween(if (motionReduced) 0 else 220),
+                            ) + fadeOut(tween(if (motionReduced) 0 else 220))
+                        },
                     ) {
                         composable("home") {
                             HomeScreen(
@@ -182,6 +215,7 @@ class MainActivity : ComponentActivity() {
                                 latencyTester = container.nativeXrayOutboundLatencyTester,
                                 hapticsEnabled = container.preferencesRepository.hapticsEnabled,
                                 reduceMotionEnabled = container.preferencesRepository.reduceMotionEnabled,
+                                forceReduceMotion = systemAnimationsDisabled,
                                 connection = connection,
                                 requestNotificationPermission = requestNotificationPermission,
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
@@ -192,7 +226,6 @@ class MainActivity : ComponentActivity() {
                                 onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
                                 onImportManually = { navController.navigate("import-profile") },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
-                                onManageProfiles = { navController.navigate("profiles") },
                             )
                             LaunchedEffect(Unit) {
                                 if (pendingSharedProfileLink != null) navController.navigate("import-profile")
@@ -321,6 +354,7 @@ class MainActivity : ComponentActivity() {
                         composable("settings") {
                             NativeSettingsScreen(
                                 preferences = container.preferencesRepository,
+                                forceReduceMotion = systemAnimationsDisabled,
                                 onOpenProfiles = { navController.navigate("profiles") },
                                 onOpenNetworkSettings = { navController.navigate("network-settings") },
                                 onOpenAbout = { navController.navigate("about") },

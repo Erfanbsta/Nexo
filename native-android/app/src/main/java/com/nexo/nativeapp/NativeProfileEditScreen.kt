@@ -1,6 +1,8 @@
 package com.nexo.nativeapp
 
 import com.nexo.nativeapp.ui.components.GlassCard
+import com.nexo.nativeapp.ui.components.BackHeader
+import com.nexo.nativeapp.ui.components.NexoTextField
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
@@ -14,7 +16,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,19 +46,19 @@ fun NativeProfileEditScreen(
 
     Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("Edit profile", style = MaterialTheme.typography.headlineLarge)
+            BackHeader(onBack, "Edit server")
             GlassCard {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(profileName, style = MaterialTheme.typography.titleLarge)
                     Text("VLESS / VMess / Trojan / Shadowsocks / SOCKS link or raw Xray JSON. Hysteria2 is not supported yet. The payload is decrypted only for this screen, validated on save, and re-encrypted before persistence. Editing does not activate or change VPN.", style = MaterialTheme.typography.bodyMedium)
-                    TextField(
-                value = payload,
-                onValueChange = { payload = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null; status = null },
-                label = { Text("Profile payload") },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 8,
-                enabled = !saving,
-            )
+                    NexoTextField(
+                        value = payload,
+                        onValueChange = { payload = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null; status = null },
+                        placeholder = "Profile payload",
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 8,
+                        enabled = !saving,
+                    )
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             Button(modifier = Modifier.fillMaxWidth(), enabled = !saving && payload.isNotBlank(), onClick = {

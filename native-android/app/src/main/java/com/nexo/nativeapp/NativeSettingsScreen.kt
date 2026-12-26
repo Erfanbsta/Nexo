@@ -9,11 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -30,10 +28,10 @@ import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.NavRow
 import com.nexo.nativeapp.ui.components.SegmentedTabs
+import com.nexo.nativeapp.ui.components.SectionHeader
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.nativeengine.NativeLibXrayApi
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -43,6 +41,7 @@ internal fun NativeSettingsScreen(
     onOpenProfiles: () -> Unit,
     onOpenNetworkSettings: () -> Unit,
     onOpenAbout: () -> Unit,
+    forceReduceMotion: Boolean = false,
 ) {
     val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
@@ -50,7 +49,8 @@ internal fun NativeSettingsScreen(
     val routingRules by preferences.migratedRoutingRules.collectAsState(initial = null)
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
     val customDns by preferences.migratedCustomDns.collectAsState(initial = "" to "")
-    val reduceMotion by preferences.reduceMotionEnabled.collectAsState(initial = false)
+    val reduceMotionPreference by preferences.reduceMotionEnabled.collectAsState(initial = false)
+    val reduceMotion = reduceMotionPreference || forceReduceMotion
     val textScale by preferences.textScaleFactor.collectAsState(initial = 1f)
     var textScaleDraft by remember(textScale) { mutableStateOf(textScale.coerceIn(0.8f, 1.4f)) }
     val scope = rememberCoroutineScope()
@@ -60,14 +60,14 @@ internal fun NativeSettingsScreen(
     Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            GlassCard { NavRow(R.drawable.ic_list, "Profiles", onClick = onOpenProfiles) }
             GlassCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Appearance", style = MaterialTheme.typography.titleLarge)
+                    SectionHeader(R.drawable.ic_settings_filled, "Appearance", "Theme, motion, haptics and text size")
                     SegmentedTabs(
                         ThemePreference.entries.map { it.name.lowercase().replaceFirstChar(Char::uppercase) },
                         ThemePreference.entries.indexOf(theme),
                         { index -> scope.launch { preferences.setTheme(ThemePreference.entries[index]) } },
+                        reduceMotion = reduceMotion,
                     )
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -80,23 +80,34 @@ internal fun NativeSettingsScreen(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Reduce motion", style = MaterialTheme.typography.titleMedium)
-                            Text("Minimize non-essential motion effects.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (forceReduceMotion) "Reduced by Android system animation settings." else "Minimize non-essential motion effects.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = reduceMotion, onCheckedChange = { enabled -> scope.launch { preferences.setReduceMotionEnabled(enabled) } })
+                        Switch(checked = reduceMotion, enabled = !forceReduceMotion, onCheckedChange = { enabled -> scope.launch { preferences.setReduceMotionEnabled(enabled) } })
                     }
-                    Text("Text size · " + (textScaleDraft * 100).toInt() + "%", style = MaterialTheme.typography.titleMedium)
-                    Slider(
-                        value = textScaleDraft,
-                        onValueChange = { value -> textScaleDraft = (value * 10).toInt() / 10f },
-                        onValueChangeFinished = { scope.launch { preferences.setTextScaleFactor(textScaleDraft) } },
-                        valueRange = 0.8f..1.4f,
-                        steps = 5,
-                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            enabled = textScaleDraft > 0.8f,
+                            onClick = {
+                                textScaleDraft = (textScaleDraft - 0.1f).coerceAtLeast(0.8f)
+                                scope.launch { preferences.setTextScaleFactor(textScaleDraft) }
+                            },
+                        ) { Text("−", style = MaterialTheme.typography.titleLarge) }
+                        Text("Text size · " + (textScaleDraft * 100).toInt() + "%", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        TextButton(
+                            enabled = textScaleDraft < 1.4f,
+                            onClick = {
+                                textScaleDraft = (textScaleDraft + 0.1f).coerceAtMost(1.4f)
+                                scope.launch { preferences.setTextScaleFactor(textScaleDraft) }
+                            },
+                        ) { Text("+", style = MaterialTheme.typography.titleLarge) }
+                    }
                 }
             }
             GlassCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Network", style = MaterialTheme.typography.titleLarge)
+                    SectionHeader(R.drawable.ic_globe, "Network", "Profiles, DNS and traffic routing")
+                    NavRow(R.drawable.ic_list, "Manage profiles", onClick = onOpenProfiles)
+                    HorizontalDivider()
                     SettingSummaryRow("DNS resolver", when (dnsMode) {
                         "cloudflare" -> "Cloudflare"
                         "google" -> "Google"
@@ -108,37 +119,40 @@ internal fun NativeSettingsScreen(
                     SettingSummaryRow("Custom routing rules", (routingRules?.lineSequence()?.count { it.isNotBlank() } ?: 0).toString() + " rules")
                     SettingSummaryRow("Excluded apps", blockedApps.size.toString() + " apps")
                     Text("Changes apply on the next connection.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(modifier = Modifier.fillMaxWidth(), onClick = onOpenNetworkSettings) { Text("DNS, routing & split tunnelling") }
+                    NavRow(R.drawable.ic_globe, "DNS, routing & split tunnelling", "Configure", onOpenNetworkSettings)
+                    HorizontalDivider()
+                    NavRow(R.drawable.ic_info, "About Nexo", onClick = onOpenAbout)
                 }
             }
             GlassCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Diagnostics", style = MaterialTheme.typography.titleLarge)
+                    SectionHeader(R.drawable.ic_chip, "Diagnostics", "Local runtime checks")
                     Text("Check that the Xray core runs, without connecting.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !runtimeChecking,
+                    NavRow(
+                        R.drawable.ic_chip,
+                        if (runtimeChecking) "Checking Xray runtime…" else "Check Xray runtime",
+                        if (runtimeChecking) "Running" else "Check",
                         onClick = {
+                            if (runtimeChecking) return@NavRow
                             runtimeChecking = true
                             runtimeStatus = null
                             scope.launch {
-                                try {
-                                    val version = withContext(Dispatchers.IO) {
-                                        NativeLibXrayApi().xrayVersion()
-                                    }
-                                    runtimeStatus = "Xray runtime: " + version + ". VPN was not started."
-                                } catch (failure: Exception) {
-                                    runtimeStatus = failure.message ?: "Native runtime probe failed."
-                                } finally { runtimeChecking = false }
+                            try {
+                            val version = withContext(Dispatchers.IO) {
+                            NativeLibXrayApi().xrayVersion()
+                            }
+                            runtimeStatus = "Xray runtime: " + version + ". VPN was not started."
+                            } catch (failure: Exception) {
+                            runtimeStatus = failure.message ?: "Native runtime probe failed."
+                            } finally { runtimeChecking = false }
                             }
                         },
-                    ) { Text(if (runtimeChecking) "Checking…" else "Check Xray runtime") }
+                    )
                     runtimeStatus?.let {
                         Text(it, color = if (it.contains("failed", true) || it.contains("unavailable", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
                     }
                 }
             }
-            GlassCard { NavRow(R.drawable.ic_info, "About Nexo", onClick = onOpenAbout) }
         }
     }
 }

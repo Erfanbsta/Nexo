@@ -1,5 +1,11 @@
 package com.nexo.nativeapp
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,20 +94,31 @@ internal fun ProfileRow(
         }
         Column(Modifier.weight(1f)) {
             Text(profile.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val endpoint = summary?.let { details ->
+                details.host?.let { host -> if (details.port != null) "$host:${details.port}" else host }
+            }
             Text(
-                listOfNotNull(summary?.protocol, if (selected) "Selected" else null).joinToString(" • "),
+                listOfNotNull(summary?.protocol, endpoint, if (selected) "Selected" else null).joinToString(" • "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         if (latencyMillis != null) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (latencyMillis >= 0) SignalBars(latencyMillis)
-                Text(
-                    if (latencyMillis < 0) "Timeout" else "$latencyMillis ms",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (latencyMillis < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                AnimatedContent(
+                    targetState = latencyMillis,
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                    label = "profile-latency",
+                ) { measured ->
+                    Text(
+                        if (measured < 0) "Timeout" else "$measured ms",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (measured < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         IconButton(onClick = onEdit) {
@@ -119,8 +136,14 @@ private fun SignalBars(latencyMillis: Long) {
     }
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
         for (bar in 1..3) {
+            val targetHeight = (if (bar <= level) 4 + bar * 3 else 4).dp
+            val animatedHeight by animateDpAsState(
+                targetValue = targetHeight,
+                animationSpec = tween(durationMillis = 240, delayMillis = bar * 65),
+                label = "signal-bar-$bar",
+            )
             Box(
-                Modifier.width(4.dp).height((4 + bar * 3).dp).clip(CircleShape)
+                Modifier.width(4.dp).height(animatedHeight).clip(CircleShape)
                     .background(if (bar <= level) NexoConnected else MaterialTheme.colorScheme.outlineVariant),
             )
         }

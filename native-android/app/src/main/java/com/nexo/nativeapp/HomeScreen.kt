@@ -1,6 +1,11 @@
 package com.nexo.nativeapp
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -54,6 +60,7 @@ import com.nexo.nativeapp.nativeengine.NativeXrayOutboundLatencyTester
 import com.nexo.nativeapp.ui.components.CircleIconButton
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.PowerButton
+import com.nexo.nativeapp.ui.components.PingTestButton
 import com.nexo.nativeapp.ui.components.SegmentedTabs
 import com.nexo.nativeapp.ui.theme.NexoConnected
 import kotlinx.coroutines.delay
@@ -80,14 +87,15 @@ internal fun HomeScreen(
     onSelectProfile: suspend (String) -> Unit,
     onImportManually: () -> Unit,
     onEditProfile: (String) -> Unit,
-    onManageProfiles: () -> Unit,
+    forceReduceMotion: Boolean = false,
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
     val selectedId by selectedProfileId.collectAsState(initial = null)
     val sourceList by sources.collectAsState(initial = emptyList())
     val links by sourceLinks.collectAsState(initial = emptyMap())
     val haptics by hapticsEnabled.collectAsState(initial = true)
-    val reduceMotion by reduceMotionEnabled.collectAsState(initial = false)
+    val reduceMotionPreference by reduceMotionEnabled.collectAsState(initial = false)
+    val reduceMotion = reduceMotionPreference || forceReduceMotion
     val state by connection.state.collectAsState()
     val connectedSince by connection.connectedSince.collectAsState()
     val message by connection.message.collectAsState()
@@ -150,13 +158,36 @@ internal fun HomeScreen(
     }
 
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = 18.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
+        contentPadding = PaddingValues(bottom = 28.dp),
     ) {
         item {
             Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                 Text("Nexo", Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Box(Modifier.align(Alignment.CenterStart)) {
+                    PingTestButton(
+                        onClick = {
+                            if (!testing && state == State.Disconnected && summaries.isNotEmpty()) {
+                                testing = true
+                                scope.launch {
+                                    try { latencies = latencyTester.measure(profileList) }
+                                    finally { testing = false }
+                                }
+                            }
+                        },
+                        enabled = !testing && state == State.Disconnected && summaries.isNotEmpty(),
+                        loading = testing,
+                        reduceMotion = reduceMotion,
+                    )
+                }
                 Box(Modifier.align(Alignment.CenterEnd)) {
-                    CircleIconButton(R.drawable.ic_plus, "Add", { menuOpen = true })
+                    CircleIconButton(
+                        R.drawable.ic_plus,
+                        if (menuOpen) "Close add menu" else "Add",
+                        { menuOpen = !menuOpen },
+                        rotationDegrees = if (menuOpen) 45f else 0f,
+                        reduceMotion = reduceMotion,
+                    )
                     DropdownMenu(
                         expanded = menuOpen,
                         onDismissRequest = { menuOpen = false },
@@ -204,7 +235,13 @@ internal fun HomeScreen(
                     else -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Surface(shape = CircleShape, color = statusColor.copy(alpha = 0.12f)) {
-                    Text(if (connected) "● $status" else status, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), color = statusColor, style = MaterialTheme.typography.labelLarge)
+                    AnimatedContent(
+                        targetState = if (connected) "● $status" else status,
+                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                        label = "connection-status",
+                    ) { animatedStatus ->
+                        Text(animatedStatus, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), color = statusColor, style = MaterialTheme.typography.labelLarge)
+                    }
                 }
                 (message ?: migrationRecoveryMessage)?.let {
                     Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -217,30 +254,11 @@ internal fun HomeScreen(
                 tab,
                 { chosenTab = it },
                 icons = listOf(R.drawable.ic_list, R.drawable.ic_cloud),
+                reduceMotion = reduceMotion,
             )
         }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(
-                    // libXray pingBatch is process-global and has no cancellation API.
-                    // Keep the control disabled while the bounded native request is running.
-                    enabled = !testing && state == State.Disconnected && summaries.isNotEmpty(),
-                    onClick = {
-                        testing = true
-                        scope.launch {
-                            try { latencies = latencyTester.measure(profileList) }
-                            finally { testing = false }
-                        }
-                    },
-                ) { Text(if (testing) "Testing…" else "Test ping") }
-                TextButton(
-                    enabled = tab == 0 || !subscriptions.busy,
-                    onClick = { if (tab == 0) onManageProfiles() else subscriptions.add() },
-                ) { Text(if (tab == 0) "Manage" else "Add subscription") }
-            }
-        }
-        val row: @Composable (ProfileReference, Int, Int) -> Unit = { profile, index, count ->
-            GroupedRow(index, count) {
+        val row: @Composable (ProfileReference, Int, Int, Modifier) -> Unit = { profile, index, count, itemModifier ->
+            GroupedRow(index, count, itemModifier) {
                 ProfileRow(
                     profile = profile,
                     summary = summaries[profile.id],
@@ -254,7 +272,7 @@ internal fun HomeScreen(
         }
         if (tab == 0) {
             if (local.isEmpty()) item { EmptyHint("No local profiles. Tap + to import one.") }
-            itemsIndexed(local, key = { _, it -> it.id }) { index, profile -> row(profile, index, local.size) }
+            itemsIndexed(local, key = { _, it -> it.id }) { index, profile -> row(profile, index, local.size, Modifier.animateItem()) }
         } else {
             subscriptions.status?.let { text ->
                 item { Text(text, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
@@ -266,7 +284,7 @@ internal fun HomeScreen(
                     SourceHeader(source, members.size, subscriptions)
                 }
                 itemsIndexed(members, key = { _, it -> "${source.id}-${it.id}" }) { index, profile ->
-                    row(profile, index, members.size)
+                    row(profile, index, members.size, Modifier.animateItem())
                 }
             }
         }
@@ -287,11 +305,11 @@ private fun AddMenuItem(icon: Int, label: String, onClick: () -> Unit) {
 
 /** One row of a card that spans several lazy items: only the outer corners are rounded. */
 @Composable
-private fun GroupedRow(index: Int, count: Int, content: @Composable () -> Unit) {
+private fun GroupedRow(index: Int, count: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val top = if (index == 0) 22.dp else 0.dp
     val bottom = if (index == count - 1) 22.dp else 0.dp
     Surface(
-        modifier = Modifier.fillMaxWidth().padding(bottom = if (index == count - 1) 12.dp else 0.dp),
+        modifier = modifier.fillMaxWidth().padding(bottom = if (index == count - 1) 12.dp else 0.dp),
         shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
         color = MaterialTheme.colorScheme.surface,
     ) {
@@ -346,10 +364,13 @@ private fun ConnectionTimer(since: Long?) {
     }
     val seconds = if (since == null) 0L else ((now - since) / 1_000).coerceAtLeast(0)
     Text("Connection Time", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(
-        "%02d:%02d:%02d".format(java.util.Locale.US, seconds / 3600, seconds / 60 % 60, seconds % 60),
-        style = MaterialTheme.typography.headlineLarge,
-    )
+    AnimatedContent(
+        targetState = "%02d:%02d:%02d".format(java.util.Locale.US, seconds / 3600, seconds / 60 % 60, seconds % 60),
+        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
+        label = "connection-timer",
+    ) { time ->
+        Text(time, style = MaterialTheme.typography.headlineLarge)
+    }
 }
 
 @Composable
