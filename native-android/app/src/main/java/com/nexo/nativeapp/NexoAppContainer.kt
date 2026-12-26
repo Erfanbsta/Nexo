@@ -6,10 +6,7 @@ import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.NexoDatabase
 import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.data.RoomProfileRepository
-import com.nexo.nativeapp.nativeengine.NativeRuntimeChildProcess
-import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeLauncher
 import com.nexo.nativeapp.nativeengine.NativeXrayOutboundLatencyTester
-import com.nexo.nativeapp.nativeengine.NativeTun2SocksRuntimeLauncher
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigResolver
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
 import com.nexo.nativeapp.nativeengine.NativeXrayAssetInstaller
@@ -78,21 +75,6 @@ class NexoAppContainer(context: Context) {
     // Inert readiness verifier; it performs no network request until verify() is called.
     val nativeAuthenticatedPacketPathProbe = NativeAuthenticatedPacketPathProbe()
 
-    // Launcher objects are inert factories; constructing the app graph does not
-    // start a process or claim the Native VPN tunnel.
-    private val nativeRuntimeProcessSupervisor = NativeRuntimeChildProcess(
-        nativeLibraryDir = File(appContext.applicationInfo.nativeLibraryDir),
-        workingDirectory = appContext.noBackupFilesDir,
-    )
-    internal val nativeXrayRuntimeLauncher = NativeXrayRuntimeLauncher(
-        processSupervisor = nativeRuntimeProcessSupervisor,
-        assetInstaller = nativeXrayAssetInstaller,
-        configValidator = nativeXrayConfigValidator,
-    )
-    internal val nativeTun2SocksRuntimeLauncher = NativeTun2SocksRuntimeLauncher(
-        processSupervisor = nativeRuntimeProcessSupervisor,
-        privateDirectory = appContext.noBackupFilesDir,
-    )
     internal val nativeXrayOutboundLatencyTester = NativeXrayOutboundLatencyTester(
         resolver = nativeProfileConfigResolver,
         assembler = nativeXrayConfigAssembler,
