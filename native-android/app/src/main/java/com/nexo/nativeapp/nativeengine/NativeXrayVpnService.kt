@@ -300,6 +300,9 @@ class NativeXrayVpnService : VpnService() {
             check(group.add(protection)) {
                 "Native VPN session stopped during libXray socket protection setup."
             }
+            check(libXray.xrayVersion().startsWith("26.12.22")) {
+                "The packaged libXray runtime is not the expected Xray 26.12.22 build."
+            }
 
             val assetDirectory = NativeXrayAssetInstaller(
                 context = this,
