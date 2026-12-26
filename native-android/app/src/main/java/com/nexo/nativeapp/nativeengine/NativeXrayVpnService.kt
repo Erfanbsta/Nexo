@@ -716,7 +716,6 @@ class NativeXrayVpnService : VpnService() {
 
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 synchronized(this@NativeXrayVpnService) {
-                    if (hasDefaultCallback && defaultNetwork != network) return
                     refreshUnderlyingNetwork(network, capabilities)
                 }
             }
