@@ -152,7 +152,7 @@ The sole Android build workflow is `.github/workflows/build.yml`, manual-only. I
 
 The dependency inventory has been rewritten for the current Native Gradle graph. Dependency verification is enabled, and Xray runtime hashes are explicit, but a broad non-Xray trusted-artifacts rule still means that not every resolved dependency has an enforced SHA-256 checksum. Full graph verification remains open until metadata is generated from the exact debug, test and release dependency graphs on a controlled Gradle environment and reviewed. Signature verification also remains disabled pending a signer policy.
 
-The Compose theme entry point has been extracted into `ui/theme/NexoNativeTheme.kt` without changing its palette or behavior. Screen composables have been moved from `MainActivity.kt` to `NativeScreens.kt`, reducing the Activity file to its lifecycle/navigation composition responsibilities.
+The Compose theme entry point is `ui/theme/NexoNativeTheme.kt`. Screen composables are organized in focused source files under `com.nexo.nativeapp`; the former empty `NativeScreens.kt` placeholder was removed during the 2026-12-26 cleanup.
 
 No Nexo Android build workflow was manually dispatched. Dependabot's own update jobs ran automatically after the dependency configuration change. No APK was built, no device test was run, and no release was published during this refresh.
 
