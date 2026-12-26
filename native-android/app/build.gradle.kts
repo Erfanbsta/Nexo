@@ -68,6 +68,92 @@ android {
     kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
     testOptions { unitTests.isReturnDefaultValues = true }
 }
+// Official upstream libXray AAR. The release archive is downloaded into build/ only;
+// no large native binary is committed to the repository or uploaded as an Actions artifact.
+val libXrayVersion = "v26.12.22"
+val libXrayArchive = layout.buildDirectory.file("libxray/$libXrayVersion/libxray-android.zip")
+val libXrayAar = layout.buildDirectory.file("libxray/$libXrayVersion/libXray.aar")
+val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
+    group = "build setup"
+    description = "Download and verify the official libXray Android AAR."
+    outputs.file(libXrayAar)
+    outputs.upToDateWhen { false }
+    doLast {
+        val aarFile = libXrayAar.get().asFile
+        fun validAar(file: java.io.File): Boolean = runCatching {
+            ZipFile(file).use { archive ->
+                archive.getEntry("classes.jar") != null &&
+                    listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+                        .all { archive.getEntry("jni/$it/libgojni.so") != null }
+            }
+        }.getOrDefault(false)
+
+        if (!validAar(aarFile)) {
+            aarFile.parentFile.mkdirs()
+            val archiveFile = libXrayArchive.get().asFile
+            archiveFile.parentFile.mkdirs()
+            val downloadUrl = "https://github.com/XTLS/libXray/releases/download/$libXrayVersion/libxray-android.zip"
+            val connection = java.net.URI(downloadUrl).toURL().openConnection().apply {
+                connectTimeout = 20_000
+                readTimeout = 180_000
+                setRequestProperty("User-Agent", "Nexo-Android-Build")
+            }
+            val stagedArchive = java.io.File(archiveFile.parentFile, archiveFile.name + ".part")
+            try {
+                connection.getInputStream().use { input ->
+                    stagedArchive.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            check(total <= 100L * 1024L * 1024L) {
+                                "Official libXray release archive exceeds the 100 MiB safety limit."
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                check(stagedArchive.isFile && stagedArchive.length() > 0L) {
+                    "Official libXray release archive download was empty."
+                }
+                if (archiveFile.exists()) check(archiveFile.delete()) {
+                    "Could not replace the previous libXray release archive."
+                }
+                check(stagedArchive.renameTo(archiveFile)) {
+                    "Could not publish the downloaded libXray release archive."
+                }
+            } finally {
+                if (stagedArchive.exists()) stagedArchive.delete()
+            }
+
+            ZipFile(archiveFile).use { release ->
+                val entry = release.getEntry("android/libXray.aar")
+                    ?: error("The pinned libXray release does not contain android/libXray.aar.")
+                val stagedAar = java.io.File(aarFile.parentFile, aarFile.name + ".part")
+                try {
+                    release.getInputStream(entry).use { input ->
+                        stagedAar.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    check(validAar(stagedAar)) {
+                        "The official libXray AAR is missing classes.jar or one of the four ABI libraries."
+                    }
+                    if (aarFile.exists()) check(aarFile.delete()) {
+                        "Could not replace the previous libXray AAR."
+                    }
+                    check(stagedAar.renameTo(aarFile)) {
+                        "Could not publish the verified libXray AAR."
+                    }
+                } finally {
+                    if (stagedAar.exists()) stagedAar.delete()
+                }
+            }
+        }
+        check(validAar(aarFile)) { "The official libXray AAR failed archive verification." }
+    }
+}
+
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
@@ -87,6 +173,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     // Pinned native Xray/tun2socks AAR; provenance and the legacy protection-hook contract are documented in docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md. Strict hashes live in gradle/verification-metadata.xml.
     implementation("dev.tfox.fluttervless:xray-android:26.11.9-protect1")
+    implementation(files(libXrayAar).builtBy(prepareLibXrayAar))
     ksp("androidx.room:room-compiler:2.8.5")
     testImplementation("junit:junit:4.13.2")
     // JVM tests use the same JSON API as Android without framework stub methods.
@@ -119,6 +206,7 @@ val nativeRuntimeClasspathNames = listOf(
  * alignment, source provenance, or that the binaries can establish a tunnel.
  */
 tasks.register("verifyNativeXrayRuntimeArtifact") {
+    dependsOn(prepareLibXrayAar)
     group = "verification"
     description = "Verify the pinned Xray AAR in debug and release classpaths contains all required native binaries and geodata."
 
@@ -154,6 +242,19 @@ tasks.register("verifyNativeXrayRuntimeArtifact") {
                 }
                 check(missing.isEmpty()) {
                     "Pinned Xray runtime AAR in $name is missing required non-empty entries: ${missing.joinToString()}"
+                }
+            }
+            val libXrayAarFile = configuration.files.singleOrNull { it.name == "libXray.aar" }
+                ?: error("Expected the pinned official libXray AAR in $name.")
+            ZipFile(libXrayAarFile).use { libXray ->
+                val missingLibXray = buildList {
+                    add("classes.jar")
+                    listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64").forEach { abi ->
+                        add("jni/$abi/libgojni.so")
+                    }
+                }.filter { libXray.getEntry(it) == null }
+                check(missingLibXray.isEmpty()) {
+                    "$name is missing official libXray entries: ${missingLibXray.joinToString()}."
                 }
             }
         }
