@@ -1,17 +1,48 @@
 package com.nexo.nativeapp.nativeengine
 
+import android.net.VpnService
 import org.json.JSONArray
 import org.json.JSONObject
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Proxy
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Narrow, versioned boundary around the official XTLS/libXray Android binding.
- * The generated gomobile API is invoked reflectively so this app source remains
- * independent from generated Java symbol details; the pinned AAR is still a
- * required packaged runtime dependency.
+ * Generated gomobile symbols are resolved reflectively; the pinned AAR remains
+ * a required packaged runtime dependency.
  */
 internal class NativeLibXrayApi(
     private val invokeRaw: (String) -> String = ::invokeOfficialLibXray,
 ) {
+    fun registerSocketProtection(service: VpnService) {
+        NativeLibXraySocketProtector.attach(service, ::invokeStatic)
+    }
+
+    fun setDns(server: String) {
+        require(server.matches(Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}:[0-9]{1,5}|\\[[0-9A-Fa-f:]+]:[0-9]{1,5}"))) {
+            "libXray DNS endpoint must be a numeric IP address and port."
+        }
+        NativeLibXraySocketProtector.setDns(server, ::invokeStatic)
+    }
+
+    fun resetDns() {
+        invokeStatic("resetDNS", emptyArray(), emptyArray())
+    }
+
+    fun runXray(xrayJson: String) {
+        invokeEnvelope("runXray", JSONObject().put("xrayJson", xrayJson))
+    }
+
+    fun stopXray() {
+        invokeEnvelope("stopXray")
+        resetDns()
+    }
+
+    fun isRunning(): Boolean = invokeEnvelope("getXrayState").optBoolean("running")
+
+    fun xrayVersion(): String = invokeEnvelope("xrayVersion").optString("version")
+
     fun pingBatch(targets: List<NativeXrayPingTarget>): List<Long> {
         require(targets.isNotEmpty() && targets.size <= MAX_BATCH_SIZE) {
             "libXray pingBatch accepts between one and five outbound configs."
@@ -29,16 +60,8 @@ internal class NativeLibXrayApi(
             .put("configs", configs)
             .put("timeout", TIMEOUT_SECONDS)
             .put("url", PROBE_URL)
-        val request = JSONObject()
-            .put("apiVersion", API_VERSION)
-            .put("method", "pingBatch")
-            .put("payload", payload)
-
-        val response = JSONObject(invokeRaw(request.toString()))
-        check(response.optBoolean("success")) {
-            response.optString("error").ifBlank { "The official Xray latency probe failed." }
-        }
-        val results = response.optJSONObject("data")?.optJSONArray("results")
+        val response = invokeEnvelope("pingBatch", payload)
+        val results = response.optJSONArray("results")
             ?: error("libXray returned no pingBatch results.")
         check(results.length() == targets.size) {
             "libXray returned an incomplete pingBatch result set."
@@ -50,12 +73,32 @@ internal class NativeLibXrayApi(
         }
     }
 
+    private fun invokeEnvelope(method: String, payload: JSONObject? = null): JSONObject {
+        val request = JSONObject().put("apiVersion", API_VERSION).put("method", method)
+        if (payload != null) request.put("payload", payload)
+        val response = JSONObject(invokeRaw(request.toString()))
+        check(response.optBoolean("success")) {
+            response.optString("error").ifBlank { "The official libXray runtime operation failed." }
+        }
+        return response.optJSONObject("data") ?: JSONObject()
+    }
+
+    private fun invokeStatic(name: String, parameterTypes: Array<Class<*>>, args: Array<Any>) {
+        val binding = Class.forName(BINDING_CLASS)
+        try {
+            binding.getMethod(name, *parameterTypes).invoke(null, *args)
+        } catch (failure: InvocationTargetException) {
+            throw IllegalStateException("libXray $name failed.", failure.targetException)
+        }
+    }
+
     private companion object {
         const val API_VERSION = 3
         const val MAX_BATCH_SIZE = 5
         const val TIMEOUT_SECONDS = 8
         const val PROBE_URL = "https://www.google.com/generate_204"
         const val UNREACHABLE = -1L
+        const val BINDING_CLASS = "libXray.LibXray"
     }
 }
 
@@ -66,7 +109,52 @@ internal data class NativeXrayPingTarget(
 
 private fun invokeOfficialLibXray(requestJson: String): String {
     val binding = Class.forName("libXray.LibXray")
-    val invoke = binding.getMethod("invoke", String::class.java)
-    return invoke.invoke(null, requestJson) as? String
-        ?: error("The official libXray binding returned an invalid response.")
+    return try {
+        binding.getMethod("invoke", String::class.java).invoke(null, requestJson) as? String
+            ?: error("The official libXray binding returned an invalid response.")
+    } catch (failure: InvocationTargetException) {
+        throw IllegalStateException("The official libXray invocation failed.", failure.targetException)
+    }
+}
+
+private object NativeLibXraySocketProtector {
+    private val activeService = AtomicReference<VpnService?>()
+    @Volatile private var controller: Any? = null
+    private val lock = Any()
+
+    fun attach(
+        service: VpnService,
+        invokeStatic: (String, Array<Class<*>>, Array<Any>) -> Unit,
+    ) {
+        activeService.set(service)
+        if (controller != null) return
+        synchronized(lock) {
+            if (controller != null) return
+            val api = Class.forName("libXray.DialerController")
+            val proxy = Proxy.newProxyInstance(api.classLoader, arrayOf(api)) { instance, method, args ->
+                when (method.name) {
+                    "protectFd" -> {
+                        val fd = (args?.firstOrNull() as? Number)?.toInt() ?: return@newProxyInstance false
+                        activeService.get()?.protect(fd) == true
+                    }
+                    "toString" -> "NexoLibXrayDialerController"
+                    "hashCode" -> System.identityHashCode(instance)
+                    "equals" -> instance === args?.firstOrNull()
+                    else -> error("Unsupported libXray controller callback.")
+                }
+            }
+            invokeStatic("registerDialerController", arrayOf(api), arrayOf(proxy))
+            invokeStatic("registerListenerController", arrayOf(api), arrayOf(proxy))
+            controller = proxy
+        }
+    }
+
+    fun setDns(
+        server: String,
+        invokeStatic: (String, Array<Class<*>>, Array<Any>) -> Unit,
+    ) {
+        val registered = controller ?: error("libXray socket protection is not registered.")
+        val api = Class.forName("libXray.DialerController")
+        invokeStatic("setDNS", arrayOf(api, String::class.java), arrayOf(registered, server))
+    }
 }
