@@ -1,5 +1,7 @@
 # Native Xray and Android VPN integration contract
 
+> **Legacy planning contract:** This file records an earlier integration/acceptance plan. Its statement that Flutter is the active tunnel owner is outdated after the Native-only cutover. Treat technical requirements as historical reference, not a current architecture status report.
+
 Status: implementation contract, not a production VPN implementation.
 
 ## Single owner and lifecycle
