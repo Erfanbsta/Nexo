@@ -2,8 +2,8 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
 import java.net.URI
-import ByteBuffer
-import ByteOrder
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.util.Properties
 import java.util.zip.ZipFile
