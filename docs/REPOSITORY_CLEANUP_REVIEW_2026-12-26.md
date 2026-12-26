@@ -1,0 +1,39 @@
+# Repository Cleanup Review
+
+Updated: 2026-12-26
+
+This review records cleanup findings from the current Native Android repository tree and source/reference checks. It is intentionally conservative: a file is not removed merely because it belongs to an older implementation.
+
+## Current project shape
+
+- Android app is Kotlin + Jetpack Compose under `native-android/`.
+- Flutter/Dart is no longer part of the current application build.
+- XTLS/libXray in-process is the active connection engine.
+- Profile import, subscription parsing, persistence/migration, VPN service/session lifecycle, configuration conversion, tests, CI workflows and documentation remain active project areas.
+
+## Confirmed cleanup decisions
+
+### Keep
+
+- `NativeScreens.kt`: currently a tiny package-level placeholder, but repository documentation describes the intended screen extraction and it may be used as a future organizing point. Do not delete without checking the UI package structure and build.
+- `NativeImportHelpers.kt`: provides strict UTF-8 decoding and a wiping output buffer for profile import; security-related utility, not disposable boilerplate.
+- UI drawable icons: reference search confirms icons are used by screens and components; no bulk icon deletion is justified.
+- Migration fixtures/tests: required to protect existing user profile/database migration behavior.
+- Gradle wrapper, dependency verification metadata, CI scripts and license notices: project reproducibility, validation and compliance files.
+
+### Legacy runtime: do not prune piecemeal
+
+The older Xray/tun2socks child-process + protected-socket broker implementation is marked transitional/deprecated in source and is not the active libXray direct-TUN connection path. However, current code still wires some legacy runtime objects into the application container, and the old Xray executable is used by configuration validation / asset setup. Tests and runtime contracts cover these components.
+
+Safe removal requires a dedicated cohesive migration:
+1. Replace executable-based Xray config validation with an equivalent libXray/API-backed validation path, or explicitly retain the validator contract.
+2. Replace or formally isolate the old AAR dependency currently used for executable/geodata resources.
+3. Remove obsolete child-process, tun2socks, SCM_RIGHTS and broker wiring together with their tests/contracts.
+4. Verify current in-process Xray startup, TUN FD integration, protection/socket behavior, ping and real traffic on device.
+5. Run unit tests, Android build and migration checks before deleting the transitional tree.
+
+## Review limits / next pass
+
+This is a source/reference audit, not a claim that every Kotlin file has been exhaustively proven dead. No runtime data, signing material, user database, profile data, or device-only state is touched by repository cleanup.
+
+The next safe pass should focus on duplicated responsibility and unused public/internal APIs across UI, profile conversion, subscription import, engine/session lifecycle, then make small removals only after repository-wide references and tests are checked.
