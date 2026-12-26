@@ -19,6 +19,10 @@ internal class NativeLibXrayApi(
         NativeLibXraySocketProtector.attach(service, ::invokeStatic)
     }
 
+    fun detachSocketProtection(service: VpnService) {
+        NativeLibXraySocketProtector.detach(service)
+    }
+
     fun setDns(server: String) {
         require(server.matches(Regex("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}:[0-9]{1,5}|\\[[0-9A-Fa-f:]+]:[0-9]{1,5}"))) {
             "libXray DNS endpoint must be a numeric IP address and port."
@@ -35,8 +39,11 @@ internal class NativeLibXrayApi(
     }
 
     fun stopXray() {
-        invokeEnvelope("stopXray")
-        resetDns()
+        try {
+            invokeEnvelope("stopXray")
+        } finally {
+            resetDns()
+        }
     }
 
     fun isRunning(): Boolean = invokeEnvelope("getXrayState").optBoolean("running")
@@ -147,6 +154,10 @@ private object NativeLibXraySocketProtector {
             invokeStatic("registerListenerController", arrayOf(api), arrayOf(proxy))
             controller = proxy
         }
+    }
+
+    fun detach(service: VpnService) {
+        activeService.compareAndSet(service, null)
     }
 
     fun setDns(

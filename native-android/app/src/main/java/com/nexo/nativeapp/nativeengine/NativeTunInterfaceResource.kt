@@ -26,6 +26,13 @@ internal class NativeTunInterfaceResource(
             parcelFileDescriptor.fd
         }
 
+    fun <T> withRawFileDescriptor(block: (Int) -> T): T = synchronized(lock) {
+        check(!closed && !closeOnce.isClosed && parcelFileDescriptor.fileDescriptor.valid()) {
+            "Native TUN descriptor is no longer available."
+        }
+        block(parcelFileDescriptor.fd)
+    }
+
     val fileDescriptor: FileDescriptor
         get() = synchronized(lock) {
             check(!closed && !closeOnce.isClosed && parcelFileDescriptor.fileDescriptor.valid()) {
