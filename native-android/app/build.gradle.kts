@@ -221,17 +221,17 @@ val nativeRuntimeClasspathNames = listOf(
 )
 
 /**
- * Fail every Android variant build if the pinned Xray runtime AAR is missing a required
- * executable or geodata asset for any supported device/emulator ABI.
+ * Fail every Android variant build if either the transitional legacy runtime AAR
+ * or the pinned upstream libXray AAR is missing required ABI libraries/assets.
  *
- * Gradle dependency verification separately checks the exact AAR/POM hashes.
- * This task validates archive contents only; it does not prove ELF page
- * alignment, source provenance, or that the binaries can establish a tunnel.
+ * The legacy Maven AAR remains temporarily for its geodata assets and the legacy
+ * config validator. The upstream libXray release archive is SHA-256 pinned above.
+ * This task validates archive contents; it does not prove a working VPN tunnel.
  */
 tasks.register("verifyNativeXrayRuntimeArtifact") {
     dependsOn(prepareLibXrayAar)
     group = "verification"
-    description = "Verify the pinned Xray AAR in debug and release classpaths contains all required native binaries and geodata."
+    description = "Verify the legacy runtime and official libXray AARs in debug/release classpaths."
 
     // Provider defers configuration lookup and dependency resolution until task
     // input snapshotting, after AGP has registered the Android variants.
