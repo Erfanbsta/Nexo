@@ -20,10 +20,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -37,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.google.mlkit.vision.barcode.common.Barcode
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.ui.theme.NexoNativeTheme
 import com.nexo.nativeapp.migration.NativeProfileImporter
@@ -47,7 +43,6 @@ import com.nexo.nativeapp.migration.NativeProfileExporter
 import com.nexo.nativeapp.migration.NativeLegacyProfilePayloadCodec
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
 import com.nexo.nativeapp.migration.NativeProfileShareIntentParser
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
