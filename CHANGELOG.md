@@ -4,11 +4,14 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
-- Polish the UI toward the design mockup (Inter font, opaque cards, clearer connection states).
-- The Home "+" button opens import options directly; subscriptions are managed in the Home Subscriptions tab.
+## [5.3.0-beta.3] - 2026-12-26
 
-- Polish the Native UI toward the design mockup: Inter font, opaque cards, clearer connection states and restyled Settings, About and Import.
-- The Home "+" button opens import and subscription options directly; subscriptions are managed in the Home Subscriptions tab.
+- Polish the Native Android UI toward the approved mockup, including Home, subscription management, import, Settings and About.
+- Add direct QR, clipboard and file import actions from Home, with clear success, failure and cancellation feedback.
+- Improve disconnected/connected power-button contrast, card surfaces, typography, navigation and rounded input styling.
+- Prepare the next manual beta test build as 5.3.0-beta.3 (versionCode 32 fallback).
+- Preserve the Android application ID, signing identity, encrypted profile/settings storage, VPN/Xray engine and artifact-free Actions workflow.
+- This entry prepares a test build only; it does not create a tag, publish a GitHub Release, or certify physical-device acceptance.
 
 ## [5.3.0-beta.2] - 2026-12-26
 
