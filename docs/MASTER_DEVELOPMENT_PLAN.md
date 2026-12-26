@@ -166,7 +166,7 @@ The following are source-level findings from baseline commit `3040fc3ae9b7476460
 
 - Phase 0 source audit is documented in `docs/ARCHITECTURE_AUDIT_PHASE_0_2026-12-27.md`.
 - Phase 1 typed, redacted profile-resolution failure categories have been implemented in this working PR; build and test execution are still pending.
-- Phase 2 canonical TUN config parity is the next implementation target and is not yet fixed.
+- Phase 2 now routes both config-test paths through a shared native-TUN config builder also used by live libXray startup. A full JSON parity test is authored; execution is still pending.
 
 Phase completion remains pending until its exit gate is supported by evidence. A green Android build is necessary but never sufficient proof of VPN functionality.
 
