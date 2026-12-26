@@ -34,8 +34,9 @@ internal class NativeLibXrayRuntimeResource(
         closeOnce.close {
             synchronized(lock) {
                 try {
-                    if (runCatching(api::isRunning).getOrDefault(false)) api.stopXray()
-                    else api.resetDns()
+                    // StopXray is idempotent in libXray and also closes a partially
+                    // started Core instance if startup failed before state was committed.
+                    api.stopXray()
                 } finally {
                     started = false
                 }
