@@ -729,8 +729,7 @@ class NativeXrayVpnService : VpnService() {
 
             override fun onUnavailable() {
                 synchronized(this@NativeXrayVpnService) {
-                    defaultNetwork = null
-                    setUnderlyingNetworks(emptyArray())
+                    refreshUnderlyingNetwork()
                 }
             }
         }
