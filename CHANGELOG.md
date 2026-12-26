@@ -2,6 +2,14 @@
 
 All notable changes to Nexo are documented in this file.
 
+## [Unreleased]
+
+- Polish the UI toward the design mockup (Inter font, opaque cards, clearer connection states).
+- The Home "+" button opens import options directly; subscriptions are managed in the Home Subscriptions tab.
+
+- Polish the Native UI toward the design mockup: Inter font, opaque cards, clearer connection states and restyled Settings, About and Import.
+- The Home "+" button opens import and subscription options directly; subscriptions are managed in the Home Subscriptions tab.
+
 ## [5.3.0-beta.2] - 2026-12-26
 
 - Redesign Home, Subscriptions, Import and About with a light/dark glass style and a floating bottom bar.

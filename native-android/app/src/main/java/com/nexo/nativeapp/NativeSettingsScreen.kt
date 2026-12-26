@@ -13,7 +13,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -31,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.ui.components.GlassCard
+import com.nexo.nativeapp.ui.components.NavRow
+import com.nexo.nativeapp.ui.components.SegmentedTabs
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeProbe
@@ -42,7 +43,6 @@ import kotlinx.coroutines.withContext
 internal fun NativeSettingsScreen(
     preferences: AppPreferencesRepository,
     onOpenProfiles: () -> Unit,
-    onOpenSubscriptions: () -> Unit,
     onOpenNetworkSettings: () -> Unit,
     onOpenAbout: () -> Unit,
 ) {
@@ -63,21 +63,15 @@ internal fun NativeSettingsScreen(
     Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            GlassCard {
-                TextButton(onClick = onOpenSubscriptions, modifier = Modifier.fillMaxWidth().padding(6.dp)) { Text("Subscriptions") }
-                HorizontalDivider()
-                TextButton(onClick = onOpenProfiles, modifier = Modifier.fillMaxWidth().padding(6.dp)) { Text("Manage profiles") }
-            }
+            GlassCard { NavRow(R.drawable.ic_list, "Profiles", onClick = onOpenProfiles) }
             GlassCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Appearance", style = MaterialTheme.typography.titleLarge)
-                    Text("Choose how Nexo looks on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    ThemePreference.entries.forEach { option ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = theme == option, onClick = { scope.launch { preferences.setTheme(option) } })
-                            Text(option.name.lowercase().replaceFirstChar { it.uppercase() })
-                        }
-                    }
+                    SegmentedTabs(
+                        ThemePreference.entries.map { it.name.lowercase().replaceFirstChar(Char::uppercase) },
+                        ThemePreference.entries.indexOf(theme),
+                        { index -> scope.launch { preferences.setTheme(ThemePreference.entries[index]) } },
+                    )
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -105,8 +99,7 @@ internal fun NativeSettingsScreen(
             }
             GlassCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Network configuration", style = MaterialTheme.typography.titleLarge)
-                    Text("Native VPN preferences saved on this device.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Network", style = MaterialTheme.typography.titleLarge)
                     SettingSummaryRow("DNS resolver", when (dnsMode) {
                         "cloudflare" -> "Cloudflare"
                         "google" -> "Google"
@@ -117,18 +110,14 @@ internal fun NativeSettingsScreen(
                     SettingSummaryRow("Custom DNS", if (customDns.first.isBlank()) "Not configured" else "Configured")
                     SettingSummaryRow("Custom routing rules", (routingRules?.lineSequence()?.count { it.isNotBlank() } ?: 0).toString() + " rules")
                     SettingSummaryRow("Excluded apps", blockedApps.size.toString() + " apps")
-                    Text(
-                        "DNS, routing and split-tunnel preferences are saved for Native sessions. Changes apply when the next VPN session starts; real-device behavior still needs acceptance testing.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text("Changes apply on the next connection.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(modifier = Modifier.fillMaxWidth(), onClick = onOpenNetworkSettings) { Text("DNS, routing & split tunnelling") }
                 }
             }
             GlassCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Diagnostics", style = MaterialTheme.typography.titleLarge)
-                    Text("Check the packaged Xray executable without starting a VPN session.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Check that the Xray core runs, without connecting.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !runtimeChecking,
@@ -155,13 +144,7 @@ internal fun NativeSettingsScreen(
                     }
                 }
             }
-            GlassCard {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("About", style = MaterialTheme.typography.titleLarge)
-                    Text("Version, Android compatibility and Native readiness information.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = onOpenAbout) { Text("About Nexo") }
-                }
-            }
+            GlassCard { NavRow(R.drawable.ic_info, "About Nexo", onClick = onOpenAbout) }
         }
     }
 }

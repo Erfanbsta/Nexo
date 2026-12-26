@@ -28,6 +28,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,7 +66,7 @@ fun GlassCard(
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 1.dp,
+        shadowElevation = 2.dp,
     ) { Column(content = content) }
 }
 
@@ -131,14 +134,27 @@ fun PowerButton(
     description: String,
     onClick: () -> Unit,
 ) {
+    val duration = if (reduceMotion) 0 else 400
+    val active = connected || busy
     val color by animateColorAsState(
         when {
-            !enabled && !busy -> MaterialTheme.colorScheme.onSurfaceVariant
-            else -> MaterialTheme.colorScheme.primary
+            active -> MaterialTheme.colorScheme.primary
+            enabled -> MaterialTheme.colorScheme.primaryContainer
+            else -> MaterialTheme.colorScheme.surfaceVariant
         },
-        tween(if (reduceMotion) 0 else 400),
+        tween(duration),
         label = "power-color",
     )
+    val iconColor by animateColorAsState(
+        when {
+            active -> MaterialTheme.colorScheme.onPrimary
+            enabled -> MaterialTheme.colorScheme.primary
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        tween(duration),
+        label = "power-icon",
+    )
+    val haloColor = MaterialTheme.colorScheme.primary
     val pulse = if (busy && !reduceMotion) {
         val transition = rememberInfiniteTransition(label = "halo")
         val value by transition.animateFloat(
@@ -151,8 +167,8 @@ fun PowerButton(
     val press by animateFloatAsState(if (pressed && !reduceMotion) 0.94f else 1f, label = "press")
     Box(Modifier.size(210.dp), contentAlignment = Alignment.Center) {
         val halo = if (connected || busy) 0.14f else 0.07f
-        Box(Modifier.size(180.dp).scale(pulse).clip(CircleShape).background(color.copy(alpha = halo)))
-        Box(Modifier.size(154.dp).scale(pulse).clip(CircleShape).background(color.copy(alpha = halo)))
+        Box(Modifier.size(180.dp).scale(pulse).clip(CircleShape).background(haloColor.copy(alpha = halo)))
+        Box(Modifier.size(154.dp).scale(pulse).clip(CircleShape).background(haloColor.copy(alpha = halo)))
         Surface(
             onClick = onClick,
             enabled = enabled,
@@ -163,14 +179,14 @@ fun PowerButton(
             modifier = Modifier.size(126.dp).graphicsLayer { scaleX = press; scaleY = press },
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_power), description, Modifier.size(58.dp), tint = Color.White)
+                Icon(painterResource(R.drawable.ic_power), description, Modifier.size(58.dp), tint = iconColor)
             }
         }
     }
 }
 
 @Composable
-fun SegmentedTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+fun SegmentedTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, icons: List<Int> = emptyList()) {
     GlassCard {
         Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             labels.forEachIndexed { index, label ->
@@ -184,12 +200,12 @@ fun SegmentedTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) 
                         .padding(vertical = 13.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (index == selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    val tint = if (index == selected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        icons.getOrNull(index)?.let { Icon(painterResource(it), null, Modifier.size(18.dp), tint = tint) }
+                        Text(label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
+                    }
                 }
             }
         }
@@ -205,8 +221,8 @@ fun NexoBottomBar(homeSelected: Boolean, onHome: () -> Unit, onSettings: () -> U
             shadowElevation = 4.dp,
         ) {
             Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BottomItem(R.drawable.ic_home, "Home", homeSelected, onHome)
-                BottomItem(R.drawable.ic_settings, "Settings", !homeSelected, onSettings)
+                BottomItem(if (homeSelected) R.drawable.ic_home_filled else R.drawable.ic_home, "Home", homeSelected, onHome)
+                BottomItem(if (homeSelected) R.drawable.ic_settings else R.drawable.ic_settings_filled, "Settings", !homeSelected, onSettings)
             }
         }
     }
@@ -225,4 +241,60 @@ private fun BottomItem(@DrawableRes icon: Int, label: String, selected: Boolean,
         Icon(painterResource(icon), null, Modifier.size(24.dp), tint = tint)
         Text(label, style = MaterialTheme.typography.labelSmall, color = tint)
     }
+}
+
+/** Rounded input with a light border, used instead of the underlined Material default. */
+@Composable
+fun NexoTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    minLines: Int = 1,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(placeholder) },
+        enabled = enabled,
+        singleLine = minLines == 1,
+        minLines = minLines,
+        maxLines = if (minLines == 1) 1 else 10,
+        shape = MaterialTheme.shapes.medium,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            disabledContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+        ),
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+/** Icon, label and either a value or a chevron. Used by Settings and About. */
+@Composable
+fun NavRow(
+    @DrawableRes icon: Int,
+    label: String,
+    value: String? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (onClick != null) Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun InsetDivider() {
+    HorizontalDivider(Modifier.padding(start = 54.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }

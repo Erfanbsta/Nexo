@@ -1,0 +1,139 @@
+package com.nexo.nativeapp
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.nexo.nativeapp.migration.NativeProfileImporter
+import com.nexo.nativeapp.migration.NativeProfilePayloadParser
+import com.nexo.nativeapp.migration.NativeSubscriptionImporter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Imports one profile, or a list of links (plain or Base64), and describes the result. */
+internal suspend fun importConfiguration(
+    text: String,
+    name: String,
+    importer: NativeProfileImporter,
+    subscriptionImporter: NativeSubscriptionImporter,
+): String = withContext(Dispatchers.Default) {
+    if (runCatching { NativeProfilePayloadParser.parse(text) }.isSuccess) {
+        importer.importPayload(text, name)
+        "Profile imported."
+    } else {
+        val imported = subscriptionImporter.importContentDetailed(text)
+        "Imported ${imported.profiles.size} profiles; ${imported.skippedCount} invalid or unsupported entries skipped."
+    }
+}
+
+internal class ImportActions(
+    val scanQr: () -> Unit,
+    val pasteClipboard: () -> Unit,
+    val openFile: () -> Unit,
+)
+
+/** Direct imports used by the Home "+" menu. */
+@Composable
+internal fun rememberImportActions(
+    importer: NativeProfileImporter,
+    subscriptionImporter: NativeSubscriptionImporter,
+    onResult: (message: String, success: Boolean) -> Unit,
+): ImportActions {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+
+    fun startImport(load: suspend () -> String) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                onResult(importConfiguration(load(), "", importer, subscriptionImporter), true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                onResult(failure.message ?: "Import failed.", false)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val document = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) startImport {
+            withContext(Dispatchers.IO) {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                    val output = WipingByteArrayOutputStream()
+                    val buffer = ByteArray(4096)
+                    try {
+                        var total = 0
+                        while (true) {
+                            currentCoroutineContext().ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES) {
+                                "Selected file is too large (maximum 1 MB)."
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toByteArray()
+                    } finally {
+                        buffer.fill(0)
+                        output.wipe()
+                    }
+                } ?: error("Could not read selected file.")
+                try {
+                    decodeUtf8Strict(bytes, "Selected file is not valid UTF-8.").trim()
+                } finally {
+                    bytes.fill(0)
+                }
+            }
+        }
+    }
+
+    return ImportActions(
+        scanQr = {
+            val unavailable = "QR scanner is unavailable. Check Google Play services, or use clipboard or file import."
+            try {
+                val options = GmsBarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                    .enableAutoZoom()
+                    .build()
+                GmsBarcodeScanning.getClient(context, options).startScan()
+                    .addOnSuccessListener { barcode ->
+                        val text = barcode.rawValue?.trim().orEmpty()
+                        if (text.isBlank()) onResult("QR code did not contain any text.", false)
+                        else startImport { text }
+                    }
+                    .addOnFailureListener { onResult(unavailable, false) }
+            } catch (_: Exception) {
+                onResult(unavailable, false)
+            }
+        },
+        pasteClipboard = {
+            val text = clipboard.getText()?.text?.trim().orEmpty()
+            when {
+                text.isBlank() -> onResult("Clipboard is empty.", false)
+                text.toByteArray(Charsets.UTF_8).size > NativeProfilePayloadParser.MAX_PAYLOAD_BYTES ->
+                    onResult("Clipboard content is too large (maximum 1 MB).", false)
+                else -> startImport { text }
+            }
+        },
+        openFile = { document.launch(arrayOf("text/*", "application/octet-stream")) },
+    )
+}
