@@ -134,8 +134,8 @@ private object NativeLibXraySocketProtector {
             val proxy = Proxy.newProxyInstance(api.classLoader, arrayOf(api)) { instance, method, args ->
                 when (method.name) {
                     "protectFd" -> {
-                        val fd = (args?.firstOrNull() as? Number)?.toInt() ?: return@newProxyInstance false
-                        activeService.get()?.protect(fd) == true
+                        val fd = (args?.firstOrNull() as? Number)?.toInt()
+                        fd != null && activeService.get()?.protect(fd) == true
                     }
                     "toString" -> "NexoLibXrayDialerController"
                     "hashCode" -> System.identityHashCode(instance)
