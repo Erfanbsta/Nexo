@@ -1,11 +1,11 @@
-import ByteArrayInputStream
-import File
-import InputStream
-import URI
-import MessageDigest
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.InputStream
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Properties
 import java.util.zip.ZipFile
-import ZipInputStream
+import java.util.zip.ZipInputStream
 
 plugins {
     id("com.android.application")
