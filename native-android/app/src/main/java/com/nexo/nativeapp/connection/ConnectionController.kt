@@ -113,7 +113,7 @@ private fun com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.O
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.InvalidRoutingPolicy ->
             "The saved routing rules are invalid."
         is com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.ProfileResolutionFailed ->
-            failure.toSafeUiMessage()
+            this.failure.toSafeUiMessage()
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.UnsupportedProfileProtocol ->
             "This profile protocol is not supported by the current Xray-only engine. Hysteria2 requires a compatible engine."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.InvalidProfileConfig ->
