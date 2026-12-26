@@ -53,8 +53,9 @@ internal class NativeLibXrayDnsProxy(
                 if (response.isNotEmpty() && response.size <= MAX_DNS_MESSAGE_BYTES && !closed.get()) {
                     socket.send(DatagramPacket(response, response.size, request.socketAddress))
                 }
-            } catch (_: IOException) {
+            } catch (_: Exception) {
                 // Fail closed: do not fall back to process-global or public DNS.
+                // A malformed local datagram must not terminate the resolver loop.
             } finally {
                 query.fill(0)
             }
