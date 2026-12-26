@@ -12,6 +12,8 @@ import java.nio.charset.CodingErrorAction
  * Resolves an encrypted Native profile into the Xray JSON input expected by
  * the engine adapter. It never starts a process or VPN service.
  */
+class UnsupportedProfileProtocolException(message: String) : IllegalArgumentException(message)
+
 class NativeProfileConfigResolver(
     private val repository: ProfileRepository,
     private val cipher: ProfilePayloadCipher,
@@ -60,6 +62,8 @@ class NativeProfileConfigResolver(
         val connectionPayload = legacyPayload?.uri?.trim() ?: raw
         require(connectionPayload.isNotBlank()) { "Native profile connection URI is empty." }
         return when {
+            connectionPayload.startsWith("hysteria2://", ignoreCase = true) || connectionPayload.startsWith("hy2://", ignoreCase = true) ->
+                throw UnsupportedProfileProtocolException("Hysteria2 is not supported by the Xray-only runtime. This profile needs a compatible engine.")
             connectionPayload.startsWith("vless://", ignoreCase = true) -> NativeVlessConfigConverter.convert(connectionPayload)
             connectionPayload.startsWith("trojan://", ignoreCase = true) -> NativeTrojanConfigConverter.convert(connectionPayload)
             connectionPayload.startsWith("vmess://", ignoreCase = true) -> NativeVmessConfigConverter.convert(connectionPayload)
