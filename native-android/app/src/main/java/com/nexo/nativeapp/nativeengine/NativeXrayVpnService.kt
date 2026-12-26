@@ -539,7 +539,10 @@ class NativeXrayVpnService : VpnService() {
                         "Native VPN resources could not be rolled back after packet-path verification failed."
                     }
                 }
-                return NativeVpnEngine.StartResult.AwaitingPacketPathProbe
+                throw NativeVpnStartupFailure(
+                    NativeVpnStartupFailure.Stage.RUNTIME_COMMIT,
+                    NativeVpnStartupFailure.Reason.UNAVAILABLE,
+                )
             }
             updateForegroundNotification("Connected • authenticated packet path verified.")
             return readiness
