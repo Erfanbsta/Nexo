@@ -65,7 +65,7 @@ class NativeProfileConfigValidationUseCaseTest {
             validator,
         )
         assertEquals(
-            NativeProfileConfigValidationUseCase.Outcome.ProfileResolutionFailed,
+            NativeProfileConfigValidationUseCase.Outcome.UnsupportedProfileProtocol,
             useCase.validate("p"),
         )
     }
