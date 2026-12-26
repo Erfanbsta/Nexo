@@ -16,8 +16,8 @@ internal class NativeLibXraySocketProtectionResource(
     private val serviceOwner = service
 
     init {
-        api.registerSocketProtection(serviceOwner)
         try {
+            api.registerSocketProtection(serviceOwner)
             api.setDns(dnsEndpoint)
         } catch (failure: Throwable) {
             runCatching(api::resetDns).onFailure(failure::addSuppressed)

@@ -31,7 +31,7 @@ internal class NativeLibXrayApi(
     }
 
     fun resetDns() {
-        invokeStatic("resetDNS", emptyArray(), emptyArray())
+        invokeStatic("resetDNS", emptyArray<Class<*>>(), emptyArray<Any>())
     }
 
     fun testXray(xrayJson: String) {
