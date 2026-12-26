@@ -217,7 +217,7 @@ dependencies {
     implementation("androidx.room:room-ktx:2.8.5")
     // Native service adapter dispatches foreground entry onto Android main looper.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    // Pinned native Xray/tun2socks AAR; provenance and the legacy protection-hook contract are documented in docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md. Strict hashes live in gradle/verification-metadata.xml.
+    // Transitional legacy AAR: retained for the executable-based config validator and bundled GeoIP/GeoSite assets; it is not the active VPN engine. Retirement requires replacing those remaining consumers first. Provenance and protection-hook contract: docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md. Strict hashes: gradle/verification-metadata.xml.
     implementation("dev.tfox.fluttervless:xray-android:26.11.9-protect1")
     implementation(files(libXrayAar).builtBy(prepareLibXrayAar))
     ksp("androidx.room:room-compiler:2.8.5")
