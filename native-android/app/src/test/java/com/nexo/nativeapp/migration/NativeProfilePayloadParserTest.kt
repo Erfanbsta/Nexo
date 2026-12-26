@@ -92,6 +92,24 @@ class NativeProfilePayloadParserTest {
         NativeProfilePayloadParser.parse("trojan://example.com:443#edge")
     }
 
+    @Test
+    fun acceptsAuthenticatedAndUnauthenticatedHttpProxyShareLinks() {
+        val authenticated = NativeProfilePayloadParser.parse("http://user:pass@proxy.example:8080")
+        assertEquals("http", (authenticated as ParsedNativeProfilePayload.GenericShareLink).protocol)
+        val unauthenticated = NativeProfilePayloadParser.parse("http://proxy.example:3128")
+        assertEquals("http", (unauthenticated as ParsedNativeProfilePayload.GenericShareLink).protocol)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsHttpProxyShareLinkWithUnsupportedQueryOptions() {
+        NativeProfilePayloadParser.parse("http://proxy.example:8080?udp=true")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsHttpsProxyShareUriUntilTlsProxyTransportIsImplemented() {
+        NativeProfilePayloadParser.parse("https://proxy.example:443")
+    }
+
     @Test fun acceptsRawXrayJsonWithProxyOutbound() {
         val json = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[]}}],"remarks":"Imported"}"""
         val parsed = NativeProfilePayloadParser.parse(json)
