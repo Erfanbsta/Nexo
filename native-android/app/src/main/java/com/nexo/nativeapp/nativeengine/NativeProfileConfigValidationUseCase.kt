@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
  * available. The legacy CLI remains a fallback only for deprecated callers.
  * Results are deliberately non-sensitive and never imply a live VPN connection.
  */
-class NativeProfileConfigValidationUseCase(
+class NativeProfileConfigValidationUseCase internal constructor(
     private val resolver: NativeProfileConfigResolver,
     private val configAssembler: NativeXrayConfigAssembler,
     private val validator: NativeXrayConfigValidator,
