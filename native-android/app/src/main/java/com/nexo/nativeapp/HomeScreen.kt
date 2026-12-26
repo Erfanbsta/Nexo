@@ -234,7 +234,7 @@ internal fun HomeScreen(
                         } else {
                             testing = true
                             latencyJob = scope.launch {
-                                try { latencies = measureTcpLatency(summaries) }
+                                try { latencies = latencyTester.measure(profileList) }
                                 finally { testing = false; latencyJob = null }
                             }
                         }

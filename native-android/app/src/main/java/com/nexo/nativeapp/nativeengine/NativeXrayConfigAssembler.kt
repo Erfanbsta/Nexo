@@ -414,8 +414,6 @@ class NativeXraySessionConfig internal constructor(
     private val localSocksPassword: String,
     val mtu: Int,
 ) {
-    internal fun latencyProbeCredentials(): Pair<String, String> = localSocksUsername to localSocksPassword
-
     fun tun2SocksYaml(): String =
         "proxy: 'socks5://$localSocksUsername:$localSocksPassword@127.0.0.1:$localSocksPort'\n" +
             "mtu: $mtu\n" +

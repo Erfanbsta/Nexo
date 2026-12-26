@@ -15,7 +15,6 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.net.ConnectException
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.nio.charset.StandardCharsets
@@ -82,12 +81,13 @@ class NativeXrayOutboundLatencyTester(
                 environmentOverrides = environment,
             )
             awaitSocksListener(session.localSocksPort, child)
-            val credentials = session.latencyProbeCredentials()
-            result = NativeSocks5HttpProbe.measure(
-                proxyPort = session.localSocksPort,
-                username = credentials.first,
-                password = credentials.second,
-            )
+            result = session.withSocksCredentials { username, password ->
+                NativeSocks5HttpProbe.measure(
+                    proxyPort = session.localSocksPort,
+                    username = username,
+                    password = password,
+                )
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
