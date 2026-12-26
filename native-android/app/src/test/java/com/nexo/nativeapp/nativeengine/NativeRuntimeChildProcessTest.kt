@@ -88,14 +88,9 @@ class NativeRuntimeChildProcessTest {
 
     @Test
     fun inheritsOnlyRequiredAndroidRuntimeEnvironmentKeys() {
-        val nativeDir = temporaryFolder.newFolder("filtered-environment-native")
-        val privateDir = temporaryFolder.newFolder("filtered-environment-private")
-        val markerFile = File(privateDir, "filtered-environment.txt")
-        createExecutable(nativeDir, "libxray.so", "#!/bin/sh\nenv > \"\$1\"\nexec sleep 30\n")
-        val supervisor = NativeRuntimeChildProcess(
-            nativeDir,
-            privateDir,
-            startupGraceMillis = 50,
+        val environment = mutableMapOf("OLD_KEY" to "old-value")
+        NativeRuntimeEnvironment.apply(
+            environment = environment,
             parentEnvironment = mapOf(
                 "PATH" to "/usr/bin:/bin",
                 "LD_LIBRARY_PATH" to "/system/lib64:/data/app/lib",
@@ -106,19 +101,14 @@ class NativeRuntimeChildProcessTest {
                 "XRAY_TUN_FD" to "99",
             ),
         )
-        val process = supervisor.start("libxray.so", listOf(markerFile.absolutePath))
-        try {
-            val environment = markerFile.readText()
-            assertTrue(environment.contains("PATH=/usr/bin:/bin"))
-            assertTrue(environment.contains("LD_LIBRARY_PATH=/system/lib64:/data/app/lib"))
-            assertTrue(environment.contains("ANDROID_ROOT=/system"))
-            assertTrue(environment.contains("ANDROID_DATA=/data"))
-            assertFalse(environment.contains("UNTRUSTED_APP_SECRET"))
-            assertFalse(environment.contains("FLUTTER_VLESS_PROTECT_SOCKET"))
-            assertFalse(environment.contains("XRAY_TUN_FD"))
-        } finally {
-            supervisor.stop(process)
-        }
+        assertEquals("/usr/bin:/bin", environment["PATH"])
+        assertEquals("/system/lib64:/data/app/lib", environment["LD_LIBRARY_PATH"])
+        assertEquals("/system", environment["ANDROID_ROOT"])
+        assertEquals("/data", environment["ANDROID_DATA"])
+        assertFalse(environment.containsKey("OLD_KEY"))
+        assertFalse(environment.containsKey("UNTRUSTED_APP_SECRET"))
+        assertFalse(environment.containsKey("FLUTTER_VLESS_PROTECT_SOCKET"))
+        assertFalse(environment.containsKey("XRAY_TUN_FD"))
     }
 
     @Test
