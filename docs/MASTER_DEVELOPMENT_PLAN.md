@@ -167,6 +167,9 @@ The following are source-level findings from baseline commit `3040fc3ae9b7476460
 - Phase 0 source audit is documented in `docs/ARCHITECTURE_AUDIT_PHASE_0_2026-12-27.md`.
 - Phase 1 typed, redacted profile-resolution failure categories have been implemented in this working PR; build and test execution are still pending.
 - Phase 2 now routes both config-test paths through a shared native-TUN config builder also used by live libXray startup. A full JSON parity test is authored; execution is still pending.
+- Phase 2 source verification: the pinned Xray-core source at `cb0b20ee851d7fd68a903756b0c6ae3cd6486349` registers the `tun` inbound and explicitly skips listener-port validation for that protocol. Its pinned TUN implementation documents Android FD handoff through root `env.xray.tun.fd`. This confirms the source-level config schema/FD contract, but does not prove the packaged libXray `testXray` call succeeds on-device.
+- Phase 4 source review: the pinned libXray API is the single in-process Go runtime. Its upstream README warns against loading multiple independently built Go runtimes in one process. The deprecated legacy Xray/tun2socks executables must remain child-process-only until their full call graph and dependencies are retired; do not load them as native libraries alongside libXray.
+- Additional runtime safety fix: the process-wide libXray socket-protection callback now fails closed if its owning `VpnService` is absent or `protect(fd)` fails. Regression tests were added but have not been executed.
 
 Phase completion remains pending until its exit gate is supported by evidence. A green Android build is necessary but never sufficient proof of VPN functionality.
 
