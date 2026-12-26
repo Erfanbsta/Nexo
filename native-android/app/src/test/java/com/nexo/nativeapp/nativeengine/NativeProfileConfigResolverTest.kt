@@ -64,7 +64,7 @@ class NativeProfileConfigResolverTest {
         try {
             NativeProfileConfigResolver(FakeRepository("hysteria2://pw@server.example:443"), PlainCipher).resolve("profile-1")
             fail("Unsupported protocol must not be silently converted")
-        } catch (_: IllegalStateException) { }
+        } catch (_: IllegalArgumentException) { }
         try {
             NativeProfileConfigResolver(FakeRepository(null), PlainCipher).resolve("missing")
             fail("Missing profile must fail")
