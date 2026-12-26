@@ -105,6 +105,20 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
+    fun rejectsVisionFlowOnNonTcpTransports() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
+        assertRejected(base + "type=ws&security=tls&flow=xtls-rprx-vision")
+        assertRejected(base + "type=grpc&security=reality&sni=front.example&fp=chrome&pbk=key&flow=xtls-rprx-vision")
+    }
+
+    @Test
+    fun rejectsUnsupportedVlessEncryptionModes() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=tcp&security=none&"
+        assertRejected(base + "encryption=aes-128-gcm")
+        assertRejected(base + "encryption=unknown")
+    }
+
+    @Test
     fun rejectsUnknownOptionsInsteadOfSilentlyDroppingThem() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         assertRejected(base + "type=tcp&security=none&unsupportedFeature=enabled")
