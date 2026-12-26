@@ -413,8 +413,8 @@ class NativeXraySessionConfig internal constructor(
     private val localSocksUsername: String,
     private val localSocksPassword: String,
     val mtu: Int,
-    private val localSocksInboundTag: String,
-    private val selectedProxyOutboundTag: String,
+    private val localSocksInboundTag: String = "",
+    private val selectedProxyOutboundTag: String = "",
 ) {
     /**
      * Creates a probe-only config that pins the generated local SOCKS ingress to

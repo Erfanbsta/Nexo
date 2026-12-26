@@ -29,14 +29,16 @@ class NativeXrayConfigAssemblerTest {
         val ingressTag = original.getJSONArray("inbounds")
             .getJSONObject(original.getJSONArray("inbounds").length() - 1).getString("tag")
 
-        assertEquals(2, originalRules.length())
-        assertEquals(3, probeRules.length())
+        assertEquals(3, originalRules.length())
+        assertEquals(4, probeRules.length())
         assertEquals(ingressTag, probeRules.getJSONObject(0).getJSONArray("inboundTag").getString(0))
         assertEquals("proxy", probeRules.getJSONObject(0).getString("outboundTag"))
         assertEquals("direct", probeRules.getJSONObject(1).getString("outboundTag"))
-        assertEquals(originalRules.toString(), probeRules.let {
-            org.json.JSONArray().put(it.getJSONObject(1)).put(it.getJSONObject(2)).toString()
-        })
+        assertEquals(
+            originalRules.toString(),
+            org.json.JSONArray().put(probeRules.getJSONObject(1))
+                .put(probeRules.getJSONObject(2)).put(probeRules.getJSONObject(3)).toString(),
+        )
     }
 
     @Test
