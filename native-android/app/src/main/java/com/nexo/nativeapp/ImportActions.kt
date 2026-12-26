@@ -121,6 +121,7 @@ internal fun rememberImportActions(
                         else startImport { text }
                     }
                     .addOnFailureListener { onResult(unavailable, false) }
+                    .addOnCanceledListener { onResult("QR scan cancelled.", false) }
             } catch (_: Exception) {
                 onResult(unavailable, false)
             }
