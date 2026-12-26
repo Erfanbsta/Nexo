@@ -262,6 +262,7 @@ class NativeXrayVpnService : VpnService() {
             "Native VPN session resource ownership could not be initialized."
         }
         val group = checkNotNull(sessionResourceGroup)
+        var startupStage = NativeVpnStartupFailure.Stage.PHYSICAL_NETWORK
         try {
             val connectivity = checkNotNull(getSystemService(ConnectivityManager::class.java)) {
                 "Android connectivity service is unavailable."
@@ -280,6 +281,7 @@ class NativeXrayVpnService : VpnService() {
             defaultNetwork = underlay
             setUnderlyingNetworks(arrayOf(underlay))
 
+            startupStage = NativeVpnStartupFailure.Stage.DNS_PROXY
             val resolver = AndroidPhysicalNetworkDnsResolver(
                 connectivity = connectivity,
                 resolveNetwork = { defaultNetwork },
@@ -292,6 +294,7 @@ class NativeXrayVpnService : VpnService() {
             }
             check(group.add(dnsProxy)) { "Native VPN session stopped during DNS proxy setup." }
 
+            startupStage = NativeVpnStartupFailure.Stage.SOCKET_PROTECTION
             val protection = NativeLibXraySocketProtectionResource(
                 api = libXray,
                 service = this,
@@ -300,19 +303,23 @@ class NativeXrayVpnService : VpnService() {
             check(group.add(protection)) {
                 "Native VPN session stopped during libXray socket protection setup."
             }
+            startupStage = NativeVpnStartupFailure.Stage.RUNTIME_VERSION
             check(libXray.xrayVersion() == NativeLibXrayApi.EXPECTED_XRAY_VERSION) {
                 "The packaged libXray runtime is not the expected Xray 26.12.22 build."
             }
 
+            startupStage = NativeVpnStartupFailure.Stage.ASSETS
             val assetDirectory = NativeXrayAssetInstaller(
                 context = this,
                 privateDirectory = filesDir,
             ).ensureInstalled().absolutePath
+            startupStage = NativeVpnStartupFailure.Stage.TUN
             val tun = establishAndOwnTunForLibXray(
                 sessionName = sessionName,
                 sessionConfig = prepared.sessionConfig,
                 disallowedApplications = prepared.disallowedApplications,
             )
+            startupStage = NativeVpnStartupFailure.Stage.LIBXRAY_START
             val runtime = NativeLibXrayRuntimeResource(
                 api = libXray,
                 tun = tun,
@@ -324,6 +331,7 @@ class NativeXrayVpnService : VpnService() {
             }
             runtime.start()
 
+            startupStage = NativeVpnStartupFailure.Stage.RUNTIME_COMMIT
             val committed = synchronized(this) {
                 val tunReady = group.owns(tun) &&
                     runCatching { tun.fileDescriptor.valid() }.getOrDefault(false)
@@ -346,7 +354,7 @@ class NativeXrayVpnService : VpnService() {
             }
         } catch (failure: Throwable) {
             runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
-            throw failure
+            throw NativeVpnStartupFailure.from(startupStage, failure)
         }
     }
 
@@ -354,10 +362,9 @@ class NativeXrayVpnService : VpnService() {
      * Runs the Native transport startup transaction on a background thread.
      *
      * The prepared profile has already passed Xray config-test validation. This
-     * method then installs one resource owner, starts the protected broker and
-     * Xray H handshake, establishes the TUN from the exact prepared preference
-     * snapshot, starts tun2socks and transfers the descriptor. Any failure rolls
-     * the entire service-owned resource group back in reverse registration order.
+     * method installs one resource owner, configures physical DNS and socket
+     * protection, establishes Android's TUN, and starts in-process libXray on
+     * that TUN FD. Any failure rolls the service-owned resources back.
      *
      * IMPORTANT: the return value means only that process startup and FD handoff
      * completed. It is deliberately NOT a connected/packet-ready result. A separate
@@ -513,10 +520,20 @@ class NativeXrayVpnService : VpnService() {
                     libXray = libXray,
                 )
             }
-            val readiness = packetPathProbe.verifyEngineReadiness()
-            if (readiness != NativeVpnEngine.StartResult.AuthenticatedPacketPathReady ||
-                !isRuntimeTransportCommitted()
-            ) {
+            val probeResult = packetPathProbe.verify()
+            if (probeResult != NativeAuthenticatedPacketPathProbe.Result.AuthenticatedPacketPathReady) {
+                val reason = when (probeResult) {
+                    NativeAuthenticatedPacketPathProbe.Result.TimedOut -> NativeVpnStartupFailure.Reason.TIMEOUT
+                    is NativeAuthenticatedPacketPathProbe.Result.UnverifiedHttpResponse -> NativeVpnStartupFailure.Reason.REJECTED_RESPONSE
+                    NativeAuthenticatedPacketPathProbe.Result.Unavailable -> NativeVpnStartupFailure.Reason.UNAVAILABLE
+                    NativeAuthenticatedPacketPathProbe.Result.AuthenticatedPacketPathReady -> error("Unreachable probe state.")
+                }
+                throw NativeVpnStartupFailure(
+                    NativeVpnStartupFailure.Stage.PACKET_PATH_PROBE,
+                    reason,
+                )
+            }
+            if (!isRuntimeTransportCommitted()) {
                 withContext(NonCancellable + Dispatchers.IO) {
                     check(closeProtectedResources()) {
                         "Native VPN resources could not be rolled back after packet-path verification failed."
