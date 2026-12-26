@@ -666,27 +666,43 @@ class NativeXrayVpnService : VpnService() {
         // exposes all-network callbacks, so resolve the actual default through
         // activeNetwork instead of treating an arbitrary matching network as default.
         val hasDefaultCallback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+        fun isEligiblePhysical(network: Network): Boolean {
+            val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
+            return NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
+                hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                isValidated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                isVpnTransport = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+            )
+        }
+
         fun refreshUnderlyingNetwork(
             callbackNetwork: Network? = null,
             callbackCapabilities: NetworkCapabilities? = null,
         ) {
-            val active = if (hasDefaultCallback) callbackNetwork else connectivity.activeNetwork
-            defaultNetwork = active
-            // Prefer the capabilities delivered with this callback when it describes
-            // the selected network; otherwise query the current active network.
-            val capabilities = if (active != null && active == callbackNetwork && callbackCapabilities != null) {
-                callbackCapabilities
-            } else {
-                active?.let(connectivity::getNetworkCapabilities)
+            val callbackIsVpn = callbackCapabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                ?: callbackNetwork?.let(connectivity::getNetworkCapabilities)
+                    ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                ?: false
+            if (callbackNetwork != null && callbackIsVpn) {
+                // The app's default route can become the VPN itself after establish().
+                // Keep the last validated physical underlay instead of replacing it
+                // with the VPN Network (which would recurse physical DNS).
+                val retained = defaultNetwork?.takeIf(::isEligiblePhysical)
+                defaultNetwork = retained
+                setUnderlyingNetworks(retained?.let { arrayOf(it) } ?: emptyArray())
+                return
             }
-            val usable = capabilities?.let {
-                NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
-                    hasInternet = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-                    isValidated = it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
-                    isVpnTransport = it.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
-                )
-            } == true
-            setUnderlyingNetworks(if (usable && active != null) arrayOf(active) else emptyArray())
+
+            val candidate = when {
+                callbackNetwork != null && isEligiblePhysical(callbackNetwork) -> callbackNetwork
+                else -> {
+                    val active = connectivity.activeNetwork
+                    active?.takeIf(::isEligiblePhysical)
+                        ?: connectivity.allNetworks.firstOrNull(::isEligiblePhysical)
+                }
+            }
+            defaultNetwork = candidate
+            setUnderlyingNetworks(candidate?.let { arrayOf(it) } ?: emptyArray())
         }
 
         val callback = object : ConnectivityManager.NetworkCallback() {
