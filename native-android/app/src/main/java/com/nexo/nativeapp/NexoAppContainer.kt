@@ -91,10 +91,6 @@ class NexoAppContainer(context: Context) {
     val nativeXrayOutboundLatencyTester = NativeXrayOutboundLatencyTester(
         resolver = nativeProfileConfigResolver,
         assembler = nativeXrayConfigAssembler,
-        validator = nativeXrayConfigValidator,
-        assetInstaller = nativeXrayAssetInstaller,
-        processSupervisor = nativeRuntimeProcessSupervisor,
-        privateDirectory = appContext.noBackupFilesDir,
     )
 
     /** Created on first UI use and kept for the life of the process. */
