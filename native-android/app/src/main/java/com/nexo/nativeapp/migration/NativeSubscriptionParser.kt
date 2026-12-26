@@ -79,7 +79,7 @@ object NativeSubscriptionParser {
         return decoded.takeIf { decodedText -> SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) } } ?: value
     }
 
-    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "hysteria2", "hy2")
+    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "http", "hysteria2", "hy2")
     private const val MAX_CONTENT_BYTES = 1024 * 1024
     private const val MAX_PROFILE_COUNT = 500
     private const val BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-"
