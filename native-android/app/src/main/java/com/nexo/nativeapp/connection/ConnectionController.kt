@@ -67,7 +67,9 @@ class ConnectionController(
                 NativeVpnConnectionSession.ConnectResult.Connected,
                 NativeVpnConnectionSession.ConnectResult.AlreadyConnected -> null
                 NativeVpnConnectionSession.ConnectResult.ConsentRequired -> "Android VPN permission is required."
-                NativeVpnConnectionSession.ConnectResult.StartFailed -> "The VPN could not start. Check the profile and retry."
+                NativeVpnConnectionSession.ConnectResult.StartFailed ->
+                    (session.state.value as? NativeVpnConnectionSession.State.Failed)?.message
+                        ?: "The VPN could not start. Check the profile and retry."
                 NativeVpnConnectionSession.ConnectResult.SessionClosed -> "The VPN session is no longer available."
                 is NativeVpnConnectionSession.ConnectResult.PreparationFailed ->
                     result.reason.toSafeUiMessage()
