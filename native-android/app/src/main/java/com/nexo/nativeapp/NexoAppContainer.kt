@@ -93,7 +93,7 @@ class NexoAppContainer(context: Context) {
         processSupervisor = nativeRuntimeProcessSupervisor,
         privateDirectory = appContext.noBackupFilesDir,
     )
-    val nativeXrayOutboundLatencyTester = NativeXrayOutboundLatencyTester(
+    internal val nativeXrayOutboundLatencyTester = NativeXrayOutboundLatencyTester(
         resolver = nativeProfileConfigResolver,
         assembler = nativeXrayConfigAssembler,
         libXray = nativeLibXrayApi,
