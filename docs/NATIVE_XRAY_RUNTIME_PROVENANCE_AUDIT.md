@@ -59,3 +59,22 @@ Still required before treating the dependency as fully supply-chain-approved:
 ## Decision
 
 **Do not replace the current AAR in the immediate implementation slice.** It is a native binary dependency and the active Nexo code consumes it without Flutter APIs. First complete the byte-for-byte, license and source-provenance checks above. In parallel, Nexo can safely complete its own Kotlin DNS/routing policy and Android lifecycle implementation without waiting for a new Core build.
+
+
+## Latest upstream Xray status (2026-12-26)
+
+The upstream Xray Core release is now **v26.12.22** (published 2026-12-22), and the upstream **XTLS/libXray v26.12.22** Android release is available. The current Nexo Maven dependency remains `26.11.9-protect1`; it is **not** the latest Core.
+
+The upstream libXray Android binding is not a drop-in replacement for the current executable-based integration. Its documented Android API uses managed `runXray`/`stopXray` calls, Android dialer-controller callbacks (`RegisterDialerController` / `SetDNS`), and a TUN FD supplied through the Xray config environment (`xray.tun.fd`). The current Nexo implementation instead launches `libxray.so` as a CLI child, starts a separate `libtun2socks.so`, and expects the producer-specific `FLUTTER_VLESS_PROTECT_SOCKET` SCM_RIGHTS handshake.
+
+Therefore, changing only the Maven version or the `EXPECTED_XRAY_VERSION` constant would be unsafe and would not upgrade the actual runtime. A proper v26.12.22 upgrade must either:
+1. migrate the Kotlin engine to the upstream libXray Android binding and its managed TUN/dialer-controller lifecycle; or
+2. produce a new source-pinned Android runtime build with the existing protection overlay ported, audited and tested against Core v26.12.22.
+
+Until one of those paths is complete, keep the exact currently verified dependency pin rather than silently substituting an incompatible binary. The immediate protected-socket environment allowlist defect is tracked separately in the Native startup fix PR. The app must not report the runtime as upgraded to v26.12.22 yet.
+
+Sources:
+- Xray Core v26.12.22: https://github.com/XTLS/Xray-core/releases/tag/v26.12.22
+- libXray v26.12.22: https://github.com/XTLS/libXray/releases/tag/v26.12.22
+- libXray Android wrapper API: https://github.com/XTLS/libXray/blob/v26.12.22/android_wrapper.go
+- libXray Android TUN FD and managed lifecycle documentation: https://github.com/XTLS/libXray/blob/v26.12.22/README.md

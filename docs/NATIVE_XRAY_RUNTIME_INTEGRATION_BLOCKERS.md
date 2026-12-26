@@ -12,7 +12,9 @@ This document separates code already present from the evidence and implementatio
 - Bounded encrypted profile resolver and raw Xray JSON structural checks.
 - Packaged runtime version probe and bounded Xray `-test -config` validator.
 - Serialized `NativeVpnSessionCoordinator` contract and tests for state transitions, timeouts, cancellation/failure cleanup and retry.
-- Flutter remains the sole production VPN/TUN owner. Native UI currently does not claim that it is connected.
+- The repository is Native Kotlin/Compose only; Flutter is no longer present in the active application.
+- `NativeXrayVpnService` is the sole VPN/TUN owner and the bound connection session invokes the Xray/tun2socks startup transaction.
+- The transaction includes protected-socket handshake, TUN establishment, tun2socks FD handoff and an authenticated packet-path gate. These code paths still require device-level traffic acceptance; their presence is not proof of a working tunnel.
 
 ## Production runtime integration — blocked until evidence is obtained
 
@@ -38,7 +40,7 @@ This document separates code already present from the evidence and implementatio
 - Redact server addresses, UUIDs, passwords, Reality keys and raw configs from logs, exceptions and UI state.
 - Use private temporary files only where unavoidable; ensure deletion on success, failure, timeout and cancellation.
 - Fail closed for unsupported profile modes, DNS/routing features and runtime ABI/API mismatches.
-- Preserve Flutter connection ownership and stored data until Native is fully accepted and a reversible cutover is approved.
+- Preserve the existing app ID, signing identity, encrypted profile data and user settings while completing the Native runtime; do not introduce a second VPN owner.
 
 ## Acceptance evidence required
 
@@ -49,4 +51,4 @@ This document separates code already present from the evidence and implementatio
 
 ## Current disposition
 
-**Do not merge this PR as a completed Native VPN migration, switch the production owner, remove Flutter, or publish a 5.0.0 release based on the current foundation.** The branch is useful tested groundwork, but a production runtime/service and real packet-flow acceptance remain open.
+**Do not treat the current implementation as production-ready or publish a release based only on build/config-test success.** Native is already the active application and sole VPN owner, but real packet-flow acceptance, device lifecycle tests and the verified runtime upgrade remain open.
