@@ -2,6 +2,8 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.InputStream
 import java.net.URI
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.util.Properties
 import java.util.zip.ZipFile
@@ -345,8 +347,8 @@ tasks.register("auditNativeXrayElfAlignment") {
             val dataEncoding = bytes[5].toInt() and 0xff
             require(elfClass == 1 || elfClass == 2) { "$name uses an unsupported ELF class." }
             require(dataEncoding == 1 || dataEncoding == 2) { "$name uses an unsupported ELF byte order." }
-            val order = if (dataEncoding == 1) java.nio.ByteOrder.LITTLE_ENDIAN else java.nio.ByteOrder.BIG_ENDIAN
-            val buffer = java.nio.ByteBuffer.wrap(bytes).order(order)
+            val order = if (dataEncoding == 1) ByteOrder.LITTLE_ENDIAN else ByteOrder.BIG_ENDIAN
+            val buffer = ByteBuffer.wrap(bytes).order(order)
 
             val programHeaderOffset = if (elfClass == 2) {
                 buffer.getLong(32)
