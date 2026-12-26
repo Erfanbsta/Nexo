@@ -50,6 +50,7 @@ import com.nexo.nativeapp.data.NativeSubscriptionSource
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State
 import com.nexo.nativeapp.security.ProfilePayloadCipher
+import com.nexo.nativeapp.nativeengine.NativeXrayOutboundLatencyTester
 import com.nexo.nativeapp.ui.components.CircleIconButton
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.PowerButton
@@ -67,6 +68,7 @@ internal fun HomeScreen(
     sources: Flow<List<NativeSubscriptionSource>>,
     sourceLinks: Flow<Map<String, Set<String>>>,
     cipher: ProfilePayloadCipher,
+    latencyTester: NativeXrayOutboundLatencyTester,
     hapticsEnabled: Flow<Boolean>,
     reduceMotionEnabled: Flow<Boolean>,
     connection: ConnectionController,
@@ -101,10 +103,10 @@ internal fun HomeScreen(
 
     var subscriptionRefreshVersion by remember { mutableStateOf(0) }
     LaunchedEffect(subscriptionRefreshVersion, summaries, state) {
-        if (subscriptionRefreshVersion > 0 && state == State.Disconnected && summaries.isNotEmpty() && !testing) {
+        if (subscriptionRefreshVersion > 0 && state == State.Disconnected && profileList.isNotEmpty() && !testing) {
             testing = true
             latencyJob = scope.launch {
-                try { latencies = measureTcpLatency(summaries) }
+                try { latencies = latencyTester.measure(profileList) }
                 finally { testing = false; latencyJob = null }
             }
         }
@@ -237,7 +239,7 @@ internal fun HomeScreen(
                             }
                         }
                     },
-                ) { Text(if (testing) "Cancel test" else "Test TCP ping") }
+                ) { Text(if (testing) "Cancel test" else "Test ping") }
                 TextButton(
                     enabled = tab == 0 || !subscriptions.busy,
                     onClick = { if (tab == 0) onManageProfiles() else subscriptions.add() },

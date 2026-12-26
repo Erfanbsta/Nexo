@@ -35,17 +35,7 @@ import com.nexo.nativeapp.migration.ProfileSummaryReader
 import com.nexo.nativeapp.security.ProfilePayloadCipher
 import com.nexo.nativeapp.ui.theme.NexoConnected
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.net.InetSocketAddress
-import java.net.Socket
 
 /** Decrypts off the main thread and keeps only protocol and endpoint. */
 @Composable
@@ -70,36 +60,6 @@ internal fun rememberProfileSummaries(
     }
     return summaries
 }
-
-/** TCP connect time in milliseconds per profile; -1 means unreachable. Not a tunnel test. */
-internal suspend fun measureTcpLatency(summaries: Map<String, ProfileSummary>): Map<String, Long> =
-    coroutineScope {
-        val limit = Semaphore(8)
-        summaries.mapNotNull { (id, summary) ->
-            val host = summary.host ?: return@mapNotNull null
-            val port = summary.port ?: return@mapNotNull null
-            async(Dispatchers.IO) {
-                limit.withPermit {
-                    currentCoroutineContext().ensureActive()
-                    val latency = try {
-                        Socket().use { socket ->
-                            val address = InetSocketAddress(host, port)
-                            val start = System.nanoTime()
-                            socket.connect(address, 3_000)
-                            currentCoroutineContext().ensureActive()
-                            (System.nanoTime() - start) / 1_000_000
-                        }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        -1L
-                    }
-                    currentCoroutineContext().ensureActive()
-                    id to latency
-                }
-            }
-        }.awaitAll().toMap()
-    }
 
 @Composable
 internal fun ProfileRow(

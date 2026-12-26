@@ -223,6 +223,7 @@ class MainActivity : ComponentActivity() {
                                 sources = container.subscriptionSources.sources,
                                 sourceLinks = container.subscriptionSources.links,
                                 cipher = container.profileSecretStore,
+                                latencyTester = container.nativeXrayOutboundLatencyTester,
                                 hapticsEnabled = container.preferencesRepository.hapticsEnabled,
                                 reduceMotionEnabled = container.preferencesRepository.reduceMotionEnabled,
                                 connection = connection,
