@@ -38,7 +38,7 @@ class NativeProfileConfigValidationUseCase(
         } catch (_: Exception) {
             return Outcome.SessionAssemblyFailed
         }
-        val result = withContext(Dispatchers.IO) { validator.validate(sessionConfig.json) }
+        val result = withContext(Dispatchers.IO) { validator.validate(sessionConfig.xrayTestJson()) }
         return when (result) {
             NativeXrayConfigValidator.ValidationResult.Valid -> Outcome.ConfigAcceptedByEngine
             NativeXrayConfigValidator.ValidationResult.InvalidInput -> Outcome.InvalidConfig
