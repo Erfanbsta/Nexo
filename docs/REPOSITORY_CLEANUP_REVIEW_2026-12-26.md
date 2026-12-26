@@ -55,3 +55,8 @@ Updated historical-scope headers:
 - Legacy Flutter-era `docs/THIRD_PARTY_NOTICES.md` and Native runtime research notices
 
 A repository-wide reference search confirmed `NativeScreens.kt` had no declarations or source consumers; it was only a 2-line empty placeholder. It was safely deleted in commit `842613870102a84fc5b9aa5becb63f3903f4a6de`. No active behavior, resources, user data or signing identity was changed. Other source/runtime files remain pending deeper dependency proof; the active libXray path and legacy validator/geodata assets still have shared dependencies.
+
+
+## Source cleanup pass — shared sensitive-buffer utility
+
+The duplicate private `WipingByteArrayOutputStream` implementation in `NativeSubscriptionFetcher.kt` was removed. Subscription fetching now reuses the existing package-internal utility in `NativeImportHelpers.kt`, so both file import and subscription download share one credential-buffer wiping implementation. The change is recorded in commit `3cb0d2bdba419ca26e0c65b5e361cb3cb919dc7c`. This is a source-level refactor; unit tests and Android build have not been run in this cleanup session.
