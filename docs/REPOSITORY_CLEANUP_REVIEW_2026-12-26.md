@@ -85,3 +85,9 @@ A conservative import-usage scan was run across the extracted UI/action files. I
 - `TextButton` from `NativeSettingsScreen.kt` (commit `8177918`)
 
 The same scan found five stale imports in `MainActivity.kt` (`Row`, `Button`, `Card`, ML Kit `Barcode`, and coroutine `Flow`), removed in commit `aa735fc`. Compose state delegate extension imports `getValue`/`setValue` were deliberately preserved because they are required by delegated state syntax despite often appearing only once. This is a text-level import audit; compiler validation is still pending.
+
+## Dependency-boundary pass — legacy Xray AAR status clarified
+
+The Android Gradle dependency declaration now explicitly labels `dev.tfox.fluttervless:xray-android:26.11.9-protect1` as a transitional legacy AAR, not the active VPN engine. Current remaining uses are the executable-based config validator and bundled GeoIP/GeoSite assets; therefore removing the dependency now would break retained behavior. The comment also records the required prerequisite for retirement: replace those consumers first. Commit: `bc9e3c194d1297c6040c275a736b32b6c07d36a9`.
+
+This pass found no additional file safe to delete based solely on repository-level evidence. Legacy classes/tests, native libraries, Room schema/migration fixtures, profile encryption, signing configuration, and workflow behavior remain protected. The next meaningful reduction is a coordinated legacy-validator/geodata migration, not more speculative pruning. Gradle build and tests have not been run during this cleanup pass.
