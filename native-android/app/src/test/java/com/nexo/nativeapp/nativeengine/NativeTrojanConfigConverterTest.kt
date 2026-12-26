@@ -21,6 +21,23 @@ class NativeTrojanConfigConverterTest {
     }
 
     @Test
+    fun convertsCloudflareStyleWsTlsTrojanIncludingFingerprintAndAlpn() {
+        val config = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://test-password@104.21.31.197:8443?path=%2Ferfanbs&security=tls&alpn=http%2F1.1&insecure=0&host=sbzshop.ir&fp=chrome&type=ws&allowInsecure=0&sni=sbzshop.ir#Cloudflare"
+        ))
+        val outbound = config.getJSONArray("outbounds").getJSONObject(0)
+        val server = outbound.getJSONObject("settings").getJSONArray("servers").getJSONObject(0)
+        assertEquals(8443, server.getInt("port"))
+        val stream = outbound.getJSONObject("streamSettings")
+        assertEquals("/erfanbs", stream.getJSONObject("wsSettings").getString("path"))
+        assertEquals("sbzshop.ir", stream.getJSONObject("wsSettings").getJSONObject("headers").getString("Host"))
+        val tls = stream.getJSONObject("tlsSettings")
+        assertEquals("sbzshop.ir", tls.getString("serverName"))
+        assertEquals("chrome", tls.getString("fingerprint"))
+        assertEquals("http/1.1", tls.getJSONArray("alpn").getString(0))
+    }
+
+    @Test
     fun mapsGrpcServiceNameFromCaseNormalizedOption() {
         val config = JSONObject(NativeTrojanConfigConverter.convert(
             "trojan://secret@example.com:443?type=grpc&serviceName=grpc-edge&mode=multi"
