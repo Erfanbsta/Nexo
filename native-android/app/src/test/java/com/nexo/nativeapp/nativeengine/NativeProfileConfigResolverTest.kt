@@ -169,7 +169,7 @@ class NativeProfileConfigResolverTest {
         } catch (failure: NativeProfileResolutionException) {
             assertEquals(NativeProfileResolutionFailure.DECRYPTION_FAILED, failure.failure)
             assertEquals("Native profile resolution failed: DECRYPTION_FAILED", failure.message)
-            assertEquals("sensitive decrypt detail", failure.cause?.message)
+            assertEquals("IllegalStateException", failure.causeType)
         }
     }
 
