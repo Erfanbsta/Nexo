@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.domain.filterAndSortProfiles
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
+import com.nexo.nativeapp.nativeengine.toSafeUiMessage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -189,14 +190,16 @@ internal fun NativeProfilesScreen(
                                             when (onValidateProfile(profile.id)) {
                                                 NativeProfileConfigValidationUseCase.Outcome.ConfigAcceptedByEngine ->
                                                     "Xray accepted this profile configuration. No VPN connection was started."
-                                                NativeProfileConfigValidationUseCase.Outcome.ProfileResolutionFailed ->
-                                                    "The encrypted profile could not be resolved safely."
+                                                is NativeProfileConfigValidationUseCase.Outcome.ProfileResolutionFailed ->
+                                                    failure.failure.toSafeUiMessage()
+                                                NativeProfileConfigValidationUseCase.Outcome.UnsupportedProfileProtocol ->
+                                                    "This profile protocol is not supported by the Xray-only engine."
                                                 NativeProfileConfigValidationUseCase.Outcome.InvalidConfig ->
                                                     "The profile configuration is empty or invalid."
                                                 NativeProfileConfigValidationUseCase.Outcome.UnsupportedFeature ->
                                                     "This config uses an Xray feature or field combination that Native Nexo does not support yet."
                                                 NativeProfileConfigValidationUseCase.Outcome.SessionAssemblyFailed ->
-                                                    "Native could not prepare a private local SOCKS endpoint for this profile."
+                                                    "Native could not prepare the Xray TUN session configuration for this profile."
                                                 NativeProfileConfigValidationUseCase.Outcome.ConfigTooLarge ->
                                                     "The profile configuration exceeds the size limit."
                                                 NativeProfileConfigValidationUseCase.Outcome.RuntimeUnavailable ->
