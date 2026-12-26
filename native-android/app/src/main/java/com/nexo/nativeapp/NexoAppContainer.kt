@@ -8,6 +8,7 @@ import com.nexo.nativeapp.data.ProfileRepository
 import com.nexo.nativeapp.data.RoomProfileRepository
 import com.nexo.nativeapp.nativeengine.NativeRuntimeChildProcess
 import com.nexo.nativeapp.nativeengine.NativeXrayRuntimeLauncher
+import com.nexo.nativeapp.nativeengine.NativeXrayOutboundLatencyTester
 import com.nexo.nativeapp.nativeengine.NativeTun2SocksRuntimeLauncher
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigResolver
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
@@ -15,6 +16,7 @@ import com.nexo.nativeapp.nativeengine.NativeXrayAssetInstaller
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigAssembler
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigValidator
 import com.nexo.nativeapp.nativeengine.NativeXraySessionConfigPreparer
+import com.nexo.nativeapp.nativeengine.NativeLibXrayApi
 import com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase
 import com.nexo.nativeapp.nativeengine.NativeAuthenticatedPacketPathProbe
 import com.nexo.nativeapp.nativeengine.NativeVpnSessionCoordinator
@@ -45,6 +47,8 @@ class NexoAppContainer(context: Context) {
     // These are preparation/validation components only. They do not create a VpnService
     // or start Xray traffic; the bound Native session coordinator owns runtime startup.
     val nativeXrayAssetInstaller = NativeXrayAssetInstaller(appContext)
+    // One process-wide libXray binding is shared by config validation, pingBatch and VPN runtime.
+    internal val nativeLibXrayApi = NativeLibXrayApi()
     val nativeXrayConfigValidator = NativeXrayConfigValidator(
         nativeLibraryDir = File(appContext.applicationInfo.nativeLibraryDir),
         privateDirectory = appContext.noBackupFilesDir,
@@ -55,6 +59,8 @@ class NexoAppContainer(context: Context) {
     val nativeXraySessionConfigPreparer = NativeXraySessionConfigPreparer(
         assembler = nativeXrayConfigAssembler,
         validator = nativeXrayConfigValidator,
+        libXray = nativeLibXrayApi,
+        assetInstaller = nativeXrayAssetInstaller,
     )
     val nativeProfileConfigValidation = NativeProfileConfigValidationUseCase(
         nativeProfileConfigResolver,
@@ -87,6 +93,11 @@ class NexoAppContainer(context: Context) {
         processSupervisor = nativeRuntimeProcessSupervisor,
         privateDirectory = appContext.noBackupFilesDir,
     )
+    val nativeXrayOutboundLatencyTester = NativeXrayOutboundLatencyTester(
+        resolver = nativeProfileConfigResolver,
+        assembler = nativeXrayConfigAssembler,
+        libXray = nativeLibXrayApi,
+    )
 
     /** Created on first UI use and kept for the life of the process. */
     val connectionController: ConnectionController by lazy {
@@ -107,8 +118,7 @@ class NexoAppContainer(context: Context) {
         NativeXrayVpnEngineAdapter(
             service = service,
             sessionName = sessionName,
-            xrayLauncher = nativeXrayRuntimeLauncher,
-            tun2SocksLauncher = nativeTun2SocksRuntimeLauncher,
+            libXray = nativeLibXrayApi,
             packetPathProbe = nativeAuthenticatedPacketPathProbe,
         ),
     )

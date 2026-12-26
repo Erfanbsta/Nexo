@@ -10,6 +10,56 @@ import org.junit.Test
 class NativeXrayConfigAssemblerTest {
 
     @Test
+    fun convertsGeneratedIngressToNativeTunAndPassesTheOwnedFdThroughRootEnv() {
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_319 }).assemble(
+            """{
+                "inbounds":[{"tag":"existing","protocol":"socks","port":1080}],
+                "outbounds":[{"tag":"proxy","protocol":"vless"}],
+                "env":{"LD_PRELOAD":"untrusted.so","existing.setting":"untrusted"}
+            }""",
+            mtu = 1420,
+        )
+        val tunJson = JSONObject(assembled.libXrayTunJson(47))
+        val inbounds = tunJson.getJSONArray("inbounds")
+        val generated = inbounds.getJSONObject(inbounds.length() - 1)
+        val settings = generated.getJSONObject("settings")
+        val rules = tunJson.getJSONObject("routing").getJSONArray("rules")
+
+        assertEquals("existing", inbounds.getJSONObject(0).getString("tag"))
+        assertEquals("tun", generated.getString("protocol"))
+        assertEquals(0, generated.getInt("port"))
+        assertEquals(assembled.tunInboundTag, generated.getString("tag"))
+        assertEquals(1420, settings.getInt("mtu"))
+        assertEquals("26.26.26.1/30", settings.getJSONArray("gateway").getString(0))
+        assertEquals("fd26:26:26::1/126", settings.getJSONArray("gateway").getString(1))
+        assertEquals("10.0.85.53", settings.getJSONArray("dns").getString(0))
+        assertEquals("47", tunJson.getJSONObject("env").getString("xray.tun.fd"))
+        assertEquals(1, tunJson.getJSONObject("env").length())
+        assertFalse(tunJson.getJSONObject("env").has("existing.setting"))
+        assertFalse(tunJson.getJSONObject("env").has("LD_PRELOAD"))
+        assertEquals(assembled.tunInboundTag, rules.getJSONObject(1).getJSONArray("inboundTag").getString(0))
+        assertEquals("socks", JSONObject(assembled.json).getJSONArray("inbounds")
+            .getJSONObject(1).getString("protocol"))
+    }
+
+    @Test
+    fun libXrayValidationConfigCarriesThePrivateGeoDataDirectory() {
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_317 })
+            .assemble("""{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""")
+        val validated = JSONObject(assembled.libXrayTestJson("/data/user/0/com.nexo/files/xray"))
+        val environment = validated.getJSONObject("env")
+        assertEquals("/data/user/0/com.nexo/files/xray", environment.getString("xray.location.asset"))
+        assertEquals("/data/user/0/com.nexo/files/xray", environment.getString("XRAY_LOCATION_ASSET"))
+    }
+
+    @Test
+    fun rejectsInvalidAndroidTunDescriptorsForLibXray() {
+        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_318 })
+            .assemble("""{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""")
+        assertTrue(runCatching { assembled.libXrayTunJson(-1) }.isFailure)
+    }
+
+    @Test
     fun tun2SocksYamlUsesTheSameValidatedMtuAsTheSessionPolicy() {
         val assembled = NativeXrayConfigAssembler(portAllocator = { 24_324 })
             .assemble(

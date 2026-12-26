@@ -50,12 +50,12 @@ import com.nexo.nativeapp.data.NativeSubscriptionSource
 import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession.State
 import com.nexo.nativeapp.security.ProfilePayloadCipher
+import com.nexo.nativeapp.nativeengine.NativeXrayOutboundLatencyTester
 import com.nexo.nativeapp.ui.components.CircleIconButton
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.PowerButton
 import com.nexo.nativeapp.ui.components.SegmentedTabs
 import com.nexo.nativeapp.ui.theme.NexoConnected
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -67,6 +67,7 @@ internal fun HomeScreen(
     sources: Flow<List<NativeSubscriptionSource>>,
     sourceLinks: Flow<Map<String, Set<String>>>,
     cipher: ProfilePayloadCipher,
+    latencyTester: NativeXrayOutboundLatencyTester,
     hapticsEnabled: Flow<Boolean>,
     reduceMotionEnabled: Flow<Boolean>,
     connection: ConnectionController,
@@ -94,18 +95,17 @@ internal fun HomeScreen(
     var latencies by remember { mutableStateOf(emptyMap<String, Long>()) }
     var testing by remember { mutableStateOf(false) }
     var requestingNotificationPermission by remember { mutableStateOf(false) }
-    var latencyJob by remember { mutableStateOf<Job?>(null) }
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
     var subscriptionRefreshVersion by remember { mutableStateOf(0) }
     LaunchedEffect(subscriptionRefreshVersion, summaries, state) {
-        if (subscriptionRefreshVersion > 0 && state == State.Disconnected && summaries.isNotEmpty() && !testing) {
+        if (subscriptionRefreshVersion > 0 && state == State.Disconnected && profileList.isNotEmpty() && !testing) {
             testing = true
-            latencyJob = scope.launch {
-                try { latencies = measureTcpLatency(summaries) }
-                finally { testing = false; latencyJob = null }
+            scope.launch {
+                try { latencies = latencyTester.measure(profileList) }
+                finally { testing = false }
             }
         }
     }
@@ -222,22 +222,17 @@ internal fun HomeScreen(
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(
-                    // A test made while connected would go through the tunnel and mislead.
-                    enabled = (testing || (state == State.Disconnected && summaries.isNotEmpty())),
+                    // libXray pingBatch is process-global and has no cancellation API.
+                    // Keep the control disabled while the bounded native request is running.
+                    enabled = !testing && state == State.Disconnected && summaries.isNotEmpty(),
                     onClick = {
-                        if (testing) {
-                            latencyJob?.cancel()
-                            latencyJob = null
-                            testing = false
-                        } else {
-                            testing = true
-                            latencyJob = scope.launch {
-                                try { latencies = measureTcpLatency(summaries) }
-                                finally { testing = false; latencyJob = null }
-                            }
+                        testing = true
+                        scope.launch {
+                            try { latencies = latencyTester.measure(profileList) }
+                            finally { testing = false }
                         }
                     },
-                ) { Text(if (testing) "Cancel test" else "Test TCP ping") }
+                ) { Text(if (testing) "Testing…" else "Test ping") }
                 TextButton(
                     enabled = tab == 0 || !subscriptions.busy,
                     onClick = { if (tab == 0) onManageProfiles() else subscriptions.add() },

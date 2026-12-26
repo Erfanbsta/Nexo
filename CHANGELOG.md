@@ -4,6 +4,13 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [5.3.0-beta.4] - 2026-12-26
+
+- Replace TCP-only profile checks with upstream libXray v26.12.22 pingBatch measurements, routed explicitly through each profile's selected proxy outbound.
+- Move the active VPN session to the managed in-process libXray v26.12.22 engine and native Android TUN-FD handoff; remove tun2socks from the active transport path.
+- Protect Xray dialer/listener sockets through VpnService and preserve Android Private DNS for Go system lookups with a session-owned loopback resolver bridge.
+- Validate session configs with the upstream libXray testXray API and verify the runtime Core version before establishing the tunnel.
+
 ## [5.3.0-beta.3] - 2026-12-26
 
 - Polish the Native Android UI toward the approved mockup, including Home, subscription management, import, Settings and About.

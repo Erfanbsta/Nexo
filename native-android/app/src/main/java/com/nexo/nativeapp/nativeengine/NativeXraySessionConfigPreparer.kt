@@ -5,15 +5,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Owns the Xray-specific half of session preparation: private session config
- * assembly followed by validation against the pinned Xray runtime.
+ * Owns Xray session assembly and validates against both the transitional runtime
+ * contract and the pinned upstream libXray Core before a session can start.
  *
  * Profile lookup and user policy remain in the application use case. This class
  * does not start a process, create a service, or claim packet-path readiness.
  */
-class NativeXraySessionConfigPreparer(
+class NativeXraySessionConfigPreparer internal constructor(
     private val assembler: NativeXrayConfigAssembler,
     private val validator: NativeXrayConfigValidator,
+    private val libXray: NativeLibXrayApi? = null,
+    private val assetInstaller: NativeXrayAssetInstaller? = null,
 ) {
     suspend fun prepare(
         rawConfig: String,
@@ -37,6 +39,21 @@ class NativeXraySessionConfigPreparer(
             throw cancelled
         } catch (_: Exception) {
             return Result.EngineValidationFailed
+        }
+
+        if (validation == NativeXrayConfigValidator.ValidationResult.Valid && libXray != null) {
+            try {
+                withContext(Dispatchers.IO) {
+                    val assetDirectory = requireNotNull(assetInstaller) {
+                        "libXray validation requires the app-private Xray asset installer."
+                    }.ensureInstalled().absolutePath
+                    libXray.testXray(sessionConfig.libXrayTestJson(assetDirectory))
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                return Result.EngineRejectedConfig
+            }
         }
 
         return when (validation) {

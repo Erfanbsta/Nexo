@@ -32,6 +32,9 @@ class NativeXrayConfigAssembler(
             "Too many custom routing rules."
         }
         val config = JSONObject(rawConfig)
+        // Never trust profile-supplied process environment overrides. libXray runtime
+        // variables are injected later from app-owned paths and the service-owned TUN FD.
+        config.remove("env")
         canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns"))
         config.optJSONObject("dns")?.let { canonicalize(it, setOf("servers", "hosts")) }
         NativeXrayAddressPoolPolicy.validate(config)
@@ -216,7 +219,7 @@ class NativeXrayConfigAssembler(
                 ),
         )
 
-        return NativeXraySessionConfig(config.toString(), port, username, password, mtu)
+        return NativeXraySessionConfig(config.toString(), port, username, password, mtu, inboundTag, outboundTag)
     }
 
 
@@ -413,7 +416,59 @@ class NativeXraySessionConfig internal constructor(
     private val localSocksUsername: String,
     private val localSocksPassword: String,
     val mtu: Int,
+    private val localSocksInboundTag: String = "",
+    private val selectedProxyOutboundTag: String = "",
 ) {
+    internal val latencyProbeOutboundTag: String get() = selectedProxyOutboundTag
+    internal val tunInboundTag: String get() = localSocksInboundTag
+
+    /**
+     * Converts the prepared session ingress to Xray's native Android TUN inbound.
+     * The Android VpnService still owns interface addresses/routes; libXray receives
+     * the service-owned descriptor through the root env contract.
+     */
+    fun libXrayTestJson(assetDirectory: String): String {
+        require(assetDirectory.isNotBlank()) { "Xray asset directory is invalid." }
+        val config = JSONObject(json)
+        val environment = config.optJSONObject("env") ?: JSONObject()
+        environment.put("xray.location.asset", assetDirectory)
+        environment.put("XRAY_LOCATION_ASSET", assetDirectory)
+        config.put("env", environment)
+        return config.toString()
+    }
+
+    fun libXrayTunJson(tunFd: Int, assetDirectory: String? = null): String {
+        require(tunFd >= 0) { "Android TUN file descriptor is invalid." }
+        val config = JSONObject(json)
+        val inbounds = config.optJSONArray("inbounds")
+            ?: throw IllegalStateException("Prepared Xray config has no inbound list.")
+        val index = (0 until inbounds.length()).firstOrNull { item ->
+            inbounds.optJSONObject(item)?.optString("tag") == localSocksInboundTag
+        } ?: throw IllegalStateException("Prepared Xray TUN ingress could not be found.")
+        val tunSettings = JSONObject()
+            .put("name", "nexo")
+            .put("mtu", mtu)
+            .put("gateway", JSONArray().put("26.26.26.1/30").put("fd26:26:26::1/126"))
+            .put("dns", JSONArray().put("10.0.85.53").put("fd26:26:26::53"))
+        inbounds.put(
+            index,
+            JSONObject()
+                .put("tag", localSocksInboundTag)
+                .put("port", 0)
+                .put("protocol", "tun")
+                .put("settings", tunSettings),
+        )
+        val environment = config.optJSONObject("env") ?: JSONObject()
+        environment.put("xray.tun.fd", tunFd.toString())
+        assetDirectory?.let { directory ->
+            require(directory.isNotBlank()) { "Xray asset directory is invalid." }
+            environment.put("xray.location.asset", directory)
+            environment.put("XRAY_LOCATION_ASSET", directory)
+        }
+        config.put("env", environment)
+        return config.toString()
+    }
+
     fun tun2SocksYaml(): String =
         "proxy: 'socks5://$localSocksUsername:$localSocksPassword@127.0.0.1:$localSocksPort'\n" +
             "mtu: $mtu\n" +

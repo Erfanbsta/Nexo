@@ -16,7 +16,7 @@ EXPECTED_ABIS = {
     "x86": (1, 3),           # ELFCLASS32, EM_386
     "x86_64": (2, 62),       # ELFCLASS64, EM_X86_64
 }
-REQUIRED_LIBRARIES = ("libxray.so", "libtun2socks.so")
+REQUIRED_LIBRARIES = ("libxray.so", "libtun2socks.so", "libgojni.so")
 REQUIRED_ASSETS = ("assets/geoip.dat", "assets/geosite.dat")
 MIN_LOAD_ALIGNMENT = 16 * 1024
 ET_DYN = 3
@@ -136,7 +136,7 @@ def main() -> int:
         return 1
     print(
         "PASS: Native runtime APK contains "
-        f"{result['libraries']} ABI-matched executable libraries across "
+        f"{result['libraries']} ABI-matched native libraries across "
         f"{result['abis']} ABIs and {result['assets']} geodata assets."
     )
     return 0

@@ -43,7 +43,7 @@ def write_apk(
 ) -> None:
     with zipfile.ZipFile(path, "w") as archive:
         for abi in EXPECTED_ABIS:
-            for library in ("libxray.so", "libtun2socks.so"):
+            for library in ("libxray.so", "libtun2socks.so", "libgojni.so"):
                 entry = f"lib/{abi}/{library}"
                 if entry == omit:
                     continue
@@ -68,11 +68,16 @@ class NativeRuntimeApkVerifierTest(unittest.TestCase):
 
     def test_accepts_all_native_libraries_and_assets_for_each_abi(self) -> None:
         write_apk(self.apk)
-        self.assertEqual({"abis": 4, "libraries": 8, "assets": 2}, verify_apk(self.apk))
+        self.assertEqual({"abis": 4, "libraries": 12, "assets": 2}, verify_apk(self.apk))
 
     def test_rejects_missing_forwarder_for_one_abi(self) -> None:
         write_apk(self.apk, omit="lib/arm64-v8a/libtun2socks.so")
         with self.assertRaisesRegex(VerificationError, "libtun2socks.so"):
+            verify_apk(self.apk)
+
+    def test_rejects_missing_upstream_libxray_jni_for_one_abi(self) -> None:
+        write_apk(self.apk, omit="lib/arm64-v8a/libgojni.so")
+        with self.assertRaisesRegex(VerificationError, "libgojni.so"):
             verify_apk(self.apk)
 
     def test_rejects_library_with_wrong_elf_machine(self) -> None:
