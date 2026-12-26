@@ -164,6 +164,10 @@ The following are source-level findings from baseline commit `3040fc3ae9b7476460
 
 ## 8. Status
 
-Phase completion remains pending until its exit gate is supported by evidence. Begin with the source-level audit and the two confirmed defects above. A green Android build is necessary but never sufficient proof of VPN functionality.
+- Phase 0 source audit is documented in `docs/ARCHITECTURE_AUDIT_PHASE_0_2026-12-27.md`.
+- Phase 1 typed, redacted profile-resolution failure categories have been implemented in this working PR; build and test execution are still pending.
+- Phase 2 canonical TUN config parity is the next implementation target and is not yet fixed.
+
+Phase completion remains pending until its exit gate is supported by evidence. A green Android build is necessary but never sufficient proof of VPN functionality.
 
 References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/XTLS/Xray-core · https://github.com/Erfanbsta/Nexo
