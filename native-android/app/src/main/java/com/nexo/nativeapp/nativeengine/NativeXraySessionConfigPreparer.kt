@@ -11,7 +11,7 @@ import kotlinx.coroutines.withContext
  * Profile lookup and user policy remain in the application use case. This class
  * does not start a process, create a service, or claim packet-path readiness.
  */
-class NativeXraySessionConfigPreparer(
+class NativeXraySessionConfigPreparer internal constructor(
     private val assembler: NativeXrayConfigAssembler,
     private val validator: NativeXrayConfigValidator,
     private val libXray: NativeLibXrayApi? = null,
