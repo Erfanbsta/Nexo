@@ -12,7 +12,7 @@ import java.net.SocketTimeoutException
 /**
  * Verifies that ordinary app traffic can complete an authenticated HTTPS request
  * while the Native TUN is active. The request is deliberately NOT passed through
- * VpnService.protect(): it must traverse TUN -> tun2socks -> Xray outbound.
+ * VpnService.protect(): it must traverse Android TUN -> in-process libXray outbound.
  *
  * This probe is only a readiness signal when called after transport startup and
  * before the coordinator reports Connected. A process/FD check is not sufficient.
