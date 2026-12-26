@@ -34,7 +34,7 @@ class NativeXraySessionConfigPreparer internal constructor(
         }
 
         val validation = try {
-            withContext(Dispatchers.IO) { validator.validate(sessionConfig.json) }
+            withContext(Dispatchers.IO) { validator.validate(sessionConfig.xrayTestJson()) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
