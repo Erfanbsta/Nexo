@@ -222,3 +222,11 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - Profile preparation now records preference snapshot, split-tunnel/DNS/routing policy validation, selected-profile resolution, safe outbound protocol names, config sizes, compatibility-policy outcome, asset readiness and total duration.
 - VPN orchestration/runtime diagnostics now record Android VPN consent, service binding, coordinator state, startup stages and durations, physical underlay transport type, DNS proxy and socket-protection ownership, packaged Xray version, TUN parameters, runtime liveness, health snapshots, authenticated packet-path probe duration/outcome, rollback and automatic recovery attempts.
 - Added unit coverage for diagnostic redaction. Android compilation, unit-test execution, and real-device validation remain pending; this PR does not claim to fix the underlying libXray config rejection.
+
+
+## Beta 6 candidate preparation — 2026-12-27
+
+- PR #265 (`Upgrade Nexo diagnostics into a professional troubleshooting system`) was merged into `main` as merge commit `75f5ba821ab8c661531f8331698b9fd61d38c85e` after the Native Android build and unit-test workflow completed successfully on its exact head commit.
+- The validation workflow ran with `publish_release=false`; its release/signing job was skipped. No tag, signed APK, GitHub Release or Actions artifact was created by that validation run.
+- Beta 6 candidate metadata is prepared as versionName `5.6.0-beta.6`, fallback versionCode `42`, and manual workflow tag default `v5.6.0-beta.6`.
+- The diagnostics implementation is now in `main`, but the original libXray configuration rejection remains unresolved until a real-device capture is analyzed. The candidate is not release-approved until the user builds/installs it and provides the in-app Diagnostics export.
