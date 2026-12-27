@@ -34,12 +34,12 @@ internal object NativeDiagnosticsLogStore {
     private val mutableEntries = MutableStateFlow<List<Entry>>(emptyList())
     val entries = mutableEntries.asStateFlow()
 
-    private val urlPattern = Regex("""(?i)\\b(?:https?|socks5?|vmess|vless|trojan|ss)://[^\\s"'<>]+""")
-    private val ipv4Pattern = Regex("""(?<![\\w])(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?(?![\\w])""")
-    private val ipv6Pattern = Regex("""(?i)(?<![\\w])\\[?[0-9a-f]{0,4}:[0-9a-f:]{2,}\\]?(?::\\d{1,5})?(?![\\w])""")
-    private val uuidPattern = Regex("""(?i)\\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\b""")
+    private val urlPattern = Regex("""(?i)\b(?:https?|socks5?|vmess|vless|trojan|ss)://[^\s"'<>]+""")
+    private val ipv4Pattern = Regex("""(?<![\w])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?![\w])""")
+    private val ipv6Pattern = Regex("""(?i)(?<![\w])\[?[0-9a-f]{0,4}:[0-9a-f:]{2,}\]?(?::\d{1,5})?(?![\w])""")
+    private val uuidPattern = Regex("""(?i)\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b""")
     private val secretAssignmentPattern = Regex(
-        """(?i)\\b(password|passwd|user(?:name)?|uuid|token|secret|privatekey|publickey|shortid|alterid|authorization|cookie)\\b\\s*[:=]\\s*("[^"]*"|'[^']*'|[^,\\s}\\]]+)""",
+        """(?i)\b(password|passwd|user(?:name)?|uuid|token|secret|privatekey|publickey|shortid|alterid|authorization|cookie)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^,\s}\]]+)""",
     )
     private val longOpaqueValuePattern = Regex("""(?<![A-Za-z0-9])[A-Za-z0-9_+/=-]{48,}(?![A-Za-z0-9])""")
 
@@ -47,10 +47,7 @@ internal object NativeDiagnosticsLogStore {
     fun warn(message: String) = append("WARN", message)
     fun error(message: String) = append("ERROR", message)
 
-    /**
-     * Records useful exception context without exposing raw payloads.
-     * Cause messages are redacted and stack frames contain code locations only.
-     */
+    /** Records exception types, redacted messages and code locations without raw payloads. */
     fun warnFailure(stage: String, failure: Throwable) {
         val causes = generateSequence(failure) { it.cause }
             .take(MAX_CAUSE_DEPTH)
@@ -102,8 +99,7 @@ internal object NativeDiagnosticsLogStore {
             .replace(ipv4Pattern, "<redacted-ip>")
             .replace(ipv6Pattern, "<redacted-ip>")
             .replace(longOpaqueValuePattern, "<redacted-value>")
-        // Avoid dumping serialized config fragments embedded in native error strings.
-        safe = safe.replace(Regex("""\\{[^{}]{0,1200}\\}"""), "<redacted-object>")
+        safe = safe.replace(Regex("""\{[^{}]{0,1200}\}"""), "<redacted-object>")
         return safe.trim()
     }
 }
