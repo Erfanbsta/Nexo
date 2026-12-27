@@ -160,7 +160,6 @@ internal fun HomeScreen(
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
         contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
@@ -259,13 +258,15 @@ internal fun HomeScreen(
             }
         }
         item {
-            SegmentedTabs(
-                listOf("Local Profiles", "Subscriptions"),
-                tab,
-                { chosenTab = it },
-                icons = listOf(R.drawable.ic_list, R.drawable.ic_cloud),
-                reduceMotion = reduceMotion,
-            )
+            Box(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                SegmentedTabs(
+                    listOf("Local Profiles", "Subscriptions"),
+                    tab,
+                    { chosenTab = it },
+                    icons = listOf(R.drawable.ic_list, R.drawable.ic_cloud),
+                    reduceMotion = reduceMotion,
+                )
+            }
         }
         val row: @Composable (ProfileReference, Int, Int, Modifier) -> Unit = { profile, index, count, itemModifier ->
             GroupedRow(index, count, itemModifier) {
