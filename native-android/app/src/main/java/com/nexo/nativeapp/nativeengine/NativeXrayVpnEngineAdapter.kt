@@ -36,8 +36,12 @@ internal class NativeXrayVpnEngineAdapter(
     ): NativeVpnEngine.StartResult {
         // Android requires foreground entry from the main thread. The expensive
         // process/TUN/probe transaction is moved to Dispatchers.IO by the service.
-        withContext(Dispatchers.Main.immediate) {
-            service.enterForegroundForNativeSession()
+        try {
+            withContext(Dispatchers.Main.immediate) {
+                service.enterForegroundForNativeSession()
+            }
+        } catch (failure: Throwable) {
+            throw NativeVpnStartupFailure.from(NativeVpnStartupFailure.Stage.FOREGROUND, failure)
         }
         return service.startRuntimeSession(
             sessionName = sessionName,
