@@ -4,6 +4,14 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [5.6.0-beta.10] - 2026-12-27 (beta candidate; not released)
+
+- Include the merged Beta 9 build/test fixes from PRs #275 and #276: remove the remaining malformed escaped newline in the profile editor and correct socket-protection unit-test callback arguments.
+- Prepare Native Android candidate metadata as versionName `5.6.0-beta.10`, fallback versionCode `46`, and manual beta workflow default `v5.6.0-beta.10`.
+- Preserve applicationId `com.nexo.nexo_vpn`, permanent signing identity, encrypted user data, and the pinned Xray/libXray runtime. No signing configuration or secrets are changed.
+- GitHub Actions validation run #623 completed successfully on the merged PR #276 commit, covering debug APK assembly, Android runtime/manifest verification, and Native unit tests. This candidate preparation does not claim a signed APK, GitHub Release, installation or physical-device acceptance; run the workflow for Beta 10 and test the app on device before release approval.
+
+
 - Redesign the Native UI: Home, add-server menu, Settings, Network, Edit server, Connection log (now its own screen), Manage profiles and manual import.
 - Edit server now edits name, address, port, user ID/password and SNI as separate fields, keeps the raw config under Advanced, and can share a saved config as a QR code (built-in encoder, no new dependency).
 - Network adds one-tap routing switches (bypass local network, bypass `.ir` sites, block ads) stored as ordinary custom routing rules; DNS choices and switches save immediately.
