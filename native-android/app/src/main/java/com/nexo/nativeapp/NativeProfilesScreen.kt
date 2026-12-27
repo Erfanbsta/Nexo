@@ -129,7 +129,7 @@ internal fun NativeProfilesScreen(
                     onClick = { if (selectionMode) selectedProfiles = if (profile.id in selectedProfiles) selectedProfiles - profile.id else selectedProfiles + profile.id else attempt { onSelectProfile(profile.id) } },
                     onEdit = { onEditProfile(profile.id) },
                     detail = profile.groupName?.takeIf(String::isNotBlank),
-                    trailing = if (reordering && !sortByName) {
+                    trailing = if (selectionMode) null else if (reordering && !sortByName) {
                         {
                             Row {
                                 MoveButton(R.drawable.ic_up, "Move ${profile.displayName} up") { attempt { onMoveProfile(profile.id, -1) } }
