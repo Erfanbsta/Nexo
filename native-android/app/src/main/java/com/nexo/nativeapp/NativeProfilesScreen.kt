@@ -1,6 +1,7 @@
 package com.nexo.nativeapp
 
 import com.nexo.nativeapp.ui.components.GlassCard
+import com.nexo.nativeapp.ui.components.NexoTextField
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.Composable
@@ -83,12 +83,16 @@ internal fun NativeProfilesScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             com.nexo.nativeapp.ui.components.BackHeader(onBack, "Profiles")
-            TextField(
+            Text(
+                "Organize, validate and manage your imported Xray configurations.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            NexoTextField(
                 value = profileSearch,
                 onValueChange = { profileSearch = it.take(120) },
-                label = { Text("Search profiles and groups") },
+                placeholder = "Search profiles and groups",
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
             )
             GlassCard {
                 Column(
