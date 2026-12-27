@@ -192,6 +192,7 @@ The following are source-level findings from baseline commit `3040fc3ae9b7476460
 - The connection session now preserves the coordinator's safe failure category instead of reducing every runtime exception to a generic start failure; the connection controller displays that safe stage-specific message. Raw exception messages, server endpoints, credentials and config data are not surfaced.
 - The authenticated packet-path gate now distinguishes timeout, non-204 HTTP response and unavailable network as safe categories while still failing closed and rolling back the entire session. Cancellation continues to propagate.
 - Corrected stale service/probe documentation: the active path is Android TUN directly attached to in-process libXray, not the deprecated tun2socks child-process path.
+- Hardened Android network/foreground teardown: failed `unregisterNetworkCallback` retains the callback owner for a retry, and failed `stopForeground` retains the foreground flag; cleanup success now includes network-tracking release rather than silently discarding those failures.
 - **Not yet proven:** JVM/Android tests have not been executed; no real-device connection, DNS, routing, IPv4/IPv6, revoke, network handover or no-leak acceptance has been performed. These changes improve diagnosis and do not by themselves establish the root cause of the user's connection failure.
 
 Phase completion remains pending until its exit gate is supported by evidence. A green Android build is necessary but never sufficient proof of VPN functionality.
