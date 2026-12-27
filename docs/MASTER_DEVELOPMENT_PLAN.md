@@ -261,3 +261,4 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - Restyled profile ping results as compact latency pills with semantic colors for fast, moderate, slow and timeout results; measurement and thresholds are unchanged.
 - Added the currently selected server name to the Home connection card, distinguishing the selected server from the connection state.
 - Existing profile selection, edit, import, subscription, ping and connection actions remain connected to their original callbacks.
+- Reused the rounded Nexo text-field treatment in profile rename and group-edit dialogs so profile search and profile-management forms share a consistent input style.
