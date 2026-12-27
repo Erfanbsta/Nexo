@@ -356,6 +356,7 @@ class MainActivity : ComponentActivity() {
                             NativeSettingsScreen(
                                 preferences = container.preferencesRepository,
                                 forceReduceMotion = systemAnimationsDisabled,
+                                onOpenProfiles = { navController.navigate("profiles") },
                                 onOpenNetworkSettings = { navController.navigate("network-settings") },
                                 onOpenAbout = { navController.navigate("about") },
                             )
