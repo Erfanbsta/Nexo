@@ -225,6 +225,7 @@ class MainActivity : ComponentActivity() {
                                 migrationRecoveryMessage = migrationRecoveryMessage,
                                 onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
                                 onImportManually = { navController.navigate("import-profile") },
+                                onManageProfiles = { navController.navigate("profiles") },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
                             )
                             LaunchedEffect(Unit) {
@@ -355,7 +356,6 @@ class MainActivity : ComponentActivity() {
                             NativeSettingsScreen(
                                 preferences = container.preferencesRepository,
                                 forceReduceMotion = systemAnimationsDisabled,
-                                onOpenProfiles = { navController.navigate("profiles") },
                                 onOpenNetworkSettings = { navController.navigate("network-settings") },
                                 onOpenAbout = { navController.navigate("about") },
                             )
