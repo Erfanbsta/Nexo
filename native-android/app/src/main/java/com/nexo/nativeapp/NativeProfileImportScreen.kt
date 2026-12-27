@@ -51,61 +51,54 @@ internal fun NativeProfileImportScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        BackHeader(onBack)
-        Column(
-            Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_link), null, Modifier.size(84.dp), tint = MaterialTheme.colorScheme.primary)
-            Text("Import manually", style = MaterialTheme.typography.headlineMedium)
-            Text("Enter a configuration link or profile text", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Text("CONFIGURATION", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        NexoTextField(
-            value = link,
-            onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null },
-            placeholder = "Enter a configuration link, base64 text or Xray JSON.",
-            minLines = 4,
-            enabled = !importing,
-        )
-        NexoTextField(
-            value = displayName,
-            onValueChange = { displayName = it.take(120) },
-            placeholder = "Profile name (optional)",
-            enabled = !importing,
-        )
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        PrimaryButton(
-            if (importing) "Importing…" else "Import configuration",
-            {
-                val text = link
-                val name = displayName
-                importing = true
-                error = null
-                scope.launch {
-                    try {
-                        importConfiguration(text, name, importer, subscriptionImporter)
-                        onBack()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (failure: Exception) {
-                        error = failure.message ?: "Import failed. Please verify the text."
-                    } finally {
-                        importing = false
-                    }
-                }
-            },
-            enabled = !importing && link.isNotBlank(),
-            icon = R.drawable.ic_download,
-        )
+        BackHeader(onBack, "Add server")
         GlassCard {
-            Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(painterResource(R.drawable.ic_info), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+            Column(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Configuration link", style = MaterialTheme.typography.titleMedium)
+                NexoTextField(
+                    value = link,
+                    onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null },
+                    placeholder = "Paste server link or configuration text",
+                    minLines = 4,
+                    enabled = !importing,
+                )
+                NexoTextField(
+                    value = displayName,
+                    onValueChange = { displayName = it.take(120) },
+                    placeholder = "Server name (optional)",
+                    enabled = !importing,
+                )
                 Text(
-                    "Supported: VLESS • VMess • Trojan • Shadowsocks • SOCKS/HTTP proxy links • Base64 lists • Xray JSON",
+                    "Nexo will detect the configuration type and add it to your server list.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                PrimaryButton(
+                    if (importing) "Adding server…" else "Add server",
+                    {
+                        val text = link
+                        val name = displayName
+                        importing = true
+                        error = null
+                        scope.launch {
+                            try {
+                                importConfiguration(text, name, importer, subscriptionImporter)
+                                onBack()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                error = failure.message ?: "Import failed. Please check the configuration."
+                            } finally {
+                                importing = false
+                            }
+                        }
+                    },
+                    enabled = !importing && link.isNotBlank(),
+                    icon = R.drawable.ic_plus,
                 )
             }
         }
