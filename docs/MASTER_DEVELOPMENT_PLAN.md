@@ -248,3 +248,17 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - Beta 7 candidate metadata is prepared as versionName `5.6.0-beta.7`, fallback versionCode `43`, and manual workflow tag default `v5.6.0-beta.7`.
 - **Validation status:** no successful CI run for PR #267 was available in the GitHub Actions status query at preparation time. No build, unit-test run, signed APK, tag, GitHub Release, Actions artifact or device test is claimed. CI must pass, followed by device testing with both VLESS and Trojan, before merge/release approval.
 - The candidate preserves applicationId `com.nexo.nexo_vpn`, the existing signing identity and encrypted user data. No signing or publishing action was performed.
+
+
+
+## Native Compose UI polish follow-up — 2026-12-27
+
+- Refined the Home dashboard hierarchy with a compact Nexo/SECURE VPN header and a contained connection hero card. The existing connect/disconnect controller, permission flow, status mapping, timer, ping action, import menu, profile selection and subscription behavior are unchanged.
+- Added consistent vertical rhythm between Home dashboard sections without changing profile or subscription data behavior.
+- Refined the Settings page introduction and section spacing while retaining the existing settings, DNS/routing, diagnostics and log actions.
+- This is a visual/source change only. Android compilation, Compose previews, accessibility walkthrough and real-device light/dark layout validation remain pending on the exact PR head.
+- Refined the profile manager's page introduction and search field to use the shared rounded Nexo text-field component.
+- Restyled profile ping results as compact latency pills with semantic colors for fast, moderate, slow and timeout results; measurement and thresholds are unchanged.
+- Added the currently selected server name to the Home connection card, distinguishing the selected server from the connection state.
+- Existing profile selection, edit, import, subscription, ping and connection actions remain connected to their original callbacks.
+- Reused the rounded Nexo text-field treatment in profile rename and group-edit dialogs so profile search and profile-management forms share a consistent input style.

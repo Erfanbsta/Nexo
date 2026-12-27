@@ -135,6 +135,7 @@ internal fun HomeScreen(
     val linkedIds = links.values.flatten().toSet()
     val tab = chosenTab ?: if (selectedId != null && selectedId in linkedIds) 1 else 0
     val local = profileList.filterNot { it.id in linkedIds }.sortedBy { it.sortOrder }
+    val selectedProfile = profileList.firstOrNull { it.id == selectedId }
 
     val connected = state == State.Connected
     val busy = state == State.Connecting || state == State.Disconnecting
@@ -159,11 +160,14 @@ internal fun HomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
-        contentPadding = PaddingValues(bottom = 28.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
     ) {
         item {
             Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                Text("Nexo", Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("Nexo", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("SECURE VPN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Box(Modifier.align(Alignment.CenterStart)) {
                     PingTestButton(
                         onClick = {
@@ -207,55 +211,78 @@ internal fun HomeScreen(
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                ConnectionTimer(connectedSince)
-                PowerButton(
-                    connected = connected,
-                    busy = busy,
-                    enabled = !busy && !requestingNotificationPermission && (connected || cleanupRetry || canConnect),
-                    reduceMotion = reduceMotion,
-                    description = if (connected) "Disconnect" else "Connect",
+            GlassCard {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (connected) connection.disconnect() else {
-                        requestingNotificationPermission = true
-                        scope.launch {
-                            try {
-                                requestNotificationPermission()
-                                connection.connect()
-                            } finally {
-                                requestingNotificationPermission = false
+                    ConnectionTimer(connectedSince)
+                    PowerButton(
+                        connected = connected,
+                        busy = busy,
+                        enabled = !busy && !requestingNotificationPermission && (connected || cleanupRetry || canConnect),
+                        reduceMotion = reduceMotion,
+                        description = if (connected) "Disconnect" else "Connect",
+                    ) {
+                        if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (connected) connection.disconnect() else {
+                            requestingNotificationPermission = true
+                            scope.launch {
+                                try {
+                                    requestNotificationPermission()
+                                    connection.connect()
+                                } finally {
+                                    requestingNotificationPermission = false
+                                }
                             }
                         }
                     }
-                }
-                val statusColor = when {
-                    connected -> NexoConnected
-                    state is State.Failed -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Surface(shape = CircleShape, color = statusColor.copy(alpha = 0.12f)) {
-                    AnimatedContent(
-                        targetState = if (connected) "● $status" else status,
-                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
-                        label = "connection-status",
-                    ) { animatedStatus ->
-                        Text(animatedStatus, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), color = statusColor, style = MaterialTheme.typography.labelLarge)
+                    val statusColor = when {
+                        connected -> NexoConnected
+                        state is State.Failed -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
-                }
-                (message ?: migrationRecoveryMessage)?.let {
-                    Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Surface(shape = CircleShape, color = statusColor.copy(alpha = 0.12f)) {
+                        AnimatedContent(
+                            targetState = if (connected) "● $status" else status,
+                            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                            label = "connection-status",
+                        ) { animatedStatus ->
+                            Text(animatedStatus, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), color = statusColor, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    selectedProfile?.let { profile ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                if (connected) "CONNECTED THROUGH" else "SELECTED SERVER",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                profile.displayName,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    (message ?: migrationRecoveryMessage)?.let {
+                        Text(it, Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
         item {
-            SegmentedTabs(
-                listOf("Local Profiles", "Subscriptions"),
-                tab,
-                { chosenTab = it },
-                icons = listOf(R.drawable.ic_list, R.drawable.ic_cloud),
-                reduceMotion = reduceMotion,
-            )
+            Box(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                SegmentedTabs(
+                    listOf("Local Profiles", "Subscriptions"),
+                    tab,
+                    { chosenTab = it },
+                    icons = listOf(R.drawable.ic_list, R.drawable.ic_cloud),
+                    reduceMotion = reduceMotion,
+                )
+            }
         }
         val row: @Composable (ProfileReference, Int, Int, Modifier) -> Unit = { profile, index, count, itemModifier ->
             GroupedRow(index, count, itemModifier) {

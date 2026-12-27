@@ -1,6 +1,7 @@
 package com.nexo.nativeapp
 
 import com.nexo.nativeapp.ui.components.GlassCard
+import com.nexo.nativeapp.ui.components.NexoTextField
 
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.Composable
@@ -83,12 +83,16 @@ internal fun NativeProfilesScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             com.nexo.nativeapp.ui.components.BackHeader(onBack, "Profiles")
-            TextField(
+            Text(
+                "Organize, validate and manage your imported Xray configurations.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            NexoTextField(
                 value = profileSearch,
                 onValueChange = { profileSearch = it.take(120) },
-                label = { Text("Search profiles and groups") },
+                placeholder = "Search profiles and groups",
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
             )
             GlassCard {
                 Column(
@@ -244,7 +248,7 @@ internal fun NativeProfilesScreen(
         AlertDialog(
             onDismissRequest = { renameTarget = null },
             title = { Text("Rename profile") },
-            text = { Column { TextField(value = renameValue, onValueChange = { renameValue = it; renameError = null }, label = { Text("Profile name") }, singleLine = true); renameError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+            text = { Column { NexoTextField(value = renameValue, onValueChange = { renameValue = it.take(120); renameError = null }, placeholder = "Profile name"); renameError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
             confirmButton = { TextButton(onClick = {
                 val name = renameValue.trim()
                 if (name.isBlank() || name.length > 120) { renameError = "Name must contain 1–120 characters." }
@@ -257,7 +261,7 @@ internal fun NativeProfilesScreen(
         AlertDialog(
             onDismissRequest = { groupTarget = null },
             title = { Text("Profile group") },
-            text = { Column { TextField(value = groupValue, onValueChange = { groupValue = it.take(120); groupError = null }, label = { Text("Group name (blank clears)") }, singleLine = true); groupError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+            text = { Column { NexoTextField(value = groupValue, onValueChange = { groupValue = it.take(120); groupError = null }, placeholder = "Group name (blank clears)"); groupError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
             confirmButton = { TextButton(onClick = {
                 val group = groupValue.trim()
                 if (group.length > 120) groupError = "Group name must be at most 120 characters."
