@@ -4,6 +4,14 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [5.6.0-beta.3] - 2026-12-27 (beta candidate; not released)
+
+- Include the redacted libXray startup diagnostics prepared in PR #259, covering Core running state, TUN/runtime ownership, startup failure stage, and authenticated packet-path probe outcome.
+- Keep diagnostic output free of profile JSON, server addresses, UUIDs, credentials, DNS query contents, and raw exception messages.
+- Prepare version metadata for 5.6.0-beta.3 with fallback versionCode 39 and set the manual release workflow default to `v5.6.0-beta.3`.
+- Preserve the production application ID, permanent signing identity, encrypted user data, Xray-core/libXray runtime version, and artifact-free validation workflow.
+- Candidate preparation only: build/tests and device acceptance are not certified; no tag, GitHub Release, or Actions artifact is created by this change.
+
 ## [5.6.0-beta.2] - 2026-12-27 (beta candidate; not released)
 
 - Include the merged Phase 5 VPN startup and network-lifecycle hardening from PR #257: stage-specific redacted startup diagnostics, safer physical-underlay selection, retryable Android resource teardown, and preserved coroutine cancellation.
