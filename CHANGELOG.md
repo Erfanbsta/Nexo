@@ -4,6 +4,15 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [5.7.0] - 2026-12-27 (stable release candidate; not published)
+
+- Promote the reviewed Native Android work from the 5.6.0-beta.10 candidate to the 5.7.0 stable release candidate, including recent profile-management/editor UI, diagnostics, Xray/libXray fixes, and build/test corrections.
+- Prepare release metadata as versionName `5.7.0`, fallback versionCode `47`, and manual stable workflow tag `v5.7.0`.
+- Latest main validation workflow run #624 completed successfully after PR #278 merged, covering debug APK assembly, Android runtime/manifest checks, and Native unit tests.
+- Preserve applicationId `com.nexo.nexo_vpn`, permanent signing identity and secrets, encrypted user data/profile storage, and pinned Xray/libXray runtime.
+- Candidate preparation only: no signed APK, GitHub Release, tag, or physical-device acceptance is claimed. Before publishing, run the stable release workflow with permanent signing and install/test the signed APK on-device, including upgrade install, VPN connect/disconnect, profile import/edit, and diagnostics.
+
+
 ## [5.6.0-beta.10] - 2026-12-27 (beta candidate; not released)
 
 - Include the merged Beta 9 build/test fixes from PRs #275 and #276: remove the remaining malformed escaped newline in the profile editor and correct socket-protection unit-test callback arguments.
