@@ -239,3 +239,12 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - Preserves server/user fields and stream settings. Multi-server, multi-user, malformed arrays and collisions between flat and nested fields fail closed; no endpoint or credential is silently dropped.
 - Added migration unit coverage for VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP, plus assembler integration coverage proving VLESS normalization is present in the prepared session JSON.
 - **Validation status:** source changes and tests are authored; no build, unit-test run, libXray packaged-core test or device connection has been executed on this PR yet. The exact PR head must pass CI and then be tested on the device with both VLESS and Trojan profiles before this issue can be considered fixed.
+
+
+## Beta 7 candidate preparation — 2026-12-27
+
+- PR #267 (`Fix libXray rejection of legacy outbound settings`) was merged into `main` as merge commit `b923dcffbbfa89b47e346e83b9eac857c63006b6`.
+- The merged change adds a centralized session-assembly migration for legacy nested outbound settings and regression tests for VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP. Multi-endpoint, multi-user, malformed and conflicting legacy data fail closed.
+- Beta 7 candidate metadata is prepared as versionName `5.6.0-beta.7`, fallback versionCode `43`, and manual workflow tag default `v5.6.0-beta.7`.
+- **Validation status:** no successful CI run for PR #267 was available in the GitHub Actions status query at preparation time. No build, unit-test run, signed APK, tag, GitHub Release, Actions artifact or device test is claimed. CI must pass, followed by device testing with both VLESS and Trojan, before merge/release approval.
+- The candidate preserves applicationId `com.nexo.nexo_vpn`, the existing signing identity and encrypted user data. No signing or publishing action was performed.
