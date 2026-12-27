@@ -7,10 +7,12 @@
 
 The active Nexo VPN path is the in-process libXray integration with an Android-owned TUN descriptor. A deprecated child-process Xray/tun2socks path remains in the service and must be treated as legacy, not as the active architecture.
 
-Two defects should be addressed before broader refactoring:
+Two important contracts were audited before broader refactoring:
 
-1. Validation and runtime do not use the same inbound structure.
-2. Broad exception catches hide the actual profile-resolution failure category.
+1. Config validation and live runtime now derive from the same canonical native-TUN builder; source parity is covered by an authored regression test, but execution evidence remains pending.
+2. Profile resolution and preparation already preserve typed, redacted failure categories; remaining work is to validate category coverage and close only gaps confirmed by tests.
+
+The earlier baseline notes describing these as current defects were stale and have been corrected in Sections 2 and 3 below.
 
 This audit is source-level only. It does not prove that a VPN session successfully carries traffic on a physical device.
 
