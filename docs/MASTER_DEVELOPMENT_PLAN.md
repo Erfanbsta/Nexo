@@ -272,3 +272,12 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - **Validation status:** no beta 8 build, unit-test run, signed APK, tag, GitHub Release, Actions artifact or beta 8 installation is performed or claimed by this preparation PR. CI and device regression testing are still required, especially VLESS and Trojan config validation/connection, plus Home/Profiles/Settings layout checks.
 - Preserve `com.nexo.nexo_vpn`, permanent signing identity and encrypted user data. No signing configuration or secret is changed.
 
+
+
+## Standalone ping after VPN disconnect — 2026-12-27
+
+- Root cause identified in the shared libXray socket-protection callback: session teardown detached the active VpnService owner, and the callback then returned false for every socket. This also blocked libXray `pingBatch` while the VPN was fully disconnected, causing outbound latency probes to time out.
+- Added an explicit standalone/disconnected socket mode. It is enabled before any VPN session exists and restored only when the matching service owner is detached after ordered session cleanup.
+- While a VpnService owns the active tunnel, the callback still requires a successful `VpnService.protect(fd)`; failure or exception never falls back to an unprotected socket, preserving loop prevention.
+- Added unit coverage for disconnected standalone socket allowance and for the invariant that an active VPN protect failure cannot fall back to direct sockets.
+- **Validation status:** source and regression tests are authored; Android build, unit tests and physical-device reconnect/disconnect/ping cycles have not yet been run on this branch.
