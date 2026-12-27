@@ -20,7 +20,7 @@ on:
         description: Stable vX.Y.Z or beta vX.Y.Z-beta.N (used only when publishing)
         required: true
         type: string
-        default: "v5.7.0"
+        default: "v5.7.1"
 
 permissions:
   contents: read

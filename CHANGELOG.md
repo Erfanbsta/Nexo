@@ -4,6 +4,14 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [5.7.1] - 2026-12-28 (stable release candidate; not published)
+
+- Prepare the next Native Android stable candidate as versionName `5.7.1`, fallback versionCode `48`, and manual stable workflow tag `v5.7.1`.
+- Carry forward the reviewed notification and profile-management UI polish from PR #280: Nexo notification identity and active profile name, configurable notification details, stronger selected-profile highlighting, animated color-coded ping indicators without numeric latency, and long-press multi-select with share/delete actions.
+- Preserve applicationId `com.nexo.nexo_vpn`, permanent signing identity and existing signing secrets, encrypted profile/settings data, and the pinned Xray/libXray runtime.
+- Candidate preparation only: no build, CI, signed APK, tag, GitHub Release, or physical-device acceptance is claimed. After merging this candidate, run the manual stable release workflow with permanent signing and verify installation/upgrade and VPN/profile behavior on a real device.
+
+
 ## [5.7.0] - 2026-12-27 (stable release candidate; not published)
 
 - Promote the reviewed Native Android work from the 5.6.0-beta.10 candidate to the 5.7.0 stable release candidate, including recent profile-management/editor UI, diagnostics, Xray/libXray fixes, and build/test corrections.
