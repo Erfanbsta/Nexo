@@ -259,6 +259,7 @@ class NativeXrayVpnService : VpnService() {
         libXray: NativeLibXrayApi,
     ) {
         var startupStage = NativeVpnStartupFailure.Stage.FOREGROUND
+        NativeDiagnosticsLogStore.info("VPN transport startup requested.")
         try {
             check(foregroundStarted) { "Native VPN service must enter foreground before transport startup." }
             startupStage = NativeVpnStartupFailure.Stage.RUNTIME_COMMIT
@@ -283,6 +284,7 @@ class NativeXrayVpnService : VpnService() {
             ) { "A validated non-VPN physical Network is required before starting libXray." }
             defaultNetwork = underlay
             setUnderlyingNetworks(arrayOf(underlay))
+            NativeDiagnosticsLogStore.info("Validated physical network selected.")
 
             startupStage = NativeVpnStartupFailure.Stage.DNS_PROXY
             val resolver = AndroidPhysicalNetworkDnsResolver(
@@ -322,6 +324,7 @@ class NativeXrayVpnService : VpnService() {
                 sessionConfig = prepared.sessionConfig,
                 disallowedApplications = prepared.disallowedApplications,
             )
+            NativeDiagnosticsLogStore.info("Android TUN interface established.")
             startupStage = NativeVpnStartupFailure.Stage.LIBXRAY_START
             val runtime = NativeLibXrayRuntimeResource(
                 api = libXray,
@@ -333,7 +336,7 @@ class NativeXrayVpnService : VpnService() {
                 "Native VPN session stopped before the libXray runtime could be owned."
             }
             runtime.start()
-            Log.i(DIAGNOSTICS_TAG, "libXray runXray returned; running=${libXray.isRunning()}")
+            NativeDiagnosticsLogStore.info("libXray runXray returned; running=${libXray.isRunning()}")
 
             startupStage = NativeVpnStartupFailure.Stage.RUNTIME_COMMIT
             val committed = synchronized(this) {
@@ -356,10 +359,9 @@ class NativeXrayVpnService : VpnService() {
             check(committed) {
                 "libXray did not complete a session-owned TUN startup."
             }
-            Log.i(DIAGNOSTICS_TAG, "libXray TUN session ownership committed.")
+            NativeDiagnosticsLogStore.info("libXray TUN session ownership committed.")
         } catch (failure: Throwable) {
-            Log.w(
-                DIAGNOSTICS_TAG,
+            NativeDiagnosticsLogStore.warn(
                 "Transport startup failed at ${startupStage.name}; cause=${failure.javaClass.simpleName}",
             )
             runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
