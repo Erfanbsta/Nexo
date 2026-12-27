@@ -4,6 +4,15 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [5.6.0-beta.9] - 2026-12-27 (beta candidate; not released)
+
+- Include the merged server-management and editor UI redesign from PR #272: Home server-management shortcut, dedicated Settings → Manage profiles entry, clearer profile manager/import/editor screens, safe action feedback, unsaved-edit confirmation, and credential/config safety guidance.
+- Include the merged standalone libXray ping fix: disconnected latency probes may use physical-network sockets, while sockets owned by an active VPN session still require successful `VpnService.protect(fd)` and fail closed on protection failure.
+- Prepare Native Android candidate metadata as versionName `5.6.0-beta.9`, fallback versionCode `45`, and manual beta workflow default `v5.6.0-beta.9`.
+- Preserve applicationId `com.nexo.nexo_vpn`, permanent signing identity, encrypted user data, and the pinned Xray/libXray runtime. No signing settings or secrets are changed.
+- Candidate preparation only: no build, unit tests, signed APK, tag, GitHub Release, Actions artifact, installation or device acceptance is claimed. Run CI and manually verify server edit/import, Ping while disconnected, VPN connect/disconnect, VLESS/Trojan, and light/dark UI on device before release approval.
+
+
 - Fix standalone Xray latency checks after VPN disconnect: once libXray and the TUN are fully stopped, ping sockets may use the physical network without a VPN protect callback; while a VPN service owns the tunnel, failed socket protection still fails closed.
 
 ## [5.6.0-beta.8] - 2026-12-27 (beta candidate; not released)
