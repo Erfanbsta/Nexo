@@ -17,11 +17,15 @@ class NativeProfileConfigValidationUseCase internal constructor(
     private val assetInstaller: NativeXrayAssetInstaller? = null,
 ) {
     suspend fun validate(profileId: String): Outcome {
+        val validationStartedNanos = System.nanoTime()
+        NativeDiagnosticsLogStore.info("Manual selected-profile validation requested.")
+        NativeDiagnosticsLogStore.info("Resolving selected profile for manual validation.")
         val config = try {
             resolver.resolve(profileId)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (failure: NativeProfileResolutionException) {
+            NativeDiagnosticsLogStore.warn("Manual profile resolution failed (category=${failure.failure.name}).")
             return if (failure.failure == NativeProfileResolutionFailure.UNSUPPORTED_PROTOCOL) {
                 Outcome.UnsupportedProfileProtocol
             } else {
@@ -80,6 +84,7 @@ class NativeProfileConfigValidationUseCase internal constructor(
                 return Outcome.EngineRejectedConfig
             }
             NativeDiagnosticsLogStore.info("Selected profile libXray config test accepted (totalDurationMs=${(System.nanoTime() - validationStartedNanos) / 1_000_000L}).")
+            NativeDiagnosticsLogStore.info("Manual profile validation accepted by libXray (totalDurationMs=${(System.nanoTime() - validationStartedNanos) / 1_000_000L}).")
             return Outcome.ConfigAcceptedByEngine
         }
 
