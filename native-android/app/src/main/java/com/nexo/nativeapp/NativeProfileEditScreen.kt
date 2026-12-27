@@ -90,7 +90,7 @@ fun NativeProfileEditScreen(
                             } catch (failure: CancellationException) {
                                 throw failure
                             } catch (failure: Exception) {
-                                error = failure.message ?: "Profile update failed."
+                                error = "Could not save this configuration. Check that it uses a supported format and try again."
                             } finally { saving = false }
                         }
                     }) { Text(if (saving) "Validating and saving…" else "Save changes") }
