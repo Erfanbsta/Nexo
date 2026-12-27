@@ -17,7 +17,7 @@ class NativeProfileConfigValidationUseCase internal constructor(
     private val assetInstaller: NativeXrayAssetInstaller? = null,
 ) {
     suspend fun validate(profileId: String): Outcome {
-        val validationStartedNanos = System.nanoTime()
+        val manualValidationStartedNanos = System.nanoTime()
         NativeDiagnosticsLogStore.info("Manual selected-profile validation requested.")
         NativeDiagnosticsLogStore.info("Resolving selected profile for manual validation.")
         val config = try {
@@ -50,7 +50,7 @@ class NativeProfileConfigValidationUseCase internal constructor(
             NativeDiagnosticsLogStore.warnFailure("Selected profile config assembly", failure)
             return Outcome.SessionAssemblyFailed
         }
-        NativeDiagnosticsLogStore.info("Selected profile config assembly completed (durationMs=${(System.nanoTime() - validationStartedNanos) / 1_000_000L}, configBytes=${sessionConfig.json.toByteArray(Charsets.UTF_8).size}).")
+        NativeDiagnosticsLogStore.info("Selected profile config assembly completed (durationMs=${(System.nanoTime() - assemblyStartedNanos) / 1_000_000L}, configBytes=${sessionConfig.json.toByteArray(Charsets.UTF_8).size}).")
         if (libXray != null) {
             NativeDiagnosticsLogStore.info("Selected profile Nexo compatibility policy check started.")
             if (!NativeXrayConfigCompatibilityValidator.isSupported(sessionConfig.xrayTestJson())) {
@@ -72,6 +72,7 @@ class NativeProfileConfigValidationUseCase internal constructor(
                 return Outcome.AssetsUnavailable
             }
             NativeDiagnosticsLogStore.info("Selected profile Xray runtime assets are ready.")
+            val engineTestStartedNanos = System.nanoTime()
             NativeDiagnosticsLogStore.info("Selected profile libXray config test started (testConfigBytes=${sessionConfig.libXrayTestJson(assetDirectory).toByteArray(Charsets.UTF_8).size}).")
             try {
                 withContext(Dispatchers.IO) {
@@ -83,8 +84,8 @@ class NativeProfileConfigValidationUseCase internal constructor(
                 NativeDiagnosticsLogStore.warnFailure("Selected profile libXray config test", failure)
                 return Outcome.EngineRejectedConfig
             }
-            NativeDiagnosticsLogStore.info("Selected profile libXray config test accepted (totalDurationMs=${(System.nanoTime() - validationStartedNanos) / 1_000_000L}).")
-            NativeDiagnosticsLogStore.info("Manual profile validation accepted by libXray (totalDurationMs=${(System.nanoTime() - validationStartedNanos) / 1_000_000L}).")
+            NativeDiagnosticsLogStore.info("Selected profile libXray config test accepted (engineTestDurationMs=${(System.nanoTime() - engineTestStartedNanos) / 1_000_000L}).")
+            NativeDiagnosticsLogStore.info("Manual profile validation accepted by libXray (totalDurationMs=${(System.nanoTime() - manualValidationStartedNanos) / 1_000_000L}).")
             return Outcome.ConfigAcceptedByEngine
         }
 
