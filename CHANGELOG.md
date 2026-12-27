@@ -4,6 +4,14 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [5.6.0-beta.5] - 2026-12-27 (beta candidate; not released)
+
+- Add privacy-safe diagnostics for profile config assembly, Xray asset preparation, and libXray config-test outcomes, including exception class names only.
+- Record validation start, rejection stage and successful engine acceptance in Settings → Diagnostics → Connection log for both connection preparation and manual profile validation.
+- Prepare Native Android fallback version metadata for 5.6.0-beta.5 (versionCode 41) and set the manual beta release workflow default to v5.6.0-beta.5.
+- Preserve applicationId com.nexo.nexo_vpn, permanent signing identity, encrypted user data, and pinned Xray/libXray runtime.
+- Candidate preparation only: no build, tests, signing, APK installation or device acceptance is claimed; no tag, GitHub Release or Actions artifact is created by this change.
+
 ## [5.6.0-beta.4] - 2026-12-27 (beta candidate; not released)
 
 - Include the in-app Settings → Diagnostics connection log viewer from PR #262, with bounded in-memory history, copy and clear actions, and privacy-safe libXray startup/TUN/packet-path events.

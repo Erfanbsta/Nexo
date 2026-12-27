@@ -24,13 +24,16 @@ class NativeXraySessionConfigPreparer internal constructor(
         dnsPolicy: NativeXrayDnsPolicy = NativeXrayDnsPolicy.ProfileDefault,
         customRoutingRules: List<NativeXrayRoutingRule> = emptyList(),
     ): Result {
+        NativeDiagnosticsLogStore.info("Xray session config assembly started.")
         val sessionConfig = try {
             withContext(Dispatchers.Default) { assembler.assemble(rawConfig, mtu, dnsPolicy, customRoutingRules) }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: IllegalArgumentException) {
+        } catch (failure: IllegalArgumentException) {
+            NativeDiagnosticsLogStore.warnFailure("Xray session config assembly", failure)
             return Result.InvalidProfileConfig
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            NativeDiagnosticsLogStore.warnFailure("Xray session config assembly", failure)
             return Result.SessionAssemblyFailed
         }
 
@@ -39,6 +42,7 @@ class NativeXraySessionConfigPreparer internal constructor(
         // its older core version must not veto a config that the active runtime accepts.
         if (libXray != null) {
             if (!NativeXrayConfigCompatibilityValidator.isSupported(sessionConfig.xrayTestJson())) {
+                NativeDiagnosticsLogStore.warn("Xray config rejected by Nexo compatibility policy.")
                 return Result.InvalidProfileConfig
             }
             val assetDirectory = try {
@@ -49,18 +53,22 @@ class NativeXraySessionConfigPreparer internal constructor(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                NativeDiagnosticsLogStore.warnFailure("Xray asset preparation", failure)
                 return Result.RuntimeAssetsUnavailable
             }
+            NativeDiagnosticsLogStore.info("libXray config test started.")
             try {
                 withContext(Dispatchers.IO) {
                     libXray.testXray(sessionConfig.libXrayTestJson(assetDirectory))
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                NativeDiagnosticsLogStore.warnFailure("libXray config test", failure)
                 return Result.EngineRejectedConfig
             }
+            NativeDiagnosticsLogStore.info("libXray config test accepted.")
             return Result.Ready(sessionConfig)
         }
 
