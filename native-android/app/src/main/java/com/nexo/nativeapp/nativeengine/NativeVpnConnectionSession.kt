@@ -68,12 +68,18 @@ class NativeVpnConnectionSession(
     suspend fun connect(
         requestConsent: suspend (Intent) -> Boolean,
     ): ConnectResult = transitionLock.withLock {
-        if (closed) return@withLock ConnectResult.SessionClosed
+        val connectStartedNanos = System.nanoTime()
+        NativeDiagnosticsLogStore.info("Connection session connect requested.")
+        if (closed) {
+            NativeDiagnosticsLogStore.warn("Connection request rejected because the session is closed.")
+            return@withLock ConnectResult.SessionClosed
+        }
         if (mutableState.value == State.Connected) return@withLock ConnectResult.AlreadyConnected
         mutableState.value = State.Connecting
 
         try {
             val consentIntent = VpnService.prepare(appContext)
+            NativeDiagnosticsLogStore.info("Android VPN consent state checked (required=${consentIntent != null}).")
             if (consentIntent != null) {
                 val accepted = awaitConsentOrClose(
                     requestConsent = { requestConsent(consentIntent) },
@@ -86,7 +92,9 @@ class NativeVpnConnectionSession(
                     mutableState.value = State.Disconnected
                     return@withLock ConnectResult.SessionClosed
                 }
+                NativeDiagnosticsLogStore.info("Android VPN consent activity returned (accepted=$accepted).")
                 if (!accepted || VpnService.prepare(appContext) != null) {
+                    NativeDiagnosticsLogStore.warn("Connection stopped because Android VPN consent was not granted or is no longer valid.")
                     mutableState.value = State.Disconnected
                     return@withLock ConnectResult.ConsentRequired
                 }
@@ -98,14 +106,18 @@ class NativeVpnConnectionSession(
             // withTimeoutOrNull catches only this timeout. Catching
             // TimeoutCancellationException directly would also swallow a timeout
             // inherited from the caller and misreport it as a binding failure.
+            NativeDiagnosticsLogStore.info("Binding to Native VPN service (timeoutMs=$BIND_SERVICE_TIMEOUT_MILLIS).")
             val service = awaitServiceBinding(BIND_SERVICE_TIMEOUT_MILLIS) {
                 bindService()
             }
+            NativeDiagnosticsLogStore.info("Native VPN service binding completed.")
             if (closed) return@withLock ConnectResult.SessionClosed
             check(serviceAvailable) { "Native VPN service disconnected during startup." }
+            NativeDiagnosticsLogStore.info("Native VPN profile preparation phase started.")
             val prepared = when (val outcome = preparation.prepare()) {
                 is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime -> outcome
                 else -> {
+                    NativeDiagnosticsLogStore.warn("Native VPN profile preparation rejected (outcome=${outcome::class.simpleName ?: "Unknown"}).")
                     mutableState.value = State.Failed(outcome.safeMessage())
                     return@withLock ConnectResult.PreparationFailed(outcome)
                 }
@@ -114,14 +126,17 @@ class NativeVpnConnectionSession(
             if (closed) return@withLock ConnectResult.SessionClosed
             check(serviceAvailable) { "Native VPN service disconnected during profile preparation." }
             val activeCoordinator = coordinator ?: coordinatorFactory(service).also { coordinator = it }
+            NativeDiagnosticsLogStore.info("Native VPN coordinator startup transaction started.")
             activeCoordinator.connect(prepared)
+            NativeDiagnosticsLogStore.info("Native VPN coordinator startup transaction returned successfully (durationMs=${(System.nanoTime() - connectStartedNanos) / 1_000_000L}).")
             observeCoordinatorState(activeCoordinator)
             check(serviceAvailable && coordinator === activeCoordinator) {
                 "Native VPN service disconnected during session startup."
             }
             mutableState.value = State.Connected
             ConnectResult.Connected
-        } catch (_: ServiceBindingTimeoutException) {
+        } catch (failure: ServiceBindingTimeoutException) {
+            NativeDiagnosticsLogStore.warnFailure("Native VPN service binding", failure)
             // Complete the platform unbind before releasing the transition lock.
             // Otherwise an immediate retry could race the cancellation handler's
             // posted cleanup and be rejected as a duplicate binding.
@@ -129,6 +144,7 @@ class NativeVpnConnectionSession(
             mutableState.value = stateAfterBindingTimeout()
             ConnectResult.StartFailed
         } catch (cancelled: CancellationException) {
+            NativeDiagnosticsLogStore.warnFailure("Native VPN connection session cancelled", cancelled)
             // The coordinator performs non-cancellable engine rollback when startup
             // is cancelled. Preserve its failed state if cleanup could not be
             // confirmed; never report Disconnected merely because the caller left.
@@ -137,10 +153,12 @@ class NativeVpnConnectionSession(
                 coordinatorState = coordinator?.state?.value,
             )
             throw cancelled
-        } catch (_: SessionClosedException) {
+        } catch (failure: SessionClosedException) {
+            NativeDiagnosticsLogStore.info("Connection request ended because the session was closed.")
             mutableState.value = State.Disconnected
             ConnectResult.SessionClosed
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            NativeDiagnosticsLogStore.warnFailure("Native VPN connection session", failure)
             // A binder callback may already have recorded the more useful service-loss
             // state immediately before this coroutine observes the failed ownership check.
             mutableState.value = stateAfterFailedConnect(
@@ -152,6 +170,7 @@ class NativeVpnConnectionSession(
     }
 
     suspend fun disconnect() = transitionLock.withLock {
+        NativeDiagnosticsLogStore.info("Connection session disconnect requested.")
         val activeCoordinator = coordinator
         if (activeCoordinator == null) {
             // A missing coordinator can mean the service process died. Do not turn
@@ -164,10 +183,13 @@ class NativeVpnConnectionSession(
         try {
             activeCoordinator.disconnect()
             mutableState.value = State.Disconnected
+            NativeDiagnosticsLogStore.info("Connection session disconnected successfully.")
         } catch (cancelled: CancellationException) {
+            NativeDiagnosticsLogStore.warnFailure("Connection session disconnect cancelled", cancelled)
             mutableState.value = State.Failed("Native VPN disconnection was cancelled.")
             throw cancelled
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            NativeDiagnosticsLogStore.warnFailure("Connection session disconnect", failure)
             mutableState.value = State.Failed("Native VPN cleanup could not be confirmed.")
             throw IllegalStateException("Native VPN cleanup could not be confirmed.")
         }

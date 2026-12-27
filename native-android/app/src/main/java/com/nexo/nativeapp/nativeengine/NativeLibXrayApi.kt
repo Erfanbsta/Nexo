@@ -85,22 +85,45 @@ internal class NativeLibXrayApi(
     }
 
     private fun invokeEnvelope(method: String, payload: JSONObject? = null): JSONObject {
-        val request = JSONObject().put("apiVersion", API_VERSION).put("method", method)
-        if (payload != null) request.put("payload", payload)
-        val requestJson = request.toString()
-        check(requestJson.toByteArray(Charsets.UTF_8).size <= MAX_INVOKE_ENVELOPE_BYTES) {
-            "The libXray request exceeds the upstream 16 MiB envelope limit."
+        val startedNanos = System.nanoTime()
+        val payloadBytes = payload?.toString()?.toByteArray(Charsets.UTF_8)?.size ?: 0
+        NativeDiagnosticsLogStore.info(
+            "libXray API request started (method=$method, payloadBytes=$payloadBytes).",
+        )
+        try {
+            val request = JSONObject().put("apiVersion", API_VERSION).put("method", method)
+            if (payload != null) request.put("payload", payload)
+            val requestJson = request.toString()
+            val requestBytes = requestJson.toByteArray(Charsets.UTF_8).size
+            check(requestBytes <= MAX_INVOKE_ENVELOPE_BYTES) {
+                "The libXray request exceeds the upstream 16 MiB envelope limit."
+            }
+            val rawResponse = invokeRaw(requestJson)
+            val responseBytes = rawResponse.toByteArray(Charsets.UTF_8).size
+            check(responseBytes <= MAX_INVOKE_ENVELOPE_BYTES) {
+                "The libXray response exceeds the upstream 16 MiB envelope limit."
+            }
+            val response = JSONObject(rawResponse)
+            if (!response.optBoolean("success")) {
+                val nativeError = response.optString("error")
+                    .ifBlank { "The official libXray runtime operation failed." }
+                throw IllegalStateException("libXray $method rejected the request: $nativeError")
+            }
+            val data = response.optJSONObject("data")
+                ?: error("The official libXray runtime returned an invalid success envelope.")
+            val elapsedMs = (System.nanoTime() - startedNanos) / 1_000_000L
+            NativeDiagnosticsLogStore.info(
+                "libXray API request succeeded (method=$method, requestBytes=$requestBytes, responseBytes=$responseBytes, durationMs=$elapsedMs).",
+            )
+            return data
+        } catch (failure: Exception) {
+            val elapsedMs = (System.nanoTime() - startedNanos) / 1_000_000L
+            NativeDiagnosticsLogStore.warnFailure(
+                "libXray API method=$method durationMs=$elapsedMs",
+                failure,
+            )
+            throw failure
         }
-        val rawResponse = invokeRaw(requestJson)
-        check(rawResponse.toByteArray(Charsets.UTF_8).size <= MAX_INVOKE_ENVELOPE_BYTES) {
-            "The libXray response exceeds the upstream 16 MiB envelope limit."
-        }
-        val response = JSONObject(rawResponse)
-        check(response.optBoolean("success")) {
-            response.optString("error").ifBlank { "The official libXray runtime operation failed." }
-        }
-        return response.optJSONObject("data")
-            ?: error("The official libXray runtime returned an invalid success envelope.")
     }
 
     private fun invokeStatic(name: String, parameterTypes: Array<Class<*>>, args: Array<Any>) {

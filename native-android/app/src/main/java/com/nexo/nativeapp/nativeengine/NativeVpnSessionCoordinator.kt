@@ -81,6 +81,7 @@ class NativeVpnSessionCoordinator(
         val configBytes = configJson.toByteArray(Charsets.UTF_8)
         require(configBytes.size <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
         val requestedPolicy = disallowedApplications.toList()
+        NativeDiagnosticsLogStore.info("VPN coordinator connect requested (configChars=${configJson.length}, excludedApps=${requestedPolicy.size}, preparedSession=${preparedSession != null}).")
         // Exclusion order has no VPN semantics; canonicalize only the fingerprint so
         // a reordered preference list does not tear down an otherwise identical session.
         val policyBytes = requestedPolicy.sorted().joinToString("\u0000").toByteArray(Charsets.UTF_8)
@@ -115,11 +116,14 @@ class NativeVpnSessionCoordinator(
                 // stopped must not start a replacement after cleanup completes.
                 currentCoroutineContext().ensureActive()
                 mutableState.value = SessionState.Connecting
+                NativeDiagnosticsLogStore.info("VPN coordinator entered Connecting state; engine startup started (timeoutMs=$startTimeoutMillis).")
                 try {
+                    val engineStartNanos = System.nanoTime()
                     val startResult = withTimeout(startTimeoutMillis) {
                         if (preparedSession != null) engine.start(preparedSession)
                         else engine.start(configJson, requestedPolicy)
                     }
+                    NativeDiagnosticsLogStore.info("VPN engine start returned (result=$startResult, durationMs=${(System.nanoTime() - engineStartNanos) / 1_000_000L}).")
                     check(startResult == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
                         "Native transport started but authenticated packet-path readiness was not proven."
                     }
@@ -132,10 +136,17 @@ class NativeVpnSessionCoordinator(
                         fingerprint = requestedFingerprint.copyOf(),
                     )
                     mutableState.value = SessionState.Connected
+                    NativeDiagnosticsLogStore.info("VPN coordinator entered Connected state after authenticated packet-path verification.")
                     startHealthMonitor()
                 } catch (failure: Throwable) {
+                    NativeDiagnosticsLogStore.warnFailure("VPN coordinator engine startup", failure)
                     val cleanupFailure = withContext(NonCancellable) {
                         runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }.exceptionOrNull()
+                    }
+                    if (cleanupFailure == null) {
+                        NativeDiagnosticsLogStore.info("Engine rollback after failed startup completed.")
+                    } else {
+                        NativeDiagnosticsLogStore.warnFailure("Engine rollback after failed startup", cleanupFailure)
                     }
                     stopHealthMonitor()
                     clearActiveStartRequest()
@@ -153,6 +164,7 @@ class NativeVpnSessionCoordinator(
     }
 
     private suspend fun stopConnectedSession() {
+        NativeDiagnosticsLogStore.info("Replacing an active VPN session; stopping previous engine session.")
         stopHealthMonitor()
         mutableState.value = SessionState.Disconnecting
         var stopCompleted = false
@@ -164,7 +176,9 @@ class NativeVpnSessionCoordinator(
             clearActiveConfigFingerprint()
             clearActiveStartRequest()
             mutableState.value = SessionState.Disconnected
+            NativeDiagnosticsLogStore.info("Previous VPN engine session stopped successfully.")
         } catch (failure: Throwable) {
+            NativeDiagnosticsLogStore.warnFailure("Stopping previous VPN engine session", failure)
             clearActiveConfigFingerprint()
             mutableState.value = if (failure is kotlinx.coroutines.CancellationException && stopCompleted) {
                 SessionState.Disconnected
@@ -176,6 +190,7 @@ class NativeVpnSessionCoordinator(
     }
 
     suspend fun disconnect() = transitionLock.withLock {
+        NativeDiagnosticsLogStore.info("VPN coordinator disconnect requested (state=${mutableState.value}).")
         if (mutableState.value == SessionState.Disconnected) return@withLock
         stopHealthMonitor()
         mutableState.value = SessionState.Disconnecting
@@ -188,7 +203,9 @@ class NativeVpnSessionCoordinator(
             clearActiveConfigFingerprint()
             clearActiveStartRequest()
             mutableState.value = SessionState.Disconnected
+            NativeDiagnosticsLogStore.info("VPN coordinator disconnect completed; engine cleanup succeeded.")
         } catch (failure: Throwable) {
+            NativeDiagnosticsLogStore.warnFailure("VPN coordinator disconnect", failure)
             clearActiveConfigFingerprint()
             mutableState.value = if (failure is kotlinx.coroutines.CancellationException && stopCompleted) {
                 SessionState.Disconnected
@@ -235,7 +252,11 @@ class NativeVpnSessionCoordinator(
 
     private fun startHealthMonitor() {
         stopHealthMonitor()
-        if (!engine.supportsHealthMonitoring) return
+        if (!engine.supportsHealthMonitoring) {
+            NativeDiagnosticsLogStore.info("Engine health monitoring is not supported by the active adapter.")
+            return
+        }
+        NativeDiagnosticsLogStore.info("Engine health monitoring started (intervalMs=$healthCheckIntervalMillis).")
         healthMonitorJob = healthScope.launch {
             while (isActive) {
                 delay(healthCheckIntervalMillis)
@@ -245,19 +266,23 @@ class NativeVpnSessionCoordinator(
                         mutableState.value = SessionState.Failed("Native VPN recovery context is unavailable.")
                         return@withLock
                     }
-                    val healthy = runCatching {
+                    val healthCheck = runCatching {
                         withTimeout(HEALTH_CHECK_TIMEOUT_MILLIS) { engine.isSessionHealthy() }
-                    }.getOrDefault(false)
+                    }
+                    val healthy = healthCheck.getOrDefault(false)
                     if (!isActive) return@withLock
                     if (healthy) return@withLock
+                    healthCheck.exceptionOrNull()?.let { NativeDiagnosticsLogStore.warnFailure("VPN engine health check", it) }
+                    NativeDiagnosticsLogStore.warn("VPN engine health check reported unhealthy; automatic recovery is starting.")
 
                     // Xray sockets are not assumed to migrate to a new underlay.
                     // Tear down the complete session before creating fresh sockets.
                     mutableState.value = SessionState.Connecting
                     val stopped = withContext(NonCancellable) {
-                        runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }.isSuccess
+                        runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }
                     }
-                    if (!stopped) {
+                    if (stopped.isFailure) {
+                        NativeDiagnosticsLogStore.warnFailure("Engine stop before automatic recovery", stopped.exceptionOrNull()!!)
                         clearActiveConfigFingerprint()
                         clearActiveStartRequest()
                         mutableState.value = SessionState.Failed("Native VPN recovery cleanup failed.")
@@ -265,11 +290,13 @@ class NativeVpnSessionCoordinator(
                     }
                     clearActiveConfigFingerprint()
 
+                    NativeDiagnosticsLogStore.info("Engine stopped; automatic recovery attempts will begin (maxAttempts=$MAX_AUTOMATIC_RECOVERY_ATTEMPTS).")
                     var recovered = false
                     var recoveryCleanupSucceeded = true
                     for (attempt in 0 until MAX_AUTOMATIC_RECOVERY_ATTEMPTS) {
                         if (recovered || !recoveryCleanupSucceeded) break
                         try {
+                            NativeDiagnosticsLogStore.info("Automatic VPN recovery attempt started (attempt=${attempt + 1}/$MAX_AUTOMATIC_RECOVERY_ATTEMPTS).")
                             delay(RECOVERY_BACKOFF_MILLIS * (attempt + 1))
                             val result = withTimeout(startTimeoutMillis) {
                                 if (request.preparedSession != null) engine.start(request.preparedSession)
@@ -281,6 +308,7 @@ class NativeVpnSessionCoordinator(
                                 activeConfigFingerprint = request.fingerprint.copyOf()
                                 mutableState.value = SessionState.Connected
                                 recovered = true
+                                NativeDiagnosticsLogStore.info("Automatic VPN recovery succeeded (attempt=${attempt + 1}).")
                             } else {
                                 withContext(NonCancellable) {
                                     withTimeout(stopTimeoutMillis) { engine.stop() }
@@ -291,13 +319,15 @@ class NativeVpnSessionCoordinator(
                                 runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }
                             }
                             throw cancelled
-                        } catch (_: Throwable) {
+                        } catch (failure: Throwable) {
+                            NativeDiagnosticsLogStore.warnFailure("Automatic VPN recovery attempt ${attempt + 1}", failure)
                             recoveryCleanupSucceeded = withContext(NonCancellable) {
                                 runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }.isSuccess
                             }
                         }
                     }
                     if (!recovered) {
+                        NativeDiagnosticsLogStore.warn("Automatic VPN recovery exhausted or cleanup failed.")
                         clearActiveConfigFingerprint()
                         clearActiveStartRequest()
                         mutableState.value = SessionState.Failed("Native VPN could not recover after network or runtime loss.")

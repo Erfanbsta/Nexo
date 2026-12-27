@@ -211,3 +211,14 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - The VPN service records curated milestones for physical-network selection, TUN establishment, libXray running/ownership state, packet-path probe outcome and typed startup failure stage.
 - The log store mirrors only these curated messages to the `NexoVpnDiagnostics` Logcat tag. It does not persist logs to disk and does not include profile payloads, server addresses, UUIDs, credentials, DNS contents, raw exception messages or stack traces.
 - UI behavior, Android compilation and real-device log capture remain unverified until the user builds and tests this PR.
+
+
+## Professional diagnostics logging follow-up — 2026-12-27
+
+- Expanded the in-app diagnostics history from 200 to 500 bounded in-memory entries, with millisecond timestamps, monotonic sequence numbers and process-relative elapsed time. Settings shows the latest 100 entries; Copy logs exports the full available history.
+- Diagnostic export now includes safe environment metadata: app version, Android release/API level, device manufacturer/model, supported ABIs and capture time.
+- Added a centralized redaction layer for URLs, IP addresses, UUIDs, credential assignments, long opaque tokens and serialized object fragments. Exception diagnostics include bounded cause chains and code stack frames after redaction; raw profile JSON, credentials, server endpoints, DNS payloads and subscription links remain excluded.
+- libXray API diagnostics now record operation name, payload/request/response byte counts, duration, success/failure, sanitized native error details and exception cause chain.
+- Profile preparation now records preference snapshot, split-tunnel/DNS/routing policy validation, selected-profile resolution, safe outbound protocol names, config sizes, compatibility-policy outcome, asset readiness and total duration.
+- VPN orchestration/runtime diagnostics now record Android VPN consent, service binding, coordinator state, startup stages and durations, physical underlay transport type, DNS proxy and socket-protection ownership, packaged Xray version, TUN parameters, runtime liveness, health snapshots, authenticated packet-path probe duration/outcome, rollback and automatic recovery attempts.
+- Added unit coverage for diagnostic redaction. Android compilation, unit-test execution, and real-device validation remain pending; this PR does not claim to fix the underlying libXray config rejection.

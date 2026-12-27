@@ -1,5 +1,6 @@
 package com.nexo.nativeapp
 
+import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.NavRow
@@ -58,6 +60,12 @@ internal fun NativeSettingsScreen(
     var textScaleDraft by remember(textScale) { mutableStateOf(textScale.coerceIn(0.8f, 1.4f)) }
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val appVersion = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "unknown"
+        }.getOrDefault("unknown")
+    }
     val diagnosticEntries by NativeDiagnosticsLogStore.entries.collectAsState()
     var runtimeStatus by remember { mutableStateOf<String?>(null) }
     var runtimeChecking by remember { mutableStateOf(false) }
@@ -161,7 +169,7 @@ internal fun NativeSettingsScreen(
                     HorizontalDivider()
                     Text("Connection log", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Recent VPN startup and packet-path diagnostics. Entries stay on this device and are kept in memory only.",
+                        "Detailed VPN, profile validation and Xray engine diagnostics. Entries stay on this device in memory only; Copy logs exports the full available history.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -169,9 +177,20 @@ internal fun NativeSettingsScreen(
                         TextButton(
                             enabled = diagnosticEntries.isNotEmpty(),
                             onClick = {
+                                val reportHeader = buildString {
+                                    appendLine("Nexo diagnostic report")
+                                    appendLine("App version: $appVersion")
+                                    appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+                                    appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+                                    appendLine("Supported ABIs: ${Build.SUPPORTED_ABIS.take(4).joinToString()}")
+                                    appendLine("Captured at: ${java.util.Date()}")
+                                    appendLine("Entries included: ${diagnosticEntries.size}")
+                                    appendLine("Sensitive profile data and network endpoints are redacted.")
+                                    appendLine()
+                                }
                                 clipboard.setText(
                                     AnnotatedString(
-                                        diagnosticEntries.joinToString("\n") { "[${it.time}] ${it.level}: ${it.message}" },
+                                        reportHeader + diagnosticEntries.joinToString("\n") { "[${it.time}] ${it.level}: ${it.message}" },
                                     ),
                                 )
                             },
@@ -185,11 +204,11 @@ internal fun NativeSettingsScreen(
                         Text("No connection logs yet. Try connecting, then return here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            diagnosticEntries.takeLast(30).forEach { entry ->
+                            diagnosticEntries.takeLast(100).forEach { entry ->
                                 Text(
                                     "[${entry.time}] ${entry.level}: ${entry.message}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (entry.level == "WARN") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (entry.level == "WARN" || entry.level == "ERROR") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
