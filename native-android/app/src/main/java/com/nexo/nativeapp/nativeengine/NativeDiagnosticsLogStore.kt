@@ -39,7 +39,7 @@ internal object NativeDiagnosticsLogStore {
     private val ipv6Pattern = Regex("""(?i)(?<![\w])\[?[0-9a-f]{0,4}:[0-9a-f:]{2,}\]?(?::\d{1,5})?(?![\w])""")
     private val uuidPattern = Regex("""(?i)\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b""")
     private val secretAssignmentPattern = Regex(
-        """(?i)\b(password|passwd|user(?:name)?|uuid|profileid|token|secret|privatekey|publickey|shortid|alterid|authorization|cookie|server|address|host|endpoint|domain|sni|path|dns)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^,\s}\]]+)""",
+        """(?i)["']?\b(password|passwd|user(?:name)?|uuid|profileid|token|secret|privatekey|publickey|shortid|alterid|authorization|cookie|server|address|host|endpoint|domain|sni|path|dns)\b["']?\s*[:=]\s*("[^"]*"|'[^']*'|[^,\s}\]]+)""",
     )
     private val longOpaqueValuePattern = Regex("""(?<![A-Za-z0-9])[A-Za-z0-9_+/=-]{48,}(?![A-Za-z0-9])""")
 
