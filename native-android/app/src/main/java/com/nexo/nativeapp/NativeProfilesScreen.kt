@@ -101,7 +101,7 @@ internal fun NativeProfilesScreen(
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text("Connection safety", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Changing the selected server is disabled while VPN is connected or connecting. Editing a saved configuration does not change the active tunnel.",
+                        "Selecting a different server here only changes the profile for your next connection. The running VPN tunnel stays on its current configuration. Editing a saved configuration does not update the active tunnel.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
