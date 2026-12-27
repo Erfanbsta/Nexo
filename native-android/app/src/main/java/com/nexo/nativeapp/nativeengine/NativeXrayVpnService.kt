@@ -14,6 +14,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Binder
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -332,6 +333,7 @@ class NativeXrayVpnService : VpnService() {
                 "Native VPN session stopped before the libXray runtime could be owned."
             }
             runtime.start()
+            Log.i(DIAGNOSTICS_TAG, "libXray runXray returned; running=${libXray.isRunning()}")
 
             startupStage = NativeVpnStartupFailure.Stage.RUNTIME_COMMIT
             val committed = synchronized(this) {
@@ -354,7 +356,12 @@ class NativeXrayVpnService : VpnService() {
             check(committed) {
                 "libXray did not complete a session-owned TUN startup."
             }
+            Log.i(DIAGNOSTICS_TAG, "libXray TUN session ownership committed.")
         } catch (failure: Throwable) {
+            Log.w(
+                DIAGNOSTICS_TAG,
+                "Transport startup failed at ${startupStage.name}; cause=${failure.javaClass.simpleName}",
+            )
             runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
             throw NativeVpnStartupFailure.from(startupStage, failure)
         }
@@ -522,6 +529,7 @@ class NativeXrayVpnService : VpnService() {
                 )
             }
             val probeResult = packetPathProbe.verify()
+            Log.i(DIAGNOSTICS_TAG, "Authenticated packet-path probe outcome=${probeResult.safeDiagnosticName()}")
             if (probeResult != NativeAuthenticatedPacketPathProbe.Result.AuthenticatedPacketPathReady) {
                 val reason = when (probeResult) {
                     NativeAuthenticatedPacketPathProbe.Result.TimedOut -> NativeVpnStartupFailure.Reason.TIMEOUT
@@ -931,8 +939,16 @@ class NativeXrayVpnService : VpnService() {
         internal val externalStops: kotlinx.coroutines.flow.SharedFlow<Boolean> = externalStopEvents
         const val ACTION_START = "com.nexo.nativeapp.nativeengine.action.START"
         const val ACTION_STOP = "com.nexo.nativeapp.nativeengine.action.STOP"
+        private const val DIAGNOSTICS_TAG = "NexoVpnDiagnostics"
         private const val CHANNEL_ID = "nexo_native_vpn"
         private const val STOP_REQUEST_CODE = 2
         private const val NOTIFICATION_ID = 4_201
     }
+}
+
+private fun NativeAuthenticatedPacketPathProbe.Result.safeDiagnosticName(): String = when (this) {
+    NativeAuthenticatedPacketPathProbe.Result.AuthenticatedPacketPathReady -> "authenticated_ready"
+    is NativeAuthenticatedPacketPathProbe.Result.UnverifiedHttpResponse -> "http_rejected_$statusCode"
+    NativeAuthenticatedPacketPathProbe.Result.TimedOut -> "timeout"
+    NativeAuthenticatedPacketPathProbe.Result.Unavailable -> "unavailable"
 }
