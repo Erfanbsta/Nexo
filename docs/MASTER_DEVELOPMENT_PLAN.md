@@ -281,3 +281,11 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - While a VpnService owns the active tunnel, the callback still requires a successful `VpnService.protect(fd)`; failure or exception never falls back to an unprotected socket, preserving loop prevention.
 - Added unit coverage for disconnected standalone socket allowance and for the invariant that an active VPN protect failure cannot fall back to direct sockets.
 - **Validation status:** source and regression tests are authored; Android build, unit tests and physical-device reconnect/disconnect/ping cycles have not yet been run on this branch.
+
+
+## Beta 9 candidate preparation — 2026-12-27
+
+- Based on current `main` after merge of PR #272 (server management/editor UI redesign) and the standalone libXray disconnected-ping fix.
+- Prepare versionName `5.6.0-beta.9`, fallback versionCode `45`, and manual Android workflow tag default `v5.6.0-beta.9`.
+- Preserve `com.nexo.nexo_vpn`, permanent signing identity, encrypted user data and pinned Xray/libXray runtime. No signing secrets, tag, GitHub Release or Actions artifact are created/changed.
+- Candidate preparation only: no build or unit-test run and no device acceptance claimed. CI and manual device regression remain required, including disconnected Ping, VPN connect/disconnect, VLESS/Trojan config validation and Home/Profiles/Settings UI in light and dark modes.
