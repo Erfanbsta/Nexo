@@ -257,3 +257,7 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - Added consistent vertical rhythm between Home dashboard sections without changing profile or subscription data behavior.
 - Refined the Settings page introduction and section spacing while retaining the existing settings, DNS/routing, diagnostics and log actions.
 - This is a visual/source change only. Android compilation, Compose previews, accessibility walkthrough and real-device light/dark layout validation remain pending on the exact PR head.
+- Refined the profile manager's page introduction and search field to use the shared rounded Nexo text-field component.
+- Restyled profile ping results as compact latency pills with semantic colors for fast, moderate, slow and timeout results; measurement and thresholds are unchanged.
+- Added the currently selected server name to the Home connection card, distinguishing the selected server from the connection state.
+- Existing profile selection, edit, import, subscription, ping and connection actions remain connected to their original callbacks.
