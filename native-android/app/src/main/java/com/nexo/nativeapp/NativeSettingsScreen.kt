@@ -161,7 +161,7 @@ internal fun NativeSettingsScreen(
                     HorizontalDivider()
                     Text("Connection log", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Recent VPN startup and packet-path diagnostics. Entries stay on this device and are kept in memory only.",
+                        "Detailed VPN, profile validation and Xray engine diagnostics. Entries stay on this device in memory only; Copy logs exports the full available history.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -185,7 +185,7 @@ internal fun NativeSettingsScreen(
                         Text("No connection logs yet. Try connecting, then return here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            diagnosticEntries.takeLast(30).forEach { entry ->
+                            diagnosticEntries.takeLast(100).forEach { entry ->
                                 Text(
                                     "[${entry.time}] ${entry.level}: ${entry.message}",
                                     style = MaterialTheme.typography.bodySmall,
