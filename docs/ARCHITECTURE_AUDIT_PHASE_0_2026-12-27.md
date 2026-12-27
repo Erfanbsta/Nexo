@@ -25,42 +25,34 @@ Source evidence:
 
 The deprecated `startRuntimeTransport` child-process path starts Xray + tun2socks and performs FD handoff. It is explicitly marked Deprecated. It must not be used as the basis for new work.
 
-## 2. Confirmed config validation/runtime mismatch
+## 2. Config validation/runtime parity — source-level implementation present
 
-Current preparation:
-1. `NativeXrayConfigAssembler.assemble` adds a generated loopback SOCKS inbound with ephemeral credentials.
-2. `NativeXraySessionConfigPreparer.prepare` validates `sessionConfig.json` with the packaged Xray binary.
-3. It also calls `libXray.testXray(sessionConfig.libXrayTestJson(assetDirectory))`.
-4. `libXrayTestJson` adds the private asset directory but preserves the SOCKS inbound.
-5. Live runtime calls `libXrayTunJson`, which replaces the generated SOCKS inbound with a native `tun` inbound and injects `xray.tun.fd`.
+The current source no longer has the mismatch described in the original baseline notes:
+1. `NativeXrayConfigAssembler.assemble` retains the generated private SOCKS ingress as the stable identity/tag used by the legacy config model.
+2. `xrayTestJson`, `libXrayTestJson` and `libXrayTunJson` all call the shared `buildLibXrayTunConfig` builder.
+3. That builder replaces the generated ingress with the native `tun` inbound for both libXray config-test and live runtime.
+4. The runtime variant adds the service-owned `xray.tun.fd`; the libXray test variant omits only that FD and retains the same private asset paths and routing/outbound structure.
+5. `NativeXrayConfigAssemblerTest.configTestAndRuntimeShareIdenticalTunInboundAndRoutingStructure` compares the complete JSON documents after removing the documented runtime-only FD field.
 
-Therefore, the inbound structure accepted during config testing is not the same inbound structure executed by libXray. This is a concrete architectural inconsistency. It is not yet proven to be the direct cause of the user's observed profile errors.
-
-Implementation started in this PR:
-- Added a shared native-TUN config builder used by `xrayTestJson`, `libXrayTestJson` and `libXrayTunJson`.
-- Both packaged-binary config-test and libXray config-test now receive the native-TUN inbound structure.
-- Live runtime uses the same builder and adds only the service-owned TUN FD (plus the same private asset paths).
-- Added a parity test that removes the documented runtime FD binding and compares the complete JSON documents.
+**Assessment:** the old SOCKS-vs-TUN parity defect is fixed at source level and has a regression test authored. The original baseline description below was stale and must not be used as evidence of a current defect.
 
 Still required:
-- Run the Android unit-test suite and confirm the pinned runtime accepts the TUN config in config-test mode.
+- Execute the unit-test suite and confirm the pinned packaged libXray `testXray` accepts the native-TUN test config.
 - Verify on a real device that live runtime starts and routes traffic.
 - Retire the old SOCKS/tun2socks config path only after legacy references are audited.
 
-## 3. Confirmed diagnostic collapse
+## 3. Profile-resolution diagnostics — typed categories present, residual generic fallbacks remain
 
-- `NativeProfileConfigValidationUseCase.validate` catches every resolver exception (except coroutine cancellation) and returns `ProfileResolutionFailed`.
-- `NativeVpnSessionPreparationUseCase.prepare` does the same, except for the explicitly unsupported-protocol exception.
-- `ConnectionController` maps this to one generic UI message.
-- `NativeXraySessionConfigPreparer` also maps broad exceptions from `libXray.testXray` to `EngineRejectedConfig`.
+The current resolver defines `NativeProfileResolutionFailure` categories for invalid IDs, missing profiles, invalid stored payloads, repository failures, decryption, malformed UTF-8, legacy metadata and invalid profile formats. `NativeProfileConfigResolver` wraps expected failures in `NativeProfileResolutionException`; cancellation is propagated.
 
-Consequently, failures such as missing stored profile, decryption failure, malformed UTF-8, invalid legacy metadata, URI parsing failure and unsupported protocol can be indistinguishable to the user and diagnostics.
+Both `NativeProfileConfigValidationUseCase` and `NativeVpnSessionPreparationUseCase` preserve typed resolver categories and distinguish unsupported protocols. The connection UI has safe mappings for the typed categories. Untyped/unexpected exceptions still map to an internal-error category, and broad exceptions from libXray config-test still map to the safe `EngineRejectedConfig` outcome.
 
-Required correction:
-- Add typed, non-sensitive failure categories.
-- Preserve cancellation.
-- Preserve root cause internally without forwarding raw exception text or native output to UI/logs.
-- Add tests for each category and for secret redaction.
+**Assessment:** the original claim that all profile-resolution failures collapse into one generic result is stale. The remaining work is to audit category coverage against every resolver/converter boundary and ensure tests prove safe UI mapping and secret redaction.
+
+Required evidence:
+- Execute resolver/preparation/UI mapping tests.
+- Add or refine fixtures only for any uncovered failure category found by source audit.
+- Do not expose raw exception text, native output, endpoints or credentials.
 
 ## 4. Profile resolver coverage observed
 
@@ -84,12 +76,10 @@ There is no dedicated HTTP share-URI converter; HTTP outbound can be represented
 
 ## 5. Recommended first implementation sequence
 
-1. Add typed profile-resolution diagnostics and update validation/connection outcomes.
-2. Add deterministic tests for resolver failure categories and safe UI mapping.
-3. Refactor `NativeXraySessionConfig` so active libXray validation and runtime share one canonical TUN-based config builder.
-4. Add golden tests comparing libXray test config and runtime config, permitting only documented FD/asset environment differences.
-5. Verify pinned libXray behavior and run the native Android unit/build workflows.
-6. Perform device acceptance for traffic, DNS, IPv4/IPv6, disconnect and network handover.
+1. Audit typed profile-resolution category coverage and safe UI mappings; close only gaps confirmed by source review.
+2. Execute the existing resolver, preparation and config-parity regression tests.
+3. Verify the pinned libXray behavior against the shared canonical native-TUN config.
+4. Perform device acceptance for traffic, DNS, IPv4/IPv6, disconnect and network handover.
 
 ## 6. Explicit non-goals
 
