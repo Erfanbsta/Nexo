@@ -4,6 +4,14 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [5.6.0-beta.8] - 2026-12-27 (beta candidate; not released)
+
+- Include the merged native Compose UI polish from PR #269 across Home, Profiles and Settings, retaining the existing connection, profile, subscription and diagnostics behavior.
+- Include the merged Xray outbound settings migration from PR #267 and the beta 7 candidate baseline from PR #268.
+- Prepare Native Android candidate metadata as versionName `5.6.0-beta.8`, fallback versionCode `44`, and manual beta workflow default `v5.6.0-beta.8`.
+- Preserve applicationId `com.nexo.nexo_vpn`, the permanent signing identity, encrypted user data and the pinned Xray/libXray runtime.
+- Candidate preparation only: no build, unit tests, signed APK, tag, GitHub Release, Actions artifact, installation or device acceptance is claimed. The beta 7 outbound migration still requires CI and device regression coverage with VLESS and Trojan; the UI changes require device layout validation.
+
 ## [5.6.0-beta.7] - 2026-12-27 (beta candidate; not released)
 
 - Include the Xray outbound compatibility fix from merged PR #267: migrate legacy VLESS/VMess `settings.vnext` and Trojan/Shadowsocks/SOCKS/HTTP `settings.servers` to the current flat settings schema before libXray validation and runtime startup.
