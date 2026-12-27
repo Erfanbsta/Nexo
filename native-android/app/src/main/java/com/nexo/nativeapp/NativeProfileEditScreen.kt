@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +44,9 @@ fun NativeProfileEditScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val hasUnsavedChanges = payload != initialPayload
+    val requestBack = { if (hasUnsavedChanges && !saving) confirmDiscard = true else if (!saving) onBack() }
     val scope = rememberCoroutineScope()
     val detectedProtocol = remember(payload) {
         when {
@@ -58,7 +63,7 @@ fun NativeProfileEditScreen(
 
     Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            BackHeader(onBack, "Edit server")
+            BackHeader(requestBack, "Edit server")
             GlassCard {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(profileName, style = MaterialTheme.typography.titleLarge)
@@ -89,7 +94,7 @@ fun NativeProfileEditScreen(
                             } finally { saving = false }
                         }
                     }) { Text(if (saving) "Validating and saving…" else "Save changes") }
-                    OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !saving, onClick = onBack) { Text("Cancel") }
+                    OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !saving, onClick = requestBack) { Text("Cancel") }
                 }
             }
             GlassCard {
@@ -99,5 +104,21 @@ fun NativeProfileEditScreen(
                 }
             }
         }
+    }
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text("Discard unsaved changes?") },
+            text = { Text("Your edited configuration has not been saved. Leave this screen and lose these changes?") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDiscard = false
+                    onBack()
+                }) { Text("Discard") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") }
+            },
+        )
     }
 }
