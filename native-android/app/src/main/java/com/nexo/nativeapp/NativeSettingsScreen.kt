@@ -143,6 +143,12 @@ internal fun NativeSettingsScreen(
             }
             GlassCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionHeader(R.drawable.ic_list, "Server management", "Profiles and saved configurations")
+                    NavRow(R.drawable.ic_list, "Manage profiles", "View and edit", onOpenProfiles)
+                }
+            }
+            GlassCard {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionHeader(R.drawable.ic_chip, "Diagnostics", "Local runtime checks")
                     Text("Check that the Xray core runs, without connecting.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     NavRow(
