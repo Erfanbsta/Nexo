@@ -193,14 +193,14 @@ internal fun NativeProfilesScreen(
                                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                         throw cancelled
                                     } catch (failure: Exception) {
-                                        profileActionError = failure.message ?: "Could not select this profile."
+                                        profileActionError = "Could not select this server. Please try again."
                                     }
                                 }
                             }) {
                                 Text(if (selectedId == profile.id) "Selected" else "Select")
                             }
                             if (!sortProfilesByName) {
-                                TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move up") }
+                                TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { moveMessage = "Could not change server order. Please try again." } } }) { Text("Move up") }
                                 TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
                             }
                             TextButton(onClick = {
@@ -210,7 +210,7 @@ internal fun NativeProfilesScreen(
                                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                         throw cancelled
                                     } catch (failure: Exception) {
-                                        profileActionError = failure.message ?: "Could not duplicate this profile."
+                                        profileActionError = "Could not duplicate this server. Please try again."
                                     }
                                 }
                             }) { Text("Duplicate") }
@@ -259,7 +259,7 @@ internal fun NativeProfilesScreen(
                             ) { Text(if (validatingProfileId == profile.id) "Testing…" else "Test Xray config") }
                             TextButton(onClick = { renameTarget = profile; renameValue = profile.displayName; renameError = null }) { Text("Rename") }
                             TextButton(onClick = { groupTarget = profile; groupValue = profile.groupName.orEmpty(); groupError = null }) { Text("Group") }
-                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Profile payload copied. It contains sensitive server credentials; share only with trusted recipients." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { exportMessage = failure.message ?: "Export failed." } } }) { Text("Export profile") }
+                            TextButton(onClick = { scope.launch { try { clipboard.setText(AnnotatedString(onExportProfile(profile.id))); exportMessage = "Profile payload copied. It contains sensitive server credentials; share only with trusted recipients." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { exportMessage = "Could not export this server configuration. Please try again." } } }) { Text("Export profile") }
                             TextButton(onClick = { pendingDelete = profile }) { Text("Delete") }
                         }
                     }
@@ -282,7 +282,7 @@ internal fun NativeProfilesScreen(
             confirmButton = { TextButton(onClick = {
                 val name = renameValue.trim()
                 if (name.isBlank() || name.length > 120) { renameError = "Name must contain 1–120 characters." }
-                else { scope.launch { try { onRenameProfile(profile.id, name); renameTarget = null } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { renameError = failure.message ?: "Rename failed." } } }
+                else { scope.launch { try { onRenameProfile(profile.id, name); renameTarget = null } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { renameError = "Could not rename this server. Please try again." } } }
             }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } },
         )
@@ -295,7 +295,7 @@ internal fun NativeProfilesScreen(
             confirmButton = { TextButton(onClick = {
                 val group = groupValue.trim()
                 if (group.length > 120) groupError = "Group name must be at most 120 characters."
-                else { scope.launch { try { onSetProfileGroup(profile.id, group); groupTarget = null } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { groupError = failure.message ?: "Group update failed." } } }
+                else { scope.launch { try { onSetProfileGroup(profile.id, group); groupTarget = null } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { groupError = "Could not update this server group. Please try again." } } }
             }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { groupTarget = null }) { Text("Cancel") } },
         )
@@ -343,7 +343,7 @@ internal fun NativeProfilesScreen(
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
                         } catch (failure: Exception) {
-                            profileActionError = failure.message ?: "Could not delete this profile."
+                            profileActionError = "Could not delete this server. Please try again."
                         }
                     }
                 }) { Text("Delete") }
