@@ -152,7 +152,7 @@ private fun safeOutboundProtocolSummary(configJson: String): String = runCatchin
     val outbounds = JSONObject(configJson).optJSONArray("outbounds")
         ?: return@runCatching "unavailable"
     (0 until outbounds.length())
-        .mapNotNull { outbounds.optJSONObject(it)?.optString("protocol")?.takeIf(String::isNotBlank) }
+        .mapNotNull { outbounds.optJSONObject(it)?.optString("protocol")?.takeIf { it.isNotBlank() } }
         .distinct()
         .joinToString(",")
         .ifBlank { "none" }
