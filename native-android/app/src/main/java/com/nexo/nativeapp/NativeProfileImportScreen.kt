@@ -81,6 +81,11 @@ internal fun NativeProfileImportScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Text(
+                    "Only import configurations and subscription URLs from sources you trust. Server links can contain private access credentials.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 PrimaryButton(
                     if (importing) "Adding server…" else "Add server",
