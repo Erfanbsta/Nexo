@@ -208,7 +208,7 @@ internal fun NativeSettingsScreen(
                                 Text(
                                     "[${entry.time}] ${entry.level}: ${entry.message}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (entry.level == "WARN") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (entry.level == "WARN" || entry.level == "ERROR") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
