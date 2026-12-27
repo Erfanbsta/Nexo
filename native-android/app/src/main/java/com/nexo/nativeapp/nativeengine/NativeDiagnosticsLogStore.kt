@@ -39,7 +39,7 @@ internal object NativeDiagnosticsLogStore {
 
     private fun append(level: String, message: String) {
         val safeMessage = message.take(240)
-        val entry = synchronized(lock) {
+        synchronized(lock) {
             Entry(formatter.format(Date()), level, safeMessage).also {
                 mutableEntries.value = (mutableEntries.value + it).takeLast(MAX_ENTRIES)
             }
