@@ -48,17 +48,22 @@ class NativeXrayVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        NativeDiagnosticsLogStore.info("Native VPN service created (androidApi=${Build.VERSION.SDK_INT}).")
         createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
+                NativeDiagnosticsLogStore.info("Native VPN notification stop action received.")
                 serviceTerminated = true
-                externalStopEvents.tryEmit(closeProtectedResources())
+                val cleanupSucceeded = closeProtectedResources()
+                NativeDiagnosticsLogStore.info("Native VPN notification stop cleanup completed (success=$cleanupSucceeded).")
+                externalStopEvents.tryEmit(cleanupSucceeded)
                 stopSelf(startId)
             }
             ACTION_START -> {
+                NativeDiagnosticsLogStore.warn("Rejected implicit VPN start command; explicit consent-checked binding is required.")
                 // This implicit command always fails closed. Runtime startup is permitted
                 // only through the explicit, consent-checked local binder session.
                 serviceTerminated = true
@@ -77,6 +82,7 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     internal fun enterForegroundForNativeSession() {
+        NativeDiagnosticsLogStore.info("Entering Android foreground-service state for VPN session.")
         check(!serviceTerminated) { "Native VPN service is no longer available." }
         check(!foregroundStarted) { "Native VPN service is already in the foreground." }
         check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
@@ -91,6 +97,7 @@ class NativeXrayVpnService : VpnService() {
             startForeground(NOTIFICATION_ID, notification)
         }
         foregroundStarted = true
+        NativeDiagnosticsLogStore.info("Android VPN foreground-service state entered successfully.")
         startUnderlyingNetworkTracking()
     }
 
@@ -132,12 +139,14 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     internal fun beginSessionResourceGroup(): Boolean {
+        NativeDiagnosticsLogStore.info("Creating Native VPN session resource owner.")
         check(foregroundStarted) { "Native VPN service must enter foreground before session initialization." }
         check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
         check(sessionResourceGroup == null) { "Native VPN session resources were already initialized." }
         val group = NativeVpnSessionResourceGroup()
         if (!resourceOwner.install(group)) return false
         sessionResourceGroup = group
+        NativeDiagnosticsLogStore.info("Native VPN session resource owner installed.")
         return true
     }
 
@@ -870,15 +879,20 @@ class NativeXrayVpnService : VpnService() {
     }
 
     override fun onRevoke() {
+        NativeDiagnosticsLogStore.warn("Android VPN permission revoked by the system or user.")
         serviceTerminated = true
-        externalStopEvents.tryEmit(closeProtectedResources())
+        val cleanupSucceeded = closeProtectedResources()
+        NativeDiagnosticsLogStore.info("VPN revoke cleanup completed (success=$cleanupSucceeded).")
+        externalStopEvents.tryEmit(cleanupSucceeded)
         stopSelf()
         super.onRevoke()
     }
 
     override fun onDestroy() {
+        NativeDiagnosticsLogStore.info("Native VPN service destruction requested.")
         serviceTerminated = true
-        closeProtectedResources()
+        val cleanupSucceeded = closeProtectedResources()
+        NativeDiagnosticsLogStore.info("Native VPN service destruction cleanup completed (success=$cleanupSucceeded).")
         super.onDestroy()
     }
 
