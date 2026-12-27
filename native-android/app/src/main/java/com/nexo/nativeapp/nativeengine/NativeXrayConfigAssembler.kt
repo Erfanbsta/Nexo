@@ -54,6 +54,14 @@ class NativeXrayConfigAssembler(
                 outbounds.optJSONObject(index)?.let { canonicalize(it, setOf("tag", "protocol")) }
             }
         }
+        // Xray-core removed the nested vnext/servers outbound schema. Migrate
+        // supported single-endpoint legacy profiles before the authoritative
+        // libXray test; multi-endpoint configs fail closed instead of losing data.
+        val migratedOutboundCount = config.optJSONArray("outbounds")
+            ?.let(NativeXrayOutboundSettingsMigrator::migrate) ?: 0
+        if (migratedOutboundCount > 0) {
+            NativeDiagnosticsLogStore.info("Migrated legacy Xray outbound settings to flat schema (outbounds=$migratedOutboundCount).")
+        }
         config.optJSONObject("routing")?.let { canonicalize(it, setOf("rules")) }
         val outbounds = config.optJSONArray("outbounds")
             ?: throw IllegalArgumentException("Xray config has no outbound list.")
