@@ -78,7 +78,9 @@ fun NativeProfileEditScreen(
                     Text("Supported: VLESS · VMess · Trojan · Shadowsocks · SOCKS/HTTP · Xray JSON", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                     status?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
-                    if (!hasUnsavedChanges) {\n                        Text("No changes yet. Update the configuration before saving.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)\n                    }\n                    Button(modifier = Modifier.fillMaxWidth(), enabled = !saving && hasUnsavedChanges && payload.isNotBlank(), onClick = {
+                    if (!hasUnsavedChanges) {
+                        Text("No changes yet. Update the configuration before saving.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }\n                    Button(modifier = Modifier.fillMaxWidth(), enabled = !saving && hasUnsavedChanges && payload.isNotBlank(), onClick = {
                         val payloadToSave = payload
                         saving = true
                         error = null

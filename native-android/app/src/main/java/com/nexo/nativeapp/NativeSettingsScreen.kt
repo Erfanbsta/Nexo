@@ -45,6 +45,7 @@ import kotlinx.coroutines.withContext
 internal fun NativeSettingsScreen(
     preferences: AppPreferencesRepository,
     onOpenNetworkSettings: () -> Unit,
+    onOpenProfiles: () -> Unit,
     onOpenAbout: () -> Unit,
     forceReduceMotion: Boolean = false,
 ) {
