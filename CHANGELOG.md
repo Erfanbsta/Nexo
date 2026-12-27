@@ -4,6 +4,13 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+- Redesign the Native UI: Home, add-server menu, Settings, Network, Edit server, Connection log (now its own screen), Manage profiles and manual import.
+- Edit server now edits name, address, port, user ID/password and SNI as separate fields, keeps the raw config under Advanced, and can share a saved config as a QR code (built-in encoder, no new dependency).
+- Network adds one-tap routing switches (bypass local network, bypass `.ir` sites, block ads) stored as ordinary custom routing rules; DNS choices and switches save immediately.
+- Ping tests show per-server progress.
+- Per-profile Test, Duplicate, Group, Export and Delete moved from Manage profiles to Edit server.
+- Not compiled, built or device-tested yet.
+
 ## [5.6.0-beta.9] - 2026-12-27 (beta candidate; not released)
 
 - Include the merged server-management and editor UI redesign from PR #272: Home server-management shortcut, dedicated Settings → Manage profiles entry, clearer profile manager/import/editor screens, safe action feedback, unsaved-edit confirmation, and credential/config safety guidance.

@@ -1,35 +1,21 @@
 package com.nexo.nativeapp
 
-import com.nexo.nativeapp.ui.components.GlassCard
-import com.nexo.nativeapp.ui.components.BackHeader
-import com.nexo.nativeapp.ui.components.SectionHeader
-import com.nexo.nativeapp.ui.components.NexoTextField
-import com.nexo.nativeapp.ui.components.NavRow
-
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.platform.LocalContext
-import android.content.Intent
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,31 +23,54 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.NativeNetworkPreferences
+import com.nexo.nativeapp.domain.RoutingPreset
 import com.nexo.nativeapp.nativeengine.NativeXrayDnsPolicy
 import com.nexo.nativeapp.nativeengine.NativeXrayRoutingPolicy
+import com.nexo.nativeapp.ui.components.BackHeader
+import com.nexo.nativeapp.ui.components.CheckRow
+import com.nexo.nativeapp.ui.components.GlassCard
+import com.nexo.nativeapp.ui.components.InsetDivider
+import com.nexo.nativeapp.ui.components.NavRow
+import com.nexo.nativeapp.ui.components.NexoTextField
+import com.nexo.nativeapp.ui.components.SectionCaption
+import com.nexo.nativeapp.ui.components.SwitchRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Everything one save writes; taken from storage so a tap never saves stale or half-typed values. */
+private data class NetworkValues(
+    val dnsMode: String?,
+    val rules: String?,
+    val endpoint: String?,
+    val bootstrap: String?,
+    val blocked: List<String>,
+    val userAgent: String?,
+)
 
 /**
- * Editable Native DNS, routing, split-tunnel and subscription preferences.
- * Package exclusions and the selected DNS resolver are applied to the next Native
- * session. User-entered routing rules remain persisted until their Xray semantics
- * and live-network behavior are validated.
+ * DNS, routing, split-tunnel and subscription preferences. Choices and switches save at once;
+ * typed fields have their own Save button. All apply to the next Native session.
  */
 @Composable
 fun NativeNetworkSettingsScreen(
     preferences: AppPreferencesRepository,
     onBack: () -> Unit,
+    openSplitTunnelling: Boolean = false,
 ) {
     val dnsMode by preferences.migratedDnsMode.collectAsState(initial = null)
-    val routingRules by preferences.migratedRoutingRules.collectAsState(initial = null)
+    val savedRules by preferences.migratedRoutingRules.collectAsState(initial = null)
     val customDns by preferences.migratedCustomDns.collectAsState(initial = "" to "")
     val networkPreferences by preferences.nativeNetworkPreferences.collectAsState(
         initial = NativeNetworkPreferences(null, null, null, null),
@@ -69,9 +78,233 @@ fun NativeNetworkSettingsScreen(
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
+
+    // A null draft means "not edited": the field shows the stored value.
+    var endpointDraft by remember { mutableStateOf<String?>(null) }
+    var bootstrapDraft by remember { mutableStateOf<String?>(null) }
+    var rulesDraft by remember { mutableStateOf<String?>(null) }
+    var blockedDraft by remember { mutableStateOf<String?>(null) }
+    var userAgentDraft by remember { mutableStateOf<String?>(null) }
+    var customOpen by rememberSaveable { mutableStateOf(false) }
+    var rulesOpen by rememberSaveable { mutableStateOf(false) }
+    var appsOpen by rememberSaveable { mutableStateOf(openSplitTunnelling) }
+    var userAgentOpen by rememberSaveable { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val unreadable = networkPreferences.routingRulesUnreadable
+
+    fun save(replacesRules: Boolean = false, onSaved: () -> Unit = {}, change: (NetworkValues) -> NetworkValues) {
+        if (busy) return
+        busy = true
+        error = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.Default) {
+                    val stored = preferences.nativeNetworkPreferences.first()
+                    // Saving anything else would silently drop rules that cannot be decrypted.
+                    require(replacesRules || !stored.routingRulesUnreadable) {
+                        "Replace or clear the unreadable custom rules first."
+                    }
+                    val next = change(
+                        NetworkValues(
+                            dnsMode = stored.dnsMode,
+                            rules = stored.routingRules,
+                            endpoint = stored.customDnsEndpoint,
+                            bootstrap = stored.customDnsBootstrap,
+                            blocked = preferences.blockedApplications.first(),
+                            userAgent = preferences.migratedSubscriptionUserAgent.first(),
+                        ),
+                    )
+                    NativeXrayDnsPolicy.fromPreferences(
+                        mode = next.dnsMode ?: "profile",
+                        customEndpoint = next.endpoint.orEmpty(),
+                        customBootstrap = next.bootstrap.orEmpty(),
+                    )
+                    NativeXrayRoutingPolicy.parse(next.rules.orEmpty())
+                    preferences.saveNativeNetworkPreferences(
+                        dnsMode = next.dnsMode?.trim()?.takeIf(String::isNotEmpty),
+                        routingRules = next.rules?.takeIf(String::isNotBlank),
+                        customDnsEndpoint = next.endpoint?.trim()?.takeIf(String::isNotEmpty),
+                        customDnsBootstrap = next.bootstrap?.trim()?.takeIf(String::isNotEmpty),
+                        blockedApplications = next.blocked,
+                        subscriptionUserAgent = next.userAgent?.trim()?.takeIf(String::isNotEmpty),
+                    )
+                }
+                onSaved()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                error = failure.message ?: "Could not save network settings."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val selectedDns = dnsMode?.takeIf { it in setOf("cloudflare", "google", "quad9", "custom") } ?: "profile"
+    val endpoint = endpointDraft ?: customDns.first
+    val bootstrap = bootstrapDraft ?: customDns.second
+    val rules = rulesDraft ?: savedRules.orEmpty()
+    val blocked = blockedDraft ?: blockedApps.joinToString("\n")
+    val agent = userAgentDraft ?: userAgent.orEmpty()
+
+    val splitTunnelling: @Composable () -> Unit = {
+        GlassCard {
+            NavRow(
+                R.drawable.ic_apps,
+                "Split tunnelling",
+                blocked.lineSequence().count { it.isNotBlank() }.let { if (it == 1) "1 app" else "$it apps" },
+                onClick = { appsOpen = !appsOpen },
+            )
+            if (appsOpen) {
+                SplitTunnellingEditor(
+                    value = blocked,
+                    onValueChange = { blockedDraft = it },
+                    enabled = !busy,
+                    onSave = {
+                        val packages = blocked.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+                        save(onSaved = { blockedDraft = null }) { it.copy(blocked = packages) }
+                    },
+                )
+            }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        BackHeader(onBack, "Network")
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (unreadable) {
+            Text(
+                "Saved routing rules could not be decrypted. Open Custom rules and replace or clear them; connecting is blocked until then.",
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        if (openSplitTunnelling) splitTunnelling()
+
+        SectionCaption("DNS resolver")
+        GlassCard {
+            listOf(
+                Triple("profile", "Profile default", null),
+                Triple("cloudflare", "Cloudflare", "1.1.1.1"),
+                Triple("google", "Google", "8.8.8.8"),
+                Triple("quad9", "Quad9", "9.9.9.9"),
+            ).forEach { (mode, label, address) ->
+                CheckRow(label, address, selected = selectedDns == mode, enabled = !busy && !unreadable) {
+                    customOpen = false
+                    save { it.copy(dnsMode = mode) }
+                }
+                InsetDivider()
+            }
+            CheckRow(
+                "Custom DoH",
+                if (customDns.first.isBlank()) "Not set ›" else "Set ›",
+                selected = selectedDns == "custom",
+                enabled = !busy,
+            ) { customOpen = !customOpen }
+            if (customOpen) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "HTTPS resolver URL, plus a numeric IP that pins the resolver hostname before Xray starts.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    NexoTextField(endpoint, { endpointDraft = it.take(512) }, "Custom DNS endpoint", enabled = !busy)
+                    NexoTextField(bootstrap, { bootstrapDraft = it.take(64) }, "DNS bootstrap IP", enabled = !busy)
+                    TextButton(
+                        enabled = !busy && !unreadable && endpoint.isNotBlank(),
+                        onClick = {
+                            val url = endpoint
+                            val ip = bootstrap
+                            save(onSaved = { endpointDraft = null; bootstrapDraft = null; customOpen = false }) {
+                                it.copy(dnsMode = "custom", endpoint = url, bootstrap = ip)
+                            }
+                        },
+                    ) { Text("Use custom DoH") }
+                }
+            }
+        }
+
+        SectionCaption("Routing")
+        GlassCard {
+            RoutingPreset.entries.forEach { preset ->
+                SwitchRow(
+                    preset.label,
+                    checked = preset.isEnabled(savedRules),
+                    enabled = !busy && !unreadable,
+                    onCheckedChange = { enabled ->
+                        rulesDraft = rulesDraft?.let { preset.apply(it, enabled) }
+                        save { it.copy(rules = preset.apply(it.rules, enabled)) }
+                    },
+                )
+                InsetDivider()
+            }
+            NavRow(R.drawable.ic_route, "Custom rules", RoutingPreset.summary(savedRules), onClick = { rulesOpen = !rulesOpen })
+            if (rulesOpen) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "One rule per line, for example: domain:example.com => direct. Matchers: domain, ip, cidr, geoip, geosite. " +
+                            "Actions: proxy, direct, block. Rules run before imported profile rules.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    NexoTextField(rules, { rulesDraft = it.takeUtf8Bytes(64 * 1024) }, "Custom routing rules", minLines = 5, enabled = !busy)
+                    TextButton(
+                        enabled = !busy && (rulesDraft != null || unreadable),
+                        onClick = {
+                            val text = rules
+                            save(replacesRules = true, onSaved = { rulesDraft = null }) { it.copy(rules = text) }
+                        },
+                    ) { Text(if (unreadable && rules.isBlank()) "Clear rules" else "Save rules") }
+                }
+            }
+        }
+        Text(
+            "Changes apply on the next connection.",
+            Modifier.padding(horizontal = 6.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        SectionCaption("Apps and subscriptions")
+        if (!openSplitTunnelling) splitTunnelling()
+        GlassCard {
+            NavRow(
+                R.drawable.ic_cloud,
+                "Subscription User-Agent",
+                if (userAgent.isNullOrBlank()) "Default" else "Custom",
+                onClick = { userAgentOpen = !userAgentOpen },
+            )
+            if (userAgentOpen) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NexoTextField(agent, { userAgentDraft = it.take(512) }, "User-Agent", enabled = !busy)
+                    TextButton(
+                        enabled = !busy && !unreadable && userAgentDraft != null,
+                        onClick = {
+                            val text = agent
+                            save(onSaved = { userAgentDraft = null }) { it.copy(userAgent = text) }
+                        },
+                    ) { Text("Save User-Agent") }
+                }
+            }
+        }
+    }
+}
+
+/** Package list plus an installed-app picker. */
+@Composable
+private fun SplitTunnellingEditor(
+    value: String,
+    onValueChange: (String) -> Unit,
+    enabled: Boolean,
+    onSave: () -> Unit,
+) {
     val context = LocalContext.current
     val launchableApps by produceState(initialValue = emptyList<Pair<String, String>>(), key1 = context) {
-        value = withContext(Dispatchers.IO) {
+        this.value = withContext(Dispatchers.IO) {
             runCatching {
                 context.packageManager.queryIntentActivities(
                     Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
@@ -84,56 +317,39 @@ fun NativeNetworkSettingsScreen(
             }.getOrDefault(emptyList())
         }
     }
-    var appPickerOpen by remember { mutableStateOf(false) }
-    var appSearchQuery by remember { mutableStateOf("") }
-    val dnsOptions = listOf("profile" to "Profile default", "cloudflare" to "Cloudflare", "google" to "Google", "quad9" to "Quad9", "custom" to "Custom DoH")
-    var dnsValue by remember(dnsMode) { mutableStateOf(dnsOptions.firstOrNull { it.first == dnsMode }?.first ?: "profile") }
-    var dnsMenuExpanded by remember { mutableStateOf(false) }
-    var rulesValue by remember(routingRules) { mutableStateOf(routingRules.orEmpty()) }
-    var endpointValue by remember(customDns.first) { mutableStateOf(customDns.first) }
-    var bootstrapValue by remember(customDns.second) { mutableStateOf(customDns.second) }
-    var blockedValue by remember(blockedApps) { mutableStateOf(blockedApps.joinToString("\n")) }
-    var userAgentValue by remember(userAgent) { mutableStateOf(userAgent.orEmpty()) }
-    var status by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+    var pickerOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
 
-    if (appPickerOpen) {
-        val selected = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toSet()
+    if (pickerOpen) {
+        val selected = value.lineSequence().map(String::trim).filter(String::isNotEmpty).toSet()
         AlertDialog(
-            onDismissRequest = { if (!busy) appPickerOpen = false },
+            onDismissRequest = { pickerOpen = false },
             title = { Text("Exclude installed apps") },
             text = {
                 if (launchableApps.isEmpty()) {
                     Text("No launchable apps could be listed. You can still enter package names manually.")
                 } else {
                     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                        NexoTextField(
-                            value = appSearchQuery,
-                            onValueChange = { appSearchQuery = it.take(100) },
-                            placeholder = "Search apps",
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !busy,
-                        )
+                        NexoTextField(query, { query = it.take(100) }, "Search apps")
                         if (selected.size >= 256) Text("Maximum of 256 excluded apps reached.", style = MaterialTheme.typography.bodySmall)
                         launchableApps.filter { (packageName, label) ->
-                            appSearchQuery.isBlank() || label.contains(appSearchQuery, ignoreCase = true) ||
-                                packageName.contains(appSearchQuery, ignoreCase = true)
+                            query.isBlank() || label.contains(query, ignoreCase = true) ||
+                                packageName.contains(query, ignoreCase = true)
                         }.forEach { (packageName, label) ->
                             Row(
                                 Modifier.fillMaxWidth()
                                     .toggleable(
                                         value = packageName in selected,
-                                        enabled = !busy,
                                         role = Role.Checkbox,
                                         onValueChange = { checked ->
-                                            blockedValue = updateExcludedPackageNames(blockedValue, packageName, checked)
+                                            onValueChange(updateExcludedPackageNames(value, packageName, checked))
                                         },
                                     )
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Checkbox(checked = packageName in selected, onCheckedChange = null)
-                                Column(Modifier.weight(1f)) {
+                                Column(Modifier.weight(1f).padding(start = 8.dp)) {
                                     Text(label, style = MaterialTheme.typography.bodyMedium)
                                     Text(packageName, style = MaterialTheme.typography.bodySmall)
                                 }
@@ -142,132 +358,20 @@ fun NativeNetworkSettingsScreen(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { appPickerOpen = false }) { Text("Done") } },
+            confirmButton = { TextButton(onClick = { pickerOpen = false }) { Text("Done") } },
         )
     }
 
-    Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            BackHeader(onBack, "Network")
-            Text(
-                "Configure DNS, traffic routing, excluded apps and subscription requests. Changes are saved locally and applied according to each setting's scope.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            GlassCard {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader(R.drawable.ic_globe, "DNS", "Resolver and custom DoH settings")
-            Box {
-                NavRow(
-                    R.drawable.ic_globe,
-                    "Resolver mode",
-                    dnsOptions.first { it.first == dnsValue }.second,
-                    onClick = { if (!busy) dnsMenuExpanded = true },
-                )
-                DropdownMenu(expanded = dnsMenuExpanded, onDismissRequest = { dnsMenuExpanded = false }) {
-                    dnsOptions.forEach { (value, label) ->
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            onClick = { dnsValue = value; dnsMenuExpanded = false },
-                        )
-                    }
-                }
-            }
-            if (dnsValue == "custom") {
-                Text("Custom DoH uses an HTTPS resolver URL. Its numeric bootstrap IP pins the resolver hostname before Xray starts.", style = MaterialTheme.typography.bodySmall)
-            }
-            NexoTextField(endpointValue, { endpointValue = it.take(512) }, "Custom DNS endpoint", modifier = Modifier.fillMaxWidth(), enabled = !busy)
-            NexoTextField(bootstrapValue, { bootstrapValue = it.take(64) }, "DNS bootstrap IP (max 64 characters)", modifier = Modifier.fillMaxWidth(), enabled = !busy)
-            }
-            }
-
-            GlassCard {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader(R.drawable.ic_list, "Routing rules", "Custom Xray traffic policies")
-            if (networkPreferences.routingRulesUnreadable) {
-                Text(
-                    "Saved routing rules could not be decrypted. Replace or clear this field before connecting; Native will fail closed until then.",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-            Text(
-                "One rule per line: domain:example.com => direct; ip:192.0.2.10 => proxy; cidr:10.0.0.0/8 => block; geoip:private => block; geosite:category-ads => block. Actions: proxy, direct, block. Rules affect Native VPN traffic only and run before imported profile rules.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            NexoTextField(rulesValue, { rulesValue = it.takeUtf8Bytes(64 * 1024) }, "Custom Xray routing rules (max 64 KiB UTF-8)", modifier = Modifier.fillMaxWidth(), minLines = 5, enabled = !busy)
-            }
-            }
-
-            GlassCard {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader(R.drawable.ic_box, "Split tunnelling", "Choose apps excluded from the VPN")
-            Text("Package names excluded from the VPN, one Android package per line. Native validates the package-name format and maximum count.", style = MaterialTheme.typography.bodySmall)
-            NexoTextField(blockedValue, { blockedValue = it.takeUtf8Bytes(64 * 1024) }, "Excluded applications (max 64 KiB UTF-8)", modifier = Modifier.fillMaxWidth(), minLines = 4, enabled = !busy)
-            NavRow(
-                R.drawable.ic_box,
-                "Choose installed apps",
-                "Browse",
-                onClick = { if (!busy) { appSearchQuery = ""; appPickerOpen = true } },
-            )
-            Text("${blockedValue.lineSequence().count { it.isNotBlank() }} selected package entries", style = MaterialTheme.typography.bodySmall)
-            }
-            }
-
-            GlassCard {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SectionHeader(R.drawable.ic_cloud, "Subscription", "HTTPS source request settings")
-            NexoTextField(userAgentValue, { userAgentValue = it.take(512) }, "Subscription User-Agent", modifier = Modifier.fillMaxWidth(), enabled = !busy)
-            }
-            }
-
-            status?.let { Text(it, color = if (it.startsWith("Saved")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error) }
-            Button(enabled = !busy, onClick = {
-                val dnsToSave = dnsValue
-                val rulesToSave = rulesValue
-                val endpointToSave = endpointValue.trim()
-                val bootstrapToSave = bootstrapValue.trim()
-                val packagesToSave = blockedValue.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
-                val userAgentToSave = userAgentValue.trim()
-                val policyFailure = runCatching {
-                    NativeXrayDnsPolicy.fromPreferences(
-                        mode = dnsToSave,
-                        customEndpoint = endpointToSave,
-                        customBootstrap = bootstrapToSave,
-                    )
-                    NativeXrayRoutingPolicy.parse(rulesToSave)
-                }.exceptionOrNull()
-                if (policyFailure != null) {
-                    status = policyFailure.message ?: "Native network policy is invalid."
-                    return@Button
-                }
-                busy = true
-                status = null
-                scope.launch {
-                    try {
-                        withContext(Dispatchers.Default) {
-                            preferences.saveNativeNetworkPreferences(
-                                dnsMode = dnsToSave.trim().takeIf(String::isNotEmpty),
-                                routingRules = rulesToSave.takeIf(String::isNotBlank),
-                                customDnsEndpoint = endpointToSave.takeIf(String::isNotEmpty),
-                                customDnsBootstrap = bootstrapToSave.takeIf(String::isNotEmpty),
-                                blockedApplications = packagesToSave,
-                                subscriptionUserAgent = userAgentToSave.takeIf(String::isNotEmpty),
-                            )
-                        }
-                        status = "Saved Native settings. DNS, app exclusions and custom routing rules apply on the next connection."
-                    } catch (failure: CancellationException) {
-                        throw failure
-                    } catch (failure: Exception) {
-                        status = failure.message ?: "Could not save Native settings."
-                    } finally {
-                        busy = false
-                    }
-                }
-            }) { Text(if (busy) "Saving…" else "Save Native network settings") }
+    Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "Apps listed here bypass the VPN, one package name per line.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        NexoTextField(value, { onValueChange(it.takeUtf8Bytes(64 * 1024)) }, "Excluded package names", minLines = 3, enabled = enabled)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(enabled = enabled, onClick = { query = ""; pickerOpen = true }) { Text("Choose installed apps") }
+            TextButton(enabled = enabled, onClick = onSave) { Text("Save apps") }
         }
     }
 }

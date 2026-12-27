@@ -59,3 +59,15 @@ This gives explicit user rules precedence for VPN traffic without changing other
 ## Acceptance still required
 
 JVM tests cover parsing, validation, order, scope and generated outbound selection. Before production claims, validate the assembled JSON with the exact pinned Xray binary and test real traffic for domain/IP/CIDR/GeoIP/GeoSite matches, all three actions, IPv4/IPv6, interaction with imported profile rules, DNS behavior and leak behavior on physical devices.
+
+## One-tap presets
+
+The Network screen switches are ordinary lines in the custom rules, so they can be read and edited there.
+
+| Switch | Lines |
+| --- | --- |
+| Bypass local network | `geoip:private => direct` |
+| Bypass Iran sites | `domain:ir => direct`, `geoip:ir => direct` |
+| Block ads | `geosite:category-ads-all => block` (kept above the bypass rules) |
+
+The Iran preset covers `.ir` domains and Iranian IP destinations. It is not a complete list of Iranian sites: services on other domains are only matched when the request targets an IP address.
