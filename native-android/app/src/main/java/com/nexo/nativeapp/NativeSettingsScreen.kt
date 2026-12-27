@@ -25,6 +25,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.NavRow
 import com.nexo.nativeapp.ui.components.SegmentedTabs
@@ -32,6 +34,7 @@ import com.nexo.nativeapp.ui.components.SectionHeader
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.nativeengine.NativeLibXrayApi
+import com.nexo.nativeapp.nativeengine.NativeDiagnosticsLogStore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -54,6 +57,8 @@ internal fun NativeSettingsScreen(
     val textScale by preferences.textScaleFactor.collectAsState(initial = 1f)
     var textScaleDraft by remember(textScale) { mutableStateOf(textScale.coerceIn(0.8f, 1.4f)) }
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    val diagnosticEntries by NativeDiagnosticsLogStore.entries.collectAsState()
     var runtimeStatus by remember { mutableStateOf<String?>(null) }
     var runtimeChecking by remember { mutableStateOf(false) }
 
@@ -137,19 +142,58 @@ internal fun NativeSettingsScreen(
                             runtimeChecking = true
                             runtimeStatus = null
                             scope.launch {
-                            try {
-                            val version = withContext(Dispatchers.IO) {
-                            NativeLibXrayApi().xrayVersion()
-                            }
-                            runtimeStatus = "Xray runtime: " + version + ". VPN was not started."
-                            } catch (failure: Exception) {
-                            runtimeStatus = failure.message ?: "Native runtime probe failed."
-                            } finally { runtimeChecking = false }
+                                try {
+                                    val version = withContext(Dispatchers.IO) {
+                                        NativeLibXrayApi().xrayVersion()
+                                    }
+                                    runtimeStatus = "Xray runtime: " + version + ". VPN was not started."
+                                } catch (failure: Exception) {
+                                    runtimeStatus = failure.message?.let { "Runtime check failed: " + failure.javaClass.simpleName }
+                                        ?: "Native runtime probe failed."
+                                } finally {
+                                    runtimeChecking = false
+                                }
                             }
                         },
                     )
                     runtimeStatus?.let {
                         Text(it, color = if (it.contains("failed", true) || it.contains("unavailable", true)) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    }
+                    HorizontalDivider()
+                    Text("Connection log", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Recent VPN startup and packet-path diagnostics. Entries stay on this device and are kept in memory only.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(
+                            enabled = diagnosticEntries.isNotEmpty(),
+                            onClick = {
+                                clipboard.setText(
+                                    AnnotatedString(
+                                        diagnosticEntries.joinToString("\n") { "[${it.time}] ${it.level}: ${it.message}" },
+                                    ),
+                                )
+                            },
+                        ) { Text("Copy logs") }
+                        TextButton(
+                            enabled = diagnosticEntries.isNotEmpty(),
+                            onClick = { NativeDiagnosticsLogStore.clear() },
+                        ) { Text("Clear") }
+                    }
+                    if (diagnosticEntries.isEmpty()) {
+                        Text("No connection logs yet. Try connecting, then return here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            diagnosticEntries.takeLast(30).forEach { entry ->
+                                Text(
+                                    "[${entry.time}] ${entry.level}: ${entry.message}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (entry.level == "WARN") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
             }
