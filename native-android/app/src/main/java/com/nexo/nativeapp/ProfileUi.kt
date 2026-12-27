@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -106,18 +107,30 @@ internal fun ProfileRow(
             )
         }
         if (latencyMillis != null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (latencyMillis >= 0) SignalBars(latencyMillis)
-                AnimatedContent(
-                    targetState = latencyMillis,
-                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
-                    label = "profile-latency",
-                ) { measured ->
-                    Text(
-                        if (measured < 0) "Timeout" else "$measured ms",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (measured < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                val latencyColor = when {
+                    latencyMillis < 0 -> MaterialTheme.colorScheme.error
+                    latencyMillis < 150 -> NexoConnected
+                    latencyMillis < 400 -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = latencyColor.copy(alpha = 0.10f),
+                ) {
+                    AnimatedContent(
+                        targetState = latencyMillis,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                        label = "profile-latency",
+                    ) { measured ->
+                        Text(
+                            if (measured < 0) "Timeout" else "$measured ms",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (measured < 0) MaterialTheme.colorScheme.error else latencyColor,
+                        )
+                    }
                 }
             }
         }
