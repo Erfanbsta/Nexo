@@ -4,6 +4,14 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+## [5.6.0-beta.4] - 2026-12-27 (beta candidate; not released)
+
+- Include the in-app Settings → Diagnostics connection log viewer from PR #262, with bounded in-memory history, copy and clear actions, and privacy-safe libXray startup/TUN/packet-path events.
+- Prepare Native Android fallback version metadata for 5.6.0-beta.4 (versionCode 40) and set the manual beta release workflow default to v5.6.0-beta.4.
+- Preserve applicationId com.nexo.nexo_vpn, permanent signing configuration, encrypted user data, and the pinned Xray/libXray runtime.
+- Candidate preparation only: no build, tests, signing, APK installation or device acceptance is claimed; no tag, GitHub Release or Actions artifact is created by this change.
+
+
 - Add an in-app Settings → Diagnostics connection log with recent libXray startup, TUN ownership and authenticated packet-path outcomes; logs can be copied or cleared and remain in memory only.
 
 ## [5.6.0-beta.3] - 2026-12-27 (beta candidate; not released)
