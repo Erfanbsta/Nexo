@@ -248,7 +248,7 @@ internal fun NativeProfilesScreen(
         AlertDialog(
             onDismissRequest = { renameTarget = null },
             title = { Text("Rename profile") },
-            text = { Column { TextField(value = renameValue, onValueChange = { renameValue = it; renameError = null }, label = { Text("Profile name") }, singleLine = true); renameError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+            text = { Column { NexoTextField(value = renameValue, onValueChange = { renameValue = it.take(120); renameError = null }, placeholder = "Profile name"); renameError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
             confirmButton = { TextButton(onClick = {
                 val name = renameValue.trim()
                 if (name.isBlank() || name.length > 120) { renameError = "Name must contain 1–120 characters." }
@@ -261,7 +261,7 @@ internal fun NativeProfilesScreen(
         AlertDialog(
             onDismissRequest = { groupTarget = null },
             title = { Text("Profile group") },
-            text = { Column { TextField(value = groupValue, onValueChange = { groupValue = it.take(120); groupError = null }, label = { Text("Group name (blank clears)") }, singleLine = true); groupError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
+            text = { Column { NexoTextField(value = groupValue, onValueChange = { groupValue = it.take(120); groupError = null }, placeholder = "Group name (blank clears)"); groupError?.let { Text(it, color = MaterialTheme.colorScheme.error) } } },
             confirmButton = { TextButton(onClick = {
                 val group = groupValue.trim()
                 if (group.length > 120) groupError = "Group name must be at most 120 characters."
