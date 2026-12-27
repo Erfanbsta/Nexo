@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
@@ -68,6 +69,7 @@ internal fun NativeSettingsScreen(
     val diagnosticEntries by NativeDiagnosticsLogStore.entries.collectAsState()
     var runtimeStatus by remember { mutableStateOf<String?>(null) }
     var runtimeChecking by remember { mutableStateOf(false) }
+    var confirmClearLogs by remember { mutableStateOf(false) }
 
     Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -201,7 +203,7 @@ internal fun NativeSettingsScreen(
                         ) { Text("Copy logs") }
                         TextButton(
                             enabled = diagnosticEntries.isNotEmpty(),
-                            onClick = { NativeDiagnosticsLogStore.clear() },
+                            onClick = { confirmClearLogs = true },
                         ) { Text("Clear") }
                     }
                     if (diagnosticEntries.isEmpty()) {
@@ -219,6 +221,22 @@ internal fun NativeSettingsScreen(
                     }
                 }
             }
+        }
+        if (confirmClearLogs) {
+            AlertDialog(
+                onDismissRequest = { confirmClearLogs = false },
+                title = { Text("Clear connection logs?") },
+                text = { Text("This removes the diagnostic history currently stored in memory on this device. It cannot be restored.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        NativeDiagnosticsLogStore.clear()
+                        confirmClearLogs = false
+                    }) { Text("Clear logs") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClearLogs = false }) { Text("Cancel") }
+                },
+            )
         }
     }
 }
