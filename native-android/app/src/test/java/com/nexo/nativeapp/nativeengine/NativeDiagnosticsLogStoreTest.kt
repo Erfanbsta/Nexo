@@ -37,5 +37,17 @@ class NativeDiagnosticsLogStoreTest {
         assertFalse(safe.contains("private.example"))
         assertFalse(safe.contains("secret"))
         assertFalse(safe.contains("\n"))
+
+        val nestedJson = NativeDiagnosticsLogStore.sanitizeForDiagnostics(
+            """{"metadata":{"profile":{"server":"nested.private.example","password":"deepSecretValue"}},"status":"invalid"}""",
+        )
+        assertFalse(nestedJson.contains("nested.private.example"))
+        assertFalse(nestedJson.contains("deepSecretValue"))
+
+        val quotedFields = NativeDiagnosticsLogStore.sanitizeForDiagnostics(
+            """"server":"quoted.private.example","token":"quotedSecretValue"""",
+        )
+        assertFalse(quotedFields.contains("quoted.private.example"))
+        assertFalse(quotedFields.contains("quotedSecretValue"))
     }
 }
