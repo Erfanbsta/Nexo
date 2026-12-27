@@ -201,7 +201,7 @@ internal fun NativeProfilesScreen(
                             }
                             if (!sortProfilesByName) {
                                 TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, -1); moveMessage = "Profile order updated." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { moveMessage = "Could not change server order. Please try again." } } }) { Text("Move up") }
-                                TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { moveMessage = failure.message ?: "Could not move profile." } } }) { Text("Move down") }
+                                TextButton(onClick = { scope.launch { try { onMoveProfile(profile.id, 1); moveMessage = "Profile order updated." } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { moveMessage = "Could not change server order. Please try again." } } }) { Text("Move down") }
                             }
                             TextButton(onClick = {
                                 scope.launch {
