@@ -31,11 +31,12 @@ class NativeProfileConfigValidationUseCase internal constructor(
             } else {
                 Outcome.ProfileResolutionFailed(failure.failure)
             }
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            NativeDiagnosticsLogStore.warnFailure("Manual profile resolution", failure)
             return Outcome.ProfileResolutionFailed(NativeProfileResolutionFailure.INTERNAL_ERROR)
         }
-        val validationStartedNanos = System.nanoTime()
-        NativeDiagnosticsLogStore.info("Selected profile validation started.")
+        val assemblyStartedNanos = System.nanoTime()
+        NativeDiagnosticsLogStore.info("Selected profile config assembly started.")
         val sessionConfig = try {
             withContext(Dispatchers.IO) { configAssembler.assemble(config) }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
