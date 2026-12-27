@@ -315,7 +315,8 @@ class NativeXrayVpnService : VpnService() {
                 resolver.close()
                 throw failure
             }
-            check(group.add(dnsProxy)) { "Native VPN session stopped during DNS proxy setup." }\n            NativeDiagnosticsLogStore.info("Physical-network DNS proxy created and session-owned.")
+            check(group.add(dnsProxy)) { "Native VPN session stopped during DNS proxy setup." }
+            NativeDiagnosticsLogStore.info("Physical-network DNS proxy created and session-owned.")
 
             enterStage(NativeVpnStartupFailure.Stage.SOCKET_PROTECTION)
             val protection = NativeLibXraySocketProtectionResource(
