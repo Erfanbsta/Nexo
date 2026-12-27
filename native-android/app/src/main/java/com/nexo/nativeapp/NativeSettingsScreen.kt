@@ -139,8 +139,6 @@ internal fun NativeSettingsScreen(
                     SettingSummaryRow("Excluded apps", blockedApps.size.toString() + " apps")
                     Text("Changes apply on the next connection.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     NavRow(R.drawable.ic_globe, "DNS, routing & split tunnelling", "Configure", onOpenNetworkSettings)
-                    HorizontalDivider()
-                    NavRow(R.drawable.ic_info, "About Nexo", onClick = onOpenAbout)
                 }
             }
             GlassCard {
@@ -219,6 +217,14 @@ internal fun NativeSettingsScreen(
                             }
                         }
                     }
+                }
+            }
+            GlassCard {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionHeader(R.drawable.ic_info, "About & support", "App details and project information")
+                    SettingSummaryRow("Version", appVersion)
+                    Text("Nexo is an open-source Android VPN client. Review app information and project details here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    NavRow(R.drawable.ic_info, "About Nexo", "View details", onOpenAbout)
                 }
             }
         }
