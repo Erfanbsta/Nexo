@@ -326,8 +326,11 @@ class NativeXrayVpnService : VpnService() {
             check(group.add(protection)) {
                 "Native VPN session stopped during libXray socket protection setup."
             }
+            NativeDiagnosticsLogStore.info("libXray socket-protection resource registered.")
             enterStage(NativeVpnStartupFailure.Stage.RUNTIME_VERSION)
-            check(libXray.xrayVersion() == NativeLibXrayApi.EXPECTED_XRAY_VERSION) {
+            val actualXrayVersion = libXray.xrayVersion()
+            NativeDiagnosticsLogStore.info("Packaged Xray runtime version reported (version=$actualXrayVersion).")
+            check(actualXrayVersion == NativeLibXrayApi.EXPECTED_XRAY_VERSION) {
                 "The packaged libXray runtime is not the expected Xray 26.12.22 build."
             }
 
@@ -336,6 +339,7 @@ class NativeXrayVpnService : VpnService() {
                 context = this,
                 privateDirectory = filesDir,
             ).ensureInstalled().absolutePath
+            NativeDiagnosticsLogStore.info("Xray runtime assets installed and available.")
             enterStage(NativeVpnStartupFailure.Stage.TUN)
             val tun = establishAndOwnTunForLibXray(
                 sessionName = sessionName,
