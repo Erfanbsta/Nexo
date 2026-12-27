@@ -77,6 +77,25 @@ class NativeXrayOutboundSettingsMigratorTest {
     }
 
     @Test
+    fun assemblerMigratesLegacyVlessBeforeReturningTheLibXraySessionConfig() {
+        val raw = """{"outbounds":[{"tag":"proxy","protocol":"vless","settings":{"vnext":[{"address":"proxy.example","port":443,"users":[{"id":"123e4567-e89b-12d3-a456-426614174000","encryption":"none","flow":"xtls-rprx-vision"}]}]}}]}"""
+
+        val session = NativeXrayConfigAssembler(portAllocator = { 24_321 }).assemble(raw)
+        val outbounds = JSONObject(session.json).getJSONArray("outbounds")
+        val proxy = (0 until outbounds.length())
+            .map { outbounds.getJSONObject(it) }
+            .single { it.optString("tag") == "proxy" }
+        val settings = proxy.getJSONObject("settings")
+
+        assertEquals("proxy.example", settings.getString("address"))
+        assertEquals(443, settings.getInt("port"))
+        assertEquals("123e4567-e89b-12d3-a456-426614174000", settings.getString("id"))
+        assertEquals("none", settings.getString("encryption"))
+        assertEquals("xtls-rprx-vision", settings.getString("flow"))
+        assertFalse(settings.has("vnext"))
+    }
+
+    @Test
     fun leavesAlreadyFlatSettingsAndUnrelatedOutboundsUntouched() {
         val outbounds = JSONArray()
             .put(outbound("vless", """{"address":"flat.example","port":443,"id":"uuid","encryption":"none"}"""))
