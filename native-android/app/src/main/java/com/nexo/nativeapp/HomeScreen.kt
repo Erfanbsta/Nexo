@@ -284,10 +284,10 @@ internal fun HomeScreen(
                     reduceMotion = reduceMotion,
                 )
             }
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onManageProfiles) { Text("Manage servers") }
-                }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onManageProfiles) { Text("Manage servers") }
             }
         }
         val row: @Composable (ProfileReference, Int, Int, Modifier) -> Unit = { profile, index, count, itemModifier ->
