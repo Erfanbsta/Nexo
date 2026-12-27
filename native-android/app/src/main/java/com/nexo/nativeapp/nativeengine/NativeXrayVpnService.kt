@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import com.nexo.nativeapp.MainActivity
+import com.nexo.nativeapp.R
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
