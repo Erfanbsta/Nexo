@@ -1,6 +1,8 @@
 package com.nexo.nativeapp.nativeengine
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -59,4 +61,64 @@ class NativeVpnUnderlyingNetworkPolicyTest {
             ),
         )
     }
+    @Test
+    fun api23SelectionUsesActivePhysicalDefaultNotCallbackArrivalOrder() {
+        val selected = NativeVpnUnderlyingNetworkPolicy.selectForAllNetworkCallback(
+            activeNetwork = "wifi-default",
+            activeNetworkIsVpn = false,
+            previousUnderlay = null,
+            eligiblePhysicalNetworks = listOf("wifi-default", "cellular-non-default"),
+        )
+
+        assertEquals("wifi-default", selected)
+    }
+
+    @Test
+    fun api23SelectionRetainsPreviousUnderlayWhenVpnBecomesActive() {
+        val selected = NativeVpnUnderlyingNetworkPolicy.selectForAllNetworkCallback(
+            activeNetwork = "vpn",
+            activeNetworkIsVpn = true,
+            previousUnderlay = "wifi-default",
+            eligiblePhysicalNetworks = listOf("wifi-default", "cellular"),
+        )
+
+        assertEquals("wifi-default", selected)
+    }
+
+    @Test
+    fun api23SelectionUsesReplacementOnlyWhenSinglePhysicalNetworkIsEligible() {
+        val selected = NativeVpnUnderlyingNetworkPolicy.selectForAllNetworkCallback(
+            activeNetwork = "vpn",
+            activeNetworkIsVpn = true,
+            previousUnderlay = "lost-wifi",
+            eligiblePhysicalNetworks = listOf("cellular"),
+        )
+
+        assertEquals("cellular", selected)
+    }
+
+    @Test
+    fun api23SelectionFailsClosedWhenReplacementUnderlayIsAmbiguous() {
+        val selected = NativeVpnUnderlyingNetworkPolicy.selectForAllNetworkCallback(
+            activeNetwork = "vpn",
+            activeNetworkIsVpn = true,
+            previousUnderlay = "lost-wifi",
+            eligiblePhysicalNetworks = listOf("cellular", "ethernet"),
+        )
+
+        assertNull(selected)
+    }
+
+    @Test
+    fun api23SelectionDoesNotFallbackToAnArbitraryNetworkWhenActiveDefaultIsUnknown() {
+        val selected = NativeVpnUnderlyingNetworkPolicy.selectForAllNetworkCallback(
+            activeNetwork = null,
+            activeNetworkIsVpn = false,
+            previousUnderlay = null,
+            eligiblePhysicalNetworks = listOf("wifi", "cellular"),
+        )
+
+        assertNull(selected)
+    }
+
 }
