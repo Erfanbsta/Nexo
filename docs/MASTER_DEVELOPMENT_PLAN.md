@@ -198,6 +198,7 @@ The following are source-level findings from baseline commit `3040fc3ae9b7476460
 - Preserved coroutine timeout semantics: `TimeoutCancellationException` is now propagated as cancellation through startup wrappers, while socket-level probe timeouts remain typed packet-path failures. Regression coverage exercises both coordinator-owned timeout and caller cancellation.
 - **Phase 5 source status:** startup/rollback, typed stage diagnostics, foreground and callback ownership, physical underlay selection, direct TUN/libXray ownership, authenticated packet-path gating, coordinator health checks and bounded recovery are implemented in source. The API 24+ underlay fallback correction closes another source-level lifecycle gap.
 - **Not yet proven / formal exit gate open:** JVM/Android tests have not been executed; no real-device connection, DNS, routing, IPv4/IPv6, repeated connect/disconnect, profile switch, revoke, sleep/wake, Wi-Fi↔mobile handover, airplane-mode or offline/online no-leak acceptance has been performed. These source changes do not establish the root cause of the reported connection failure.
+- Added `docs/PHASE_5_DEVICE_ACCEPTANCE.md` with a reproducible 14-case device checklist, evidence requirements and stop conditions. Build/test execution and device acceptance are intentionally left for the user on the exact PR head before merge.
 
 Phase completion remains pending until its exit gate is supported by evidence. A green Android build is necessary but never sufficient proof of VPN functionality.
 
