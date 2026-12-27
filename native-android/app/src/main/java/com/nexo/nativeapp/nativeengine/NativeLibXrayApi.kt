@@ -243,9 +243,10 @@ private object NativeLibXraySocketProtector {
 
 
 /**
- * A stale libXray callback must fail closed when no VpnService owns the socket.
- * Returning true without calling VpnService.protect() can route Xray's own
- * outbound socket back into the VPN TUN and create a loop.
+ * Resolves the libXray socket callback for the current lifecycle state.
+ * A missing owner fails closed by default. Direct sockets are permitted only
+ * when the caller explicitly confirms that no VPN tunnel is active; while an
+ * owner exists, VpnService.protect() must succeed to prevent VPN routing loops.
  */
 internal fun protectLibXraySocket(
     fd: Int,
