@@ -86,6 +86,7 @@ internal fun HomeScreen(
     migrationRecoveryMessage: String?,
     onSelectProfile: suspend (String) -> Unit,
     onImportManually: () -> Unit,
+    onManageProfiles: () -> Unit,
     onEditProfile: (String) -> Unit,
     forceReduceMotion: Boolean = false,
 ) {
@@ -282,6 +283,11 @@ internal fun HomeScreen(
                     icons = listOf(R.drawable.ic_list, R.drawable.ic_cloud),
                     reduceMotion = reduceMotion,
                 )
+            }
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onManageProfiles) { Text("Manage servers") }
+                }
             }
         }
         val row: @Composable (ProfileReference, Int, Int, Modifier) -> Unit = { profile, index, count, itemModifier ->
