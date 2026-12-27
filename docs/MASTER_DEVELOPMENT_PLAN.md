@@ -262,3 +262,13 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - Added the currently selected server name to the Home connection card, distinguishing the selected server from the connection state.
 - Existing profile selection, edit, import, subscription, ping and connection actions remain connected to their original callbacks.
 - Reused the rounded Nexo text-field treatment in profile rename and group-edit dialogs so profile search and profile-management forms share a consistent input style.
+
+
+## Beta 8 candidate preparation — 2026-12-27
+
+- PR #268 (beta 7 candidate) and PR #269 (native Compose UI polish) are merged into `main`; beta 8 is based on the resulting mainline.
+- Prepare Native Android candidate metadata as versionName `5.6.0-beta.8`, fallback versionCode `44`, and manual workflow default `v5.6.0-beta.8`.
+- The candidate includes the merged outbound settings migration from PR #267 and UI refinements from PR #269. The user's prior report that Ping and VPN connection worked is recorded as a device observation, not a complete protocol/device acceptance matrix.
+- **Validation status:** no beta 8 build, unit-test run, signed APK, tag, GitHub Release, Actions artifact or beta 8 installation is performed or claimed by this preparation PR. CI and device regression testing are still required, especially VLESS and Trojan config validation/connection, plus Home/Profiles/Settings layout checks.
+- Preserve `com.nexo.nexo_vpn`, permanent signing identity and encrypted user data. No signing configuration or secret is changed.
+
