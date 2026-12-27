@@ -259,7 +259,7 @@ class MainActivity : ComponentActivity() {
                                         ids.map { id ->
                                             val profile = container.profileRepository.findById(id) ?: error("A selected profile no longer exists.")
                                             "${profile.displayName}: ${exporter.exportShareLink(id)}"
-                                        }.joinToString("\\n\\n")
+                                        }.joinToString("\n\n")
                                     }
                                 },
                                 onBack = { navController.popBackStack() },
