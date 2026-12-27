@@ -258,15 +258,26 @@ class NativeXrayVpnService : VpnService() {
         libXray: NativeLibXrayApi,
     ) {
         var startupStage = NativeVpnStartupFailure.Stage.FOREGROUND
-        NativeDiagnosticsLogStore.info("VPN transport startup requested.")
+        var stageStartedNanos = System.nanoTime()
+        fun enterStage(stage: NativeVpnStartupFailure.Stage) {
+            val elapsedMs = (System.nanoTime() - stageStartedNanos) / 1_000_000L
+            NativeDiagnosticsLogStore.info("Startup stage completed (stage=${startupStage.name}, durationMs=$elapsedMs).")
+            startupStage = stage
+            stageStartedNanos = System.nanoTime()
+            NativeDiagnosticsLogStore.info("Startup stage started (stage=${stage.name}).")
+        }
+        NativeDiagnosticsLogStore.info(
+            "VPN transport startup requested (xrayExpected=${NativeLibXrayApi.EXPECTED_XRAY_VERSION}, mtu=${prepared.sessionConfig.mtu}, excludedApps=${prepared.disallowedApplications.size}).",
+        )
+        enterStage(startupStage)
         try {
             check(foregroundStarted) { "Native VPN service must enter foreground before transport startup." }
-            startupStage = NativeVpnStartupFailure.Stage.RUNTIME_COMMIT
+            enterStage(NativeVpnStartupFailure.Stage.RUNTIME_COMMIT)
             check(beginSessionResourceGroup()) {
                 "Native VPN session resource ownership could not be initialized."
             }
             val group = checkNotNull(sessionResourceGroup)
-            startupStage = NativeVpnStartupFailure.Stage.PHYSICAL_NETWORK
+            enterStage(NativeVpnStartupFailure.Stage.PHYSICAL_NETWORK)
             val connectivity = checkNotNull(getSystemService(ConnectivityManager::class.java)) {
                 "Android connectivity service is unavailable."
             }
@@ -283,9 +294,17 @@ class NativeXrayVpnService : VpnService() {
             ) { "A validated non-VPN physical Network is required before starting libXray." }
             defaultNetwork = underlay
             setUnderlyingNetworks(arrayOf(underlay))
-            NativeDiagnosticsLogStore.info("Validated physical network selected.")
+            val physicalTransports = buildList {
+                if (underlayCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) add("wifi")
+                if (underlayCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) add("cellular")
+                if (underlayCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) add("ethernet")
+                if (underlayCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH)) add("bluetooth")
+            }.ifEmpty { listOf("other") }.joinToString(",")
+            NativeDiagnosticsLogStore.info(
+                "Validated physical network selected (transports=$physicalTransports, internet=true, validated=true, vpnTransport=false).",
+            )
 
-            startupStage = NativeVpnStartupFailure.Stage.DNS_PROXY
+            enterStage(NativeVpnStartupFailure.Stage.DNS_PROXY)
             val resolver = AndroidPhysicalNetworkDnsResolver(
                 connectivity = connectivity,
                 resolveNetwork = { defaultNetwork },
@@ -296,9 +315,9 @@ class NativeXrayVpnService : VpnService() {
                 resolver.close()
                 throw failure
             }
-            check(group.add(dnsProxy)) { "Native VPN session stopped during DNS proxy setup." }
+            check(group.add(dnsProxy)) { "Native VPN session stopped during DNS proxy setup." }\n            NativeDiagnosticsLogStore.info("Physical-network DNS proxy created and session-owned.")
 
-            startupStage = NativeVpnStartupFailure.Stage.SOCKET_PROTECTION
+            enterStage(NativeVpnStartupFailure.Stage.SOCKET_PROTECTION)
             val protection = NativeLibXraySocketProtectionResource(
                 api = libXray,
                 service = this,
@@ -307,24 +326,24 @@ class NativeXrayVpnService : VpnService() {
             check(group.add(protection)) {
                 "Native VPN session stopped during libXray socket protection setup."
             }
-            startupStage = NativeVpnStartupFailure.Stage.RUNTIME_VERSION
+            enterStage(NativeVpnStartupFailure.Stage.RUNTIME_VERSION)
             check(libXray.xrayVersion() == NativeLibXrayApi.EXPECTED_XRAY_VERSION) {
                 "The packaged libXray runtime is not the expected Xray 26.12.22 build."
             }
 
-            startupStage = NativeVpnStartupFailure.Stage.ASSETS
+            enterStage(NativeVpnStartupFailure.Stage.ASSETS)
             val assetDirectory = NativeXrayAssetInstaller(
                 context = this,
                 privateDirectory = filesDir,
             ).ensureInstalled().absolutePath
-            startupStage = NativeVpnStartupFailure.Stage.TUN
+            enterStage(NativeVpnStartupFailure.Stage.TUN)
             val tun = establishAndOwnTunForLibXray(
                 sessionName = sessionName,
                 sessionConfig = prepared.sessionConfig,
                 disallowedApplications = prepared.disallowedApplications,
             )
-            NativeDiagnosticsLogStore.info("Android TUN interface established.")
-            startupStage = NativeVpnStartupFailure.Stage.LIBXRAY_START
+            NativeDiagnosticsLogStore.info("Android TUN interface established (mtu=${prepared.sessionConfig.mtu}, excludedApps=${prepared.disallowedApplications.size}).")
+            enterStage(NativeVpnStartupFailure.Stage.LIBXRAY_START)
             val runtime = NativeLibXrayRuntimeResource(
                 api = libXray,
                 tun = tun,
@@ -335,9 +354,9 @@ class NativeXrayVpnService : VpnService() {
                 "Native VPN session stopped before the libXray runtime could be owned."
             }
             runtime.start()
-            NativeDiagnosticsLogStore.info("libXray runXray returned; running=${libXray.isRunning()}")
+            NativeDiagnosticsLogStore.info("libXray runXray returned; running=${libXray.isRunning()}, runtimeAlive=${runtime.isAlive}.")
 
-            startupStage = NativeVpnStartupFailure.Stage.RUNTIME_COMMIT
+            enterStage(NativeVpnStartupFailure.Stage.RUNTIME_COMMIT)
             val committed = synchronized(this) {
                 val tunReady = group.owns(tun) &&
                     runCatching { tun.fileDescriptor.valid() }.getOrDefault(false)
@@ -358,12 +377,20 @@ class NativeXrayVpnService : VpnService() {
             check(committed) {
                 "libXray did not complete a session-owned TUN startup."
             }
-            NativeDiagnosticsLogStore.info("libXray TUN session ownership committed.")
+            NativeDiagnosticsLogStore.info("libXray TUN session ownership committed (tunOwned=true, runtimeOwned=true, foreground=true).")
         } catch (failure: Throwable) {
-            NativeDiagnosticsLogStore.warn(
-                "Transport startup failed at ${startupStage.name}; cause=${failure.javaClass.simpleName}",
+            val elapsedMs = (System.nanoTime() - stageStartedNanos) / 1_000_000L
+            NativeDiagnosticsLogStore.warnFailure(
+                "Transport startup failed (stage=${startupStage.name}, stageDurationMs=$elapsedMs)",
+                failure,
             )
-            runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
+            val cleanup = runCatching { closeProtectedResources() }
+            if (cleanup.isSuccess) {
+                NativeDiagnosticsLogStore.info("Startup rollback completed after failure (stage=${startupStage.name}).")
+            } else {
+                NativeDiagnosticsLogStore.warnFailure("Startup rollback failed", cleanup.exceptionOrNull()!!)
+                cleanup.exceptionOrNull()?.let(failure::addSuppressed)
+            }
             throw NativeVpnStartupFailure.from(startupStage, failure)
         }
     }
