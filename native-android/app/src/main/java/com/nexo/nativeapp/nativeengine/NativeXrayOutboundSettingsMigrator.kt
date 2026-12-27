@@ -34,14 +34,17 @@ internal object NativeXrayOutboundSettingsMigrator {
                 ?: throw IllegalArgumentException("Xray $protocol outbound legacy endpoint is invalid.")
 
             mergeFields(server, settings, excluded = setOf("users"))
-            val users = server.optJSONArray("users")
-            if (users != null) {
-                require(users.length() == 1) {
-                    "Xray $protocol outbound has multiple legacy users; the flat Xray schema supports exactly one user."
+            if (server.has("users")) {
+                val users = server.optJSONArray("users")
+                    ?: throw IllegalArgumentException("Xray $protocol outbound legacy users must be an array.")
+                require(users.length() <= 1) {
+                    "Xray $protocol outbound has multiple legacy users; the flat Xray schema supports at most one user."
                 }
-                val user = users.optJSONObject(0)
-                    ?: throw IllegalArgumentException("Xray $protocol outbound legacy user is invalid.")
-                mergeFields(user, settings)
+                if (users.length() == 1) {
+                    val user = users.optJSONObject(0)
+                        ?: throw IllegalArgumentException("Xray $protocol outbound legacy user is invalid.")
+                    mergeFields(user, settings)
+                }
             }
 
             settings.remove(legacyKey)
