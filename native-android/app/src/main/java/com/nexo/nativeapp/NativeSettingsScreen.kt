@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
@@ -43,7 +44,6 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun NativeSettingsScreen(
     preferences: AppPreferencesRepository,
-    onOpenProfiles: () -> Unit,
     onOpenNetworkSettings: () -> Unit,
     onOpenAbout: () -> Unit,
     forceReduceMotion: Boolean = false,
@@ -69,6 +69,7 @@ internal fun NativeSettingsScreen(
     val diagnosticEntries by NativeDiagnosticsLogStore.entries.collectAsState()
     var runtimeStatus by remember { mutableStateOf<String?>(null) }
     var runtimeChecking by remember { mutableStateOf(false) }
+    var confirmClearLogs by remember { mutableStateOf(false) }
 
     Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -125,9 +126,7 @@ internal fun NativeSettingsScreen(
             }
             GlassCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeader(R.drawable.ic_globe, "Network", "Profiles, DNS and traffic routing")
-                    NavRow(R.drawable.ic_list, "Manage profiles", onClick = onOpenProfiles)
-                    HorizontalDivider()
+                    SectionHeader(R.drawable.ic_globe, "Network", "DNS, routing and traffic controls")
                     SettingSummaryRow("DNS resolver", when (dnsMode) {
                         "cloudflare" -> "Cloudflare"
                         "google" -> "Google"
@@ -140,8 +139,12 @@ internal fun NativeSettingsScreen(
                     SettingSummaryRow("Excluded apps", blockedApps.size.toString() + " apps")
                     Text("Changes apply on the next connection.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     NavRow(R.drawable.ic_globe, "DNS, routing & split tunnelling", "Configure", onOpenNetworkSettings)
-                    HorizontalDivider()
-                    NavRow(R.drawable.ic_info, "About Nexo", onClick = onOpenAbout)
+                }
+            }
+            GlassCard {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionHeader(R.drawable.ic_list, "Server management", "Profiles and saved configurations")
+                    NavRow(R.drawable.ic_list, "Manage profiles", "View and edit", onOpenProfiles)
                 }
             }
             GlassCard {
@@ -163,7 +166,7 @@ internal fun NativeSettingsScreen(
                                     }
                                     runtimeStatus = "Xray runtime: " + version + ". VPN was not started."
                                 } catch (failure: Exception) {
-                                    runtimeStatus = "Runtime check failed: " + failure.javaClass.simpleName
+                                    runtimeStatus = "Xray runtime check failed. The core may be unavailable or could not be initialized."
                                 } finally {
                                     runtimeChecking = false
                                 }
@@ -204,7 +207,7 @@ internal fun NativeSettingsScreen(
                         ) { Text("Copy logs") }
                         TextButton(
                             enabled = diagnosticEntries.isNotEmpty(),
-                            onClick = { NativeDiagnosticsLogStore.clear() },
+                            onClick = { confirmClearLogs = true },
                         ) { Text("Clear") }
                     }
                     if (diagnosticEntries.isEmpty()) {
@@ -222,6 +225,30 @@ internal fun NativeSettingsScreen(
                     }
                 }
             }
+            GlassCard {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionHeader(R.drawable.ic_info, "About & support", "App details and project information")
+                    SettingSummaryRow("Version", appVersion)
+                    Text("Nexo is an open-source Android VPN client. Review app information and project details here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    NavRow(R.drawable.ic_info, "About Nexo", "View details", onOpenAbout)
+                }
+            }
+        }
+        if (confirmClearLogs) {
+            AlertDialog(
+                onDismissRequest = { confirmClearLogs = false },
+                title = { Text("Clear connection logs?") },
+                text = { Text("This removes the diagnostic history currently stored in memory on this device. It cannot be restored.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        NativeDiagnosticsLogStore.clear()
+                        confirmClearLogs = false
+                    }) { Text("Clear logs") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClearLogs = false }) { Text("Cancel") }
+                },
+            )
         }
     }
 }

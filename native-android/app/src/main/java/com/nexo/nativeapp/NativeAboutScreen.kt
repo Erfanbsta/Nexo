@@ -45,6 +45,7 @@ fun NativeAboutScreen(onBack: () -> Unit) {
                 Image(painterResource(R.drawable.nexo_logo), "Nexo logo", Modifier.size(96.dp))
                 Text("Nexo", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Text("Private connections, made simple.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Open-source Android VPN client", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
         GlassCard {
@@ -54,11 +55,16 @@ fun NativeAboutScreen(onBack: () -> Unit) {
             InsetDivider()
             NavRow(R.drawable.ic_chip, "Core", core)
         }
-        Text(
-            "Nexo stores your imported profiles locally on this device. No account is required. " +
-                "This is a beta: real-device leak, DNS and reconnect tests are not finished.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        GlassCard {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Before connecting", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Nexo stores imported profiles locally on this device. Profile payloads are encrypted at rest. " +
+                        "This beta still needs real-device leak, DNS, reconnect and network-switch testing before production use.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
