@@ -826,11 +826,14 @@ class NativeXrayVpnService : VpnService() {
         runtimeLibXray = null
 
         val foregroundStopped = if (foregroundStarted) {
-            runCatching { stopForeground(true) }.isSuccess
+            runCatching { stopForeground(true) }.isSuccess.also { stopped ->
+                // Retain the foreground ownership flag if Android rejects stop so
+                // the next bounded teardown attempt can retry it.
+                if (stopped) foregroundStarted = false
+            }
         } else {
             true
         }
-        foregroundStarted = false
 
         resourceCleanupSucceeded =
             ownerClosed && foregroundStopped && networkTrackingStopped
