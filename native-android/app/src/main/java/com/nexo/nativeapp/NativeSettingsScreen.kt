@@ -160,7 +160,7 @@ internal fun NativeSettingsScreen(
                                     }
                                     runtimeStatus = "Xray runtime: " + version + ". VPN was not started."
                                 } catch (failure: Exception) {
-                                    runtimeStatus = "Runtime check failed: " + failure.javaClass.simpleName
+                                    runtimeStatus = "Xray runtime check failed. The core may be unavailable or could not be initialized."
                                 } finally {
                                     runtimeChecking = false
                                 }
