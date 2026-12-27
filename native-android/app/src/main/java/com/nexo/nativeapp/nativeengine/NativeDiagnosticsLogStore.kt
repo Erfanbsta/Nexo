@@ -6,16 +6,20 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Small in-memory, privacy-safe diagnostic history for the Settings screen.
+ * Bounded, in-memory diagnostic history shared by the Settings viewer and Logcat.
  *
- * Callers must pass curated status text only. Never pass profile data, endpoints,
- * credentials, raw exception messages, DNS contents, or configuration JSON.
+ * All messages pass through a defensive redaction layer. Callers must still avoid
+ * passing profile JSON, credentials, endpoints, DNS payloads or subscription URLs.
  */
 internal object NativeDiagnosticsLogStore {
     private const val TAG = "NexoVpnDiagnostics"
-    private const val MAX_ENTRIES = 200
+    private const val MAX_ENTRIES = 500
+    private const val MAX_MESSAGE_LENGTH = 700
+    private const val MAX_CAUSE_DEPTH = 5
+    private const val MAX_STACK_FRAMES = 5
 
     data class Entry(
         val time: String,
@@ -24,20 +28,46 @@ internal object NativeDiagnosticsLogStore {
     )
 
     private val lock = Any()
-    private val formatter = SimpleDateFormat("HH:mm:ss", Locale.US)
+    private val formatter = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+    private val processStartedNanos = System.nanoTime()
+    private val sequence = AtomicLong(0)
     private val mutableEntries = MutableStateFlow<List<Entry>>(emptyList())
     val entries = mutableEntries.asStateFlow()
 
+    private val urlPattern = Regex("""(?i)\\b(?:https?|socks5?|vmess|vless|trojan|ss)://[^\\s"'<>]+""")
+    private val ipv4Pattern = Regex("""(?<![\\w])(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?(?![\\w])""")
+    private val ipv6Pattern = Regex("""(?i)(?<![\\w])\\[?[0-9a-f]{0,4}:[0-9a-f:]{2,}\\]?(?::\\d{1,5})?(?![\\w])""")
+    private val uuidPattern = Regex("""(?i)\\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\\b""")
+    private val secretAssignmentPattern = Regex(
+        """(?i)\\b(password|passwd|user(?:name)?|uuid|token|secret|privatekey|publickey|shortid|alterid|authorization|cookie)\\b\\s*[:=]\\s*("[^"]*"|'[^']*'|[^,\\s}\\]]+)""",
+    )
+    private val longOpaqueValuePattern = Regex("""(?<![A-Za-z0-9])[A-Za-z0-9_+/=-]{48,}(?![A-Za-z0-9])""")
+
     fun info(message: String) = append("INFO", message)
     fun warn(message: String) = append("WARN", message)
+    fun error(message: String) = append("ERROR", message)
 
-    /** Records exception types only; exception messages may contain profile secrets or endpoints. */
+    /**
+     * Records useful exception context without exposing raw payloads.
+     * Cause messages are redacted and stack frames contain code locations only.
+     */
     fun warnFailure(stage: String, failure: Throwable) {
-        val exceptionTypes = generateSequence(failure) { it.cause }
-            .take(4)
-            .map { it.javaClass.simpleName.ifBlank { "Unknown" } }
-            .joinToString("->")
-        warn("$stage failed (exception=$exceptionTypes).")
+        val causes = generateSequence(failure) { it.cause }
+            .take(MAX_CAUSE_DEPTH)
+            .map { cause ->
+                val type = cause.javaClass.simpleName.ifBlank { "Unknown" }
+                val detail = cause.message
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let(::sanitizeForDiagnostics)
+                if (detail == null) type else "$type: $detail"
+            }
+            .joinToString(" <- ")
+        val frames = failure.stackTrace
+            .take(MAX_STACK_FRAMES)
+            .joinToString(" | ") { frame ->
+                "${frame.className}#${frame.methodName}:${frame.lineNumber}"
+            }
+        warn("$stage failed (causes=$causes; frames=$frames).")
     }
 
     fun clear() {
@@ -47,16 +77,33 @@ internal object NativeDiagnosticsLogStore {
     }
 
     private fun append(level: String, message: String) {
-        val safeMessage = message.take(240)
+        val id = sequence.incrementAndGet()
+        val elapsedMs = ((System.nanoTime() - processStartedNanos) / 1_000_000L).coerceAtLeast(0)
+        val safeMessage = sanitizeForDiagnostics(message).take(MAX_MESSAGE_LENGTH)
+        val rendered = "#${id.toString().padStart(5, '0')} +${elapsedMs}ms $safeMessage"
         synchronized(lock) {
-            Entry(formatter.format(Date()), level, safeMessage).also {
+            Entry(formatter.format(Date()), level, rendered).also {
                 mutableEntries.value = (mutableEntries.value + it).takeLast(MAX_ENTRIES)
             }
         }
-        if (level == "WARN") {
-            Log.w(TAG, safeMessage)
-        } else {
-            Log.i(TAG, safeMessage)
+        when (level) {
+            "ERROR" -> Log.e(TAG, rendered)
+            "WARN" -> Log.w(TAG, rendered)
+            else -> Log.i(TAG, rendered)
         }
+    }
+
+    internal fun sanitizeForDiagnostics(input: String): String {
+        var safe = input
+            .replace(Regex("[\\r\\n\\t]+"), " ")
+            .replace(urlPattern, "<redacted-url>")
+            .replace(uuidPattern, "<redacted-uuid>")
+            .replace(secretAssignmentPattern) { match -> "${match.groupValues[1]}=<redacted>" }
+            .replace(ipv4Pattern, "<redacted-ip>")
+            .replace(ipv6Pattern, "<redacted-ip>")
+            .replace(longOpaqueValuePattern, "<redacted-value>")
+        // Avoid dumping serialized config fragments embedded in native error strings.
+        safe = safe.replace(Regex("""\\{[^{}]{0,1200}\\}"""), "<redacted-object>")
+        return safe.trim()
     }
 }
