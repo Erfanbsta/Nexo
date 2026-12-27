@@ -4,6 +4,9 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+- Migrate retired nested Xray outbound settings (`vnext` / `servers`) to the current flat schema before libXray validation and runtime startup. Preserve single-endpoint credentials and transport settings; reject multi-endpoint or multi-user legacy entries rather than silently discarding data.
+- Add regression coverage for VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP outbound migration, including fail-closed handling of lossy cases.
+
 ## [5.6.0-beta.6] - 2026-12-27 (beta candidate; not released)
 
 - Include the merged professional diagnostics system from PR #265: bounded 500-event in-memory history, millisecond timestamps, stable sequence ordering, process-relative timing, latest-100 viewer and full-log export with safe device metadata.

@@ -230,3 +230,12 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - The validation workflow ran with `publish_release=false`; its release/signing job was skipped. No tag, signed APK, GitHub Release or Actions artifact was created by that validation run.
 - Beta 6 candidate metadata is prepared as versionName `5.6.0-beta.6`, fallback versionCode `42`, and manual workflow tag default `v5.6.0-beta.6`.
 - The diagnostics implementation is now in `main`, but the original libXray configuration rejection remains unresolved until a real-device capture is analyzed. The candidate is not release-approved until the user builds/installs it and provides the in-app Diagnostics export.
+
+
+## Xray flat outbound compatibility fix — 2026-12-27
+
+- Device diagnostics from 5.6.0-beta.6 established that libXray rejects legacy outbound JSON: VLESS `settings.vnext` and Trojan `settings.servers` were removed in favor of flat `settings.address`, `port` and protocol-specific fields. Upstream Xray source confirms the same removal for VMess, Shadowsocks, SOCKS and HTTP outbounds.
+- Added a centralized outbound-settings migrator in the session assembler. It converts supported single-endpoint legacy entries before the authoritative `libXray.testXray` call and before the same canonical config is used for runtime startup.
+- Preserves server/user fields and stream settings. Multi-server, multi-user, malformed arrays and collisions between flat and nested fields fail closed; no endpoint or credential is silently dropped.
+- Added migration unit coverage for VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP, plus assembler integration coverage proving VLESS normalization is present in the prepared session JSON.
+- **Validation status:** source changes and tests are authored; no build, unit-test run, libXray packaged-core test or device connection has been executed on this PR yet. The exact PR head must pass CI and then be tested on the device with both VLESS and Trojan profiles before this issue can be considered fixed.
