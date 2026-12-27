@@ -24,7 +24,8 @@ class NativeXraySessionConfigPreparer internal constructor(
         dnsPolicy: NativeXrayDnsPolicy = NativeXrayDnsPolicy.ProfileDefault,
         customRoutingRules: List<NativeXrayRoutingRule> = emptyList(),
     ): Result {
-        NativeDiagnosticsLogStore.info("Xray session config assembly started.")
+        val assemblyStartedNanos = System.nanoTime()
+        NativeDiagnosticsLogStore.info("Xray session config assembly started (mtu=$mtu, customRoutingRules=${customRoutingRules.size}).")
         val sessionConfig = try {
             withContext(Dispatchers.Default) { assembler.assemble(rawConfig, mtu, dnsPolicy, customRoutingRules) }
         } catch (cancelled: CancellationException) {
@@ -37,14 +38,19 @@ class NativeXraySessionConfigPreparer internal constructor(
             return Result.SessionAssemblyFailed
         }
 
+        NativeDiagnosticsLogStore.info("Xray session config assembly completed (durationMs=${(System.nanoTime() - assemblyStartedNanos) / 1_000_000L}, configBytes=${sessionConfig.json.toByteArray(Charsets.UTF_8).size}).")
+
         // The in-process libXray engine is authoritative for the active VPN path.
         // The legacy packaged CLI is retained only for deprecated child-process flows;
         // its older core version must not veto a config that the active runtime accepts.
         if (libXray != null) {
+            NativeDiagnosticsLogStore.info("Nexo Xray compatibility policy check started.")
             if (!NativeXrayConfigCompatibilityValidator.isSupported(sessionConfig.xrayTestJson())) {
                 NativeDiagnosticsLogStore.warn("Xray config rejected by Nexo compatibility policy.")
                 return Result.InvalidProfileConfig
             }
+            NativeDiagnosticsLogStore.info("Nexo Xray compatibility policy accepted the config.")
+            NativeDiagnosticsLogStore.info("Xray runtime asset preparation started.")
             val assetDirectory = try {
                 withContext(Dispatchers.IO) {
                     requireNotNull(assetInstaller) {
@@ -57,7 +63,8 @@ class NativeXraySessionConfigPreparer internal constructor(
                 NativeDiagnosticsLogStore.warnFailure("Xray asset preparation", failure)
                 return Result.RuntimeAssetsUnavailable
             }
-            NativeDiagnosticsLogStore.info("libXray config test started.")
+            NativeDiagnosticsLogStore.info("Xray runtime assets are ready.")
+            NativeDiagnosticsLogStore.info("libXray config test started (testConfigBytes=${sessionConfig.libXrayTestJson(assetDirectory).toByteArray(Charsets.UTF_8).size}).")
             try {
                 withContext(Dispatchers.IO) {
                     libXray.testXray(sessionConfig.libXrayTestJson(assetDirectory))
@@ -68,7 +75,7 @@ class NativeXraySessionConfigPreparer internal constructor(
                 NativeDiagnosticsLogStore.warnFailure("libXray config test", failure)
                 return Result.EngineRejectedConfig
             }
-            NativeDiagnosticsLogStore.info("libXray config test accepted.")
+            NativeDiagnosticsLogStore.info("libXray config test accepted; prepared session is ready.")
             return Result.Ready(sessionConfig)
         }
 
