@@ -4,8 +4,13 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
-- Migrate retired nested Xray outbound settings (`vnext` / `servers`) to the current flat schema before libXray validation and runtime startup. Preserve single-endpoint credentials and transport settings; reject multi-endpoint or multi-user legacy entries rather than silently discarding data.
-- Add regression coverage for VLESS, VMess, Trojan, Shadowsocks, SOCKS and HTTP outbound migration, including fail-closed handling of lossy cases.
+## [5.6.0-beta.7] - 2026-12-27 (beta candidate; not released)
+
+- Include the Xray outbound compatibility fix from merged PR #267: migrate legacy VLESS/VMess `settings.vnext` and Trojan/Shadowsocks/SOCKS/HTTP `settings.servers` to the current flat settings schema before libXray validation and runtime startup.
+- Preserve endpoint and authentication fields for supported single-endpoint profiles; reject malformed, multi-endpoint, multi-user and conflicting legacy entries rather than silently losing data.
+- Add regression tests for six outbound protocol families and session-assembly normalization.
+- Prepare Native Android candidate metadata as versionName `5.6.0-beta.7`, fallback versionCode `43`, and manual beta workflow default `v5.6.0-beta.7`.
+- Candidate preparation only: no build, unit tests, signed APK, tag, GitHub Release, Actions artifact, installation or real-device acceptance is claimed. The merged compatibility change still requires CI and device validation with VLESS and Trojan.
 
 ## [5.6.0-beta.6] - 2026-12-27 (beta candidate; not released)
 
