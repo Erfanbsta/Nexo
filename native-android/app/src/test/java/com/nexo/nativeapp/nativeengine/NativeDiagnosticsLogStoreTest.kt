@@ -19,6 +19,12 @@ class NativeDiagnosticsLogStoreTest {
         assertFalse(safe.contains("192.0.2.10"))
         assertFalse(safe.contains("superSecret"))
         assertFalse(safe.contains("abcdefghijklmnopqrstuvwxyz"))
+
+        val endpointSafe = NativeDiagnosticsLogStore.sanitizeForDiagnostics("server=proxy.example.com sni=cdn.example.net dns=1.1.1.1:53")
+        assertTrue(endpointSafe.contains("server=<redacted>"))
+        assertTrue(endpointSafe.contains("sni=<redacted>"))
+        assertFalse(endpointSafe.contains("proxy.example.com"))
+        assertFalse(endpointSafe.contains("cdn.example.net"))
     }
 
     @Test
