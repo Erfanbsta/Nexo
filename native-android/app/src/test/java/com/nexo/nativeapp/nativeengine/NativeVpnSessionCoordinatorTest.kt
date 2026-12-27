@@ -28,6 +28,25 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
+    fun oneTransientHealthProbeFailureDoesNotInterruptActiveSession() = runBlocking {
+        val engine = TransientHealthFailureEngine()
+        val coordinator = NativeVpnSessionCoordinator(
+            engine = engine,
+            healthCheckIntervalMillis = 1,
+        )
+        coordinator.connect("{}")
+
+        withTimeout(3_000) {
+            while (engine.healthChecks < 2) delay(5)
+        }
+
+        assertEquals(1, engine.starts)
+        assertEquals(0, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
+        coordinator.disconnect()
+    }
+
+    @Test
     fun unhealthyActiveSessionIsStoppedAndRecoveredWithFreshStart() = runBlocking {
         val engine = RecoveringEngine()
         val coordinator = NativeVpnSessionCoordinator(
@@ -437,6 +456,27 @@ class NativeVpnSessionCoordinatorTest {
         } catch (_: IllegalArgumentException) { }
         assertEquals(0, engine.starts)
         assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    private class TransientHealthFailureEngine : NativeVpnEngine {
+        var starts = 0
+        var stops = 0
+        var healthChecks = 0
+        override val supportsHealthMonitoring: Boolean = true
+
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult {
+            starts++
+            return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+        }
+
+        override suspend fun isSessionHealthy(): Boolean {
+            healthChecks++
+            return healthChecks > 1
+        }
+
+        override suspend fun stop() {
+            stops++
+        }
     }
 
     private class RecoveringEngine : NativeVpnEngine {
