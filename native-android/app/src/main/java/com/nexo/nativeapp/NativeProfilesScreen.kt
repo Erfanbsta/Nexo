@@ -59,6 +59,7 @@ internal fun NativeProfilesScreen(
     val selectedId by selectedProfileId.collectAsState(initial = null)
     val summaries = rememberProfileSummaries(profileList, cipher)
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     var search by rememberSaveable { mutableStateOf("") }
     var sortByName by rememberSaveable { mutableStateOf(false) }
     var reordering by rememberSaveable { mutableStateOf(false) }
@@ -94,7 +95,7 @@ internal fun NativeProfilesScreen(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { selectedProfiles = visible.map { it.id }.toSet() }) { Text("Select all") }
                         TextButton(onClick = { selectedProfiles = emptySet(); selectionMode = false }) { Text("Cancel") }
-                        TextButton(enabled = selectedProfiles.isNotEmpty(), onClick = { attempt { val shareText = onShareProfiles(selectedProfiles.toList()); val context = androidx.compose.ui.platform.LocalContext.current; context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, shareText), "Share profiles")) } }) { Text("Share") }
+                        TextButton(enabled = selectedProfiles.isNotEmpty(), onClick = { attempt { val shareText = onShareProfiles(selectedProfiles.toList()); context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, shareText), "Share profiles")) } }) { Text("Share") }
                         TextButton(enabled = selectedProfiles.isNotEmpty(), onClick = { confirmDelete = true }) { Text("Delete") }
                     }
                 } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
