@@ -164,6 +164,10 @@ private fun invokeOfficialLibXray(requestJson: String): String {
 
 private object NativeLibXraySocketProtector {
     private val activeService = AtomicReference<VpnService?>()
+    // pingBatch runs only after libXray has stopped and the VPN TUN has been
+    // released. In that explicit disconnected state there is no tunnel to loop
+    // into, so standalone Xray probes may keep their sockets unprotected.
+    @Volatile private var standaloneSocketsAllowed = true
     @Volatile private var controller: Any? = null
     @Volatile private var dialerControllerRegistered = false
     @Volatile private var listenerControllerRegistered = false
@@ -173,8 +177,9 @@ private object NativeLibXraySocketProtector {
         service: VpnService,
         invokeStatic: (String, Array<Class<*>>, Array<Any>) -> Unit,
     ) {
-        activeService.set(service)
         synchronized(lock) {
+            standaloneSocketsAllowed = false
+            activeService.set(service)
             val api = Class.forName("libXray.DialerController")
             val proxy = controller ?: Proxy.newProxyInstance(
                 api.classLoader,
@@ -187,7 +192,14 @@ private object NativeLibXraySocketProtector {
                             false
                         } else {
                             val owner = activeService.get()
-                            owner != null && protectLibXraySocket(fd) { owner.protect(it) }
+                            protectLibXraySocket(
+                                fd = fd,
+                                protect = owner?.let { service ->
+                                    { socketFd: Int -> service.protect(socketFd) }
+                                },
+                                allowUnprotectedWhenDisconnected =
+                                    owner == null && standaloneSocketsAllowed,
+                            )
                         }
                     }
                     "toString" -> "NexoLibXrayDialerController"
@@ -209,7 +221,14 @@ private object NativeLibXraySocketProtector {
     }
 
     fun detach(service: VpnService) {
-        activeService.compareAndSet(service, null)
+        synchronized(lock) {
+            if (activeService.compareAndSet(service, null)) {
+                // The session resource group closes libXray first, then the TUN,
+                // and only then this protection resource. Re-enable direct sockets
+                // only after that ordered teardown has reached this final resource.
+                standaloneSocketsAllowed = true
+            }
+        }
     }
 
     fun setDns(
@@ -224,9 +243,18 @@ private object NativeLibXraySocketProtector {
 
 
 /**
- * A stale libXray callback must fail closed when no VpnService owns the socket.
- * Returning true without calling VpnService.protect() can route Xray's own
- * outbound socket back into the VPN TUN and create a loop.
+ * Resolves the libXray socket callback for the current lifecycle state.
+ * A missing owner fails closed by default. Direct sockets are permitted only
+ * when the caller explicitly confirms that no VPN tunnel is active; while an
+ * owner exists, VpnService.protect() must succeed to prevent VPN routing loops.
  */
-internal fun protectLibXraySocket(fd: Int, protect: ((Int) -> Boolean)?): Boolean =
-    protect?.let { callback -> runCatching { callback(fd) }.getOrDefault(false) } ?: false
+internal fun protectLibXraySocket(
+    fd: Int,
+    protect: ((Int) -> Boolean)?,
+    allowUnprotectedWhenDisconnected: Boolean = false,
+): Boolean {
+    if (protect == null) return allowUnprotectedWhenDisconnected
+    // Never fall back to an unprotected socket when a live VpnService owner
+    // exists: a failed protect() must remain a hard failure to prevent VPN loops.
+    return runCatching { protect(fd) }.getOrDefault(false)
+}

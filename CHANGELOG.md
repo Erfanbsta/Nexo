@@ -4,6 +4,8 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+- Fix standalone Xray latency checks after VPN disconnect: once libXray and the TUN are fully stopped, ping sockets may use the physical network without a VPN protect callback; while a VPN service owns the tunnel, failed socket protection still fails closed.
+
 ## [5.6.0-beta.8] - 2026-12-27 (beta candidate; not released)
 
 - Include the merged native Compose UI polish from PR #269 across Home, Profiles and Settings, retaining the existing connection, profile, subscription and diagnostics behavior.
