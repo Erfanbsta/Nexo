@@ -37,6 +37,7 @@ class NativeXrayVpnService : VpnService() {
     @Volatile private var protectedRuntimeResources: NativeProtectedRuntimeResources? = null
     @Volatile private var resourceCleanupSucceeded = true
     @Volatile private var foregroundStarted = false
+    @Volatile private var activeProfileNotificationName: String? = null
     @Volatile private var runtimeTransportCommitted = false
     @Volatile private var runtimeXrayProcess: NativeRuntimeProcessResource? = null
     @Volatile private var runtimeTunResource: NativeTunInterfaceResource? = null
@@ -275,6 +276,7 @@ class NativeXrayVpnService : VpnService() {
             stageStartedNanos = System.nanoTime()
             NativeDiagnosticsLogStore.info("Startup stage started (stage=${stage.name}).")
         }
+        activeProfileNotificationName = sessionName.takeIf { it.isNotBlank() }?.take(100)
         NativeDiagnosticsLogStore.info(
             "VPN transport startup requested (xrayExpected=${NativeLibXrayApi.EXPECTED_XRAY_VERSION}, mtu=${prepared.sessionConfig.mtu}, excludedApps=${prepared.disallowedApplications.size}).",
         )
@@ -608,7 +610,7 @@ class NativeXrayVpnService : VpnService() {
                 )
             }
             NativeDiagnosticsLogStore.info("VPN session reached authenticated packet-path readiness.")
-            updateForegroundNotification("Connected • authenticated packet path verified.")
+            updateForegroundNotification("Connected • ${activeProfileNotificationName ?: "VPN"} • packet path verified")
             return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
         } catch (failure: Throwable) {
             NativeDiagnosticsLogStore.warnFailure("VPN session startup or packet-path verification", failure)
@@ -909,6 +911,7 @@ class NativeXrayVpnService : VpnService() {
         sessionResourceGroup = null
         protectedRuntimeResources = null
         runtimeTransportCommitted = false
+        activeProfileNotificationName = null
         runtimeXrayProcess = null
         runtimeTunResource = null
         runtimeForwarder = null
