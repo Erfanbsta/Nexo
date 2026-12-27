@@ -304,7 +304,22 @@ internal fun HomeScreen(
             }
         }
         if (tab == 0) {
-            if (local.isEmpty()) item { EmptyHint("No local profiles. Tap + to import one.") }
+            if (local.isEmpty()) item {
+                GlassCard {
+                    Column(
+                        Modifier.fillMaxWidth().padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text("No local servers yet", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Add a server configuration to connect. Import a link, scan a QR code, paste from clipboard, or open a config file using the + menu.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        TextButton(onClick = onImportManually) { Text("Import first server") }
+                    }
+                }
+            }
             itemsIndexed(local, key = { _, it -> it.id }) { index, profile -> row(profile, index, local.size, Modifier.animateItem()) }
         } else {
             subscriptions.status?.let { text ->
