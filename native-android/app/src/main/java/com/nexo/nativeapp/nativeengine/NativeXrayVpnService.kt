@@ -14,7 +14,6 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Binder
 import android.os.IBinder
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -531,7 +530,7 @@ class NativeXrayVpnService : VpnService() {
                 )
             }
             val probeResult = packetPathProbe.verify()
-            Log.i(DIAGNOSTICS_TAG, "Authenticated packet-path probe outcome=${probeResult.safeDiagnosticName()}")
+            NativeDiagnosticsLogStore.info("Authenticated packet-path probe outcome=${probeResult.safeDiagnosticName()}")
             if (probeResult != NativeAuthenticatedPacketPathProbe.Result.AuthenticatedPacketPathReady) {
                 val reason = when (probeResult) {
                     NativeAuthenticatedPacketPathProbe.Result.TimedOut -> NativeVpnStartupFailure.Reason.TIMEOUT
@@ -941,7 +940,6 @@ class NativeXrayVpnService : VpnService() {
         internal val externalStops: kotlinx.coroutines.flow.SharedFlow<Boolean> = externalStopEvents
         const val ACTION_START = "com.nexo.nativeapp.nativeengine.action.START"
         const val ACTION_STOP = "com.nexo.nativeapp.nativeengine.action.STOP"
-        private const val DIAGNOSTICS_TAG = "NexoVpnDiagnostics"
         private const val CHANNEL_ID = "nexo_native_vpn"
         private const val STOP_REQUEST_CODE = 2
         private const val NOTIFICATION_ID = 4_201
