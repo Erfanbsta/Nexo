@@ -80,7 +80,8 @@ fun NativeProfileEditScreen(
                     status?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
                     if (!hasUnsavedChanges) {
                         Text("No changes yet. Update the configuration before saving.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }\n                    Button(modifier = Modifier.fillMaxWidth(), enabled = !saving && hasUnsavedChanges && payload.isNotBlank(), onClick = {
+                    }
+                    Button(modifier = Modifier.fillMaxWidth(), enabled = !saving && hasUnsavedChanges && payload.isNotBlank(), onClick = {
                         val payloadToSave = payload
                         saving = true
                         error = null
