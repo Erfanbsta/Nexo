@@ -30,19 +30,24 @@ class NativeProfileConfigValidationUseCase internal constructor(
         } catch (_: Exception) {
             return Outcome.ProfileResolutionFailed(NativeProfileResolutionFailure.INTERNAL_ERROR)
         }
+        NativeDiagnosticsLogStore.info("Selected profile validation started.")
         val sessionConfig = try {
             withContext(Dispatchers.IO) { configAssembler.assemble(config) }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
-        } catch (_: org.json.JSONException) {
+        } catch (failure: org.json.JSONException) {
+            NativeDiagnosticsLogStore.warnFailure("Selected profile config assembly", failure)
             return Outcome.InvalidConfig
-        } catch (_: IllegalArgumentException) {
+        } catch (failure: IllegalArgumentException) {
+            NativeDiagnosticsLogStore.warnFailure("Selected profile config assembly", failure)
             return Outcome.InvalidConfig
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            NativeDiagnosticsLogStore.warnFailure("Selected profile config assembly", failure)
             return Outcome.SessionAssemblyFailed
         }
         if (libXray != null) {
             if (!NativeXrayConfigCompatibilityValidator.isSupported(sessionConfig.xrayTestJson())) {
+                NativeDiagnosticsLogStore.warn("Selected profile rejected by Nexo compatibility policy.")
                 return Outcome.UnsupportedFeature
             }
             val assetDirectory = try {
@@ -53,18 +58,22 @@ class NativeProfileConfigValidationUseCase internal constructor(
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                NativeDiagnosticsLogStore.warnFailure("Selected profile Xray asset preparation", failure)
                 return Outcome.AssetsUnavailable
             }
+            NativeDiagnosticsLogStore.info("Selected profile libXray config test started.")
             try {
                 withContext(Dispatchers.IO) {
                     libXray.testXray(sessionConfig.libXrayTestJson(assetDirectory))
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                NativeDiagnosticsLogStore.warnFailure("Selected profile libXray config test", failure)
                 return Outcome.EngineRejectedConfig
             }
+            NativeDiagnosticsLogStore.info("Selected profile libXray config test accepted.")
             return Outcome.ConfigAcceptedByEngine
         }
 
