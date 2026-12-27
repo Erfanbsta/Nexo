@@ -73,6 +73,7 @@ fun NativeProfileEditScreen(
                     }
                     Text("Configuration", style = MaterialTheme.typography.titleMedium)
                     Text("Edit the server URI or raw Xray JSON below. Nexo detects the protocol automatically and validates the configuration before saving.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Keep the full configuration intact when changing a single value. Removing transport, TLS, routing, or authentication fields may prevent the server from connecting.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     NexoTextField(value = payload, onValueChange = { payload = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null; status = null }, placeholder = "Paste a VLESS, VMess, Trojan, Shadowsocks link or Xray JSON", modifier = Modifier.fillMaxWidth(), minLines = 10, enabled = !saving)
                     Text("Supported: VLESS · VMess · Trojan · Shadowsocks · SOCKS/HTTP · Xray JSON", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
