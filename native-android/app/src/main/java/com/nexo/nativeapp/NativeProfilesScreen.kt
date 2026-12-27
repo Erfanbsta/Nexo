@@ -83,11 +83,14 @@ internal fun NativeProfilesScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             com.nexo.nativeapp.ui.components.BackHeader(onBack, "Profiles")
-            Text(
-                "Organize, validate and manage your imported Xray configurations.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Manage servers", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    "Choose your active server, organize profiles, and review Xray configuration compatibility.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             NexoTextField(
                 value = profileSearch,
                 onValueChange = { profileSearch = it.take(120) },
@@ -126,9 +129,26 @@ internal fun NativeProfilesScreen(
                 }
             }
             if (profileList.isEmpty()) {
-                Text("No profiles have been imported into Native storage.")
+                GlassCard {
+                    Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("No servers added yet", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Import a configuration to create your first server. You can then select it on Home and manage it here.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(onClick = onImportProfile, modifier = Modifier.fillMaxWidth()) { Text("Import first server") }
+                    }
+                }
             } else if (visibleProfiles.isEmpty()) {
-                Text("No profiles match “$profileSearch”.")
+                GlassCard {
+                    Text(
+                        "No servers match “$profileSearch”. Try another search term.",
+                        Modifier.fillMaxWidth().padding(18.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             } else {
                 visibleProfiles.forEach { profile ->
                     GlassCard {
@@ -142,9 +162,9 @@ internal fun NativeProfilesScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                            Text(profile.displayName, style = MaterialTheme.typography.titleMedium)
+                            Text(profile.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                             if (selectedId == profile.id) {
-                                Text("Selected", style = MaterialTheme.typography.labelMedium)
+                                Text("ACTIVE SERVER", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
                             profile.groupName?.takeIf { it.isNotBlank() }?.let {
                                 Text(it, style = MaterialTheme.typography.bodySmall)
