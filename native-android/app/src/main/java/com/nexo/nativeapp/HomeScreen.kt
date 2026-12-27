@@ -135,6 +135,7 @@ internal fun HomeScreen(
     val linkedIds = links.values.flatten().toSet()
     val tab = chosenTab ?: if (selectedId != null && selectedId in linkedIds) 1 else 0
     val local = profileList.filterNot { it.id in linkedIds }.sortedBy { it.sortOrder }
+    val selectedProfile = profileList.firstOrNull { it.id == selectedId }
 
     val connected = state == State.Connected
     val busy = state == State.Connecting || state == State.Disconnecting
@@ -249,6 +250,21 @@ internal fun HomeScreen(
                             label = "connection-status",
                         ) { animatedStatus ->
                             Text(animatedStatus, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), color = statusColor, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    selectedProfile?.let { profile ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                if (connected) "CONNECTED THROUGH" else "SELECTED SERVER",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                profile.displayName,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
                         }
                     }
                     (message ?: migrationRecoveryMessage)?.let {
