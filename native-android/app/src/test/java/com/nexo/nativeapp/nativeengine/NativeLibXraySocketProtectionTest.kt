@@ -11,6 +11,29 @@ class NativeLibXraySocketProtectionTest {
         assertFalse(protectLibXraySocket(fd = 42, protect = null))
     }
 
+
+    @Test
+    fun standalonePingMayUseDirectSocketsOnlyWhenVpnIsDisconnected() {
+        assertTrue(
+            protectLibXraySocket(
+                fd = 42,
+                protect = null,
+                allowUnprotectedWhenDisconnected = true,
+            ),
+        )
+    }
+
+    @Test
+    fun activeVpnProtectionFailureNeverFallsBackToDirectSocket() {
+        assertFalse(
+            protectLibXraySocket(
+                fd = 42,
+                protect = { false },
+                allowUnprotectedWhenDisconnected = true,
+            ),
+        )
+    }
+
     @Test
     fun successfulVpnServiceProtectionIsPropagated() {
         var protectedFd = -1
