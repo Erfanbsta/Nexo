@@ -258,6 +258,7 @@ class NativeVpnSessionCoordinator(
         }
         NativeDiagnosticsLogStore.info("Engine health monitoring started (intervalMs=$healthCheckIntervalMillis).")
         healthMonitorJob = healthScope.launch {
+            var consecutiveHealthFailures = 0
             while (isActive) {
                 delay(healthCheckIntervalMillis)
                 transitionLock.withLock {
@@ -271,9 +272,21 @@ class NativeVpnSessionCoordinator(
                     }
                     val healthy = healthCheck.getOrDefault(false)
                     if (!isActive) return@withLock
-                    if (healthy) return@withLock
+                    if (healthy) {
+                        if (consecutiveHealthFailures > 0) {
+                            NativeDiagnosticsLogStore.info("VPN engine health probe recovered (previousConsecutiveFailures=$consecutiveHealthFailures); active session retained.")
+                        }
+                        consecutiveHealthFailures = 0
+                        return@withLock
+                    }
+                    consecutiveHealthFailures++
                     healthCheck.exceptionOrNull()?.let { NativeDiagnosticsLogStore.warnFailure("VPN engine health check", it) }
-                    NativeDiagnosticsLogStore.warn("VPN engine health check reported unhealthy; automatic recovery is starting.")
+                    if (consecutiveHealthFailures < MAX_CONSECUTIVE_HEALTH_FAILURES) {
+                        NativeDiagnosticsLogStore.warn("VPN engine health probe failed transiently; retaining active VPN session (consecutiveFailures=$consecutiveHealthFailures, requiredFailures=$MAX_CONSECUTIVE_HEALTH_FAILURES).")
+                        return@withLock
+                    }
+                    NativeDiagnosticsLogStore.warn("VPN engine health check failed repeatedly; automatic recovery is starting (consecutiveFailures=$consecutiveHealthFailures).")
+                    consecutiveHealthFailures = 0
 
                     // Xray sockets are not assumed to migrate to a new underlay.
                     // Tear down the complete session before creating fresh sockets.
@@ -372,6 +385,7 @@ class NativeVpnSessionCoordinator(
         const val DEFAULT_HEALTH_CHECK_INTERVAL_MILLIS = 15_000L
         private const val MAX_HEALTH_CHECK_INTERVAL_MILLIS = 120_000L
         private const val HEALTH_CHECK_TIMEOUT_MILLIS = 8_000L
+        private const val MAX_CONSECUTIVE_HEALTH_FAILURES = 3
         private const val MAX_AUTOMATIC_RECOVERY_ATTEMPTS = 2
         private const val RECOVERY_BACKOFF_MILLIS = 1_000L
     }
