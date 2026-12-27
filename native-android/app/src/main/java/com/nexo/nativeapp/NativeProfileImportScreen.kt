@@ -96,7 +96,7 @@ internal fun NativeProfileImportScreen(
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (failure: Exception) {
-                                error = failure.message ?: "Import failed. Please check the configuration."
+                                error = "Could not add this server. Check the link or configuration format and try again."
                             } finally {
                                 importing = false
                             }
