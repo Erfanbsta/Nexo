@@ -43,7 +43,6 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun NativeSettingsScreen(
     preferences: AppPreferencesRepository,
-    onOpenProfiles: () -> Unit,
     onOpenNetworkSettings: () -> Unit,
     onOpenAbout: () -> Unit,
     forceReduceMotion: Boolean = false,
@@ -125,9 +124,7 @@ internal fun NativeSettingsScreen(
             }
             GlassCard {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeader(R.drawable.ic_globe, "Network", "Profiles, DNS and traffic routing")
-                    NavRow(R.drawable.ic_list, "Manage profiles", onClick = onOpenProfiles)
-                    HorizontalDivider()
+                    SectionHeader(R.drawable.ic_globe, "Network", "DNS, routing and traffic controls")
                     SettingSummaryRow("DNS resolver", when (dnsMode) {
                         "cloudflare" -> "Cloudflare"
                         "google" -> "Google"
