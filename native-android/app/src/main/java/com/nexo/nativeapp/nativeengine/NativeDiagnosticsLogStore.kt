@@ -74,14 +74,16 @@ internal object NativeDiagnosticsLogStore {
     }
 
     private fun append(level: String, message: String) {
-        val id = sequence.incrementAndGet()
-        val elapsedMs = ((System.nanoTime() - processStartedNanos) / 1_000_000L).coerceAtLeast(0)
         val safeMessage = sanitizeForDiagnostics(message).take(MAX_MESSAGE_LENGTH)
-        val rendered = "#${id.toString().padStart(5, '0')} +${elapsedMs}ms $safeMessage"
-        synchronized(lock) {
-            Entry(formatter.format(Date()), level, rendered).also {
-                mutableEntries.value = (mutableEntries.value + it).takeLast(MAX_ENTRIES)
-            }
+        val rendered = synchronized(lock) {
+            // Assign sequence numbers while holding the same lock used to append,
+            // so concurrent writers cannot reorder the in-app history.
+            val id = sequence.incrementAndGet()
+            val elapsedMs = ((System.nanoTime() - processStartedNanos) / 1_000_000L).coerceAtLeast(0)
+            val line = "#${id.toString().padStart(5, '0')} +${elapsedMs}ms $safeMessage"
+            val entry = Entry(formatter.format(Date()), level, line)
+            mutableEntries.value = (mutableEntries.value + entry).takeLast(MAX_ENTRIES)
+            line
         }
         when (level) {
             "ERROR" -> Log.e(TAG, rendered)
