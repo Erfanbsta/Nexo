@@ -98,6 +98,16 @@ internal fun NativeProfilesScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             GlassCard {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Connection safety", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Changing the selected server is disabled while VPN is connected or connecting. Editing a saved configuration does not change the active tunnel.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            GlassCard {
                 Column(
                     Modifier.fillMaxWidth().padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
