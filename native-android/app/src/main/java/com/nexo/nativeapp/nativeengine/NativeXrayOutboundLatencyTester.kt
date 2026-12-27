@@ -17,7 +17,11 @@ internal class NativeXrayOutboundLatencyTester(
     private val assembler: NativeXrayConfigAssembler,
     private val libXray: NativeLibXrayApi = NativeLibXrayApi(),
 ) {
-    suspend fun measure(profiles: List<ProfileReference>): Map<String, Long> =
+    /** [onUpdate] receives the results known so far after each batch, for progress display. */
+    suspend fun measure(
+        profiles: List<ProfileReference>,
+        onUpdate: (Map<String, Long>) -> Unit = {},
+    ): Map<String, Long> =
         withContext(Dispatchers.IO) {
             val prepared = profiles.map { profile ->
                 try {
@@ -38,6 +42,7 @@ internal class NativeXrayOutboundLatencyTester(
             prepared.forEach { (profileId, target) ->
                 if (target == null) measured[profileId] = UNREACHABLE
             }
+            onUpdate(LinkedHashMap(measured))
             prepared.filter { it.second != null }
                 .map { it.first to requireNotNull(it.second) }
                 .chunked(MAX_BATCH_SIZE)
@@ -52,6 +57,7 @@ internal class NativeXrayOutboundLatencyTester(
                     } catch (_: Exception) {
                         batch.forEach { (profileId, _) -> measured[profileId] = UNREACHABLE }
                     }
+                    onUpdate(LinkedHashMap(measured))
                 }
             measured
         }

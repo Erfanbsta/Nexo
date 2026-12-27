@@ -22,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +38,9 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.nexo.nativeapp.data.ThemePreference
+import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.ui.theme.NexoNativeTheme
 import com.nexo.nativeapp.migration.NativeProfileImporter
 import com.nexo.nativeapp.migration.NativeProfileEditor
@@ -225,7 +228,6 @@ class MainActivity : ComponentActivity() {
                                 migrationRecoveryMessage = migrationRecoveryMessage,
                                 onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
                                 onImportManually = { navController.navigate("import-profile") },
-                                onManageProfiles = { navController.navigate("profiles") },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
                             )
                             LaunchedEffect(Unit) {
@@ -236,43 +238,15 @@ class MainActivity : ComponentActivity() {
                             NativeProfilesScreen(
                                 profiles = container.profileRepository.observeProfiles(),
                                 selectedProfileId = container.preferencesRepository.selectedProfileId,
+                                cipher = container.profileSecretStore,
                                 onSelectProfile = { id ->
                                     require(container.profileRepository.findById(id) != null) { "Profile was not found." }
                                     container.preferencesRepository.selectNativeProfile(id)
                                 },
                                 onImportProfile = { navController.navigate("import-profile") },
                                 onImportLegacySnapshot = { navController.navigate("legacy-migration") },
-                                onValidateProfile = { id -> container.nativeProfileConfigValidation.validate(id) },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
-                                onExportProfile = { id ->
-                                    withContext(Dispatchers.Default) {
-                                        NativeProfileExporter(container.profileRepository, container.profileSecretStore).exportShareLink(id)
-                                    }
-                                },
                                 onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
-                                onDuplicateProfile = { id ->
-                                    withContext(Dispatchers.Default) {
-                                        NativeProfileImporter(container.profileRepository, container.profileSecretStore).duplicateProfile(id)
-                                    }
-                                },
-                                onRenameProfile = { id, name ->
-                                    withContext(Dispatchers.Default) {
-                                        NativeProfileEditor(container.profileRepository, container.profileSecretStore)
-                                            .rename(id, name)
-                                    }
-                                },
-                                onSetProfileGroup = { id, group ->
-                                    withContext(Dispatchers.Default) {
-                                        NativeProfileEditor(container.profileRepository, container.profileSecretStore)
-                                            .updateGroup(id, group)
-                                    }
-                                },
-                                onDeleteProfile = { id ->
-                                    container.profileRepository.remove(id)
-                                    if (container.preferencesRepository.selectedProfileId.first() == id) {
-                                        container.preferencesRepository.selectNativeProfile(null)
-                                    }
-                                },
                                 onBack = { navController.popBackStack() },
                             )
                         }
@@ -291,11 +265,16 @@ class MainActivity : ComponentActivity() {
                         composable("edit-profile/{profileId}") { entry ->
                             val profileId = entry.arguments?.getString("profileId") ?: error("Profile ID is missing.")
                             val profileList by container.profileRepository.observeProfiles().collectAsState(initial = emptyList())
-                            val profile = profileList.firstOrNull { it.id == profileId }
+                            val current = profileList.firstOrNull { it.id == profileId }
+                            // Keep the last row while deleting, so the editor can finish and navigate back.
+                            val lastSeen = remember { arrayOfNulls<ProfileReference>(1) }
+                            if (current != null) lastSeen[0] = current
+                            val profile = current ?: lastSeen[0]
                             if (profile == null) {
                                 Text("Loading profile…")
                             } else {
-                                val plaintext = runCatching {
+                                val plaintext = remember(profile.secretKey) {
+                                  runCatching {
                                     require(profile.secretKey.length <= NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS)
                                     val decrypted = container.profileSecretStore.decrypt(profile.secretKey)
                                     require(decrypted.size <= NativeProfilePayloadParser.MAX_PAYLOAD_BYTES)
@@ -313,16 +292,44 @@ class MainActivity : ComponentActivity() {
                                         ) { "Stored legacy profile metadata does not match its Native profile record." }
                                     }
                                     legacy?.uri ?: storedPayload
-                                }.getOrNull()
+                                  }.getOrNull()
+                                }
                                 if (plaintext == null) {
                                     Text("Stored profile could not be decoded safely; editing is disabled.")
                                 } else {
+                                    val editor = NativeProfileEditor(container.profileRepository, container.profileSecretStore)
                                     NativeProfileEditScreen(
                                         profileName = profile.displayName,
+                                        groupName = profile.groupName,
                                         initialPayload = plaintext,
-                                        onSave = { payload ->
+                                        onSavePayload = { payload ->
+                                            withContext(Dispatchers.Default) { editor.updatePayload(profileId, payload) }
+                                        },
+                                        onRename = { name ->
+                                            withContext(Dispatchers.Default) { editor.rename(profileId, name) }
+                                        },
+                                        onSetGroup = { group ->
+                                            withContext(Dispatchers.Default) { editor.updateGroup(profileId, group) }
+                                        },
+                                        onTest = { container.nativeProfileConfigValidation.validate(profileId).toUserMessage() },
+                                        onExport = {
                                             withContext(Dispatchers.Default) {
-                                                NativeProfileEditor(container.profileRepository, container.profileSecretStore).updatePayload(profileId, payload)
+                                                NativeProfileExporter(container.profileRepository, container.profileSecretStore)
+                                                    .exportShareLink(profileId)
+                                            }
+                                        },
+                                        onDuplicate = {
+                                            withContext(Dispatchers.Default) {
+                                                NativeProfileImporter(container.profileRepository, container.profileSecretStore)
+                                                    .duplicateProfile(profileId)
+                                            }
+                                        },
+                                        onDelete = {
+                                            withContext(NonCancellable) {
+                                                container.profileRepository.remove(profileId)
+                                                if (container.preferencesRepository.selectedProfileId.first() == profileId) {
+                                                    container.preferencesRepository.selectNativeProfile(null)
+                                                }
                                             }
                                         },
                                         onBack = { navController.popBackStack() },
@@ -358,14 +365,23 @@ class MainActivity : ComponentActivity() {
                                 forceReduceMotion = systemAnimationsDisabled,
                                 onOpenProfiles = { navController.navigate("profiles") },
                                 onOpenNetworkSettings = { navController.navigate("network-settings") },
+                                onOpenSplitTunnelling = { navController.navigate("network-settings?section=apps") },
+                                onOpenLogs = { navController.navigate("logs") },
                                 onOpenAbout = { navController.navigate("about") },
                             )
                         }
-                        composable("network-settings") {
+                        composable(
+                            "network-settings?section={section}",
+                            arguments = listOf(navArgument("section") { nullable = true }),
+                        ) { entry ->
                             NativeNetworkSettingsScreen(
                                 preferences = container.preferencesRepository,
                                 onBack = { navController.popBackStack() },
+                                openSplitTunnelling = entry.arguments?.getString("section") == "apps",
                             )
+                        }
+                        composable("logs") {
+                            NativeLogsScreen(onBack = { navController.popBackStack() })
                         }
                         composable("about") {
                             NativeAboutScreen(onBack = { navController.popBackStack() })

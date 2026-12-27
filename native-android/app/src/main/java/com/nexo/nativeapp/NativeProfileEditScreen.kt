@@ -1,23 +1,20 @@
 package com.nexo.nativeapp
 
-import com.nexo.nativeapp.ui.components.GlassCard
-import com.nexo.nativeapp.ui.components.BackHeader
-import com.nexo.nativeapp.ui.components.NexoTextField
-
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,104 +22,334 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.nexo.nativeapp.domain.QrCode
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
+import com.nexo.nativeapp.migration.ShareLinkFields
+import com.nexo.nativeapp.migration.ShareLinkValues
+import com.nexo.nativeapp.ui.components.ActionBar
+import com.nexo.nativeapp.ui.components.BackHeader
+import com.nexo.nativeapp.ui.components.BarAction
+import com.nexo.nativeapp.ui.components.GlassCard
+import com.nexo.nativeapp.ui.components.InsetDivider
+import com.nexo.nativeapp.ui.components.LabeledField
+import com.nexo.nativeapp.ui.components.NavRow
+import com.nexo.nativeapp.ui.components.NexoTextField
+import com.nexo.nativeapp.ui.components.PrimaryButton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** Plaintext payload is held only in the editor's transient UI state and encrypted on save. */
+private class Notice(val title: String, val text: String)
+
+/**
+ * Field editor for a share link, with the raw config behind "Advanced". The plaintext payload
+ * is held only in this screen's transient state and re-encrypted on save.
+ */
 @Composable
-fun NativeProfileEditScreen(
+internal fun NativeProfileEditScreen(
     profileName: String,
+    groupName: String?,
     initialPayload: String,
-    onSave: suspend (String) -> Unit,
+    onSavePayload: suspend (String) -> Unit,
+    onRename: suspend (String) -> Unit,
+    onSetGroup: suspend (String) -> Unit,
+    onTest: suspend () -> String,
+    onExport: suspend () -> String,
+    onDuplicate: suspend () -> Unit,
+    onDelete: suspend () -> Unit,
     onBack: () -> Unit,
 ) {
-    var payload by remember(initialPayload) { mutableStateOf(initialPayload) }
+    var name by remember(profileName) { mutableStateOf(profileName) }
+    // [base] is the raw text; [fields] holds what the user typed on top of it.
+    var base by remember(initialPayload) { mutableStateOf(initialPayload) }
+    var fields by remember(initialPayload) { mutableStateOf(ShareLinkFields.read(initialPayload)) }
+    var secretVisible by remember { mutableStateOf(false) }
+    var advancedOpen by remember { mutableStateOf(fields == null) }
     var error by remember { mutableStateOf<String?>(null) }
-    var status by remember { mutableStateOf<String?>(null) }
-    var saving by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var testing by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<Notice?>(null) }
+    var qr by remember { mutableStateOf<Array<BooleanArray>?>(null) }
+    var groupDraft by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
-    val hasUnsavedChanges = payload != initialPayload
-    val requestBack = { if (hasUnsavedChanges && !saving) confirmDiscard = true else if (!saving) onBack() }
     val scope = rememberCoroutineScope()
-    val detectedProtocol = remember(payload) {
-        when {
-            payload.trimStart().startsWith("vless://", true) -> "VLESS"
-            payload.trimStart().startsWith("vmess://", true) -> "VMess"
-            payload.trimStart().startsWith("trojan://", true) -> "Trojan"
-            payload.trimStart().startsWith("ss://", true) -> "Shadowsocks"
-            payload.trimStart().startsWith("socks://", true) -> "SOCKS"
-            payload.trimStart().startsWith("http://", true) || payload.trimStart().startsWith("https://", true) -> "HTTP"
-            payload.trimStart().startsWith("{") -> "Xray JSON"
-            else -> "Auto detect"
+    val clipboard = LocalClipboardManager.current
+
+    fun payload(): String = fields?.let { ShareLinkFields.write(base, it) } ?: base
+    val rawText = runCatching { payload() }.getOrDefault(base)
+    val dirty = name != profileName || rawText != initialPayload ||
+        fields?.let { it != ShareLinkFields.read(base) } == true
+
+    fun edit(change: (ShareLinkValues) -> ShareLinkValues) {
+        fields = fields?.let(change)
+        error = null
+    }
+
+    fun attempt(failureTitle: String, block: suspend CoroutineScope.() -> Unit) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                // Raw exception text can echo parts of a config, so it is not shown.
+                notice = Notice(failureTitle, "Please try again.")
+            } finally {
+                busy = false
+            }
         }
     }
 
-    Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            BackHeader(requestBack, "Edit server")
-            GlassCard {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(profileName, style = MaterialTheme.typography.titleLarge)
-                    Text("SERVER CONFIGURATION", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
-                        Text("Detected protocol  ·  $detectedProtocol", Modifier.padding(horizontal = 12.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                    Text("Configuration", style = MaterialTheme.typography.titleMedium)
-                    Text("Edit the server URI or raw Xray JSON below. Nexo detects the protocol automatically and validates the configuration before saving.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Keep the full configuration intact when changing a single value. Removing transport, TLS, routing, or authentication fields may prevent the server from connecting.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    NexoTextField(value = payload, onValueChange = { payload = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null; status = null }, placeholder = "Paste a VLESS, VMess, Trojan, Shadowsocks link or Xray JSON", modifier = Modifier.fillMaxWidth(), minLines = 10, enabled = !saving)
-                    Text("Supported: VLESS · VMess · Trojan · Shadowsocks · SOCKS/HTTP · Xray JSON", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                    status?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
-                    if (!hasUnsavedChanges) {
-                        Text("No changes yet. Update the configuration before saving.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Button(modifier = Modifier.fillMaxWidth(), enabled = !saving && hasUnsavedChanges && payload.isNotBlank(), onClick = {
-                        val payloadToSave = payload
-                        saving = true
-                        error = null
-                        scope.launch {
-                            try {
-                                withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(payloadToSave) }
-                                onSave(payloadToSave)
-                                status = "Validated and saved securely."
-                                onBack()
-                            } catch (failure: CancellationException) {
-                                throw failure
-                            } catch (failure: Exception) {
-                                error = "Could not save this configuration. Check that it uses a supported format and try again."
-                            } finally { saving = false }
-                        }
-                    }) { Text(if (saving) "Validating and saving…" else "Save changes") }
-                    OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !saving, onClick = requestBack) { Text("Cancel") }
+    // Leaving with edits asks first; leaving while a save is running is ignored.
+    fun requestBack() {
+        if (busy) return
+        if (dirty) {
+            confirmDiscard = true
+            return
+        }
+        onBack()
+    }
+    BackHandler(enabled = dirty || busy) { requestBack() }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        BackHeader({ requestBack() }, "Edit server")
+        GlassCard {
+            LabeledField("Name", name, { name = it.take(120); error = null }, enabled = !busy)
+            fields?.let { values ->
+                InsetDivider()
+                LabeledField("Address", values.address, { text -> edit { it.copy(address = text.take(253)) } }, enabled = !busy, keyboardType = KeyboardType.Uri)
+                InsetDivider()
+                LabeledField("Port", values.port, { text -> edit { it.copy(port = text.filter(Char::isDigit).take(5)) } }, enabled = !busy, keyboardType = KeyboardType.Number)
+                values.secret?.let { secret ->
+                    InsetDivider()
+                    LabeledField(
+                        ShareLinkFields.secretLabel(base),
+                        secret,
+                        { text -> edit { it.copy(secret = text.take(1024)) } },
+                        enabled = !busy,
+                        masked = !secretVisible,
+                        trailing = {
+                            TextButton(onClick = { secretVisible = !secretVisible }) { Text(if (secretVisible) "Hide" else "Show") }
+                        },
+                    )
                 }
-            }
-            GlassCard {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Privacy & safety", style = MaterialTheme.typography.titleMedium)
-                    Text("Your saved configuration is decrypted only while this editor is open. Nexo validates it, then encrypts it again before storage. Editing does not start or interrupt your VPN connection.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                values.sni?.let { sni ->
+                    InsetDivider()
+                    LabeledField("SNI", sni, { text -> edit { it.copy(sni = text.take(253)) } }, enabled = !busy, keyboardType = KeyboardType.Uri)
                 }
             }
         }
+        GlassCard {
+            NavRow(
+                R.drawable.ic_chip,
+                if (testing) "Testing…" else "Test config",
+                if (dirty) "Save first" else null,
+                onClick = {
+                    if (!dirty) {
+                        attempt("Config test failed") {
+                            testing = true
+                            try {
+                                notice = Notice("Xray config test", onTest())
+                            } finally {
+                                testing = false
+                            }
+                        }
+                    }
+                },
+            )
+            InsetDivider()
+            NavRow(R.drawable.ic_file, "Advanced (raw config)", if (advancedOpen) "Hide" else null, onClick = { advancedOpen = !advancedOpen })
+            if (advancedOpen) {
+                Text(
+                    "Keep the full configuration intact when changing one value. Removing transport, TLS or authentication fields can stop the server from connecting.",
+                    Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                NexoTextField(
+                    value = rawText,
+                    onValueChange = {
+                        base = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES)
+                        fields = ShareLinkFields.read(base)
+                        error = null
+                    },
+                    placeholder = "Share link or Xray JSON",
+                    minLines = 6,
+                    enabled = !busy,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+            InsetDivider()
+            NavRow(R.drawable.ic_list, "Group", groupName?.takeIf(String::isNotBlank) ?: "None", onClick = { groupDraft = groupName.orEmpty() })
+            InsetDivider()
+            NavRow(
+                R.drawable.ic_clipboard,
+                "Duplicate",
+                onClick = {
+                    attempt("Could not duplicate") {
+                        onDuplicate()
+                        notice = Notice("Profile duplicated", "A copy was added to your profiles.")
+                    }
+                },
+            )
+        }
+        ActionBar(
+            listOf(
+                BarAction("Share QR", { attempt("Cannot show QR code") {
+                    val link = onExport()
+                    val modules = withContext(Dispatchers.Default) { runCatching { QrCode.encode(link) }.getOrNull() }
+                    qr = modules
+                    if (modules == null) notice = Notice("Cannot show QR code", "This config is too long for a QR code. Use Copy link instead.")
+                } }, enabled = !busy),
+                BarAction("Copy link", {
+                    attempt("Copy failed") {
+                        clipboard.setText(AnnotatedString(onExport()))
+                        notice = Notice("Link copied", "It contains your server credentials. Share it only with people you trust.")
+                    }
+                }, enabled = !busy),
+                BarAction("Delete", { confirmDelete = true }, enabled = !busy, destructive = true),
+            ),
+        )
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        PrimaryButton(
+            if (busy && !testing) "Please wait…" else "Save changes",
+            enabled = !busy && dirty,
+            onClick = save@{
+                val newName = name.trim()
+                val newPayload = runCatching {
+                    require(newName.isNotEmpty()) { "Name cannot be empty." }
+                    payload()
+                }.getOrElse {
+                    error = it.message ?: "Check the fields and try again."
+                    return@save
+                }
+                busy = true
+                error = null
+                scope.launch {
+                    try {
+                        // Payload first: a rejected config must not leave a half-saved edit.
+                        if (newPayload != initialPayload) {
+                            withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(newPayload) }
+                            onSavePayload(newPayload)
+                        }
+                        if (newName != profileName) onRename(newName)
+                        onBack()
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        error = "Could not save this configuration. Check that it uses a supported format and is not already saved, then try again."
+                    } finally {
+                        busy = false
+                    }
+                }
+            },
+        )
+    }
+
+    notice?.let {
+        AlertDialog(
+            onDismissRequest = { notice = null },
+            title = { Text(it.title) },
+            text = { Text(it.text) },
+            confirmButton = { TextButton(onClick = { notice = null }) { Text("OK") } },
+        )
+    }
+    qr?.let { modules ->
+        AlertDialog(
+            onDismissRequest = { qr = null },
+            title = { Text("Share QR") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    QrImage(modules)
+                    Text("This code contains your server credentials. Show it only to people you trust.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton(onClick = { qr = null }) { Text("Done") } },
+        )
+    }
+    groupDraft?.let { draft ->
+        AlertDialog(
+            onDismissRequest = { groupDraft = null },
+            title = { Text("Profile group") },
+            text = { NexoTextField(draft, { groupDraft = it.take(120) }, "Group name (blank clears)") },
+            confirmButton = {
+                TextButton(onClick = {
+                    groupDraft = null
+                    attempt("Group update failed") { onSetGroup(draft.trim()) }
+                }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { groupDraft = null }) { Text("Cancel") } },
+        )
     }
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Discard unsaved changes?") },
-            text = { Text("Your edited configuration has not been saved. Leave this screen and lose these changes?") },
+            text = { Text("Your edits have not been saved.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDiscard = false
                     onBack()
                 }) { Text("Discard") }
             },
-            dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") }
-            },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
         )
+    }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this server?") },
+            text = { Text("\"$profileName\" will be removed from this device.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    attempt("Delete failed") {
+                        onDelete()
+                        onBack()
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Black on white regardless of theme, with the four-module quiet zone scanners expect. */
+@Composable
+private fun QrImage(modules: Array<BooleanArray>) {
+    Canvas(
+        Modifier.fillMaxWidth().aspectRatio(1f).background(Color.White)
+            .semantics { contentDescription = "QR code for this server" },
+    ) {
+        val cell = size.minDimension / (modules.size + 8)
+        modules.forEachIndexed { y, row ->
+            row.forEachIndexed { x, dark ->
+                if (dark) {
+                    drawRect(
+                        Color.Black,
+                        topLeft = Offset((x + 4) * cell, (y + 4) * cell),
+                        // Slight overlap avoids hairline gaps between neighbouring modules.
+                        size = Size(cell + 0.5f, cell + 0.5f),
+                    )
+                }
+            }
+        }
     }
 }

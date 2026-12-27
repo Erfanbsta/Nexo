@@ -7,7 +7,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,13 +14,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -76,11 +78,14 @@ internal fun ProfileRow(
     latencyMillis: Long?,
     onClick: () -> Unit,
     onEdit: () -> Unit,
+    pending: Boolean = false,
+    detail: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -95,46 +100,36 @@ internal fun ProfileRow(
         }
         Column(Modifier.weight(1f)) {
             Text(profile.displayName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val endpoint = summary?.let { details ->
-                details.host?.let { host -> if (details.port != null) "$host:${details.port}" else host }
-            }
             Text(
-                listOfNotNull(summary?.protocol, endpoint, if (selected) "Selected" else null).joinToString(" • "),
+                listOfNotNull(summary?.protocol, detail).joinToString(" • "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (latencyMillis != null) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (pending) {
+            CircularProgressIndicator(
+                Modifier.size(18.dp).semantics { contentDescription = "Testing ping" },
+                strokeWidth = 2.dp,
+            )
+        } else if (latencyMillis != null) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (latencyMillis >= 0) SignalBars(latencyMillis)
-                val latencyColor = when {
-                    latencyMillis < 0 -> MaterialTheme.colorScheme.error
-                    latencyMillis < 150 -> NexoConnected
-                    latencyMillis < 400 -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Surface(
-                    shape = CircleShape,
-                    color = latencyColor.copy(alpha = 0.10f),
-                ) {
-                    AnimatedContent(
-                        targetState = latencyMillis,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
-                        label = "profile-latency",
-                    ) { measured ->
-                        Text(
-                            if (measured < 0) "Timeout" else "$measured ms",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (measured < 0) MaterialTheme.colorScheme.error else latencyColor,
-                        )
-                    }
+                AnimatedContent(
+                    targetState = latencyMillis,
+                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                    label = "profile-latency",
+                ) { measured ->
+                    Text(
+                        if (measured < 0) "Timeout" else "$measured ms",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (measured < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
-        IconButton(onClick = onEdit) {
+        if (trailing != null) trailing() else IconButton(onClick = onEdit) {
             Icon(painterResource(R.drawable.ic_edit), "Edit ${profile.displayName}", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

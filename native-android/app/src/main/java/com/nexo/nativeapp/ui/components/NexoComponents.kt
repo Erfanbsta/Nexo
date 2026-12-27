@@ -62,6 +62,8 @@ import androidx.compose.ui.graphics.drawscope.rotate as rotateCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.R
@@ -86,6 +88,7 @@ fun GlassCard(
     ) { Column(content = content) }
 }
 
+/** Full-width gradient pill for the one main action of a screen. */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -94,14 +97,26 @@ fun PrimaryButton(
     enabled: Boolean = true,
     @DrawableRes icon: Int? = null,
 ) {
-    Button(
+    val content = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+    Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = MaterialTheme.shapes.medium,
-        modifier = modifier.fillMaxWidth().heightIn(min = 54.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shadowElevation = if (enabled) 4.dp else 0.dp,
+        modifier = modifier.fillMaxWidth(),
     ) {
-        if (icon != null) Icon(painterResource(icon), null, Modifier.padding(end = 10.dp).size(20.dp))
-        Text(text, style = MaterialTheme.typography.titleMedium)
+        val fill = if (enabled) {
+            Modifier.background(Brush.horizontalGradient(listOf(Color(0xFF3D93FA), Color(0xFF2462E8))))
+        } else Modifier
+        Row(
+            fill.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) Icon(painterResource(icon), null, Modifier.padding(end = 10.dp).size(20.dp), tint = content)
+            Text(text, style = MaterialTheme.typography.titleMedium, color = content)
+        }
     }
 }
 
@@ -170,14 +185,14 @@ fun PingTestButton(
         )
         angle
     } else -35f
-    val gaugeColor = MaterialTheme.colorScheme.primary
+    val gaugeColor = if (loading) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color = if (loading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
         shadowElevation = 2.dp,
-        modifier = modifier.size(48.dp),
+        modifier = modifier.size(48.dp).semantics { contentDescription = if (loading) "Testing ping" else "Test ping" },
     ) {
         Canvas(Modifier.padding(11.dp).size(26.dp)) {
             val stroke = 2.dp.toPx()
@@ -499,6 +514,7 @@ fun NavRow(
     label: String,
     value: String? = null,
     onClick: (() -> Unit)? = null,
+    chevron: Boolean = true,
 ) {
     Row(
         Modifier.fillMaxWidth()
@@ -510,7 +526,7 @@ fun NavRow(
         Icon(painterResource(icon), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         if (value != null) Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (onClick != null) Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (onClick != null && chevron) Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
