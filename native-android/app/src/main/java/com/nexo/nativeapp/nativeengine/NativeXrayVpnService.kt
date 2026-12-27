@@ -983,8 +983,8 @@ class NativeXrayVpnService : VpnService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_warning)
-            .setContentTitle("Nexo Native VPN")
+            .setSmallIcon(R.drawable.ic_notification_nexo)
+            .setContentTitle("Nexo")
             .setContentText(contentText)
             .setContentIntent(pendingIntent)
             .addAction(
