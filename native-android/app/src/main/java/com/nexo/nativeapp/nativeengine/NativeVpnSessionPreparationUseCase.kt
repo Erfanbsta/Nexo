@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import org.json.JSONObject
 
 /**
  * Prepares one selected Native profile for a future VPN session.
@@ -88,7 +89,7 @@ class NativeVpnSessionPreparationUseCase(
             NativeDiagnosticsLogStore.warnFailure("Selected profile resolution", failure)
             return Outcome.ProfileResolutionFailed(NativeProfileResolutionFailure.INTERNAL_ERROR)
         }
-        NativeDiagnosticsLogStore.info("Selected profile resolved (configBytes=${rawConfig.toByteArray(Charsets.UTF_8).size}).")
+        NativeDiagnosticsLogStore.info("Selected profile resolved (configBytes=${rawConfig.toByteArray(Charsets.UTF_8).size}, outboundProtocols=${safeOutboundProtocolSummary(rawConfig)}).")
 
         val outcome = when (val result = xrayConfigPreparer.prepare(rawConfig, mtu, dnsPolicy, customRoutingRules)) {
             is NativeXraySessionConfigPreparer.Result.Ready ->
@@ -144,3 +145,15 @@ class NativeVpnSessionPreparationUseCase(
         data object PrivateStorageFailure : Outcome
     }
 }
+
+
+/** Returns protocol names only; never emits tags, endpoints, credentials or raw profile JSON. */
+private fun safeOutboundProtocolSummary(configJson: String): String = runCatching {
+    val outbounds = JSONObject(configJson).optJSONArray("outbounds")
+        ?: return@runCatching "unavailable"
+    (0 until outbounds.length())
+        .mapNotNull { outbounds.optJSONObject(it)?.optString("protocol")?.takeIf(String::isNotBlank) }
+        .distinct()
+        .joinToString(",")
+        .ifBlank { "none" }
+}.getOrDefault("unavailable")
