@@ -776,16 +776,22 @@ class NativeXrayVpnService : VpnService() {
     }
 
     @Synchronized
-    private fun stopUnderlyingNetworkTracking() {
+    private fun stopUnderlyingNetworkTracking(): Boolean {
         val callback = defaultNetworkCallback
-        defaultNetworkCallback = null
-        defaultNetwork = null
-        if (callback != null) {
-            getSystemService(ConnectivityManager::class.java)?.let { connectivity ->
-                runCatching { connectivity.unregisterNetworkCallback(callback) }
-            }
+        val callbackReleased = if (callback == null) {
+            true
+        } else {
+            val connectivity = getSystemService(ConnectivityManager::class.java)
+            val released = connectivity != null &&
+                runCatching { connectivity.unregisterNetworkCallback(callback) }.isSuccess
+            // Keep the callback reference when Android rejects unregistration so a
+            // later teardown attempt can retry instead of losing the only owner.
+            if (released) defaultNetworkCallback = null
+            released
         }
-        runCatching { setUnderlyingNetworks(emptyArray()) }
+        val networksCleared = runCatching { setUnderlyingNetworks(emptyArray()) }.isSuccess
+        if (callbackReleased && networksCleared) defaultNetwork = null
+        return callbackReleased && networksCleared
     }
 
     override fun onRevoke() {
@@ -808,7 +814,7 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     private fun closeProtectedResources(allowNextSession: Boolean = false): Boolean {
-        stopUnderlyingNetworkTracking()
+        val networkTrackingStopped = stopUnderlyingNetworkTracking()
         val currentOwner = resourceOwner
         val ownerClosed = runCatching { currentOwner.close() }.getOrDefault(false)
         sessionResourceGroup = null
@@ -827,7 +833,7 @@ class NativeXrayVpnService : VpnService() {
         foregroundStarted = false
 
         resourceCleanupSucceeded =
-            ownerClosed && foregroundStopped && resourceCleanupSucceeded
+            ownerClosed && foregroundStopped && networkTrackingStopped
         // The resource owner is terminal after close. A clean coordinator stop may
         // install a fresh owner for the next explicitly requested session while the
         // same bound service remains alive. Revoke/destroy paths never opt into reuse.
