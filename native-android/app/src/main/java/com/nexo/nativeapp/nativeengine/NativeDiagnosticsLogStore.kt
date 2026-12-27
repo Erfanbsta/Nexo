@@ -31,6 +31,15 @@ internal object NativeDiagnosticsLogStore {
     fun info(message: String) = append("INFO", message)
     fun warn(message: String) = append("WARN", message)
 
+    /** Records exception types only; exception messages may contain profile secrets or endpoints. */
+    fun warnFailure(stage: String, failure: Throwable) {
+        val exceptionTypes = generateSequence(failure) { it.cause }
+            .take(4)
+            .map { it.javaClass.simpleName.ifBlank { "Unknown" } }
+            .joinToString("->")
+        warn("$stage failed (exception=$exceptionTypes).")
+    }
+
     fun clear() {
         synchronized(lock) {
             mutableEntries.value = emptyList()
