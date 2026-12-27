@@ -4,6 +4,8 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+- Add an in-app Settings → Diagnostics connection log with recent libXray startup, TUN ownership and authenticated packet-path outcomes; logs can be copied or cleared and remain in memory only.
+
 ## [5.6.0-beta.3] - 2026-12-27 (beta candidate; not released)
 
 - Include the merged redacted libXray startup diagnostics from PR #259, recording startup stage, Core running state, TUN ownership and packet-path probe outcome without logging profile contents, server addresses, credentials, DNS queries or raw exceptions.

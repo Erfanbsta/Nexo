@@ -203,3 +203,11 @@ The following are source-level findings from baseline commit `3040fc3ae9b7476460
 Phase completion remains pending until its exit gate is supported by evidence. A green Android build is necessary but never sufficient proof of VPN functionality.
 
 References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/XTLS/Xray-core · https://github.com/Erfanbsta/Nexo
+
+
+## In-app connection diagnostics follow-up — 2026-12-27
+
+- Settings → Diagnostics now includes a bounded, in-memory connection log viewer with copy and clear actions.
+- The VPN service records curated milestones for physical-network selection, TUN establishment, libXray running/ownership state, packet-path probe outcome and typed startup failure stage.
+- The log store mirrors only these curated messages to the `NexoVpnDiagnostics` Logcat tag. It does not persist logs to disk and does not include profile payloads, server addresses, UUIDs, credentials, DNS contents, raw exception messages or stack traces.
+- UI behavior, Android compilation and real-device log capture remain unverified until the user builds and tests this PR.
