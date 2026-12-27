@@ -72,7 +72,12 @@ internal fun NativeProfileImportScreen(
                     enabled = !importing,
                 )
                 Text(
-                    "Nexo will detect the configuration type and add it to your server list.",
+                    "Supported: VLESS · VMess · Trojan · Shadowsocks · SOCKS/HTTP · Base64 subscription lists · Xray JSON",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    "Paste a single server link, configuration text, or a supported subscription list. Imported credentials are stored using Nexo's encrypted profile storage.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
