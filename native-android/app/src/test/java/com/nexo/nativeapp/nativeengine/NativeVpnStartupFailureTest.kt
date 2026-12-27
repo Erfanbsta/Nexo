@@ -46,18 +46,22 @@ class NativeVpnStartupFailureTest {
     }
 
     @Test
-    fun coroutineTimeoutIsClassifiedButCallerCancellationPropagates() = runBlocking {
+    fun coroutineTimeoutAndCallerCancellationBothPropagate() = runBlocking {
         val timeoutFailure = try {
             withTimeout(1) { delay(50) }
             throw AssertionError("Expected coroutine timeout.")
         } catch (failure: TimeoutCancellationException) {
             failure
         }
-        val timeout = NativeVpnStartupFailure.from(
-            NativeVpnStartupFailure.Stage.LIBXRAY_START,
-            timeoutFailure,
-        )
-        assertEquals(NativeVpnStartupFailure.Reason.TIMEOUT, timeout.reason)
+        try {
+            NativeVpnStartupFailure.from(
+                NativeVpnStartupFailure.Stage.LIBXRAY_START,
+                timeoutFailure,
+            )
+            throw AssertionError("Coordinator timeout must propagate.")
+        } catch (_: TimeoutCancellationException) {
+            // The coordinator owns this deadline; do not convert it to an engine error.
+        }
 
         try {
             NativeVpnStartupFailure.from(
