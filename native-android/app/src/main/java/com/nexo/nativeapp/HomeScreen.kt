@@ -159,11 +159,15 @@ internal fun HomeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
-        contentPadding = PaddingValues(bottom = 28.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                Text("Nexo", Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text("Nexo", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text("SECURE VPN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Box(Modifier.align(Alignment.CenterStart)) {
                     PingTestButton(
                         onClick = {
@@ -207,44 +211,50 @@ internal fun HomeScreen(
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                ConnectionTimer(connectedSince)
-                PowerButton(
-                    connected = connected,
-                    busy = busy,
-                    enabled = !busy && !requestingNotificationPermission && (connected || cleanupRetry || canConnect),
-                    reduceMotion = reduceMotion,
-                    description = if (connected) "Disconnect" else "Connect",
+            GlassCard {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    if (connected) connection.disconnect() else {
-                        requestingNotificationPermission = true
-                        scope.launch {
-                            try {
-                                requestNotificationPermission()
-                                connection.connect()
-                            } finally {
-                                requestingNotificationPermission = false
+                    ConnectionTimer(connectedSince)
+                    PowerButton(
+                        connected = connected,
+                        busy = busy,
+                        enabled = !busy && !requestingNotificationPermission && (connected || cleanupRetry || canConnect),
+                        reduceMotion = reduceMotion,
+                        description = if (connected) "Disconnect" else "Connect",
+                    ) {
+                        if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (connected) connection.disconnect() else {
+                            requestingNotificationPermission = true
+                            scope.launch {
+                                try {
+                                    requestNotificationPermission()
+                                    connection.connect()
+                                } finally {
+                                    requestingNotificationPermission = false
+                                }
                             }
                         }
                     }
-                }
-                val statusColor = when {
-                    connected -> NexoConnected
-                    state is State.Failed -> MaterialTheme.colorScheme.error
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-                Surface(shape = CircleShape, color = statusColor.copy(alpha = 0.12f)) {
-                    AnimatedContent(
-                        targetState = if (connected) "● $status" else status,
-                        transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
-                        label = "connection-status",
-                    ) { animatedStatus ->
-                        Text(animatedStatus, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), color = statusColor, style = MaterialTheme.typography.labelLarge)
+                    val statusColor = when {
+                        connected -> NexoConnected
+                        state is State.Failed -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
-                }
-                (message ?: migrationRecoveryMessage)?.let {
-                    Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Surface(shape = CircleShape, color = statusColor.copy(alpha = 0.12f)) {
+                        AnimatedContent(
+                            targetState = if (connected) "● $status" else status,
+                            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) },
+                            label = "connection-status",
+                        ) { animatedStatus ->
+                            Text(animatedStatus, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), color = statusColor, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    (message ?: migrationRecoveryMessage)?.let {
+                        Text(it, Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             }
         }
