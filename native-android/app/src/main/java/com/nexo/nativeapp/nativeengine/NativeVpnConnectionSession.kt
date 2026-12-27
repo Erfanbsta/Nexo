@@ -144,6 +144,7 @@ class NativeVpnConnectionSession(
             mutableState.value = stateAfterBindingTimeout()
             ConnectResult.StartFailed
         } catch (cancelled: CancellationException) {
+            NativeDiagnosticsLogStore.warnFailure("Native VPN connection session cancelled", cancelled)
             // The coordinator performs non-cancellable engine rollback when startup
             // is cancelled. Preserve its failed state if cleanup could not be
             // confirmed; never report Disconnected merely because the caller left.
