@@ -714,13 +714,22 @@ class NativeXrayVpnService : VpnService() {
                 return
             }
 
-            val candidate = when {
-                callbackNetwork != null && isEligiblePhysical(callbackNetwork) -> callbackNetwork
-                else -> {
-                    val active = connectivity.activeNetwork
-                    active?.takeIf(::isEligiblePhysical)
+            val active = connectivity.activeNetwork
+            val activeIsVpn = active?.let(connectivity::getNetworkCapabilities)
+                ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            val candidate = if (hasDefaultCallback) {
+                when {
+                    callbackNetwork != null && isEligiblePhysical(callbackNetwork) -> callbackNetwork
+                    else -> active?.takeIf(::isEligiblePhysical)
                         ?: connectivity.allNetworks.firstOrNull(::isEligiblePhysical)
                 }
+            } else {
+                NativeVpnUnderlyingNetworkPolicy.selectForAllNetworkCallback(
+                    activeNetwork = active,
+                    activeNetworkIsVpn = activeIsVpn,
+                    previousUnderlay = defaultNetwork,
+                    eligiblePhysicalNetworks = connectivity.allNetworks.filter(::isEligiblePhysical),
+                )
             }
             defaultNetwork = candidate
             setUnderlyingNetworks(candidate?.let { arrayOf(it) } ?: emptyArray())
