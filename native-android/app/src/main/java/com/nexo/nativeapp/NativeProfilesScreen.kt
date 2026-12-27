@@ -51,15 +51,21 @@ internal fun NativeProfilesScreen(
     onImportLegacySnapshot: () -> Unit,
     onEditProfile: (String) -> Unit,
     onMoveProfile: suspend (String, Int) -> Unit,
+    onDeleteProfiles: suspend (List<String>) -> Unit,
+    onShareProfiles: suspend (List<String>) -> String,
     onBack: () -> Unit,
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
     val selectedId by selectedProfileId.collectAsState(initial = null)
     val summaries = rememberProfileSummaries(profileList, cipher)
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     var search by rememberSaveable { mutableStateOf("") }
     var sortByName by rememberSaveable { mutableStateOf(false) }
     var reordering by rememberSaveable { mutableStateOf(false) }
+    var selectionMode by rememberSaveable { mutableStateOf(false) }
+    var selectedProfiles by rememberSaveable { mutableStateOf(setOf<String>()) }
+    var confirmDelete by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val visible = remember(profileList, search, sortByName) {
         filterAndSortProfiles(profileList, search, sortByName)
@@ -83,9 +89,16 @@ internal fun NativeProfilesScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                BackHeader(onBack, "Profiles")
+                BackHeader(onBack, if (selectionMode) "${selectedProfiles.size} selected" else "Profiles")
                 NexoTextField(search, { search = it.take(120) }, "Search profiles and groups")
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (selectionMode) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { selectedProfiles = visible.map { it.id }.toSet() }) { Text("Select all") }
+                        TextButton(onClick = { selectedProfiles = emptySet(); selectionMode = false }) { Text("Cancel") }
+                        TextButton(enabled = selectedProfiles.isNotEmpty(), onClick = { attempt { val shareText = onShareProfiles(selectedProfiles.toList()); context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, shareText), "Share profiles")) } }) { Text("Share") }
+                        TextButton(enabled = selectedProfiles.isNotEmpty(), onClick = { confirmDelete = true }) { Text("Delete") }
+                    }
+                } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { sortByName = !sortByName; reordering = false }) {
                         Text(if (sortByName) "Sorted A–Z" else "Custom order")
                     }
@@ -110,11 +123,13 @@ internal fun NativeProfilesScreen(
                     profile = profile,
                     summary = summaries[profile.id],
                     selected = profile.id == selectedId,
+                    isMultiSelected = profile.id in selectedProfiles,
+                    onLongClick = { selectionMode = true; selectedProfiles = selectedProfiles + profile.id },
                     latencyMillis = null,
-                    onClick = { attempt { onSelectProfile(profile.id) } },
+                    onClick = { if (selectionMode) selectedProfiles = if (profile.id in selectedProfiles) selectedProfiles - profile.id else selectedProfiles + profile.id else attempt { onSelectProfile(profile.id) } },
                     onEdit = { onEditProfile(profile.id) },
                     detail = profile.groupName?.takeIf(String::isNotBlank),
-                    trailing = if (reordering && !sortByName) {
+                    trailing = if (selectionMode) null else if (reordering && !sortByName) {
                         {
                             Row {
                                 MoveButton(R.drawable.ic_up, "Move ${profile.displayName} up") { attempt { onMoveProfile(profile.id, -1) } }
@@ -138,6 +153,8 @@ internal fun NativeProfilesScreen(
             }
         }
     }
+
+    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false }, title = { Text("Delete ${selectedProfiles.size} profiles?") }, text = { Text("This permanently removes the selected saved profiles. The active VPN tunnel is not changed.") }, confirmButton = { TextButton(onClick = { confirmDelete = false; attempt { onDeleteProfiles(selectedProfiles.toList()); selectedProfiles = emptySet(); selectionMode = false } }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } })
 
     error?.let { message ->
         AlertDialog(

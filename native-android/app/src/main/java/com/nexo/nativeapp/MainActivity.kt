@@ -247,6 +247,21 @@ class MainActivity : ComponentActivity() {
                                 onImportLegacySnapshot = { navController.navigate("legacy-migration") },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
                                 onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
+                                onDeleteProfiles = { ids ->
+                                    withContext(NonCancellable) {
+                                        ids.forEach { container.profileRepository.remove(it) }
+                                        if (container.preferencesRepository.selectedProfileId.first() in ids) container.preferencesRepository.selectNativeProfile(null)
+                                    }
+                                },
+                                onShareProfiles = { ids ->
+                                    withContext(Dispatchers.IO) {
+                                        val exporter = NativeProfileExporter(container.profileRepository, container.profileSecretStore)
+                                        ids.map { id ->
+                                            val profile = container.profileRepository.findById(id) ?: error("A selected profile no longer exists.")
+                                            "${profile.displayName}: ${exporter.exportShareLink(id)}"
+                                        }.joinToString("\n\n")
+                                    }
+                                },
                                 onBack = { navController.popBackStack() },
                             )
                         }

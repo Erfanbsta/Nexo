@@ -19,6 +19,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import com.nexo.nativeapp.MainActivity
+import com.nexo.nativeapp.data.AppPreferencesRepository
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 
 /**
  * Sole Native VPN service owner for the in-process upstream libXray runtime.
@@ -37,6 +40,7 @@ class NativeXrayVpnService : VpnService() {
     @Volatile private var protectedRuntimeResources: NativeProtectedRuntimeResources? = null
     @Volatile private var resourceCleanupSucceeded = true
     @Volatile private var foregroundStarted = false
+    @Volatile private var activeProfileNotificationName: String? = null
     @Volatile private var runtimeTransportCommitted = false
     @Volatile private var runtimeXrayProcess: NativeRuntimeProcessResource? = null
     @Volatile private var runtimeTunResource: NativeTunInterfaceResource? = null
@@ -275,6 +279,7 @@ class NativeXrayVpnService : VpnService() {
             stageStartedNanos = System.nanoTime()
             NativeDiagnosticsLogStore.info("Startup stage started (stage=${stage.name}).")
         }
+        activeProfileNotificationName = sessionName.takeIf { it.isNotBlank() }?.take(100)
         NativeDiagnosticsLogStore.info(
             "VPN transport startup requested (xrayExpected=${NativeLibXrayApi.EXPECTED_XRAY_VERSION}, mtu=${prepared.sessionConfig.mtu}, excludedApps=${prepared.disallowedApplications.size}).",
         )
@@ -608,7 +613,7 @@ class NativeXrayVpnService : VpnService() {
                 )
             }
             NativeDiagnosticsLogStore.info("VPN session reached authenticated packet-path readiness.")
-            updateForegroundNotification("Connected • authenticated packet path verified.")
+            updateForegroundNotification("Connected • packet path verified")
             return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
         } catch (failure: Throwable) {
             NativeDiagnosticsLogStore.warnFailure("VPN session startup or packet-path verification", failure)
@@ -909,6 +914,7 @@ class NativeXrayVpnService : VpnService() {
         sessionResourceGroup = null
         protectedRuntimeResources = null
         runtimeTransportCommitted = false
+        activeProfileNotificationName = null
         runtimeXrayProcess = null
         runtimeTunResource = null
         runtimeForwarder = null
@@ -983,8 +989,8 @@ class NativeXrayVpnService : VpnService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_warning)
-            .setContentTitle("Nexo Native VPN")
+            .setSmallIcon(R.drawable.ic_notification_nexo)
+            .setContentTitle("Nexo")
             .setContentText(contentText)
             .setContentIntent(pendingIntent)
             .addAction(
@@ -999,8 +1005,14 @@ class NativeXrayVpnService : VpnService() {
 
     private fun updateForegroundNotification(contentText: String) {
         if (!foregroundStarted) return
+        val showProfile = runCatching {
+            runBlocking(Dispatchers.IO) {
+                AppPreferencesRepository(applicationContext).notificationProfileDetailsEnabled.first()
+            }
+        }.getOrDefault(true)
+        val details = if (showProfile) activeProfileNotificationName?.let { " • $it" }.orEmpty() else ""
         getSystemService(NotificationManager::class.java)
-            ?.notify(NOTIFICATION_ID, buildForegroundNotification(contentText))
+            ?.notify(NOTIFICATION_ID, buildForegroundNotification(contentText + details))
     }
 
     companion object {

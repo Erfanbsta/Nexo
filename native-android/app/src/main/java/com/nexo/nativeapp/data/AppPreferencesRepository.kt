@@ -41,6 +41,7 @@ class AppPreferencesRepository(
     private val legacyCustomDnsBootstrapKey = stringPreferencesKey("legacy_custom_dns_bootstrap")
     private val legacyEngineOptionsJsonKey = stringPreferencesKey("legacy_engine_options_json")
     private val reduceMotionKey = booleanPreferencesKey("reduce_motion_enabled")
+    private val notificationProfileDetailsKey = booleanPreferencesKey("notification_profile_details_enabled")
     private val textScaleKey = floatPreferencesKey("text_scale_factor")
     private val pendingLegacyMigrationKey = stringPreferencesKey("pending_legacy_migration_journal")
     /** Native metadata selection only; this does not start or change the active VPN tunnel. */
@@ -82,6 +83,7 @@ class AppPreferencesRepository(
         decryptSetting(it[legacyEngineOptionsJsonKey])
     }
     val reduceMotionEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[reduceMotionKey] ?: false }
+    val notificationProfileDetailsEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[notificationProfileDetailsKey] ?: true }
     val textScaleFactor: Flow<Float> = context.nexoPreferences.data.map { it[textScaleKey] ?: 1f }
     suspend fun setTheme(theme: ThemePreference) {
         context.nexoPreferences.edit { it[themeKey] = theme.name }
@@ -89,6 +91,7 @@ class AppPreferencesRepository(
     suspend fun setHapticsEnabled(enabled: Boolean) {
         context.nexoPreferences.edit { it[hapticsKey] = enabled }
     }
+    suspend fun setNotificationProfileDetailsEnabled(enabled: Boolean) { context.nexoPreferences.edit { it[notificationProfileDetailsKey] = enabled } }
     suspend fun setReduceMotionEnabled(enabled: Boolean) {
         context.nexoPreferences.edit { it[reduceMotionKey] = enabled }
     }
