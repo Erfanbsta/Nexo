@@ -24,22 +24,32 @@ class NativeVpnSessionPreparationUseCase(
     private val networkPreferences: Flow<NativeNetworkPreferences> = flowOf(NativeNetworkPreferences(null, null, null, null)),
 ) {
     suspend fun prepare(mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU): Outcome {
+        val preparationStartedNanos = System.nanoTime()
+        NativeDiagnosticsLogStore.info("VPN session preparation started (mtu=$mtu).")
+        NativeDiagnosticsLogStore.info("Reading selected profile and network preference snapshot.")
         val preferenceSnapshot = try {
             combine(selectedProfileId, blockedApplications, networkPreferences) { selected, excluded, network ->
                 PreferenceSnapshot(selected, excluded, network)
             }.first()
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            NativeDiagnosticsLogStore.warnFailure("VPN preference snapshot read", failure)
             return Outcome.PreferenceReadFailed
         }
         val (selection, storedExclusions, storedNetwork) = preferenceSnapshot
-        if (selection.isNullOrBlank()) return Outcome.NoProfileSelected
+        NativeDiagnosticsLogStore.info("Preference snapshot ready (excludedApps=${storedExclusions.size}, dnsMode=${storedNetwork.dnsMode}, customDnsConfigured=${!storedNetwork.customDnsEndpoint.isNullOrBlank()}, routingRulesUnreadable=${storedNetwork.routingRulesUnreadable}).")
+        if (selection.isNullOrBlank()) {
+            NativeDiagnosticsLogStore.warn("VPN preparation stopped: no profile is selected.")
+            return Outcome.NoProfileSelected
+        }
         val excludedApplications = try {
             AppPreferencesRepository.validateBlockedApplications(storedExclusions)
-        } catch (_: IllegalArgumentException) {
+        } catch (failure: IllegalArgumentException) {
+            NativeDiagnosticsLogStore.warnFailure("Split-tunnel policy validation", failure)
             return Outcome.InvalidSplitTunnelPolicy
         }
+        NativeDiagnosticsLogStore.info("Split-tunnel policy validated (excludedApps=${excludedApplications.size}).")
 
         val dnsPolicy = try {
             NativeXrayDnsPolicy.fromPreferences(
@@ -47,32 +57,40 @@ class NativeVpnSessionPreparationUseCase(
                 customEndpoint = storedNetwork.customDnsEndpoint,
                 customBootstrap = storedNetwork.customDnsBootstrap,
             )
-        } catch (_: IllegalArgumentException) {
+        } catch (failure: IllegalArgumentException) {
+            NativeDiagnosticsLogStore.warnFailure("DNS policy validation", failure)
             return Outcome.InvalidDnsPolicy
         }
+        NativeDiagnosticsLogStore.info("DNS policy validated (mode=${storedNetwork.dnsMode}, customEndpointConfigured=${!storedNetwork.customDnsEndpoint.isNullOrBlank()}, bootstrapConfigured=${!storedNetwork.customDnsBootstrap.isNullOrBlank()}).")
         val customRoutingRules = try {
             require(!storedNetwork.routingRulesUnreadable) {
                 "Saved custom routing rules could not be decrypted."
             }
             NativeXrayRoutingPolicy.parse(storedNetwork.routingRules)
-        } catch (_: IllegalArgumentException) {
+        } catch (failure: IllegalArgumentException) {
+            NativeDiagnosticsLogStore.warnFailure("Custom routing policy validation", failure)
             return Outcome.InvalidRoutingPolicy
         }
+        NativeDiagnosticsLogStore.info("Custom routing policy validated (rules=${customRoutingRules.size}).")
 
+        NativeDiagnosticsLogStore.info("Resolving selected encrypted profile.")
         val rawConfig = try {
             resolver.resolveSelected(selection)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: NativeProfileResolutionException) {
+            NativeDiagnosticsLogStore.warn("Profile resolution failed (category=${failure.failure.name}).")
             return when (failure.failure) {
                 NativeProfileResolutionFailure.UNSUPPORTED_PROTOCOL -> Outcome.UnsupportedProfileProtocol
                 else -> Outcome.ProfileResolutionFailed(failure.failure)
             }
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
+            NativeDiagnosticsLogStore.warnFailure("Selected profile resolution", failure)
             return Outcome.ProfileResolutionFailed(NativeProfileResolutionFailure.INTERNAL_ERROR)
         }
+        NativeDiagnosticsLogStore.info("Selected profile resolved (configBytes=${rawConfig.toByteArray(Charsets.UTF_8).size}).")
 
-        return when (val result = xrayConfigPreparer.prepare(rawConfig, mtu, dnsPolicy, customRoutingRules)) {
+        val outcome = when (val result = xrayConfigPreparer.prepare(rawConfig, mtu, dnsPolicy, customRoutingRules)) {
             is NativeXraySessionConfigPreparer.Result.Ready ->
                 Outcome.ReadyForRuntime(result.sessionConfig, excludedApplications)
             NativeXraySessionConfigPreparer.Result.InvalidProfileConfig -> Outcome.InvalidProfileConfig
@@ -84,6 +102,18 @@ class NativeVpnSessionPreparationUseCase(
             NativeXraySessionConfigPreparer.Result.RuntimeAssetsUnavailable -> Outcome.RuntimeAssetsUnavailable
             NativeXraySessionConfigPreparer.Result.PrivateStorageFailure -> Outcome.PrivateStorageFailure
         }
+        val outcomeName = when (outcome) {
+            is Outcome.ReadyForRuntime -> "ReadyForRuntime"
+            is Outcome.ProfileResolutionFailed -> "ProfileResolutionFailed:${outcome.failure.name}"
+            else -> outcome::class.simpleName ?: "Unknown"
+        }
+        val elapsedMs = (System.nanoTime() - preparationStartedNanos) / 1_000_000L
+        if (outcome is Outcome.ReadyForRuntime) {
+            NativeDiagnosticsLogStore.info("VPN session preparation accepted (durationMs=$elapsedMs, excludedApps=${outcome.disallowedApplications.size}).")
+        } else {
+            NativeDiagnosticsLogStore.warn("VPN session preparation rejected (outcome=$outcomeName, durationMs=$elapsedMs).")
+        }
+        return outcome
     }
 
     private data class PreferenceSnapshot(
