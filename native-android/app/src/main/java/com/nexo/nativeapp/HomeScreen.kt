@@ -121,6 +121,7 @@ internal fun HomeScreen(
     val userAgent by subscriptionUserAgent.collectAsState(initial = null)
     var menuOpen by remember { mutableStateOf(false) }
     var importMessage by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var profileSelectionError by remember { mutableStateOf(false) }
     val imports = rememberImportActions(importer, subscriptionImporter) { text, success ->
         if (success) chosenTab = 0
         importMessage = text to success
@@ -156,6 +157,14 @@ internal fun HomeScreen(
             title = { Text(if (success) "Import complete" else "Import failed") },
             text = { Text(text) },
             confirmButton = { TextButton(onClick = { importMessage = null }) { Text("OK") } },
+        )
+    }
+    if (profileSelectionError) {
+        AlertDialog(
+            onDismissRequest = { profileSelectionError = false },
+            title = { Text("Could not select server") },
+            text = { Text("Nexo could not update the selected server. Please try again.") },
+            confirmButton = { TextButton(onClick = { profileSelectionError = false }) { Text("OK") } },
         )
     }
 
@@ -299,7 +308,17 @@ internal fun HomeScreen(
                     selected = profile.id == selectedId,
                     latencyMillis = latencies[profile.id],
                     // Switching servers while a tunnel is up would not affect it, so it is blocked.
-                    onClick = { if (!connected && !busy) scope.launch { runCatching { onSelectProfile(profile.id) } } },
+                    onClick = {
+                        if (!connected && !busy) scope.launch {
+                            try {
+                                onSelectProfile(profile.id)
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                profileSelectionError = true
+                            }
+                        }
+                    },
                     onEdit = { onEditProfile(profile.id) },
                 )
             }
