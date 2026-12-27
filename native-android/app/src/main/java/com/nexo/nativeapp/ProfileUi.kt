@@ -84,7 +84,7 @@ internal fun ProfileRow(
 ) {
     Row(
         Modifier.fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f) else Color.Transparent)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -122,9 +122,9 @@ internal fun ProfileRow(
                     label = "profile-latency",
                 ) { measured ->
                     Text(
-                        if (measured < 0) "Timeout" else "$measured ms",
+                        when { measured < 0 -> "Timeout"; measured < 150 -> "Good"; measured < 400 -> "Fair"; else -> "Poor" },
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (measured < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = when { measured < 0 -> Color(0xFFD94343); measured < 150 -> Color(0xFF20A464); measured < 400 -> Color(0xFFE2A000); else -> Color(0xFFD94343) },
                     )
                 }
             }
@@ -138,10 +138,11 @@ internal fun ProfileRow(
 @Composable
 private fun SignalBars(latencyMillis: Long) {
     val level = when {
-        latencyMillis < 150 -> 3
+        latencyMillis < 0 || latencyMillis < 150 -> 3
         latencyMillis < 400 -> 2
         else -> 1
     }
+    val signalColor = when { latencyMillis < 0 -> Color(0xFFD94343); latencyMillis < 150 -> Color(0xFF20A464); latencyMillis < 400 -> Color(0xFFE2A000); else -> Color(0xFFD94343) }
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
         for (bar in 1..3) {
             val targetHeight = (if (bar <= level) 4 + bar * 3 else 4).dp
@@ -152,7 +153,7 @@ private fun SignalBars(latencyMillis: Long) {
             )
             Box(
                 Modifier.width(4.dp).height(animatedHeight).clip(CircleShape)
-                    .background(if (bar <= level) NexoConnected else MaterialTheme.colorScheme.outlineVariant),
+                    .background(if (bar <= level) signalColor else MaterialTheme.colorScheme.outlineVariant),
             )
         }
     }
