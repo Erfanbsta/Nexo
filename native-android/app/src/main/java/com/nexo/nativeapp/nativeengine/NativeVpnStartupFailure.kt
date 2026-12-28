@@ -12,7 +12,7 @@ internal class NativeVpnStartupFailure(
     val stage: Stage,
     val reason: Reason,
     cause: Throwable? = null,
-) : Exception("Native VPN startup failed.", cause) {
+) : Exception("Native VPN startup failed (stage=${stage.name}, reason=${reason.name}).", cause) {
 
     val safeMessage: String
         get() = when (stage) {
