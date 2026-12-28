@@ -39,6 +39,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
@@ -254,27 +255,23 @@ internal fun HomeScreen(
         alpha = 1f - abs(tabSlide.value)
     }
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize()
-            .pointerInput(Unit) {
-                var dragged = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { dragged = 0f },
-                    onDragEnd = {
-                        val threshold = 72.dp.toPx()
-                        // Only state is written here, so this long-lived gesture never reads stale values.
-                        if (abs(dragged) > threshold) {
-                            checkedIds = emptyList()
-                            chosenTab = if (dragged < 0) 1 else 0
-                        }
-                    },
-                ) { _, amount -> dragged += amount }
-            }
-            .padding(horizontal = 18.dp),
-        // Leave room to scroll the last rows above the selection panel.
-        contentPadding = PaddingValues(top = insets.top, bottom = insets.bottom + if (selecting) 180.dp else 28.dp),
-    ) {
-        item {
+        Column(
+            Modifier.fillMaxSize()
+                .pointerInput(Unit) {
+                    var dragged = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragged = 0f },
+                        onDragEnd = {
+                            if (abs(dragged) > 72.dp.toPx()) {
+                                checkedIds = emptyList()
+                                chosenTab = if (dragged < 0) 1 else 0
+                            }
+                        },
+                    ) { _, amount -> dragged += amount }
+                }
+                .padding(horizontal = 18.dp)
+                .padding(top = insets.top)
+        ) {
             Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
                 Text("Nexo", Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                 Box(Modifier.align(Alignment.CenterStart)) {
@@ -297,8 +294,6 @@ internal fun HomeScreen(
                     )
                 }
             }
-        }
-        item {
             Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 ConnectionTimer(connectedSince)
                 PowerButton(
@@ -339,8 +334,6 @@ internal fun HomeScreen(
                     Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
-        }
-        stickyHeader {
             SegmentedTabs(
                 listOf("Local Profiles", "Subscriptions"),
                 tab,
@@ -348,7 +341,10 @@ internal fun HomeScreen(
                 icons = listOf(R.drawable.ic_list, R.drawable.ic_cloud),
                 reduceMotion = reduceMotion,
             )
-        }
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentPadding = PaddingValues(bottom = insets.bottom + if (selecting) 180.dp else 28.dp),
+            ) {
         val row: @Composable (ProfileReference, Int, Int, Modifier) -> Unit = { profile, index, count, itemModifier ->
             GroupedRow(index, count, itemModifier.then(slideIn)) {
                 ProfileRow(
@@ -420,6 +416,9 @@ internal fun HomeScreen(
         }
         item { Box(Modifier.size(8.dp)) }
     }
+            }
+        }
+
     if (selecting) {
         ProfileSelectionPanel(
             selected = checked,
