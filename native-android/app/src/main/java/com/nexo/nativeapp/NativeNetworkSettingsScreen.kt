@@ -1,5 +1,6 @@
 package com.nexo.nativeapp
 
+import com.nexo.nativeapp.ui.components.screenInsetsPadding
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,6 @@ import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.InsetDivider
 import com.nexo.nativeapp.ui.components.NavRow
 import com.nexo.nativeapp.ui.components.NexoTextField
-import com.nexo.nativeapp.ui.components.SectionCaption
 import com.nexo.nativeapp.ui.components.SwitchRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -67,7 +67,7 @@ private data class NetworkValues(
 fun NativeNetworkSettingsScreen(
     preferences: AppPreferencesRepository,
     onBack: () -> Unit,
-    openSplitTunnelling: Boolean = false,
+    section: String,
 ) {
     val dnsMode by preferences.migratedDnsMode.collectAsState(initial = null)
     val savedRules by preferences.migratedRoutingRules.collectAsState(initial = null)
@@ -87,8 +87,8 @@ fun NativeNetworkSettingsScreen(
     var userAgentDraft by remember { mutableStateOf<String?>(null) }
     var customOpen by rememberSaveable { mutableStateOf(false) }
     var rulesOpen by rememberSaveable { mutableStateOf(false) }
-    var appsOpen by rememberSaveable { mutableStateOf(openSplitTunnelling) }
-    var userAgentOpen by rememberSaveable { mutableStateOf(false) }
+    var appsOpen by rememberSaveable { mutableStateOf(section == "apps") }
+    var userAgentOpen by rememberSaveable { mutableStateOf(section == "subscriptions") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val unreadable = networkPreferences.routingRulesUnreadable
@@ -171,125 +171,135 @@ fun NativeNetworkSettingsScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenInsetsPadding()
+            .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        BackHeader(onBack, "Network")
+        BackHeader(
+            onBack,
+            when (section) {
+                "routing" -> "Routing"
+                "apps" -> "Split tunnelling"
+                "subscriptions" -> "Subscriptions"
+                else -> "DNS"
+            },
+        )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (unreadable) {
             Text(
-                "Saved routing rules could not be decrypted. Open Custom rules and replace or clear them; connecting is blocked until then.",
+                "Saved routing rules could not be decrypted. Open Routing → Custom rules and replace or clear them; connecting is blocked until then.",
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        if (openSplitTunnelling) splitTunnelling()
-
-        SectionCaption("DNS resolver")
-        GlassCard {
-            listOf(
-                Triple("profile", "Profile default", null),
-                Triple("cloudflare", "Cloudflare", "1.1.1.1"),
-                Triple("google", "Google", "8.8.8.8"),
-                Triple("quad9", "Quad9", "9.9.9.9"),
-            ).forEach { (mode, label, address) ->
-                CheckRow(label, address, selected = selectedDns == mode, enabled = !busy && !unreadable) {
-                    customOpen = false
-                    save { it.copy(dnsMode = mode) }
-                }
-                InsetDivider()
-            }
-            CheckRow(
-                "Custom DoH",
-                if (customDns.first.isBlank()) "Not set ›" else "Set ›",
-                selected = selectedDns == "custom",
-                enabled = !busy,
-            ) { customOpen = !customOpen }
-            if (customOpen) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "HTTPS resolver URL, plus a numeric IP that pins the resolver hostname before Xray starts.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    NexoTextField(endpoint, { endpointDraft = it.take(512) }, "Custom DNS endpoint", enabled = !busy)
-                    NexoTextField(bootstrap, { bootstrapDraft = it.take(64) }, "DNS bootstrap IP", enabled = !busy)
-                    TextButton(
-                        enabled = !busy && !unreadable && endpoint.isNotBlank(),
-                        onClick = {
-                            val url = endpoint
-                            val ip = bootstrap
-                            save(onSaved = { endpointDraft = null; bootstrapDraft = null; customOpen = false }) {
-                                it.copy(dnsMode = "custom", endpoint = url, bootstrap = ip)
-                            }
-                        },
-                    ) { Text("Use custom DoH") }
+        when (section) {
+            "routing" -> {
+                GlassCard {
+                    RoutingPreset.entries.forEach { preset ->
+                        SwitchRow(
+                            preset.label,
+                            checked = preset.isEnabled(savedRules),
+                            enabled = !busy && !unreadable,
+                            onCheckedChange = { enabled ->
+                                rulesDraft = rulesDraft?.let { preset.apply(it, enabled) }
+                                save { it.copy(rules = preset.apply(it.rules, enabled)) }
+                            },
+                        )
+                        InsetDivider()
+                    }
+                    NavRow(R.drawable.ic_route, "Custom rules", RoutingPreset.summary(savedRules), onClick = { rulesOpen = !rulesOpen })
+                    if (rulesOpen) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "One rule per line, for example: domain:example.com => direct. Matchers: domain, ip, cidr, geoip, geosite. " +
+                                "Actions: proxy, direct, block. Rules run before imported profile rules.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            NexoTextField(rules, { rulesDraft = it.takeUtf8Bytes(64 * 1024) }, "Custom routing rules", minLines = 5, enabled = !busy)
+                            TextButton(
+                                enabled = !busy && (rulesDraft != null || unreadable),
+                                onClick = {
+                                    val text = rules
+                                    save(replacesRules = true, onSaved = { rulesDraft = null }) { it.copy(rules = text) }
+                                },
+                            ) { Text(if (unreadable && rules.isBlank()) "Clear rules" else "Save rules") }
+                        }
+                    }
                 }
             }
-        }
-
-        SectionCaption("Routing")
-        GlassCard {
-            RoutingPreset.entries.forEach { preset ->
-                SwitchRow(
-                    preset.label,
-                    checked = preset.isEnabled(savedRules),
-                    enabled = !busy && !unreadable,
-                    onCheckedChange = { enabled ->
-                        rulesDraft = rulesDraft?.let { preset.apply(it, enabled) }
-                        save { it.copy(rules = preset.apply(it.rules, enabled)) }
-                    },
+            "apps" -> splitTunnelling()
+            "subscriptions" -> GlassCard {
+                NavRow(
+                    R.drawable.ic_cloud,
+                    "Subscription User-Agent",
+                    if (userAgent.isNullOrBlank()) "Default" else "Custom",
+                    onClick = { userAgentOpen = !userAgentOpen },
                 )
-                InsetDivider()
+                if (userAgentOpen) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NexoTextField(agent, { userAgentDraft = it.take(512) }, "User-Agent", enabled = !busy)
+                        TextButton(
+                            enabled = !busy && !unreadable && userAgentDraft != null,
+                            onClick = {
+                                val text = agent
+                                save(onSaved = { userAgentDraft = null }) { it.copy(userAgent = text) }
+                            },
+                        ) { Text("Save User-Agent") }
+                    }
+                }
             }
-            NavRow(R.drawable.ic_route, "Custom rules", RoutingPreset.summary(savedRules), onClick = { rulesOpen = !rulesOpen })
-            if (rulesOpen) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "One rule per line, for example: domain:example.com => direct. Matchers: domain, ip, cidr, geoip, geosite. " +
-                            "Actions: proxy, direct, block. Rules run before imported profile rules.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    NexoTextField(rules, { rulesDraft = it.takeUtf8Bytes(64 * 1024) }, "Custom routing rules", minLines = 5, enabled = !busy)
-                    TextButton(
-                        enabled = !busy && (rulesDraft != null || unreadable),
-                        onClick = {
-                            val text = rules
-                            save(replacesRules = true, onSaved = { rulesDraft = null }) { it.copy(rules = text) }
-                        },
-                    ) { Text(if (unreadable && rules.isBlank()) "Clear rules" else "Save rules") }
+            else -> {
+                GlassCard {
+                    listOf(
+                        Triple("profile", "Profile default", null),
+                        Triple("cloudflare", "Cloudflare", "1.1.1.1"),
+                        Triple("google", "Google", "8.8.8.8"),
+                        Triple("quad9", "Quad9", "9.9.9.9"),
+                    ).forEach { (mode, label, address) ->
+                        CheckRow(label, address, selected = selectedDns == mode, enabled = !busy && !unreadable) {
+                            customOpen = false
+                            save { it.copy(dnsMode = mode) }
+                        }
+                        InsetDivider()
+                    }
+                    CheckRow(
+                        "Custom DoH",
+                        if (customDns.first.isBlank()) "Not set ›" else "Set ›",
+                        selected = selectedDns == "custom",
+                        enabled = !busy,
+                    ) { customOpen = !customOpen }
+                    if (customOpen) {
+                        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "HTTPS resolver URL, plus a numeric IP that pins the resolver hostname before Xray starts.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            NexoTextField(endpoint, { endpointDraft = it.take(512) }, "Custom DNS endpoint", enabled = !busy)
+                            NexoTextField(bootstrap, { bootstrapDraft = it.take(64) }, "DNS bootstrap IP", enabled = !busy)
+                            TextButton(
+                                enabled = !busy && !unreadable && endpoint.isNotBlank(),
+                                onClick = {
+                                    val url = endpoint
+                                    val ip = bootstrap
+                                    save(onSaved = { endpointDraft = null; bootstrapDraft = null; customOpen = false }) {
+                                        it.copy(dnsMode = "custom", endpoint = url, bootstrap = ip)
+                                    }
+                                },
+                            ) { Text("Use custom DoH") }
+                        }
+                    }
                 }
             }
         }
-        Text(
-            "Changes apply on the next connection.",
-            Modifier.padding(horizontal = 6.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        SectionCaption("Apps and subscriptions")
-        if (!openSplitTunnelling) splitTunnelling()
-        GlassCard {
-            NavRow(
-                R.drawable.ic_cloud,
-                "Subscription User-Agent",
-                if (userAgent.isNullOrBlank()) "Default" else "Custom",
-                onClick = { userAgentOpen = !userAgentOpen },
+        if (section != "subscriptions") {
+            Text(
+                "Changes apply on the next connection.",
+                Modifier.padding(horizontal = 6.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (userAgentOpen) {
-                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NexoTextField(agent, { userAgentDraft = it.take(512) }, "User-Agent", enabled = !busy)
-                    TextButton(
-                        enabled = !busy && !unreadable && userAgentDraft != null,
-                        onClick = {
-                            val text = agent
-                            save(onSaved = { userAgentDraft = null }) { it.copy(userAgent = text) }
-                        },
-                    ) { Text("Save User-Agent") }
-                }
-            }
         }
     }
 }

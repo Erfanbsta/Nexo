@@ -1,5 +1,6 @@
 package com.nexo.nativeapp
 
+import com.nexo.nativeapp.ui.components.LocalScreenInsets
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,7 +92,10 @@ internal fun NativeProfilesScreen(
     Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
-        contentPadding = PaddingValues(top = 16.dp, bottom = if (selecting) 180.dp else 28.dp),
+        contentPadding = PaddingValues(
+            top = LocalScreenInsets.current.top + 16.dp,
+            bottom = LocalScreenInsets.current.bottom + if (selecting) 180.dp else 28.dp,
+        ),
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -162,7 +166,7 @@ internal fun NativeProfilesScreen(
             onClear = { checkedIds = emptyList() },
             onExport = onExportProfiles,
             onDelete = onDeleteProfiles,
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = LocalScreenInsets.current.bottom),
         )
     }
     }

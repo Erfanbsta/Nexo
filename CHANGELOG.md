@@ -4,6 +4,16 @@ All notable user-facing changes to Nexo are summarized here. Entries describe pr
 
 ## [Unreleased]
 
+### Added
+- Settings → Servers → Sort by: oldest first, newest first, name or lowest ping.
+- Swipe between Local Profiles and Subscriptions.
+- Frosted status-bar and navigation areas (real blur on Android 12+, tinted on older versions).
+
+### Changed
+- Settings is regrouped into Connection, Servers, Notification, Look and feel and Support; DNS, Routing, Split tunnelling and Subscriptions each open their own page.
+- New slide transitions between screens, tabs and About sections; cards resize smoothly.
+- Ping results stay when moving between screens.
+
 ## [5.9.0] - 2026-12-28 (stable release candidate; not released)
 
 - Focus release hardening on VPN lifecycle, safe teardown, packet-path readiness and automatic health-based recovery; retain fail-closed behavior when cleanup or recovery cannot be verified.

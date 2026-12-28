@@ -1,5 +1,6 @@
 package com.nexo.nativeapp.ui.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -85,7 +86,7 @@ fun GlassCard(
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 2.dp,
-    ) { Column(content = content) }
+    ) { Column(Modifier.animateContentSize(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)), content = content) }
 }
 
 /** Full-width gradient pill for the one main action of a screen. */

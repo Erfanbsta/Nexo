@@ -1,5 +1,6 @@
 package com.nexo.nativeapp
 
+import com.nexo.nativeapp.ui.components.screenInsetsPadding
 import com.nexo.nativeapp.ui.components.GlassCard
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -169,7 +170,7 @@ fun NativeLegacyMigrationScreen(
 
     Surface(Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 24.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenInsetsPadding().padding(horizontal = 20.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Migrate legacy data", style = MaterialTheme.typography.headlineLarge)
