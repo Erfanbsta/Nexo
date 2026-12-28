@@ -307,3 +307,11 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - Carry forward the mainline runtime/toolchain baseline: PR #282 notification resource fix, PR #283 transient health-probe debounce, and PR #286 compatible Compose BOM `2026.09.00` / Gradle Wrapper `9.8.1`.
 - Keep `publish_release=false` as the workflow default. Validate the exact merged candidate commit with the manual beta workflow before any signing/publication; physical-device acceptance remains required.
 - Preserve production applicationId `com.nexo.nexo_vpn`, permanent signing identity/secrets, encrypted profile/settings data, and pinned Xray/libXray runtime. No build, signing, tag, GitHub Release, or Actions artifact is created by this preparation.
+
+## Beta 3 candidate preparation — 2026-12-28
+
+- Prepare Native Android `5.8.0-beta.3` with fallback versionCode `51` and manual workflow tag `v5.8.0-beta.3`.
+- Candidate scope: safer recovery during physical network handovers, privacy-safe startup diagnostics, reliable multi-config clipboard import, and subscription import fixes.
+- Preserve the production application ID, permanent signing identity, encrypted user data and Xray/libXray-only runtime.
+- Validate the merged candidate with the manual workflow and real-device regression tests before publishing. Candidate preparation does not create a tag, APK, or release.
+
