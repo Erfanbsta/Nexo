@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.stickyHeader
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -298,7 +299,7 @@ internal fun HomeScreen(
                 }
             }
         }
-        item {
+        stickyHeader {
             Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 ConnectionTimer(connectedSince)
                 PowerButton(
@@ -340,7 +341,7 @@ internal fun HomeScreen(
                 }
             }
         }
-        item {
+        stickyHeader {
             SegmentedTabs(
                 listOf("Local Profiles", "Subscriptions"),
                 tab,
@@ -381,16 +382,10 @@ internal fun HomeScreen(
         if (testing) {
             item(key = "ping-progress") {
                 val done = latencies.size.coerceAtMost(ping.total)
-                Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 12.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Testing ping…", style = MaterialTheme.typography.labelMedium)
-                        Text("$done of $ping.total", style = MaterialTheme.typography.labelMedium)
-                    }
-                    LinearProgressIndicator(
-                        progress = { if (ping.total == 0) 0f else done.toFloat() / ping.total },
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    )
-                }
+                LinearProgressIndicator(
+                    progress = { if (ping.total == 0) 0f else done.toFloat() / ping.total },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
+                )
             }
         }
         item { Box(Modifier.size(12.dp)) }

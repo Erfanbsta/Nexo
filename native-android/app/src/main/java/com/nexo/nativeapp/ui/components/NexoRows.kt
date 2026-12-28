@@ -47,20 +47,16 @@ fun SectionCaption(text: String) {
     )
 }
 
-/** One row of a card that spans several lazy items: only the outer corners are rounded. */
+/** Individually rounded profile/source row card with a small breathing gap. */
 @Composable
 fun GroupedRow(index: Int, count: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val top = if (index == 0) 22.dp else 0.dp
-    val bottom = if (index == count - 1) 22.dp else 0.dp
     Surface(
-        modifier = modifier.fillMaxWidth().padding(bottom = if (index == count - 1) 12.dp else 0.dp),
-        shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom),
+        modifier = modifier.fillMaxWidth().padding(bottom = 8.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 1.dp,
     ) {
-        Column {
-            content()
-            if (index < count - 1) InsetDivider()
-        }
+        content()
     }
 }
 
