@@ -419,15 +419,17 @@ internal fun HomeScreen(
         }
 
     if (selecting) {
-        ProfileSelectionPanel(
-            selected = checked,
-            selectableCount = visibleIds.size,
-            onSelectAll = { checkedIds = visibleIds },
-            onClear = { checkedIds = emptyList() },
-            onExport = onExportProfiles,
-            onDelete = onDeleteProfiles,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = insets.bottom),
-        )
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            ProfileSelectionPanel(
+                selected = checked,
+                selectableCount = visibleIds.size,
+                onSelectAll = { checkedIds = visibleIds },
+                onClear = { checkedIds = emptyList() },
+                onExport = onExportProfiles,
+                onDelete = onDeleteProfiles,
+                modifier = Modifier.padding(bottom = insets.bottom),
+            )
+        }
     }
     }
 }
