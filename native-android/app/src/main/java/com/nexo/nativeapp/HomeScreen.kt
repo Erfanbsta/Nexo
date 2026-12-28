@@ -142,10 +142,6 @@ internal fun HomeScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var importMessage by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var profileSelectionError by remember { mutableStateOf(false) }
-    val imports = rememberImportActions(importer, subscriptionImporter) { text, success ->
-        if (success) chosenTab = 0
-        importMessage = text to success
-    }
     val subscriptions = rememberSubscriptionActions(
         subscriptionSources,
         remember { NativeSubscriptionFetcher() },
@@ -153,6 +149,14 @@ internal fun HomeScreen(
         userAgent,
         onRefreshed = { subscriptionRefreshVersion++ },
     )
+    val imports = rememberImportActions(
+        importer,
+        subscriptionImporter,
+        onSubscriptionUrl = subscriptions.addFromClipboard,
+    ) { text, success ->
+        if (success) chosenTab = 0
+        importMessage = text to success
+    }
 
     val linkedIds = links.values.flatten().toSet()
     val tab = chosenTab ?: if (selectedId != null && selectedId in linkedIds) 1 else 0
