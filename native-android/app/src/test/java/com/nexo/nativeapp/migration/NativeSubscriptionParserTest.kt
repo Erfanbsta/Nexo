@@ -72,7 +72,7 @@ class NativeSubscriptionParserTest {
     @Test
     fun skipsHysteriaFromBase64SubscriptionAndKeepsOtherProfiles() {
         val trojan = "trojan://secret@example.org:443#Trojan"
-        val hysteria = "hy2://secret@example.net:443/?sni=example.net#Hysteria"
+        val hysteria = "hysteria://secret@example.net:443/?sni=example.net#Hysteria"
         val encoded = Base64.getUrlEncoder().withoutPadding()
             .encodeToString("$hysteria\r\n$first\r\n$trojan".toByteArray())
         val parsed = NativeSubscriptionParser.parse(encoded)
