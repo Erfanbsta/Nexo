@@ -289,3 +289,12 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - Prepare versionName `5.6.0-beta.9`, fallback versionCode `45`, and manual Android workflow tag default `v5.6.0-beta.9`.
 - Preserve `com.nexo.nexo_vpn`, permanent signing identity, encrypted user data and pinned Xray/libXray runtime. No signing secrets, tag, GitHub Release or Actions artifact are created/changed.
 - Candidate preparation only: no build or unit-test run and no device acceptance claimed. CI and manual device regression remain required, including disconnected Ping, VPN connect/disconnect, VLESS/Trojan config validation and Home/Profiles/Settings UI in light and dark modes.
+
+
+## Beta 1 candidate preparation — 2026-12-28
+
+- Prepare Native Android versionName `5.8.0-beta.1`, fallback versionCode `49`, and manual workflow tag default `v5.8.0-beta.1`.
+- Base the candidate on current `main`, including merged PR #280 (notification/profile UI polish), PR #282 (notification resource compile fix), PR #283 (debounce transient health-probe failures and preserve the active VPN session until three consecutive failures), and PR #286 (restore Compose BOM `2026.09.00` and Gradle Wrapper `9.8.1`).
+- PR #286 addresses the previous Build #628 failure at `:app:checkDebugAarMetadata`; that failed run predates the rollback. A fresh Android Build after the rollback is still required; no successful post-rollback CI result is recorded at candidate preparation time.
+- Keep `publish_release=false` as the workflow default and select the beta channel/tag only when explicitly publishing. No build, signing, APK, tag, GitHub Release, or Actions artifact is created by this preparation.
+- Preserve production applicationId `com.nexo.nexo_vpn`, the permanent signing identity/secrets, encrypted profile/settings data, and the pinned Xray/libXray runtime. Real-device acceptance remains open, especially long-session stability, transient health-check recovery, reconnect, VLESS/Trojan, notifications, and profile-management actions.
