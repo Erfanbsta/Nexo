@@ -85,7 +85,7 @@ class NativeVpnSessionCoordinatorTest {
         assertEquals(3, engine.starts) // initial start + two recovery attempts
         assertEquals(3, engine.stops) // unhealthy runtime and both failed recovery rollbacks
         assertEquals(
-            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN recovery exhausted."),
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN could not recover after network or runtime loss."),
             coordinator.state.value,
         )
         coordinator.dispose()
