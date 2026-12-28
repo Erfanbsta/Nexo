@@ -4,6 +4,24 @@ All notable user-facing changes to Nexo are summarized here. Entries describe pr
 
 ## [Unreleased]
 
+## [6.0.0-beta.1] - 2026-12-28 (beta candidate; not released)
+
+### Added
+- Server/profile sorting options: oldest first, newest first, name or lowest ping.
+- Swipe navigation between Local Profiles and Subscriptions.
+- Frosted status and navigation bars, with real blur on Android 12+ and tinted fallback on older Android versions.
+
+### Changed
+- Reorganize Settings into clearer categories and dedicated pages for DNS, Routing, Split tunnelling and Subscriptions.
+- Add smoother slide transitions between screens, tabs and About sections, plus animated card resizing.
+- Preserve ping results while navigating between screens.
+- Carry forward the VPN lifecycle, verified packet-path startup and bounded health-based recovery hardening prepared for 5.9.0.
+
+### Release candidate notes
+- Prepare app version `6.0.0-beta.1`, fallback versionCode `54`, and manual beta release tag `v6.0.0-beta.1`.
+- Preserve applicationId `com.nexo.nexo_vpn`, saved profiles, encrypted data and existing release signing identity.
+- This is a beta candidate only; CI, signed APK verification, update/signing continuity and physical-device tests must pass before publishing.
+
 ### Added
 - Settings → Servers → Sort by: oldest first, newest first, name or lowest ping.
 - Swipe between Local Profiles and Subscriptions.
