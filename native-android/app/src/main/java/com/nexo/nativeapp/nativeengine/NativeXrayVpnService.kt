@@ -859,7 +859,7 @@ class NativeXrayVpnService : VpnService() {
             defaultNetwork = candidate
             if (previous != candidate) {
                 NativeDiagnosticsLogStore.info(
-                    "VPN underlay changed (reason=$reason, previous=\${describePhysicalNetwork(previous)}, current=\${describePhysicalNetwork(candidate)}).",
+                    "VPN underlay changed (reason=$reason, previous=${describePhysicalNetwork(previous)}, current=${describePhysicalNetwork(candidate)}).",
                 )
             }
         }
@@ -915,7 +915,6 @@ class NativeXrayVpnService : VpnService() {
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 synchronized(this@NativeXrayVpnService) {
-                    NativeDiagnosticsLogStore.info("Android network became available; waiting for validated underlay eligibility.")
                     // The replacement may be available before Android validates it.
                     // Keep the VPN underlay empty until capabilities are confirmed.
                     refreshUnderlyingNetwork(network)
