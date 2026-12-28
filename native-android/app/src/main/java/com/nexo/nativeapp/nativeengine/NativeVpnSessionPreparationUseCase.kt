@@ -23,6 +23,8 @@ class NativeVpnSessionPreparationUseCase(
     private val resolver: NativeProfileConfigResolver,
     private val xrayConfigPreparer: NativeXraySessionConfigPreparer,
     private val networkPreferences: Flow<NativeNetworkPreferences> = flowOf(NativeNetworkPreferences(null, null, null, null)),
+    /** Display name shown in the VPN notification; never affects the tunnel itself. */
+    private val profileDisplayName: suspend (String) -> String? = { null },
 ) {
     suspend fun prepare(mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU): Outcome {
         val preparationStartedNanos = System.nanoTime()
@@ -91,9 +93,17 @@ class NativeVpnSessionPreparationUseCase(
         }
         NativeDiagnosticsLogStore.info("Selected profile resolved (configBytes=${rawConfig.toByteArray(Charsets.UTF_8).size}, outboundProtocols=${safeOutboundProtocolSummary(rawConfig)}).")
 
+        val profileName = try {
+            profileDisplayName(selection)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+
         val outcome = when (val result = xrayConfigPreparer.prepare(rawConfig, mtu, dnsPolicy, customRoutingRules)) {
             is NativeXraySessionConfigPreparer.Result.Ready ->
-                Outcome.ReadyForRuntime(result.sessionConfig, excludedApplications)
+                Outcome.ReadyForRuntime(result.sessionConfig, excludedApplications, profileName)
             NativeXraySessionConfigPreparer.Result.InvalidProfileConfig -> Outcome.InvalidProfileConfig
             NativeXraySessionConfigPreparer.Result.SessionAssemblyFailed -> Outcome.SessionAssemblyFailed
             NativeXraySessionConfigPreparer.Result.EngineValidationFailed -> Outcome.EngineValidationFailed
@@ -127,6 +137,7 @@ class NativeVpnSessionPreparationUseCase(
         data class ReadyForRuntime(
             val sessionConfig: NativeXraySessionConfig,
             val disallowedApplications: List<String>,
+            val profileName: String? = null,
         ) : Outcome
         data object PreferenceReadFailed : Outcome
         data object NoProfileSelected : Outcome

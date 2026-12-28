@@ -1,6 +1,7 @@
 package com.nexo.nativeapp
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -98,6 +99,8 @@ internal fun HomeScreen(
     onSelectProfile: suspend (String) -> Unit,
     onImportManually: () -> Unit,
     onEditProfile: (String) -> Unit,
+    onExportProfiles: suspend (List<String>) -> List<String>,
+    onDeleteProfiles: suspend (List<String>) -> Unit,
     forceReduceMotion: Boolean = false,
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
@@ -155,6 +158,22 @@ internal fun HomeScreen(
     val tab = chosenTab ?: if (selectedId != null && selectedId in linkedIds) 1 else 0
     val local = profileList.filterNot { it.id in linkedIds }.sortedBy { it.sortOrder }
 
+    // Long-press selection; it is active while at least one server is checked.
+    var checkedIds by rememberSaveable { mutableStateOf(listOf<String>()) }
+    val visibleIds = if (tab == 0) {
+        local.map { it.id }
+    } else {
+        val known = profileList.map { it.id }.toSet()
+        sourceList.flatMap { links[it.id].orEmpty() }.filter { it in known }.distinct()
+    }
+    // Ignore ids that were deleted or are on the other tab.
+    val checked = checkedIds.filter { it in visibleIds }
+    val selecting = checked.isNotEmpty()
+    fun toggle(id: String) {
+        checkedIds = if (id in checked) checked - id else checked + id
+    }
+    BackHandler(enabled = selecting) { checkedIds = emptyList() }
+
     val connected = state == State.Connected
     val busy = state == State.Connecting || state == State.Disconnecting
     val cleanupRetry = connection.canRetryDisconnect
@@ -201,9 +220,11 @@ internal fun HomeScreen(
         )
     }
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
-        contentPadding = PaddingValues(bottom = 28.dp),
+        // Leave room to scroll the last rows above the selection panel.
+        contentPadding = PaddingValues(bottom = if (selecting) 180.dp else 28.dp),
     ) {
         item {
             Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
@@ -275,7 +296,10 @@ internal fun HomeScreen(
             SegmentedTabs(
                 listOf("Local Profiles", "Subscriptions"),
                 tab,
-                { chosenTab = it },
+                {
+                    checkedIds = emptyList()
+                    chosenTab = it
+                },
                 icons = listOf(R.drawable.ic_list, R.drawable.ic_cloud),
                 reduceMotion = reduceMotion,
             )
@@ -288,8 +312,13 @@ internal fun HomeScreen(
                     selected = profile.id == selectedId,
                     latencyMillis = latencies[profile.id],
                     // Switching servers while a tunnel is up would not affect it, so it is blocked.
+                    reduceMotion = reduceMotion,
+                    selectionMode = selecting,
+                    checked = profile.id in checked,
+                    onLongClick = { if (profile.id !in checked) toggle(profile.id) },
                     onClick = {
-                        if (!connected && !busy) scope.launch {
+                        if (selecting) toggle(profile.id)
+                        else if (!connected && !busy) scope.launch {
                             try {
                                 onSelectProfile(profile.id)
                             } catch (cancelled: CancellationException) {
@@ -351,6 +380,18 @@ internal fun HomeScreen(
             }
         }
         item { Box(Modifier.size(8.dp)) }
+    }
+    if (selecting) {
+        ProfileSelectionPanel(
+            selected = checked,
+            selectableCount = visibleIds.size,
+            onSelectAll = { checkedIds = visibleIds },
+            onClear = { checkedIds = emptyList() },
+            onExport = onExportProfiles,
+            onDelete = onDeleteProfiles,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
     }
 }
 
