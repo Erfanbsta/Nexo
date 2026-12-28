@@ -44,6 +44,7 @@ import com.nexo.nativeapp.nativeengine.NativeLibXrayApi
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.InsetDivider
 import com.nexo.nativeapp.ui.components.NavRow
+import com.nexo.nativeapp.ui.components.SectionCaption
 import com.nexo.nativeapp.ui.components.SwitchRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +55,6 @@ import kotlin.math.roundToInt
 @Composable
 internal fun NativeSettingsScreen(
     preferences: AppPreferencesRepository,
-    onOpenProfiles: () -> Unit,
     onOpenNetworkSettings: () -> Unit,
     onOpenSplitTunnelling: () -> Unit,
     onOpenLogs: () -> Unit,
@@ -68,6 +68,8 @@ internal fun NativeSettingsScreen(
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
     val reduceMotionPreference by preferences.reduceMotionEnabled.collectAsState(initial = false)
     val textScale by preferences.textScaleFactor.collectAsState(initial = 1f)
+    val notificationProfileDetails by preferences.notificationProfileDetailsEnabled.collectAsState(initial = true)
+    val notificationTrafficSpeed by preferences.notificationTrafficSpeedEnabled.collectAsState(initial = true)
     val scope = rememberCoroutineScope()
     var xrayValue by remember { mutableStateOf("Check") }
 
@@ -79,9 +81,11 @@ internal fun NativeSettingsScreen(
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+
+        SectionCaption("Appearance & accessibility")
         GlassCard {
             ThemeRow(theme) { choice -> scope.launch { preferences.setTheme(choice) } }
             InsetDivider()
@@ -113,6 +117,25 @@ internal fun NativeSettingsScreen(
                 supporting = if (forceReduceMotion) "Set by Android animation settings" else null,
             )
         }
+
+        SectionCaption("VPN notification")
+        GlassCard {
+            SwitchRow(
+                "Show connected profile",
+                supporting = "Show the active server name in the ongoing notification.",
+                checked = notificationProfileDetails,
+                onCheckedChange = { enabled -> scope.launch { preferences.setNotificationProfileDetailsEnabled(enabled) } },
+            )
+            InsetDivider()
+            SwitchRow(
+                "Show traffic speed",
+                supporting = "Show live download and upload speed in the notification.",
+                checked = notificationTrafficSpeed,
+                onCheckedChange = { enabled -> scope.launch { preferences.setNotificationTrafficSpeedEnabled(enabled) } },
+            )
+        }
+
+        SectionCaption("Network")
         GlassCard {
             NavRow(
                 R.drawable.ic_globe,
@@ -142,9 +165,9 @@ internal fun NativeSettingsScreen(
                 onOpenSplitTunnelling,
             )
         }
+
+        SectionCaption("Diagnostics")
         GlassCard {
-            NavRow(R.drawable.ic_list, "Manage profiles", onClick = onOpenProfiles)
-            InsetDivider()
             NavRow(
                 R.drawable.ic_chip,
                 "Check Xray core",
@@ -167,8 +190,11 @@ internal fun NativeSettingsScreen(
             )
             InsetDivider()
             NavRow(R.drawable.ic_log, "Connection log", onClick = onOpenLogs)
-            InsetDivider()
-            NavRow(R.drawable.ic_info, "About", onClick = onOpenAbout)
+        }
+
+        SectionCaption("About")
+        GlassCard {
+            NavRow(R.drawable.ic_info, "About Nexo", onClick = onOpenAbout)
         }
     }
 }
