@@ -72,7 +72,7 @@ Reference: https://github.com/hiddify/hiddify-app
 
 Use NekoBox as a supplementary reference for advanced proxy-client workflows, profile handling and routing options. Audit exact behavior and current implementation before treating any feature as a requirement.
 
-Reference: https://github.com/MatsuriDayo ნeko
+Reference: https://github.com/MatsuriDayo/nekobox
 
 ### Comparison rule
 
