@@ -39,6 +39,24 @@ class NativeDiagnosticsLogStoreTest {
     }
 
     @Test
+    fun redactsCommonSnakeCaseAndApiCredentialFields() {
+        val safe = NativeDiagnosticsLogStore.sanitizeForDiagnostics(
+            """access_token=accessSecret refresh_token=refreshSecret api_key=apiSecret client_secret=clientSecret private_key=privateSecret""",
+        )
+
+        assertTrue(safe.contains("access_token=<redacted>"))
+        assertTrue(safe.contains("refresh_token=<redacted>"))
+        assertTrue(safe.contains("api_key=<redacted>"))
+        assertTrue(safe.contains("client_secret=<redacted>"))
+        assertTrue(safe.contains("private_key=<redacted>"))
+        assertFalse(safe.contains("accessSecret"))
+        assertFalse(safe.contains("refreshSecret"))
+        assertFalse(safe.contains("apiSecret"))
+        assertFalse(safe.contains("clientSecret"))
+        assertFalse(safe.contains("privateSecret"))
+    }
+
+    @Test
     fun redactsSerializedObjectsAndNormalizesMultilineErrors() {
         val safe = NativeDiagnosticsLogStore.sanitizeForDiagnostics(
             "native error:\n{\"server\":\"private.example\",\"password\":\"secret\"}\ninvalid config",
