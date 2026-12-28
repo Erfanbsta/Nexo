@@ -39,7 +39,7 @@ internal object NativeDiagnosticsLogStore {
     private val ipv6Pattern = Regex("""(?i)(?<![\w])\[?[0-9a-f]{0,4}:[0-9a-f:]{2,}\]?(?::\d{1,5})?(?![\w])""")
     private val uuidPattern = Regex("""(?i)\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b""")
     private val authorizationAssignmentPattern = Regex(
-        """(?i)(["']?authorization["']?\s*[:=]\s*)(Bearer\s+[A-Za-z0-9._~+/=-]{8,}\b|"[^"]*"|'[^']*'|[^,\s}\]]+)""",
+        """(?i)(["']?authorization["']?\s*[:=]\s*)((?:Bearer|Basic|Digest)\s+[A-Za-z0-9._~+/=-]{8,}\b|"[^"]*"|'[^']*'|[^,\s}\]]+)""",
     )
     private val secretAssignmentPattern = Regex(
         """(?i)["']?\b(password|passwd|user(?:name)?|uuid|profile[_-]?id|(?:(?:access|refresh|id)[_-]?)?token|secret|client[_-]?secret|api[_-]?key|private[_-]?key|public[_-]?key|short[_-]?id|alter[_-]?id|cookie|server|address|host|endpoint|domain|sni|path|dns)["']?\s*[:=]\s*("[^"]*"|'[^']*'|[^,\s}\]]+)""",
