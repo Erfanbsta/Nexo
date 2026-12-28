@@ -18,8 +18,10 @@ object NativeSocksConfigConverter {
         }
         val host = uri.host?.takeIf { it.isNotBlank() } ?: error("SOCKS link has no server host.")
         require(uri.port in 1..65535) { "SOCKS link has an invalid server port." }
-        require(uri.rawQuery.isNullOrBlank() && uri.rawFragment.isNullOrBlank()) {
-            "SOCKS query and fragment options are unsupported."
+        // A URI fragment is the conventional profile display name (for example, #Office).
+        // It is metadata, not a SOCKS transport option, so ignore it when building Xray config.
+        require(uri.rawQuery.isNullOrBlank()) {
+            "SOCKS query options are unsupported."
         }
         val server = JSONObject().put("address", host).put("port", uri.port)
         uri.rawUserInfo?.takeIf { it.isNotBlank() }?.let { rawCredentials ->
