@@ -24,9 +24,9 @@ Keep the keystore and passwords in at least two secure backups. Never commit the
 
 ## Optional Beta pre-release
 
-The prepared beta candidate is `5.8.0-beta.2` (tag `v5.8.0-beta.2`, fallback versionCode `50`). Merge the reviewed candidate PR to `main`, then validate that exact `main` commit: open **Actions → Nexo Android → Run workflow**, leave `publish_release` disabled, choose the `beta` channel, and keep tag `v5.8.0-beta.2`. This validates the debug build, packaged runtime checks and Native unit tests without creating an APK artifact or GitHub Release.
+The current candidate is `5.8.0-beta.3` (tag `v5.8.0-beta.3`, fallback versionCode `51`). Merge the reviewed candidate PR to `main`, then run **Actions → Nexo Android → Run workflow** on that exact commit with `publish_release=false`, channel `beta`, and tag `v5.8.0-beta.3`. This runs the debug build, runtime/manifest checks and Native unit tests without publishing an APK or GitHub Release.
 
-Only after CI passes and physical-device acceptance is complete, run the workflow again on that same approved `main` commit with `publish_release` enabled, `release_channel=beta`, and `release_tag=v5.8.0-beta.2`. The workflow signs the ABI-specific and universal APKs with the permanent signing secrets, uploads APKs and SHA-256 checksums, and publishes a GitHub pre-release. Do not create or reuse the tag for a different source commit.
+After validation succeeds and physical-device testing is accepted, run the workflow again on the same commit with `publish_release=true`, channel `beta`, and the same tag. The workflow signs the APKs using the existing permanent signing secrets and publishes a GitHub pre-release with checksums. Do not reuse this tag for another commit.
 
 ## Final Stable release
 

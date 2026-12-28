@@ -1,45 +1,27 @@
 # Changelog
 
-All notable changes to Nexo are documented in this file.
+All notable user-facing changes to Nexo are summarized here. Entries describe product changes, not individual commits or contributors.
 
 ## [Unreleased]
 
-### Fixed
-- Wait briefly for Android's active default network to become a validated, internet-capable physical underlay during VPN startup/recovery after Wi-Fi or mobile handovers; never select a VPN or arbitrary secondary network.
-- Include safe startup stage/reason and explicit recovery verification/rollback outcomes in diagnostics without exposing profile or server secrets.
-- Route a valid HTTPS URL pasted from the Home clipboard action into the Add subscription dialog instead of treating the URL as a profile link.
-- Route multi-profile clipboard text through the subscription parser so every valid link is imported instead of accepting only the first valid-looking link.
-- Add a Paste action directly beside the subscription URL field, with HTTPS validation and a host-based suggested name.
-- Keep supported entries from mixed-protocol subscriptions when Hysteria/Hysteria2 entries are unsupported by the Xray-only runtime; recognize SOCKS5 subscription entries and tolerate a leading UTF-8 BOM.
-- Add regression coverage for mixed Hysteria + supported entries, Base64/URL-safe Base64 subscription payloads, and clipboard URL validation.
+## [5.8.0-beta.3] - 2026-12-28 (beta candidate; not released)
 
+- Improve VPN recovery during Wi-Fi/mobile network changes and add clearer, privacy-safe diagnostics when startup or recovery fails.
+- Fix clipboard import so multiple copied configurations are imported together; improve subscription URL paste and mixed-protocol subscription handling.
+- Refine Settings, connection notifications, profile selection and ping indicators.
+- Preserve the existing app identity, signing key, encrypted user data and Xray/libXray runtime.
 
-### Changed
-- The ongoing notification is titled "Nexo", shows the connected server's name and, optionally, live download and upload speed (Network → VPN notification).
-- The selected server is marked with an accent bar, tinted row and coloured name.
-- Ping results are shown as four animated signal bars (green, yellow, red for timeout) without a number.
+## [5.8.0-beta.2] - 2026-12-28 (previous beta candidate)
 
-### Added
-- Long-press a server on Home or Profiles to select several, then share, copy or delete them, with "Select all".
+- Refine Settings and VPN notifications, including controls for profile details and live traffic speed.
+- Improve profile-list selection and connection feedback.
+- Retain the Android build and runtime compatibility fixes from the previous candidate.
 
-## [5.8.0-beta.2] - 2026-12-28 (beta candidate; not released)
+## [5.8.0-beta.1] - 2026-12-28 (previous beta candidate)
 
-- Prepare the next Native Android beta as versionName `5.8.0-beta.2`, fallback versionCode `50`, and manual workflow tag `v5.8.0-beta.2`.
-- Include the merged Settings and notification refinements from PR #289: notification profile-detail and traffic-speed controls in main Settings, clearer Settings categories, removal of the redundant Manage profiles shortcut, and the Nexo notification mark.
-- Carry forward the beta.1 baseline: transient VPN health-probe debounce from PR #283, notification resource fix from PR #282, and compatible Compose BOM `2026.09.00` / Gradle Wrapper `9.8.1`.
-- Preserve production applicationId `com.nexo.nexo_vpn`, permanent signing identity/secrets, encrypted profile/settings data, and the pinned Xray/libXray runtime.
-- Validation remains pending: run the manual Android workflow with `publish_release=false`, then perform physical-device regression testing. No APK, tag, signed release, or GitHub pre-release is created by this preparation.
-
-## [5.8.0-beta.1] - 2026-12-28 (beta candidate; not released)
-
-- Prepare the next Native Android beta as versionName `5.8.0-beta.1`, fallback versionCode `49`, and manual workflow tag `v5.8.0-beta.1`.
-- Include the merged notification/profile UI polish from PR #280 and the transient VPN health-probe failure debounce from PR #283: one failed periodic probe no longer immediately tears down an otherwise active session; recovery starts after three consecutive failed probes.
-- Include the merged notification resource compile fix from PR #282 and restore the compatible Compose BOM `2026.09.00` / Gradle Wrapper `9.8.1` toolchain through PR #286.
-- Preserve production applicationId `com.nexo.nexo_vpn`, permanent signing identity/secrets, encrypted profile/settings data, and the pinned Xray/libXray runtime.
-- Validation status: the last recorded Android Build (#628) failed before PR #286 restored the dependency/toolchain baseline. No post-#286 successful build, unit-test run, signed APK, tag, GitHub Release, Actions artifact, installation, or physical-device acceptance is claimed. Run the manual workflow with `publish_release=false`, then test connection stability, reconnect/recovery, notifications, profile operations, and VLESS/Trojan on-device before beta publication.
-- Candidate preparation only: no signing configuration or secret, tag, release, or artifact is created by this change.
-- Move connected-profile and live traffic-speed notification switches into the main Settings screen; remove the duplicate notification section from Network settings.
-- Use the official Nexo logo mark as the monochrome VPN notification icon, reorganize Settings into clearer categories, and remove the redundant Settings → Manage profiles shortcut while preserving the primary profile workflow.
+- Improve connection stability by avoiding recovery after a single transient health-check failure.
+- Fix notification resources and restore a compatible Android build toolchain.
+- Polish profile and notification presentation.
 
 ## [5.7.1] - 2026-12-28 (stable release candidate; not published)
 
