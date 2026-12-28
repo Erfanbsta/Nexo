@@ -303,7 +303,7 @@ class NativeXrayVpnService : VpnService() {
                     )
                 ) {
                     NativeDiagnosticsLogStore.info(
-                        "Validated physical underlay became available (waitMs=\${SystemClock.elapsedRealtime() - startedAt}).",
+                        "Validated physical underlay became available (waitMs=${SystemClock.elapsedRealtime() - startedAt}).",
                     )
                     return network to capabilities
                 }
@@ -311,7 +311,7 @@ class NativeXrayVpnService : VpnService() {
             val now = SystemClock.elapsedRealtime()
             if (now - lastLogAt >= PHYSICAL_NETWORK_WAIT_LOG_INTERVAL_MS) {
                 NativeDiagnosticsLogStore.info(
-                    "Waiting for a validated physical underlay after network transition (elapsedMs=\${now - startedAt}).",
+                    "Waiting for a validated physical underlay after network transition (elapsedMs=${now - startedAt}).",
                 )
                 lastLogAt = now
             }
