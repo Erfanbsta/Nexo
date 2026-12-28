@@ -82,7 +82,7 @@ object NativeSubscriptionParser {
     // socks5 is accepted by NativeProfilePayloadParser and must not be dropped here.
     // Hysteria schemes are recognized for decoding/list splitting, then safely skipped by the
     // profile parser because the Xray-only runtime does not support them.
-    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "http", "hysteria2", "hy2")
+    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "http", "hysteria", "hysteria2", "hy2")
     private const val MAX_CONTENT_BYTES = 1024 * 1024
     private const val MAX_PROFILE_COUNT = 500
     private const val BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-"
