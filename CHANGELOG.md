@@ -4,6 +4,14 @@ All notable user-facing changes to Nexo are summarized here. Entries describe pr
 
 ## [Unreleased]
 
+## [5.9.0] - 2026-12-28 (stable release candidate; not released)
+
+- Focus release hardening on VPN lifecycle, safe teardown, packet-path readiness and automatic health-based recovery; retain fail-closed behavior when cleanup or recovery cannot be verified.
+- Expand coordinator regression coverage for recovery exhaustion and cleanup failure so Nexo never reports a recovered/connected state without a verified packet path.
+- Prepare Native Android versionName `5.9.0`, fallback versionCode `53`, and set the manual stable-release workflow default to `v5.9.0`.
+- Preserve applicationId `com.nexo.nexo_vpn`, existing signing identity, encrypted user data, saved profiles and Xray/libXray runtime.
+- Candidate only: CI, signed release build, signing continuity, and physical-device acceptance must pass before publishing the Stable release.
+
 ## [5.8.1-beta.1] - 2026-12-28 (beta candidate; not released)
 
 - Add a dedicated About hub with separate Info and in-app update sections.
