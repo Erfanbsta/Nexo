@@ -68,6 +68,30 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
+    fun recoveryExhaustionLeavesSessionFailedAndNeverClaimsConnected() = runBlocking {
+        val engine = RecoveryExhaustionEngine()
+        val coordinator = NativeVpnSessionCoordinator(
+            engine = engine,
+            healthCheckIntervalMillis = 1,
+        )
+        coordinator.connect("{}")
+
+        withTimeout(10_000) {
+            while (coordinator.state.value !is NativeVpnSessionCoordinator.SessionState.Failed) {
+                delay(5)
+            }
+        }
+
+        assertEquals(3, engine.starts) // initial start + two recovery attempts
+        assertEquals(3, engine.stops) // unhealthy runtime and both failed recovery rollbacks
+        assertEquals(
+            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN recovery exhausted."),
+            coordinator.state.value,
+        )
+        coordinator.dispose()
+    }
+
+    @Test
     fun disconnectWhileAlreadyDisconnectedDoesNotStopEngine() = runTest {
         val engine = FakeEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
@@ -473,6 +497,24 @@ class NativeVpnSessionCoordinatorTest {
             healthChecks++
             return healthChecks > 1
         }
+
+        override suspend fun stop() {
+            stops++
+        }
+    }
+
+    private class RecoveryExhaustionEngine : NativeVpnEngine {
+        var starts = 0
+        var stops = 0
+        override val supportsHealthMonitoring: Boolean = true
+
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult {
+            starts++
+            return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+        }
+
+        // The packet-path health probe stays false even after each fresh start.
+        override suspend fun isSessionHealthy(): Boolean = false
 
         override suspend fun stop() {
             stops++
