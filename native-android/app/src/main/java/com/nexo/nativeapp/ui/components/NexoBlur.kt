@@ -70,7 +70,7 @@ fun BackdropBlur(source: GraphicsLayer, atTop: Boolean, modifier: Modifier = Mod
                 val stops = if (atTop) {
                     arrayOf(0f to solid, 0.65f to solid, 1f to Color.Transparent)
                 } else {
-                    arrayOf(0f to Color.Transparent, 0.45f to solid, 1f to solid)
+                    arrayOf(0f to Color.Transparent, 0.25f to solid, 1f to solid)
                 }
                 drawRect(Brush.verticalGradient(*stops), blendMode = BlendMode.DstIn)
             }
