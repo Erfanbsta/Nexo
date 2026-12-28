@@ -278,7 +278,51 @@ class NativeXrayVpnService : VpnService() {
      * The physical-network DNS bridge and socket-protection controller are
      * session-owned and established before Android begins routing traffic into TUN.
      */
-    internal fun startLibXrayRuntimeTransport(
+    /**
+     * Waits for Android's physical default network to settle after a network
+     * handover. The callback-tracked underlay is a fallback, but VPN transports
+     * are never eligible. This method runs on Dispatchers.IO.
+     */
+    private suspend fun awaitValidatedPhysicalNetwork(
+        connectivity: ConnectivityManager,
+    ): Pair<Network, NetworkCapabilities> {
+        val startedAt = SystemClock.elapsedRealtime()
+        var lastLogAt = startedAt
+        while (SystemClock.elapsedRealtime() - startedAt < PHYSICAL_NETWORK_STARTUP_TIMEOUT_MS) {
+            val candidates = buildList {
+                connectivity.activeNetwork?.let(::add)
+                defaultNetwork?.let(::add)
+                connectivity.allNetworks.forEach(::add)
+            }.distinct()
+            for (network in candidates) {
+                val capabilities = connectivity.getNetworkCapabilities(network) ?: continue
+                if (NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
+                        hasInternet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+                        isValidated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                        isVpnTransport = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+                    )
+                ) {
+                    NativeDiagnosticsLogStore.info(
+                        "Validated physical underlay became available (waitMs=\${SystemClock.elapsedRealtime() - startedAt}).",
+                    )
+                    return network to capabilities
+                }
+            }
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastLogAt >= PHYSICAL_NETWORK_WAIT_LOG_INTERVAL_MS) {
+                NativeDiagnosticsLogStore.info(
+                    "Waiting for a validated physical underlay after network transition (elapsedMs=\${now - startedAt}).",
+                )
+                lastLogAt = now
+            }
+            delay(PHYSICAL_NETWORK_POLL_INTERVAL_MS)
+        }
+        throw IllegalStateException(
+            "No validated non-VPN physical Network became available within the startup wait window.",
+        )
+    }
+
+    internal suspend fun startLibXrayRuntimeTransport(
         sessionName: String,
         prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
         libXray: NativeLibXrayApi,
@@ -308,17 +352,10 @@ class NativeXrayVpnService : VpnService() {
             val connectivity = checkNotNull(getSystemService(ConnectivityManager::class.java)) {
                 "Android connectivity service is unavailable."
             }
-            val underlay = connectivity.activeNetwork
-                ?: error("No physical default Network is available for libXray startup.")
-            val underlayCapabilities = connectivity.getNetworkCapabilities(underlay)
-                ?: error("The physical default Network capabilities are unavailable.")
-            check(
-                NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
-                    hasInternet = underlayCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
-                    isValidated = underlayCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
-                    isVpnTransport = underlayCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
-                ),
-            ) { "A validated non-VPN physical Network is required before starting libXray." }
+            // During Wi-Fi/mobile handover Android can briefly expose no active
+            // network or an unvalidated replacement. Wait for a validated physical
+            // underlay rather than failing the entire VPN on that transient window.
+            val (underlay, underlayCapabilities) = awaitValidatedPhysicalNetwork(connectivity)
             defaultNetwork = underlay
             setUnderlyingNetworks(arrayOf(underlay))
             val physicalTransports = buildList {
@@ -1076,6 +1113,9 @@ class NativeXrayVpnService : VpnService() {
         const val ACTION_STOP = "com.nexo.nativeapp.nativeengine.action.STOP"
         private const val CHANNEL_ID = "nexo_native_vpn"
         private const val STOP_REQUEST_CODE = 2
+        private const val PHYSICAL_NETWORK_STARTUP_TIMEOUT_MS = 10_000L
+        private const val PHYSICAL_NETWORK_POLL_INTERVAL_MS = 250L
+        private const val PHYSICAL_NETWORK_WAIT_LOG_INTERVAL_MS = 1_000L
         private const val NOTIFICATION_ID = 4_201
     }
 }
