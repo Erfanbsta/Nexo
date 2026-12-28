@@ -431,7 +431,6 @@ internal fun HomeScreen(
             )
         }
     }
-    }
 }
 
 /** Add-server menu over a dimmed screen, anchored under the + button. */
