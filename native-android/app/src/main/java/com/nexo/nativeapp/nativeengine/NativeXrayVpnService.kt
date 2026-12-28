@@ -827,6 +827,43 @@ class NativeXrayVpnService : VpnService() {
         // exposes all-network callbacks, so resolve the actual default through
         // activeNetwork instead of treating an arbitrary matching network as default.
         val hasDefaultCallback = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+
+        fun describePhysicalNetwork(network: Network?): String {
+            if (network == null) return "none"
+            val capabilities = connectivity.getNetworkCapabilities(network) ?: return "unavailable"
+            val transport = when {
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_BLUETOOTH) -> "bluetooth"
+                capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) -> "vpn"
+                else -> "other"
+            }
+            val internet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            val vpn = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            return "$transport(internet=$internet,validated=$validated,vpn=$vpn)"
+        }
+
+        fun updateUnderlyingNetwork(candidate: Network?, reason: String) {
+            val previous = defaultNetwork
+            try {
+                setUnderlyingNetworks(candidate?.let { arrayOf(it) } ?: emptyArray())
+            } catch (failure: Throwable) {
+                NativeDiagnosticsLogStore.warnFailure(
+                    "Updating VPN underlying network metadata (reason=$reason)",
+                    failure,
+                )
+                return
+            }
+            defaultNetwork = candidate
+            if (previous != candidate) {
+                NativeDiagnosticsLogStore.info(
+                    "VPN underlay changed (reason=$reason, previous=\${describePhysicalNetwork(previous)}, current=\${describePhysicalNetwork(candidate)}).",
+                )
+            }
+        }
+
         fun isEligiblePhysical(network: Network): Boolean {
             val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
             return NativeVpnUnderlyingNetworkPolicy.isEligiblePhysicalNetwork(
@@ -849,8 +886,7 @@ class NativeXrayVpnService : VpnService() {
                 // Keep the last validated physical underlay instead of replacing it
                 // with the VPN Network (which would recurse physical DNS).
                 val retained = defaultNetwork?.takeIf(::isEligiblePhysical)
-                defaultNetwork = retained
-                setUnderlyingNetworks(retained?.let { arrayOf(it) } ?: emptyArray())
+                updateUnderlyingNetwork(retained, "vpn_default_callback")
                 return
             }
 
@@ -873,13 +909,13 @@ class NativeXrayVpnService : VpnService() {
                     eligiblePhysicalNetworks = eligiblePhysicalNetworks,
                 )
             }
-            defaultNetwork = candidate
-            setUnderlyingNetworks(candidate?.let { arrayOf(it) } ?: emptyArray())
+            updateUnderlyingNetwork(candidate, "network_callback")
         }
 
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 synchronized(this@NativeXrayVpnService) {
+                    NativeDiagnosticsLogStore.info("Android network became available; waiting for validated underlay eligibility.")
                     // The replacement may be available before Android validates it.
                     // Keep the VPN underlay empty until capabilities are confirmed.
                     refreshUnderlyingNetwork(network)
@@ -894,12 +930,16 @@ class NativeXrayVpnService : VpnService() {
 
             override fun onLost(network: Network) {
                 synchronized(this@NativeXrayVpnService) {
-                    if (defaultNetwork == network) refreshUnderlyingNetwork()
+                    if (defaultNetwork == network) {
+                        NativeDiagnosticsLogStore.warn("Active physical VPN underlay was lost; resolving the new Android default network.")
+                        refreshUnderlyingNetwork()
+                    }
                 }
             }
 
             override fun onUnavailable() {
                 synchronized(this@NativeXrayVpnService) {
+                    NativeDiagnosticsLogStore.warn("Android reported that no requested physical network is available.")
                     refreshUnderlyingNetwork()
                 }
             }
@@ -919,9 +959,13 @@ class NativeXrayVpnService : VpnService() {
                 // may arrive for a non-default network on API 23.
                 refreshUnderlyingNetwork()
             }
+            NativeDiagnosticsLogStore.info(
+                "Android physical network tracking registered (defaultCallback=$hasDefaultCallback, api=${Build.VERSION.SDK_INT}).",
+            )
         } catch (failure: Throwable) {
             defaultNetworkCallback = null
             defaultNetwork = null
+            NativeDiagnosticsLogStore.warnFailure("Registering Android physical network tracking", failure)
             throw failure
         }
     }
@@ -941,7 +985,14 @@ class NativeXrayVpnService : VpnService() {
             released
         }
         val networksCleared = runCatching { setUnderlyingNetworks(emptyArray()) }.isSuccess
-        if (callbackReleased && networksCleared) defaultNetwork = null
+        if (callbackReleased && networksCleared) {
+            defaultNetwork = null
+            NativeDiagnosticsLogStore.info("Android physical network tracking stopped and VPN underlay metadata cleared.")
+        } else {
+            NativeDiagnosticsLogStore.warn(
+                "Android physical network tracking cleanup incomplete (callbackReleased=$callbackReleased, networksCleared=$networksCleared).",
+            )
+        }
         return callbackReleased && networksCleared
     }
 
