@@ -152,7 +152,10 @@ internal fun HomeScreen(
     val imports = rememberImportActions(
         importer,
         subscriptionImporter,
-        onSubscriptionUrl = subscriptions.addFromClipboard,
+        onSubscriptionUrl = { url ->
+            chosenTab = 1
+            subscriptions.addFromClipboard(url)
+        },
     ) { text, success ->
         if (success) chosenTab = 0
         importMessage = text to success
