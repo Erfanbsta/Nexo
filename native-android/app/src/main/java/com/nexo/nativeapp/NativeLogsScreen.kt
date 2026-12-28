@@ -1,5 +1,6 @@
 package com.nexo.nativeapp
 
+import com.nexo.nativeapp.ui.components.screenInsetsPadding
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,7 +52,7 @@ internal fun NativeLogsScreen(onBack: () -> Unit) {
         )
     }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenInsetsPadding().padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         BackHeader(onBack, "Connection log")

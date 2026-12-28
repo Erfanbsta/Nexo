@@ -1,5 +1,6 @@
 package com.nexo.nativeapp
 
+import com.nexo.nativeapp.connection.PingSession
 import android.content.Context
 import androidx.room.Room
 import com.nexo.nativeapp.data.AppPreferencesRepository
@@ -83,6 +84,8 @@ class NexoAppContainer(context: Context) {
         assembler = nativeXrayConfigAssembler,
         libXray = nativeLibXrayApi,
     )
+
+    internal val pingSession = PingSession(nativeXrayOutboundLatencyTester, applicationScope)
 
     /** Created on first UI use and kept for the life of the process. */
     val connectionController: ConnectionController by lazy {

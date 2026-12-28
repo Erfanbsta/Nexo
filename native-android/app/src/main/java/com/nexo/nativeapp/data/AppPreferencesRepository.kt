@@ -42,6 +42,7 @@ class AppPreferencesRepository(
     private val legacyEngineOptionsJsonKey = stringPreferencesKey("legacy_engine_options_json")
     private val reduceMotionKey = booleanPreferencesKey("reduce_motion_enabled")
     private val notificationProfileDetailsKey = booleanPreferencesKey("notification_profile_details_enabled")
+    private val serverSortKey = stringPreferencesKey("server_sort")
     private val notificationTrafficSpeedKey = booleanPreferencesKey("notification_traffic_speed_enabled")
     private val textScaleKey = floatPreferencesKey("text_scale_factor")
     private val pendingLegacyMigrationKey = stringPreferencesKey("pending_legacy_migration_journal")
@@ -86,6 +87,7 @@ class AppPreferencesRepository(
     val reduceMotionEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[reduceMotionKey] ?: false }
     val notificationProfileDetailsEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[notificationProfileDetailsKey] ?: true }
     val notificationTrafficSpeedEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[notificationTrafficSpeedKey] ?: true }
+    val serverSort: Flow<String?> = context.nexoPreferences.data.map { it[serverSortKey] }
     val textScaleFactor: Flow<Float> = context.nexoPreferences.data.map { it[textScaleKey] ?: 1f }
     suspend fun setTheme(theme: ThemePreference) {
         context.nexoPreferences.edit { it[themeKey] = theme.name }
@@ -95,6 +97,7 @@ class AppPreferencesRepository(
     }
     suspend fun setNotificationProfileDetailsEnabled(enabled: Boolean) { context.nexoPreferences.edit { it[notificationProfileDetailsKey] = enabled } }
     suspend fun setNotificationTrafficSpeedEnabled(enabled: Boolean) { context.nexoPreferences.edit { it[notificationTrafficSpeedKey] = enabled } }
+    suspend fun setServerSort(key: String) { context.nexoPreferences.edit { it[serverSortKey] = key } }
     suspend fun setReduceMotionEnabled(enabled: Boolean) {
         context.nexoPreferences.edit { it[reduceMotionKey] = enabled }
     }

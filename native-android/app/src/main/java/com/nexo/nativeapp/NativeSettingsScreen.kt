@@ -1,5 +1,9 @@
 package com.nexo.nativeapp
 
+import com.nexo.nativeapp.ui.components.screenInsetsPadding
+import com.nexo.nativeapp.ui.components.CheckRow
+import com.nexo.nativeapp.domain.ServerSort
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,23 +44,18 @@ import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.domain.RoutingPreset
-import com.nexo.nativeapp.nativeengine.NativeLibXrayApi
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.InsetDivider
 import com.nexo.nativeapp.ui.components.NavRow
 import com.nexo.nativeapp.ui.components.SectionCaption
 import com.nexo.nativeapp.ui.components.SwitchRow
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
 internal fun NativeSettingsScreen(
     preferences: AppPreferencesRepository,
-    onOpenNetworkSettings: () -> Unit,
-    onOpenSplitTunnelling: () -> Unit,
+    onOpenNetworkSection: (String) -> Unit,
     onOpenLogs: () -> Unit,
     onOpenAbout: () -> Unit,
     forceReduceMotion: Boolean = false,
@@ -70,8 +69,11 @@ internal fun NativeSettingsScreen(
     val textScale by preferences.textScaleFactor.collectAsState(initial = 1f)
     val notificationProfileDetails by preferences.notificationProfileDetailsEnabled.collectAsState(initial = true)
     val notificationTrafficSpeed by preferences.notificationTrafficSpeedEnabled.collectAsState(initial = true)
+    val sortKey by preferences.serverSort.collectAsState(initial = null)
+    val serverSort = ServerSort.fromKey(sortKey)
+    val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
+    var sortOpen by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    var xrayValue by remember { mutableStateOf("Check") }
 
     fun setTextScale(scale: Float) {
         // Rounded to tenths so repeated steps cannot drift outside the accepted range.
@@ -80,12 +82,91 @@ internal fun NativeSettingsScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenInsetsPadding()
+            .padding(horizontal = 18.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
 
-        SectionCaption("Personalization")
+        SectionCaption("Connection")
+        GlassCard {
+            NavRow(
+                R.drawable.ic_globe,
+                "DNS",
+                when (dnsMode) {
+                    "cloudflare" -> "Cloudflare"
+                    "google" -> "Google"
+                    "quad9" -> "Quad9"
+                    "custom" -> "Custom DoH"
+                    else -> "Profile default"
+                },
+                { onOpenNetworkSection("dns") },
+            )
+            InsetDivider()
+            NavRow(
+                R.drawable.ic_route,
+                "Routing",
+                if (routingRules?.trim() == RoutingPreset.LOCAL_NETWORK.rules.single()) "Bypass LAN"
+                else RoutingPreset.summary(routingRules),
+                { onOpenNetworkSection("routing") },
+            )
+            InsetDivider()
+            NavRow(
+                R.drawable.ic_apps,
+                "Split tunnelling",
+                if (blockedApps.size == 1) "1 app" else "${blockedApps.size} apps",
+                { onOpenNetworkSection("apps") },
+            )
+        }
+
+        SectionCaption("Servers")
+        GlassCard {
+            NavRow(R.drawable.ic_list, "Sort by", serverSort.label, onClick = { sortOpen = !sortOpen })
+            if (sortOpen) {
+                ServerSort.entries.forEach { choice ->
+                    InsetDivider()
+                    CheckRow(choice.label, null, selected = choice == serverSort) {
+                        scope.launch { preferences.setServerSort(choice.key) }
+                    }
+                }
+                if (serverSort == ServerSort.PING) {
+                    Text(
+                        "Uses the last ping test on Home.",
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            InsetDivider()
+            NavRow(
+                R.drawable.ic_cloud,
+                "Subscriptions",
+                if (userAgent.isNullOrBlank()) "Default agent" else "Custom agent",
+                { onOpenNetworkSection("subscriptions") },
+            )
+        }
+
+        SectionCaption("Notification")
+        GlassCard {
+            SwitchRow(
+                "Server name",
+                supporting = "Show which server is connected.",
+                checked = notificationProfileDetails,
+                onCheckedChange = { enabled -> scope.launch { preferences.setNotificationProfileDetailsEnabled(enabled) } },
+                icon = R.drawable.ic_globe,
+            )
+            InsetDivider()
+            SwitchRow(
+                "Traffic speed",
+                supporting = "Show live download and upload.",
+                checked = notificationTrafficSpeed,
+                onCheckedChange = { enabled -> scope.launch { preferences.setNotificationTrafficSpeedEnabled(enabled) } },
+                icon = R.drawable.ic_download,
+            )
+        }
+
+        SectionCaption("Look and feel")
         GlassCard {
             ThemeRow(theme) { choice -> scope.launch { preferences.setTheme(choice) } }
             InsetDivider()
@@ -118,83 +199,11 @@ internal fun NativeSettingsScreen(
             )
         }
 
-        SectionCaption("Notifications")
+        SectionCaption("Support")
         GlassCard {
-            SwitchRow(
-                "Show connected profile",
-                supporting = "Show the active server name in the ongoing notification.",
-                checked = notificationProfileDetails,
-                onCheckedChange = { enabled -> scope.launch { preferences.setNotificationProfileDetailsEnabled(enabled) } },
-            )
-            InsetDivider()
-            SwitchRow(
-                "Show traffic speed",
-                supporting = "Show live download and upload speed in the notification.",
-                checked = notificationTrafficSpeed,
-                onCheckedChange = { enabled -> scope.launch { preferences.setNotificationTrafficSpeedEnabled(enabled) } },
-            )
-        }
-
-        SectionCaption("Connection")
-        GlassCard {
-            NavRow(
-                R.drawable.ic_globe,
-                "DNS",
-                when (dnsMode) {
-                    "cloudflare" -> "Cloudflare"
-                    "google" -> "Google"
-                    "quad9" -> "Quad9"
-                    "custom" -> "Custom DoH"
-                    else -> "Profile default"
-                },
-                onOpenNetworkSettings,
-            )
-            InsetDivider()
-            NavRow(
-                R.drawable.ic_route,
-                "Routing",
-                if (routingRules?.trim() == RoutingPreset.LOCAL_NETWORK.rules.single()) "Bypass LAN"
-                else RoutingPreset.summary(routingRules),
-                onOpenNetworkSettings,
-            )
-            InsetDivider()
-            NavRow(
-                R.drawable.ic_apps,
-                "Split tunnelling",
-                if (blockedApps.size == 1) "1 app" else "${blockedApps.size} apps",
-                onOpenSplitTunnelling,
-            )
-        }
-
-        SectionCaption("Troubleshooting")
-        GlassCard {
-            NavRow(
-                R.drawable.ic_chip,
-                "Check Xray core",
-                xrayValue,
-                onClick = {
-                    if (xrayValue != "Checking…") {
-                        xrayValue = "Checking…"
-                        scope.launch {
-                            // Only queries the version; no VPN is started.
-                            xrayValue = try {
-                                withContext(Dispatchers.IO) { NativeLibXrayApi().xrayVersion() }
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
-                                "Unavailable"
-                            }
-                        }
-                    }
-                },
-            )
-            InsetDivider()
             NavRow(R.drawable.ic_log, "Connection log", onClick = onOpenLogs)
-        }
-
-        SectionCaption("About")
-        GlassCard {
-            NavRow(R.drawable.ic_info, "About Nexo", onClick = onOpenAbout)
+            InsetDivider()
+            NavRow(R.drawable.ic_info, "About and updates", onClick = onOpenAbout)
         }
     }
 }

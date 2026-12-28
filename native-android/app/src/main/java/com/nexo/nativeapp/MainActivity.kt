@@ -1,5 +1,35 @@
 package com.nexo.nativeapp
 
+import com.nexo.nativeapp.ui.components.NexoMotion
+import com.nexo.nativeapp.ui.components.screenInsetsPadding
+import com.nexo.nativeapp.ui.components.backdropSource
+import com.nexo.nativeapp.ui.components.ScreenInsets
+import com.nexo.nativeapp.ui.components.LocalScreenInsets
+import com.nexo.nativeapp.ui.components.BackdropBlur
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NamedNavArgument
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Composable
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.AnimatedVisibility
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -7,10 +37,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.content.Intent
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -24,11 +50,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
@@ -158,26 +183,31 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val route = navController.currentBackStackEntryAsState().value?.destination?.route
-                Scaffold(
-                    modifier = Modifier.background(nexoBackgroundBrush()),
-                    containerColor = Color.Transparent,
+                val backdrop = rememberGraphicsLayer()
+                val density = LocalDensity.current
+                val statusBar by rememberUpdatedState(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
+                val navigationBar by rememberUpdatedState(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+                var bottomBarHeight by remember { mutableStateOf(navigationBar + 76.dp) }
+                // Each destination gets an opaque background (so sliding screens do not show
+                // through each other) and the insets that apply to it.
+                fun NavGraphBuilder.screen(
+                    route: String,
+                    arguments: List<NamedNavArgument> = emptyList(),
+                    content: @Composable (NavBackStackEntry) -> Unit,
+                ) = composable(route, arguments) { entry ->
+                    val bottom = if (route in TAB_ROUTES) bottomBarHeight else navigationBar
+                    CompositionLocalProvider(LocalScreenInsets provides ScreenInsets(statusBar, bottom)) {
+                        Box(Modifier.fillMaxSize().background(nexoBackgroundBrush())) { content(entry) }
+                    }
+                }
+                fun isTabSwitch(from: NavBackStackEntry, to: NavBackStackEntry) =
+                    from.destination.route in TAB_ROUTES && to.destination.route in TAB_ROUTES
+                Surface(
+                    Modifier.fillMaxSize(),
+                    color = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onBackground,
-                    bottomBar = {
-                        if (route in setOf("home", "settings")) {
-                            NexoBottomBar(
-                                homeSelected = route == "home",
-                                onHome = { navController.popBackStack("home", inclusive = false) },
-                                onSettings = {
-                                    navController.navigate("settings") {
-                                        popUpTo("home")
-                                        launchSingleTop = true
-                                    }
-                                },
-                                reduceMotion = motionReduced,
-                            )
-                        }
-                    },
-                ) { padding ->
+                ) {
+                Box(Modifier.fillMaxSize().background(nexoBackgroundBrush())) {
                     val deleteProfiles: suspend (List<String>) -> Unit = { ids ->
                         withContext(NonCancellable) {
                             ids.forEach { container.profileRepository.remove(it) }
@@ -205,40 +235,25 @@ class MainActivity : ComponentActivity() {
                         navController,
                         // A shared profile link must still have Home underneath for Back.
                         startDestination = "home",
-                        modifier = Modifier.padding(padding),
-                        enterTransition = {
-                            slideInHorizontally(
-                                initialOffsetX = { width -> width / 16 },
-                                animationSpec = tween(if (motionReduced) 0 else 250),
-                            ) + fadeIn(tween(if (motionReduced) 0 else 250))
-                        },
+                        modifier = Modifier.fillMaxSize().backdropSource(backdrop),
+                        enterTransition = { NexoMotion.enter(true, motionReduced) },
                         exitTransition = {
-                            slideOutHorizontally(
-                                targetOffsetX = { width -> -width / 20 },
-                                animationSpec = tween(if (motionReduced) 0 else 180),
-                            ) + fadeOut(tween(if (motionReduced) 0 else 180))
+                            NexoMotion.exit(true, motionReduced, if (isTabSwitch(initialState, targetState)) 1f else 0.3f)
                         },
                         popEnterTransition = {
-                            slideInHorizontally(
-                                initialOffsetX = { width -> -width / 20 },
-                                animationSpec = tween(if (motionReduced) 0 else 220),
-                            ) + fadeIn(tween(if (motionReduced) 0 else 220))
+                            NexoMotion.enter(false, motionReduced, if (isTabSwitch(initialState, targetState)) 1f else 0.3f)
                         },
-                        popExitTransition = {
-                            slideOutHorizontally(
-                                targetOffsetX = { width -> width / 16 },
-                                animationSpec = tween(if (motionReduced) 0 else 220),
-                            ) + fadeOut(tween(if (motionReduced) 0 else 220))
-                        },
+                        popExitTransition = { NexoMotion.exit(false, motionReduced) },
                     ) {
-                        composable("home") {
+                        screen("home") {
                             HomeScreen(
                                 profiles = container.profileRepository.observeProfiles(),
                                 selectedProfileId = container.preferencesRepository.selectedProfileId,
                                 sources = container.subscriptionSources.sources,
                                 sourceLinks = container.subscriptionSources.links,
                                 cipher = container.profileSecretStore,
-                                latencyTester = container.nativeXrayOutboundLatencyTester,
+                                pingSession = container.pingSession,
+                                serverSort = container.preferencesRepository.serverSort,
                                 hapticsEnabled = container.preferencesRepository.hapticsEnabled,
                                 reduceMotionEnabled = container.preferencesRepository.reduceMotionEnabled,
                                 forceReduceMotion = systemAnimationsDisabled,
@@ -259,7 +274,7 @@ class MainActivity : ComponentActivity() {
                                 if (pendingSharedProfileLink != null) navController.navigate("import-profile")
                             }
                         }
-                        composable("profiles") {
+                        screen("profiles") {
                             NativeProfilesScreen(
                                 profiles = container.profileRepository.observeProfiles(),
                                 selectedProfileId = container.preferencesRepository.selectedProfileId,
@@ -277,7 +292,7 @@ class MainActivity : ComponentActivity() {
                                 onBack = { navController.popBackStack() },
                             )
                         }
-                        composable("import-profile") {
+                        screen("import-profile") {
                             val initialLink = pendingSharedProfileLink.orEmpty()
                             LaunchedEffect(initialLink) {
                                 if (initialLink.isNotBlank()) pendingSharedProfileLink = null
@@ -289,7 +304,7 @@ class MainActivity : ComponentActivity() {
                                 onBack = { navController.popBackStack() },
                             )
                         }
-                        composable("edit-profile/{profileId}") { entry ->
+                        screen("edit-profile/{profileId}") { entry ->
                             val profileId = entry.arguments?.getString("profileId") ?: error("Profile ID is missing.")
                             val profileList by container.profileRepository.observeProfiles().collectAsState(initial = emptyList())
                             val current = profileList.firstOrNull { it.id == profileId }
@@ -298,7 +313,7 @@ class MainActivity : ComponentActivity() {
                             if (current != null) lastSeen[0] = current
                             val profile = current ?: lastSeen[0]
                             if (profile == null) {
-                                Text("Loading profile…")
+                                Text("Loading profile…", Modifier.screenInsetsPadding())
                             } else {
                                 val plaintext = remember(profile.secretKey) {
                                   runCatching {
@@ -322,7 +337,7 @@ class MainActivity : ComponentActivity() {
                                   }.getOrNull()
                                 }
                                 if (plaintext == null) {
-                                    Text("Stored profile could not be decoded safely; editing is disabled.")
+                                    Text("Stored profile could not be decoded safely; editing is disabled.", Modifier.screenInsetsPadding())
                                 } else {
                                     val editor = NativeProfileEditor(container.profileRepository, container.profileSecretStore)
                                     NativeProfileEditScreen(
@@ -364,7 +379,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        composable("legacy-migration") {
+                        screen("legacy-migration") {
                             NativeLegacyMigrationScreen(
                                 repository = container.profileRepository,
                                 cipher = container.profileSecretStore,
@@ -386,35 +401,63 @@ class MainActivity : ComponentActivity() {
                                 onBack = { navController.popBackStack() },
                             )
                         }
-                        composable("settings") {
+                        screen("settings") {
                             NativeSettingsScreen(
                                 preferences = container.preferencesRepository,
                                 forceReduceMotion = systemAnimationsDisabled,
-                                onOpenNetworkSettings = { navController.navigate("network-settings") },
-                                onOpenSplitTunnelling = { navController.navigate("network-settings?section=apps") },
+                                onOpenNetworkSection = { navController.navigate("network-settings?section=$it") },
                                 onOpenLogs = { navController.navigate("logs") },
                                 onOpenAbout = { navController.navigate("about") },
                             )
                         }
-                        composable(
+                        screen(
                             "network-settings?section={section}",
                             arguments = listOf(navArgument("section") { nullable = true }),
                         ) { entry ->
                             NativeNetworkSettingsScreen(
                                 preferences = container.preferencesRepository,
                                 onBack = { navController.popBackStack() },
-                                openSplitTunnelling = entry.arguments?.getString("section") == "apps",
+                                section = entry.arguments?.getString("section") ?: "dns",
                             )
                         }
-                        composable("logs") {
+                        screen("logs") {
                             NativeLogsScreen(onBack = { navController.popBackStack() })
                         }
-                        composable("about") {
-                            NativeAboutScreen(onBack = { navController.popBackStack() })
+                        screen("about") {
+                            NativeAboutScreen(onBack = { navController.popBackStack() }, reduceMotion = motionReduced)
+                        }
+                    }
+                    BackdropBlur(backdrop, atTop = true, Modifier.fillMaxWidth().height(statusBar + 10.dp))
+                    AnimatedVisibility(
+                        visible = route in TAB_ROUTES,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        enter = if (motionReduced) EnterTransition.None
+                        else slideInVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) { it },
+                        exit = if (motionReduced) ExitTransition.None
+                        else slideOutVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) { it },
+                    ) {
+                        Box(Modifier.onSizeChanged { bottomBarHeight = with(density) { it.height.toDp() } }) {
+                            BackdropBlur(backdrop, atTop = false, Modifier.matchParentSize())
+                            NexoBottomBar(
+                                homeSelected = route != "settings",
+                                onHome = { navController.popBackStack("home", inclusive = false) },
+                                onSettings = {
+                                    navController.navigate("settings") {
+                                        popUpTo("home")
+                                        launchSingleTop = true
+                                    }
+                                },
+                                reduceMotion = motionReduced,
+                            )
                         }
                     }
                 }
+                }
             }
         }
+    }
+
+    private companion object {
+        val TAB_ROUTES = setOf("home", "settings")
     }
 }

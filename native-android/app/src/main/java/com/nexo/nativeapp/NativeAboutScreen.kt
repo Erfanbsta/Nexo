@@ -1,5 +1,11 @@
 package com.nexo.nativeapp
 
+import com.nexo.nativeapp.ui.components.NexoMotion
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.AnimatedContent
+import androidx.activity.compose.BackHandler
+import com.nexo.nativeapp.ui.components.screenInsetsPadding
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,10 +37,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun NativeAboutScreen(onBack: () -> Unit) {
-    var section by remember { mutableStateOf(AboutSection.HOME) }
+fun NativeAboutScreen(onBack: () -> Unit, reduceMotion: Boolean = false) {
+    var section by rememberSaveable { mutableStateOf(AboutSection.HOME) }
+    // System Back returns to the About list before leaving the screen.
+    BackHandler(enabled = section != AboutSection.HOME) { section = AboutSection.HOME }
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenInsetsPadding().padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         BackHeader(
@@ -45,27 +53,38 @@ fun NativeAboutScreen(onBack: () -> Unit) {
                 AboutSection.UPDATES -> "Check for updates"
             },
         )
-        when (section) {
-            AboutSection.HOME -> {
-                GlassCard {
-                    Column(
-                        Modifier.fillMaxWidth().padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Image(painterResource(R.drawable.nexo_logo), "Nexo logo", Modifier.size(76.dp))
-                        Text("Nexo", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text("Private connections, made simple.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AnimatedContent(
+            targetState = section,
+            transitionSpec = {
+                val forward = targetState != AboutSection.HOME
+                NexoMotion.enter(forward, reduceMotion) togetherWith NexoMotion.exit(forward, reduceMotion)
+            },
+            label = "about-section",
+        ) { shown ->
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                when (shown) {
+                    AboutSection.HOME -> {
+                        GlassCard {
+                            Column(
+                                Modifier.fillMaxWidth().padding(22.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Image(painterResource(R.drawable.nexo_logo), "Nexo logo", Modifier.size(76.dp))
+                                Text("Nexo", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                Text("Private connections, made simple.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        GlassCard {
+                            NavRow(R.drawable.ic_info, "Info", "About Nexo", onClick = { section = AboutSection.INFO })
+                            InsetDivider()
+                            NavRow(R.drawable.ic_download, "Check for updates", "Find and install the latest version", onClick = { section = AboutSection.UPDATES })
+                        }
                     }
-                }
-                GlassCard {
-                    NavRow(R.drawable.ic_info, "Info", "About Nexo", onClick = { section = AboutSection.INFO })
-                    InsetDivider()
-                    NavRow(R.drawable.ic_download, "Check for updates", "Find and install the latest version", onClick = { section = AboutSection.UPDATES })
+                    AboutSection.INFO -> NativeAboutInfoContent()
+                    AboutSection.UPDATES -> NativeUpdateCenter()
                 }
             }
-            AboutSection.INFO -> NativeAboutInfoContent()
-            AboutSection.UPDATES -> NativeUpdateCenter()
         }
     }
 }
