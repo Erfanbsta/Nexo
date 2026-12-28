@@ -1,5 +1,16 @@
 # What's new in Nexo
 
+## 6.0.0-beta.2
+
+### Improvements
+- Cleaner Home screen with compact, rounded server cards and smoother list scrolling.
+- Less distracting ping progress; results remain available for server status and sorting.
+- The in-app updater prefers the APK built for your device's CPU architecture, reducing unnecessary universal downloads.
+
+### Fixes
+- Simplified release notes to focus on changes users need to know.
+
+
 A short, user-focused summary of changes. Internal build, signing, workflow and release-preparation notes are intentionally excluded.
 
 ## 6.0.0-beta.1
