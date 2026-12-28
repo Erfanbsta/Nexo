@@ -1,5 +1,19 @@
 # What's new in Nexo
 
+## 6.0.0-beta.3
+
+### Improvements
+- Refined the Home screen layout, with more predictable profile-list scrolling and cleaner system notification presentation.
+- Clearer Settings section names make connection, profile, notification and appearance options easier to find.
+
+### Security
+- Improved diagnostic log redaction to better protect authorization credentials and common API-token fields.
+
+### Fixes
+- Fixed several Android build and UI issues affecting the latest beta candidate.
+
+A short, user-focused summary of changes. Internal build, signing, workflow and release-preparation notes are intentionally excluded.
+
 ## 6.0.0-beta.2
 
 ### Improvements
@@ -10,8 +24,6 @@
 ### Fixes
 - Simplified release notes to focus on changes users need to know.
 
-
-A short, user-focused summary of changes. Internal build, signing, workflow and release-preparation notes are intentionally excluded.
 
 ## 6.0.0-beta.1
 
@@ -36,33 +48,20 @@ A short, user-focused summary of changes. Internal build, signing, workflow and 
 - Safer cleanup when a connection cannot be restored.
 
 ## 5.8.1-beta.1
-
-### Features
-- Check for updates and install releases from inside Nexo.
-- Opt in to beta and preview versions.
-
-### Improvements
-- Settings are grouped into clearer sections.
+- Added in-app update checks and opt-in beta/preview updates.
+- Grouped Settings into clearer sections.
 
 ## 5.8.0-beta.3
-
-### Improvements
 - More reliable reconnects after network changes.
 - Better handling of pasted profiles and subscription links.
 - Clearer connection diagnostics and refined profile controls.
 
 ## 5.8.0-beta.2
-
-### Improvements
 - Refined profile selection and connection feedback.
 - Improved notification and profile details.
 
 ## 5.8.0-beta.1
-
-### Reliability
 - More stable recovery after temporary connection health-check failures.
-
-### Fixes
 - Fixed notification resources and Android build compatibility.
 
 ## Earlier versions
