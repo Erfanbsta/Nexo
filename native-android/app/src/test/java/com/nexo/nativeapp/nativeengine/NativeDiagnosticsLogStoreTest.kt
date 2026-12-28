@@ -28,6 +28,17 @@ class NativeDiagnosticsLogStoreTest {
     }
 
     @Test
+    fun redactsBearerAuthorizationTokens() {
+        val safe = NativeDiagnosticsLogStore.sanitizeForDiagnostics(
+            "Authorization: Bearer shortSensitiveToken_123 and bearer abcdefghijklmnop",
+        )
+
+        assertTrue(safe.contains("Bearer <redacted>"))
+        assertFalse(safe.contains("shortSensitiveToken_123"))
+        assertFalse(safe.contains("abcdefghijklmnop"))
+    }
+
+    @Test
     fun redactsSerializedObjectsAndNormalizesMultilineErrors() {
         val safe = NativeDiagnosticsLogStore.sanitizeForDiagnostics(
             "native error:\n{\"server\":\"private.example\",\"password\":\"secret\"}\ninvalid config",

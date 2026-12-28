@@ -41,6 +41,7 @@ internal object NativeDiagnosticsLogStore {
     private val secretAssignmentPattern = Regex(
         """(?i)["']?\b(password|passwd|user(?:name)?|uuid|profileid|token|secret|privatekey|publickey|shortid|alterid|authorization|cookie|server|address|host|endpoint|domain|sni|path|dns)\b["']?\s*[:=]\s*("[^"]*"|'[^']*'|[^,\s}\]]+)""",
     )
+    private val bearerTokenPattern = Regex("""(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}\b""")
     private val longOpaqueValuePattern = Regex("""(?<![A-Za-z0-9])[A-Za-z0-9_+/=-]{48,}(?![A-Za-z0-9])""")
 
     fun info(message: String) = append("INFO", message)
@@ -98,6 +99,7 @@ internal object NativeDiagnosticsLogStore {
             .replace(urlPattern, "<redacted-url>")
             .replace(uuidPattern, "<redacted-uuid>")
             .replace(secretAssignmentPattern) { match -> "${match.groupValues[1]}=<redacted>" }
+            .replace(bearerTokenPattern, "Bearer <redacted>")
             .replace(ipv4Pattern, "<redacted-ip>")
             .replace(ipv6Pattern, "<redacted-ip>")
             .replace(longOpaqueValuePattern, "<redacted-value>")
