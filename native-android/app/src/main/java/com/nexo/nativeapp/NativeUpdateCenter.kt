@@ -303,11 +303,13 @@ private fun compareNexoVersions(left: String, right: String): Int {
         val result = a.first[index].compareTo(b.first[index])
         if (result != 0) return result
     }
+    val leftBeta = a.second
+    val rightBeta = b.second
     return when {
-        a.second == null && b.second == null -> 0
-        a.second == null -> 1
-        b.second == null -> -1
-        else -> a.second.compareTo(b.second)
+        leftBeta == null && rightBeta == null -> 0
+        leftBeta == null -> 1
+        rightBeta == null -> -1
+        else -> leftBeta.compareTo(rightBeta)
     }
 }
 
