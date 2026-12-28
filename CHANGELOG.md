@@ -1,5 +1,17 @@
 # What's new in Nexo
 
+## 6.0.0-beta.3
+
+### Improvements
+- Refined the Home screen layout, with more predictable profile-list scrolling and cleaner system notification presentation.
+- Clearer Settings section names make connection, profile, notification and appearance options easier to find.
+
+### Security
+- Improved diagnostic log redaction to better protect authorization credentials and common API-token fields.
+
+### Fixes
+- Fixed several Android build and UI issues affecting the latest beta candidate.
+
 ## 6.0.0-beta.2
 
 ### Improvements
