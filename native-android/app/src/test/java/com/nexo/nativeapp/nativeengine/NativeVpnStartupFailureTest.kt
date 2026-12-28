@@ -75,6 +75,20 @@ class NativeVpnStartupFailureTest {
     }
 
     @Test
+    fun exceptionMessageIncludesOnlySafeStartupStageAndReason() {
+        val failure = NativeVpnStartupFailure.from(
+            NativeVpnStartupFailure.Stage.PHYSICAL_NETWORK,
+            IOException("private.example:443 token=do-not-log"),
+        )
+        assertEquals(
+            "Native VPN startup failed (stage=PHYSICAL_NETWORK, reason=UNAVAILABLE).",
+            failure.message,
+        )
+        assertFalse(failure.message.orEmpty().contains("private.example"))
+        assertFalse(failure.message.orEmpty().contains("do-not-log"))
+    }
+
+    @Test
     fun packetPathOutcomesHaveDistinctSafeMessages() {
         val timeout = NativeVpnStartupFailure(
             NativeVpnStartupFailure.Stage.PACKET_PATH_PROBE,
