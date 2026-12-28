@@ -4,6 +4,15 @@ All notable user-facing changes to Nexo are summarized here. Entries describe pr
 
 ## [Unreleased]
 
+## [5.8.1-beta.1] - 2026-12-28 (beta candidate; not released)
+
+- Add a dedicated About hub with separate Info and in-app update sections.
+- Check GitHub Releases for stable updates, with an opt-in to include pre-releases; download and hand off APK installation through Android's verified package installer.
+- Reorganize Settings into clearer Personalization, Connection, Notifications and Troubleshooting groups.
+- Prepare Native Android candidate metadata as versionName `5.8.1-beta.1` and fallback versionCode `52`; set the manual beta workflow default to `v5.8.1-beta.1`.
+- Preserve applicationId `com.nexo.nexo_vpn`, the existing permanent signing identity, encrypted user data and Xray/libXray runtime.
+- Candidate preparation only: no CI, build, unit tests, signed APK, tag, GitHub Release, Actions artifact or device acceptance is claimed.
+
 ## [5.8.0-beta.3] - 2026-12-28 (beta candidate; not released)
 
 - Improve VPN recovery during Wi-Fi/mobile network changes and add clearer, privacy-safe diagnostics when startup or recovery fails.

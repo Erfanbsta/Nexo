@@ -85,7 +85,7 @@ internal fun NativeSettingsScreen(
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
 
-        SectionCaption("Appearance & accessibility")
+        SectionCaption("Personalization")
         GlassCard {
             ThemeRow(theme) { choice -> scope.launch { preferences.setTheme(choice) } }
             InsetDivider()
@@ -118,7 +118,7 @@ internal fun NativeSettingsScreen(
             )
         }
 
-        SectionCaption("VPN notification")
+        SectionCaption("Notifications")
         GlassCard {
             SwitchRow(
                 "Show connected profile",
@@ -135,7 +135,7 @@ internal fun NativeSettingsScreen(
             )
         }
 
-        SectionCaption("Network")
+        SectionCaption("Connection")
         GlassCard {
             NavRow(
                 R.drawable.ic_globe,
@@ -166,7 +166,7 @@ internal fun NativeSettingsScreen(
             )
         }
 
-        SectionCaption("Diagnostics")
+        SectionCaption("Troubleshooting")
         GlassCard {
             NavRow(
                 R.drawable.ic_chip,
