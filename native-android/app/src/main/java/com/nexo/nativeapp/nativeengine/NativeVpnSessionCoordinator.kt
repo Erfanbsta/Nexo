@@ -267,10 +267,15 @@ class NativeVpnSessionCoordinator(
                         mutableState.value = SessionState.Failed("Native VPN recovery context is unavailable.")
                         return@withLock
                     }
+                    val healthStartedNanos = System.nanoTime()
                     val healthCheck = runCatching {
                         withTimeout(HEALTH_CHECK_TIMEOUT_MILLIS) { engine.isSessionHealthy() }
                     }
+                    val healthDurationMs = (System.nanoTime() - healthStartedNanos) / 1_000_000L
                     val healthy = healthCheck.getOrDefault(false)
+                    NativeDiagnosticsLogStore.info(
+                        "VPN health cycle completed (healthy=$healthy, durationMs=$healthDurationMs, timedOut=${healthCheck.exceptionOrNull() is kotlinx.coroutines.TimeoutCancellationException}).",
+                    )
                     if (!isActive) return@withLock
                     if (healthy) {
                         if (consecutiveHealthFailures > 0) {
@@ -306,9 +311,11 @@ class NativeVpnSessionCoordinator(
                     NativeDiagnosticsLogStore.info("Engine stopped; automatic recovery attempts will begin (maxAttempts=$MAX_AUTOMATIC_RECOVERY_ATTEMPTS).")
                     var recovered = false
                     var recoveryCleanupSucceeded = true
+                    val recoveryStartedNanos = System.nanoTime()
                     for (attempt in 0 until MAX_AUTOMATIC_RECOVERY_ATTEMPTS) {
                         if (recovered || !recoveryCleanupSucceeded) break
                         try {
+                            val attemptStartedNanos = System.nanoTime()
                             NativeDiagnosticsLogStore.info("Automatic VPN recovery attempt started (attempt=${attempt + 1}/$MAX_AUTOMATIC_RECOVERY_ATTEMPTS).")
                             delay(RECOVERY_BACKOFF_MILLIS * (attempt + 1))
                             val result = withTimeout(startTimeoutMillis) {
@@ -319,7 +326,7 @@ class NativeVpnSessionCoordinator(
                             val healthReady = engineReady &&
                                 withTimeout(HEALTH_CHECK_TIMEOUT_MILLIS) { engine.isSessionHealthy() }
                             NativeDiagnosticsLogStore.info(
-                                "Automatic VPN recovery verification completed (attempt=${attempt + 1}, engineReady=$engineReady, healthReady=$healthReady).",
+                                "Automatic VPN recovery verification completed (attempt=${attempt + 1}, engineReady=$engineReady, healthReady=$healthReady, durationMs=${(System.nanoTime() - attemptStartedNanos) / 1_000_000L}).",
                             )
                             if (healthReady) {
                                 activeConfigFingerprint = request.fingerprint.copyOf()
@@ -358,6 +365,9 @@ class NativeVpnSessionCoordinator(
                             )
                         }
                     }
+                    NativeDiagnosticsLogStore.info(
+                        "Automatic VPN recovery cycle finished (recovered=$recovered, cleanupSucceeded=$recoveryCleanupSucceeded, durationMs=${(System.nanoTime() - recoveryStartedNanos) / 1_000_000L}).",
+                    )
                     if (!recovered) {
                         NativeDiagnosticsLogStore.warn("Automatic VPN recovery exhausted or cleanup failed.")
                         clearActiveConfigFingerprint()
