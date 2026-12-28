@@ -20,6 +20,8 @@ All notable changes to Nexo are documented in this file.
 - Preserve production applicationId `com.nexo.nexo_vpn`, permanent signing identity/secrets, encrypted profile/settings data, and the pinned Xray/libXray runtime.
 - Validation status: the last recorded Android Build (#628) failed before PR #286 restored the dependency/toolchain baseline. No post-#286 successful build, unit-test run, signed APK, tag, GitHub Release, Actions artifact, installation, or physical-device acceptance is claimed. Run the manual workflow with `publish_release=false`, then test connection stability, reconnect/recovery, notifications, profile operations, and VLESS/Trojan on-device before beta publication.
 - Candidate preparation only: no signing configuration or secret, tag, release, or artifact is created by this change.
+- Move connected-profile and live traffic-speed notification switches into the main Settings screen; remove the duplicate notification section from Network settings.
+- Use the official Nexo logo mark as the monochrome VPN notification icon, reorganize Settings into clearer categories, and remove the redundant Settings → Manage profiles shortcut while preserving the primary profile workflow.
 
 ## [5.7.1] - 2026-12-28 (stable release candidate; not published)
 
