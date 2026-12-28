@@ -333,7 +333,13 @@ class NativeVpnSessionCoordinator(
                             }
                             throw cancelled
                         } catch (failure: Throwable) {
-                            NativeDiagnosticsLogStore.warnFailure("Automatic VPN recovery attempt ${attempt + 1}", failure)
+                            val startupContext = (failure as? NativeVpnStartupFailure)?.let {
+                                " (stage=${it.stage.name}, reason=${it.reason.name})"
+                            }.orEmpty()
+                            NativeDiagnosticsLogStore.warnFailure(
+                                "Automatic VPN recovery attempt ${attempt + 1}$startupContext",
+                                failure,
+                            )
                             recoveryCleanupSucceeded = withContext(NonCancellable) {
                                 runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }.isSuccess
                             }
