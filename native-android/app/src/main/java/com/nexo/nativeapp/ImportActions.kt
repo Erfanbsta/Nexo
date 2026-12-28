@@ -24,6 +24,23 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * A single share link or Xray JSON config belongs to the profile importer.
+ * Multi-line clipboard content must go through the subscription parser even if its
+ * first line is itself a perfectly valid share link; otherwise only that first
+ * profile is persisted and the remaining lines are silently ignored.
+ */
+internal fun isSingleProfileClipboardPayload(text: String): Boolean {
+    val normalized = text.trim().removePrefix("\uFEFF")
+    if (normalized.startsWith("{")) return true // pretty-printed Xray JSON is one profile.
+    val entries = normalized.lineSequence()
+        .map { it.trim().removePrefix("\uFEFF") }
+        .filter { it.isNotEmpty() && !it.startsWith("#") }
+        .toList()
+    return entries.size == 1 &&
+        Regex("(?i)[a-z0-9+.-]+://").findAll(entries.single()).count() <= 1
+}
+
 /** Imports one profile, or a list of links (plain or Base64), and describes the result. */
 internal suspend fun importConfiguration(
     text: String,
@@ -31,7 +48,7 @@ internal suspend fun importConfiguration(
     importer: NativeProfileImporter,
     subscriptionImporter: NativeSubscriptionImporter,
 ): String = withContext(Dispatchers.Default) {
-    if (runCatching { NativeProfilePayloadParser.parse(text) }.isSuccess) {
+    if (isSingleProfileClipboardPayload(text) && runCatching { NativeProfilePayloadParser.parse(text) }.isSuccess) {
         importer.importPayload(text, name)
         "Profile imported."
     } else {
