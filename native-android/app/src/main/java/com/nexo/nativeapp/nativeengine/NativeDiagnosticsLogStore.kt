@@ -38,8 +38,11 @@ internal object NativeDiagnosticsLogStore {
     private val ipv4Pattern = Regex("""(?<![\w])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?![\w])""")
     private val ipv6Pattern = Regex("""(?i)(?<![\w])\[?[0-9a-f]{0,4}:[0-9a-f:]{2,}\]?(?::\d{1,5})?(?![\w])""")
     private val uuidPattern = Regex("""(?i)\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b""")
+    private val authorizationAssignmentPattern = Regex(
+        """(?i)(["']?authorization["']?\s*[:=]\s*)(Bearer\s+[A-Za-z0-9._~+/=-]{8,}\b|"[^"]*"|'[^']*'|[^,\s}\]]+)""",
+    )
     private val secretAssignmentPattern = Regex(
-        """(?i)["']?\b(password|passwd|user(?:name)?|uuid|profileid|(?:access|refresh|id)?token|secret|clientsecret|apikey|api_key|privatekey|private_key|publickey|public_key|shortid|alterid|authorization|cookie|server|address|host|endpoint|domain|sni|path|dns)\b["']?\s*[:=]\s*("[^"]*"|'[^']*'|[^,\s}\]]+)""",
+        """(?i)["']?\b(password|passwd|user(?:name)?|uuid|profile[_-]?id|(?:(?:access|refresh|id)[_-]?)?token|secret|client[_-]?secret|api[_-]?key|private[_-]?key|public[_-]?key|short[_-]?id|alter[_-]?id|cookie|server|address|host|endpoint|domain|sni|path|dns)["']?\s*[:=]\s*("[^"]*"|'[^']*'|[^,\s}\]]+)""",
     )
     private val bearerTokenPattern = Regex("""(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}\b""")
     private val longOpaqueValuePattern = Regex("""(?<![A-Za-z0-9])[A-Za-z0-9_+/=-]{48,}(?![A-Za-z0-9])""")
@@ -98,6 +101,14 @@ internal object NativeDiagnosticsLogStore {
             .replace(Regex("[\\r\\n\\t]+"), " ")
             .replace(urlPattern, "<redacted-url>")
             .replace(uuidPattern, "<redacted-uuid>")
+            .replace(authorizationAssignmentPattern) { match ->
+                val value = match.groupValues[2]
+                if (value.startsWith("Bearer ", ignoreCase = true)) {
+                    "${match.groupValues[1]}Bearer <redacted>"
+                } else {
+                    "${match.groupValues[1]}<redacted>"
+                }
+            }
             .replace(secretAssignmentPattern) { match -> "${match.groupValues[1]}=<redacted>" }
             .replace(bearerTokenPattern, "Bearer <redacted>")
             .replace(ipv4Pattern, "<redacted-ip>")
