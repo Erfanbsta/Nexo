@@ -16,6 +16,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.nexo.nativeapp.migration.NativeProfileImporter
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
+import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -50,6 +51,7 @@ internal class ImportActions(
 internal fun rememberImportActions(
     importer: NativeProfileImporter,
     subscriptionImporter: NativeSubscriptionImporter,
+    onSubscriptionUrl: (String) -> Unit,
     onResult: (message: String, success: Boolean) -> Unit,
 ): ImportActions {
     val context = LocalContext.current
@@ -132,6 +134,7 @@ internal fun rememberImportActions(
                 text.isBlank() -> onResult("Clipboard is empty.", false)
                 text.toByteArray(Charsets.UTF_8).size > NativeProfilePayloadParser.MAX_PAYLOAD_BYTES ->
                     onResult("Clipboard content is too large (maximum 1 MB).", false)
+                NativeSubscriptionFetcher.isHttpsSubscriptionUrl(text) -> onSubscriptionUrl(text)
                 else -> startImport { text }
             }
         },
