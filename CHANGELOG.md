@@ -4,6 +4,9 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- During automatic VPN recovery, wait briefly for Android to expose a validated physical default network after a network handover instead of failing immediately on a transient null, unvalidated, or still-VPN active network. Recovery diagnostics now include the startup stage and failure reason.
+
 ### Changed
 - The ongoing notification is titled "Nexo", shows the connected server's name and, optionally, live download and upload speed (Network → VPN notification).
 - The selected server is marked with an accent bar, tinted row and coloured name.
