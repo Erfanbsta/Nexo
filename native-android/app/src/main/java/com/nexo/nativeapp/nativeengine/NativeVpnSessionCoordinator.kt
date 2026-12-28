@@ -315,17 +315,27 @@ class NativeVpnSessionCoordinator(
                                 if (request.preparedSession != null) engine.start(request.preparedSession)
                                 else engine.start(request.configJson, request.disallowedApplications)
                             }
-                            val verified = result == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady &&
+                            val engineReady = result == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+                            val healthReady = engineReady &&
                                 withTimeout(HEALTH_CHECK_TIMEOUT_MILLIS) { engine.isSessionHealthy() }
-                            if (verified) {
+                            NativeDiagnosticsLogStore.info(
+                                "Automatic VPN recovery verification completed (attempt=${attempt + 1}, engineReady=$engineReady, healthReady=$healthReady).",
+                            )
+                            if (healthReady) {
                                 activeConfigFingerprint = request.fingerprint.copyOf()
                                 mutableState.value = SessionState.Connected
                                 recovered = true
                                 NativeDiagnosticsLogStore.info("Automatic VPN recovery succeeded (attempt=${attempt + 1}).")
                             } else {
+                                NativeDiagnosticsLogStore.warn(
+                                    "Automatic VPN recovery did not prove a healthy packet path; rolling back attempt (attempt=${attempt + 1}).",
+                                )
                                 withContext(NonCancellable) {
                                     withTimeout(stopTimeoutMillis) { engine.stop() }
                                 }
+                                NativeDiagnosticsLogStore.info(
+                                    "Automatic VPN recovery attempt rollback completed (attempt=${attempt + 1}).",
+                                )
                             }
                         } catch (cancelled: CancellationException) {
                             withContext(NonCancellable) {
