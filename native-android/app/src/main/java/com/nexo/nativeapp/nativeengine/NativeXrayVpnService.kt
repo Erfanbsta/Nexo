@@ -850,6 +850,10 @@ class NativeXrayVpnService : VpnService() {
             try {
                 setUnderlyingNetworks(candidate?.let { arrayOf(it) } ?: emptyArray())
             } catch (failure: Throwable) {
+                // Do not keep a possibly lost Network for physical DNS after Android
+                // rejected the matching VPN-underlay update. The next callback may
+                // install a newly validated default; until then DNS fails closed.
+                defaultNetwork = null
                 NativeDiagnosticsLogStore.warnFailure(
                     "Updating VPN underlying network metadata (reason=$reason)",
                     failure,
