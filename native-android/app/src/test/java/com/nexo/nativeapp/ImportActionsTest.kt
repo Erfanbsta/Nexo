@@ -15,12 +15,12 @@ class ImportActionsTest {
 
     @Test
     fun routesMultipleClipboardLinksToSubscriptionImporter() {
-        assertFalse(isSingleProfileClipboardPayload("$first\\n$second"))
+        assertFalse(isSingleProfileClipboardPayload("$first\n$second"))
     }
 
     @Test
     fun ignoresCommentsAndBlankLinesWhenDetectingOneProfile() {
-        assertTrue(isSingleProfileClipboardPayload("# copied config\\n\\n$first\\n"))
+        assertTrue(isSingleProfileClipboardPayload("# copied config\n\n$first\n"))
     }
 
     @Test
