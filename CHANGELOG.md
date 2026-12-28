@@ -4,6 +4,11 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- Wait briefly for Android to expose a validated physical underlay during VPN startup/recovery after Wi-Fi or mobile-network handovers, while continuing to reject VPN networks as the physical underlay.
+- Include the safe startup stage/reason in Native VPN startup failures and log whether each automatic recovery attempt actually verified the authenticated packet path before rollback.
+
+
 ### Changed
 - The ongoing notification is titled "Nexo", shows the connected server's name and, optionally, live download and upload speed (Network → VPN notification).
 - The selected server is marked with an accent bar, tinted row and coloured name.
