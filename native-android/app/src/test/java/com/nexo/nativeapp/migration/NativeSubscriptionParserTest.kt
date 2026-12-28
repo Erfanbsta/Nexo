@@ -61,6 +61,33 @@ class NativeSubscriptionParserTest {
     }
 
     @Test
+    fun skipsHysteriaAndKeepsOtherSupportedProfiles() {
+        val trojan = "trojan://secret@example.org:443#Trojan"
+        val hysteria = "hysteria2://secret@example.net:443/?sni=example.net#Hysteria"
+        val parsed = NativeSubscriptionParser.parse("$hysteria\n$first\n$trojan")
+        assertEquals(listOf(first, trojan), parsed.profiles.map { it.payload })
+        assertEquals(1, parsed.skippedCount)
+    }
+
+    @Test
+    fun skipsHysteriaFromBase64SubscriptionAndKeepsOtherProfiles() {
+        val trojan = "trojan://secret@example.org:443#Trojan"
+        val hysteria = "hy2://secret@example.net:443/?sni=example.net#Hysteria"
+        val encoded = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("$hysteria\r\n$first\r\n$trojan".toByteArray())
+        val parsed = NativeSubscriptionParser.parse(encoded)
+        assertEquals(listOf(first, trojan), parsed.profiles.map { it.payload })
+        assertEquals(1, parsed.skippedCount)
+    }
+
+    @Test
+    fun acceptsSocks5EntriesThatTheProfileParserSupports() {
+        val socks5 = "socks5://user:pass@proxy.example:1080#SOCKS5"
+        val parsed = NativeSubscriptionParser.parse("$first\n$socks5")
+        assertEquals(listOf(first, socks5), parsed.profiles.map { it.payload })
+    }
+
+    @Test
     fun skipsUnsupportedEntriesAndKeepsValidProfiles() {
         val parsed = NativeSubscriptionParser.parse("$first\nunsupported-protocol://entry")
         assertEquals(listOf(first), parsed.profiles.map { it.payload })
