@@ -298,3 +298,12 @@ References: https://github.com/2dust/v2rayNG/tree/49a17b3 · https://github.com/
 - PR #286 addresses the previous Build #628 failure at `:app:checkDebugAarMetadata`; that failed run predates the rollback. A fresh Android Build after the rollback is still required; no successful post-rollback CI result is recorded at candidate preparation time.
 - Keep `publish_release=false` as the workflow default and select the beta channel/tag only when explicitly publishing. No build, signing, APK, tag, GitHub Release, or Actions artifact is created by this preparation.
 - Preserve production applicationId `com.nexo.nexo_vpn`, the permanent signing identity/secrets, encrypted profile/settings data, and the pinned Xray/libXray runtime. Real-device acceptance remains open, especially long-session stability, transient health-check recovery, reconnect, VLESS/Trojan, notifications, and profile-management actions.
+
+
+## Beta 2 candidate preparation — 2026-12-28
+
+- Prepare Native Android versionName `5.8.0-beta.2`, fallback versionCode `50`, and manual workflow tag default `v5.8.0-beta.2`.
+- Base the candidate on current `main` after merged PR #288 (beta.1 preparation) and PR #289 (Settings and notification refinements). The beta.1 candidate metadata is advanced; no claim is made that beta.1 was built, signed, published, or device-accepted.
+- Carry forward the mainline runtime/toolchain baseline: PR #282 notification resource fix, PR #283 transient health-probe debounce, and PR #286 compatible Compose BOM `2026.09.00` / Gradle Wrapper `9.8.1`.
+- Keep `publish_release=false` as the workflow default. Validate the exact merged candidate commit with the manual beta workflow before any signing/publication; physical-device acceptance remains required.
+- Preserve production applicationId `com.nexo.nexo_vpn`, permanent signing identity/secrets, encrypted profile/settings data, and pinned Xray/libXray runtime. No build, signing, tag, GitHub Release, or Actions artifact is created by this preparation.

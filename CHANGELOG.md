@@ -12,6 +12,14 @@ All notable changes to Nexo are documented in this file.
 ### Added
 - Long-press a server on Home or Profiles to select several, then share, copy or delete them, with "Select all".
 
+## [5.8.0-beta.2] - 2026-12-28 (beta candidate; not released)
+
+- Prepare the next Native Android beta as versionName `5.8.0-beta.2`, fallback versionCode `50`, and manual workflow tag `v5.8.0-beta.2`.
+- Include the merged Settings and notification refinements from PR #289: notification profile-detail and traffic-speed controls in main Settings, clearer Settings categories, removal of the redundant Manage profiles shortcut, and the Nexo notification mark.
+- Carry forward the beta.1 baseline: transient VPN health-probe debounce from PR #283, notification resource fix from PR #282, and compatible Compose BOM `2026.09.00` / Gradle Wrapper `9.8.1`.
+- Preserve production applicationId `com.nexo.nexo_vpn`, permanent signing identity/secrets, encrypted profile/settings data, and the pinned Xray/libXray runtime.
+- Validation remains pending: run the manual Android workflow with `publish_release=false`, then perform physical-device regression testing. No APK, tag, signed release, or GitHub pre-release is created by this preparation.
+
 ## [5.8.0-beta.1] - 2026-12-28 (beta candidate; not released)
 
 - Prepare the next Native Android beta as versionName `5.8.0-beta.1`, fallback versionCode `49`, and manual workflow tag `v5.8.0-beta.1`.
