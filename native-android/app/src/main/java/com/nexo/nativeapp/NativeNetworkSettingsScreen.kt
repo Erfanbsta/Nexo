@@ -77,8 +77,6 @@ fun NativeNetworkSettingsScreen(
     )
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
-    val notificationProfileDetails by preferences.notificationProfileDetailsEnabled.collectAsState(initial = true)
-    val notificationTrafficSpeed by preferences.notificationTrafficSpeedEnabled.collectAsState(initial = true)
     val scope = rememberCoroutineScope()
 
     // A null draft means "not edited": the field shows the stored value.
@@ -187,24 +185,6 @@ fun NativeNetworkSettingsScreen(
         }
         if (openSplitTunnelling) splitTunnelling()
 
-        SectionCaption("VPN notification")
-        GlassCard {
-            SwitchRow(
-                "Show connected profile",
-                supporting = "The server name in the ongoing notification.",
-                checked = notificationProfileDetails,
-                enabled = !busy,
-                onCheckedChange = { enabled -> scope.launch { preferences.setNotificationProfileDetailsEnabled(enabled) } },
-            )
-            InsetDivider()
-            SwitchRow(
-                "Show traffic speed",
-                supporting = "Live download and upload speed.",
-                checked = notificationTrafficSpeed,
-                enabled = !busy,
-                onCheckedChange = { enabled -> scope.launch { preferences.setNotificationTrafficSpeedEnabled(enabled) } },
-            )
-        }
         SectionCaption("DNS resolver")
         GlassCard {
             listOf(
