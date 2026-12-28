@@ -119,7 +119,7 @@ internal fun NativeSettingsScreen(
             )
         }
 
-        SectionCaption("Servers")
+        SectionCaption("Profiles")
         GlassCard {
             NavRow(R.drawable.ic_list, "Sort by", serverSort.label, onClick = { sortOpen = !sortOpen })
             if (sortOpen) {
@@ -147,7 +147,7 @@ internal fun NativeSettingsScreen(
             )
         }
 
-        SectionCaption("Notification")
+        SectionCaption("Notifications")
         GlassCard {
             SwitchRow(
                 "Server name",
@@ -166,7 +166,7 @@ internal fun NativeSettingsScreen(
             )
         }
 
-        SectionCaption("Look and feel")
+        SectionCaption("Appearance")
         GlassCard {
             ThemeRow(theme) { choice -> scope.launch { preferences.setTheme(choice) } }
             InsetDivider()
@@ -199,10 +199,13 @@ internal fun NativeSettingsScreen(
             )
         }
 
-        SectionCaption("Support")
+        SectionCaption("Diagnostics")
         GlassCard {
             NavRow(R.drawable.ic_log, "Connection log", onClick = onOpenLogs)
-            InsetDivider()
+        }
+
+        SectionCaption("About Nexo")
+        GlassCard {
             NavRow(R.drawable.ic_info, "About and updates", onClick = onOpenAbout)
         }
     }
