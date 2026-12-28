@@ -33,7 +33,7 @@ class NativeDiagnosticsLogStoreTest {
             "Authorization: Bearer shortSensitiveToken_123 and bearer abcdefghijklmnop",
         )
 
-        assertTrue(safe.contains("Bearer <redacted>"))
+        assertTrue(safe.contains("Authorization: Bearer <redacted>"))
         assertFalse(safe.contains("shortSensitiveToken_123"))
         assertFalse(safe.contains("abcdefghijklmnop"))
     }
@@ -54,6 +54,18 @@ class NativeDiagnosticsLogStoreTest {
         assertFalse(safe.contains("apiSecret"))
         assertFalse(safe.contains("clientSecret"))
         assertFalse(safe.contains("privateSecret"))
+    }
+
+    @Test
+    fun redactsAuthorizationValuesWithoutBearerScheme() {
+        val safe = NativeDiagnosticsLogStore.sanitizeForDiagnostics(
+            "authorization=Basic dXNlcjpwYXNz and Authorization: opaqueCredentialValue",
+        )
+
+        assertTrue(safe.contains("authorization=<redacted>"))
+        assertTrue(safe.contains("Authorization: <redacted>"))
+        assertFalse(safe.contains("dXNlcjpwYXNz"))
+        assertFalse(safe.contains("opaqueCredentialValue"))
     }
 
     @Test
