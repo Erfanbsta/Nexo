@@ -4,6 +4,13 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- Route a valid HTTPS URL pasted from the Home clipboard action into the Add subscription dialog instead of treating the URL as a profile link.\n- Route multi-profile clipboard text through the subscription parser so every valid link is imported instead of accepting only the first valid-looking link.
+- Add a Paste action directly beside the subscription URL field, with HTTPS validation and a host-based suggested name.
+- Keep supported entries from mixed-protocol subscriptions when Hysteria/Hysteria2 entries are unsupported by the Xray-only runtime; recognize SOCKS5 subscription entries and tolerate a leading UTF-8 BOM.
+- Add regression coverage for mixed Hysteria + supported entries, Base64/URL-safe Base64 subscription payloads, and clipboard URL validation.
+
+
 ### Changed
 - The ongoing notification is titled "Nexo", shows the connected server's name and, optionally, live download and upload speed (Network → VPN notification).
 - The selected server is marked with an accent bar, tinted row and coloured name.

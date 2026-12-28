@@ -21,9 +21,9 @@ object NativeSubscriptionParser {
             "Subscription content is too large."
         }
 
-        val decoded = decodeIfBase64(content.trim())
+        val decoded = decodeIfBase64(content.trim().removePrefix("\uFEFF"))
         val entries = decoded.lineSequence()
-            .map { it.trim() }
+            .map { it.trim().removePrefix("\uFEFF") }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .toList()
         require(entries.isNotEmpty()) { "Subscription contains no profile links." }
@@ -79,7 +79,10 @@ object NativeSubscriptionParser {
         return decoded.takeIf { decodedText -> SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) } } ?: value
     }
 
-    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "http", "hysteria2", "hy2")
+    // socks5 is accepted by NativeProfilePayloadParser and must not be dropped here.
+    // Hysteria schemes are recognized for decoding/list splitting, then safely skipped by the
+    // profile parser because the Xray-only runtime does not support them.
+    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "http", "hysteria", "hysteria2", "hy2")
     private const val MAX_CONTENT_BYTES = 1024 * 1024
     private const val MAX_PROFILE_COUNT = 500
     private const val BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-"

@@ -2,11 +2,13 @@ package com.nexo.nativeapp
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +30,7 @@ internal class SubscriptionActions(
     val busy: Boolean,
     val status: String?,
     val add: () -> Unit,
+    val addFromClipboard: (String) -> Unit,
     val refresh: (NativeSubscriptionSource) -> Unit,
     val edit: (NativeSubscriptionSource) -> Unit,
     val delete: (NativeSubscriptionSource) -> Unit,
@@ -43,6 +46,7 @@ internal fun rememberSubscriptionActions(
     onRefreshed: () -> Unit,
 ): SubscriptionActions {
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     // null = closed; empty id = new source.
@@ -96,7 +100,27 @@ internal fun rememberSubscriptionActions(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     NexoTextField(editName, { editName = it.take(120) }, "Name", enabled = !busy)
-                    NexoTextField(editUrl, { editUrl = it.take(2048) }, "HTTPS URL (stored encrypted)", enabled = !busy)
+                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        NexoTextField(
+                            editUrl,
+                            { editUrl = it.take(2048); editError = null },
+                            "HTTPS URL (stored encrypted)",
+                            enabled = !busy,
+                            modifier = androidx.compose.ui.Modifier.weight(1f),
+                        )
+                        TextButton(
+                            enabled = !busy,
+                            onClick = {
+                                val pasted = clipboard.getText()?.text?.trim().orEmpty()
+                                if (NativeSubscriptionFetcher.isHttpsSubscriptionUrl(pasted)) {
+                                    editUrl = pasted
+                                    editError = null
+                                } else {
+                                    editError = "Clipboard does not contain a valid HTTPS subscription URL."
+                                }
+                            },
+                        ) { Text("Paste") }
+                    }
                     editError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             },
@@ -145,6 +169,13 @@ internal fun rememberSubscriptionActions(
         add = {
             editName = ""
             editUrl = ""
+            editError = null
+            editTarget = ""
+        },
+        addFromClipboard = { url ->
+            editName = runCatching { java.net.URI(url).host?.removePrefix("www.") }
+                .getOrNull()?.takeIf(String::isNotBlank)?.take(120) ?: "Subscription"
+            editUrl = url
             editError = null
             editTarget = ""
         },

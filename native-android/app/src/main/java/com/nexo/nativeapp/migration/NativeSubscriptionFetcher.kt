@@ -136,6 +136,9 @@ class NativeSubscriptionFetcher(
             return value
         }
 
+        fun isHttpsSubscriptionUrl(source: String): Boolean =
+            runCatching { validateSource(source) }.isSuccess
+
         fun validateSource(source: String): URL {
             val normalizedSource = source.trim()
             require(normalizedSource.length <= MAX_URL_LENGTH) { "Subscription URL is too long." }

@@ -83,6 +83,15 @@ class NativeSubscriptionFetcherTest {
     }
 
     @Test
+    fun identifiesOnlyValidHttpsSubscriptionUrlsForClipboardRouting() {
+        assertTrue(NativeSubscriptionFetcher.isHttpsSubscriptionUrl("https://example.com/sub.txt?token=abc"))
+        assertTrue(NativeSubscriptionFetcher.isHttpsSubscriptionUrl("https://example.com:8443/sub.txt"))
+        assertEquals(false, NativeSubscriptionFetcher.isHttpsSubscriptionUrl("http://example.com/sub.txt"))
+        assertEquals(false, NativeSubscriptionFetcher.isHttpsSubscriptionUrl("vless://id@example.com:443"))
+        assertEquals(false, NativeSubscriptionFetcher.isHttpsSubscriptionUrl("https://example.com/sub path"))
+    }
+
+    @Test
     fun acceptsHttpsSourcesOnStandardAndCustomPorts() {
         assertEquals("https", NativeSubscriptionFetcher.validateSource("https://example.com/sub.txt").protocol)
         assertEquals(443, NativeSubscriptionFetcher.validateSource("https://example.com:443/sub.txt").port)
