@@ -155,7 +155,7 @@ jobs:
             exit 1
           fi
           VERSION="${TAG#v}"
-          grep -Fq "## [$VERSION]" CHANGELOG.md || { echo "Version $VERSION is missing from CHANGELOG.md"; exit 1; }
+          grep -Eq "^## (\\[$VERSION\\]|$VERSION)$" CHANGELOG.md || { echo "Version $VERSION is missing from CHANGELOG.md"; exit 1; }
           echo "version_name=$VERSION" >> "$GITHUB_OUTPUT"
           VERSION_CODE=$((GITHUB_RUN_NUMBER + 35))
           [[ "$VERSION_CODE" -gt 35 ]] || { echo "Release versionCode must exceed the current Native candidate baseline (35)."; exit 1; }
