@@ -24,7 +24,9 @@ Keep the keystore and passwords in at least two secure backups. Never commit the
 
 ## Optional Beta pre-release
 
-The latest documented beta candidate is `5.3.0-beta.5`. It must pass manual build and real-device acceptance before it can be promoted to stable. Beta publishing remains opt-in: validate the exact commit first, then enable `publish_release`, choose the `beta` channel, and enter the matching tag `v5.3.0-beta.5`. The workflow marks the GitHub Release as a pre-release; nothing is published unless `publish_release` is explicitly enabled.
+The prepared beta candidate is `5.8.0-beta.1` (tag `v5.8.0-beta.1`, fallback versionCode `49`). First validate the exact merged commit: open **Actions → Nexo Android → Run workflow**, leave `publish_release` disabled, choose the `beta` channel, and use the candidate branch/commit. This validates the debug build, packaged runtime checks and Native unit tests without creating an APK artifact or GitHub Release.
+
+Only after CI passes and physical-device acceptance is complete, run the workflow again on the exact approved commit with `publish_release` enabled, `release_channel=beta`, and `release_tag=v5.8.0-beta.1`. The workflow signs the ABI-specific and universal APKs with the permanent signing secrets, uploads APKs and SHA-256 checksums, and publishes a GitHub pre-release. Do not create or reuse the tag for a different source commit.
 
 ## Final Stable release
 
@@ -37,9 +39,9 @@ The latest documented beta candidate is `5.3.0-beta.5`. It must pass manual buil
 
 - Keep `applicationId` equal to `com.nexo.nexo_vpn` for production releases. Android treats a changed ID as a different app.
 - Release builds must use the same permanent signing key as prior production installs to update in place and preserve app data.
-- Release version name comes from the tag. The 5.5.0 Native stable candidate defaults to versionCode 36. The release workflow uses `GITHUB_RUN_NUMBER + 35`, so every run number starting at 1 generates a code above the 5.4.0 production baseline (35), and later runs increase it further. Confirm the installed production versionCode before publishing; Android requires a strictly higher code for an in-place update. Do not publish from an old source snapshot or reuse a tag for different source.
+- Release version name comes from the tag. The current Native candidate fallback versionCode is 49. The release workflow assigns `GITHUB_RUN_NUMBER + 35`, which is expected to exceed the current candidate baseline; confirm the installed production versionCode before publishing because Android requires a strictly higher code for an in-place update. Do not publish from an old source snapshot or reuse a tag for different source.
 - Debug uses the `.native` application ID suffix; do not remove it before the Native app is explicitly approved as the production replacement.
-- The workflow has no preselected release tag or version. Stable is the default channel; Beta must be selected deliberately. The prepared stable target is `5.5.0` / `v5.5.0`; publish only after the exact commit passes CI, signing/update compatibility checks and physical-device acceptance. The publish switch remains disabled by default.
+- The workflow defaults to `publish_release=false`, the `beta` channel, and tag `v5.8.0-beta.1` for this candidate. Select `stable` and enter a `vX.Y.Z` tag only for an explicitly approved stable release.
 
 ## Build toolchain
 
