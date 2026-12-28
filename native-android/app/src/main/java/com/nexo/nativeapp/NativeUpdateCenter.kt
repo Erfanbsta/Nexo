@@ -258,21 +258,26 @@ private fun fetchNexoRelease(includePreReleases: Boolean): NexoRelease? {
             val tag = item.optString("tag_name")
             if (tag.isBlank()) continue
             val assets = item.optJSONArray("assets") ?: continue
-            val preferredNames = listOf("Nexo-$tag-universal.apk", "Nexo-$tag.apk", "Nexo-$tag-arm64-v8a.apk")
+            // Prefer the APK matching this device's primary supported ABI.
+            // Android lists the best/native ABI first (e.g. arm64-v8a); only
+            // fall back to Universal if this release has no matching split.
+            val assetByName = (0 until assets.length()).associate { assetIndex ->
+                val asset = assets.getJSONObject(assetIndex)
+                asset.optString("name") to asset
+            }
+            val deviceAbis = Build.SUPPORTED_ABIS.toList()
+            val preferredNames = deviceAbis.map { abi -> "Nexo-$tag-$abi.apk" } +
+                listOf("Nexo-$tag-universal.apk") +
+                if ("arm64-v8a" in deviceAbis) listOf("Nexo-$tag.apk") else emptyList()
             var selected: NexoReleaseAsset? = null
-            for (name in preferredNames) {
-                for (assetIndex in 0 until assets.length()) {
-                    val asset = assets.getJSONObject(assetIndex)
-                    if (asset.optString("name") == name) {
-                        val assetUrl = asset.optString("browser_download_url")
-                        val size = asset.optLong("size", 0L)
-                        if (assetUrl.startsWith("https://github.com/") && size in 1..(250L * 1024L * 1024L)) {
-                            selected = NexoReleaseAsset(name, assetUrl, size)
-                        }
-                        break
-                    }
+            for (name in preferredNames.distinct()) {
+                val asset = assetByName[name] ?: continue
+                val assetUrl = asset.optString("browser_download_url")
+                val size = asset.optLong("size", 0L)
+                if (assetUrl.startsWith("https://github.com/") && size in 1..(250L * 1024L * 1024L)) {
+                    selected = NexoReleaseAsset(name, assetUrl, size)
+                    break
                 }
-                if (selected != null) break
             }
             if (selected != null) {
                 return NexoRelease(
