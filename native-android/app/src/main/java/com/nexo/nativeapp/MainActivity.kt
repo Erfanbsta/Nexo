@@ -178,6 +178,29 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                 ) { padding ->
+                    val deleteProfiles: suspend (List<String>) -> Unit = { ids ->
+                        withContext(NonCancellable) {
+                            ids.forEach { container.profileRepository.remove(it) }
+                            if (container.preferencesRepository.selectedProfileId.first() in ids) {
+                                container.preferencesRepository.selectNativeProfile(null)
+                            }
+                        }
+                    }
+                    // Links only, one per line, so the shared text can be imported again.
+                    val exportProfiles: suspend (List<String>) -> List<String> = { ids ->
+                        withContext(Dispatchers.IO) {
+                            val exporter = NativeProfileExporter(container.profileRepository, container.profileSecretStore)
+                            ids.mapNotNull { id ->
+                                try {
+                                    exporter.exportShareLink(id)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    null
+                                }
+                            }
+                        }
+                    }
                     NavHost(
                         navController,
                         // A shared profile link must still have Home underneath for Back.
@@ -229,6 +252,8 @@ class MainActivity : ComponentActivity() {
                                 onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
                                 onImportManually = { navController.navigate("import-profile") },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
+                                onExportProfiles = exportProfiles,
+                                onDeleteProfiles = deleteProfiles,
                             )
                             LaunchedEffect(Unit) {
                                 if (pendingSharedProfileLink != null) navController.navigate("import-profile")
@@ -247,21 +272,8 @@ class MainActivity : ComponentActivity() {
                                 onImportLegacySnapshot = { navController.navigate("legacy-migration") },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
                                 onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
-                                onDeleteProfiles = { ids ->
-                                    withContext(NonCancellable) {
-                                        ids.forEach { container.profileRepository.remove(it) }
-                                        if (container.preferencesRepository.selectedProfileId.first() in ids) container.preferencesRepository.selectNativeProfile(null)
-                                    }
-                                },
-                                onShareProfiles = { ids ->
-                                    withContext(Dispatchers.IO) {
-                                        val exporter = NativeProfileExporter(container.profileRepository, container.profileSecretStore)
-                                        ids.map { id ->
-                                            val profile = container.profileRepository.findById(id) ?: error("A selected profile no longer exists.")
-                                            "${profile.displayName}: ${exporter.exportShareLink(id)}"
-                                        }.joinToString("\n\n")
-                                    }
-                                },
+                                onDeleteProfiles = deleteProfiles,
+                                onExportProfiles = exportProfiles,
                                 onBack = { navController.popBackStack() },
                             )
                         }

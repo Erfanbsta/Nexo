@@ -10,18 +10,28 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.TrafficStats
 import android.net.VpnService
 import android.os.Build
 import android.os.Binder
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.Process
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import com.nexo.nativeapp.MainActivity
 import com.nexo.nativeapp.R
 import com.nexo.nativeapp.data.AppPreferencesRepository
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.first
 
 /**
@@ -42,6 +52,8 @@ class NativeXrayVpnService : VpnService() {
     @Volatile private var resourceCleanupSucceeded = true
     @Volatile private var foregroundStarted = false
     @Volatile private var activeProfileNotificationName: String? = null
+    private val notificationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    @Volatile private var notificationJob: Job? = null
     @Volatile private var runtimeTransportCommitted = false
     @Volatile private var runtimeXrayProcess: NativeRuntimeProcessResource? = null
     @Volatile private var runtimeTunResource: NativeTunInterfaceResource? = null
@@ -280,7 +292,7 @@ class NativeXrayVpnService : VpnService() {
             stageStartedNanos = System.nanoTime()
             NativeDiagnosticsLogStore.info("Startup stage started (stage=${stage.name}).")
         }
-        activeProfileNotificationName = sessionName.takeIf { it.isNotBlank() }?.take(100)
+        activeProfileNotificationName = prepared.profileName?.takeIf { it.isNotBlank() }?.take(100)
         NativeDiagnosticsLogStore.info(
             "VPN transport startup requested (xrayExpected=${NativeLibXrayApi.EXPECTED_XRAY_VERSION}, mtu=${prepared.sessionConfig.mtu}, excludedApps=${prepared.disallowedApplications.size}).",
         )
@@ -614,7 +626,7 @@ class NativeXrayVpnService : VpnService() {
                 )
             }
             NativeDiagnosticsLogStore.info("VPN session reached authenticated packet-path readiness.")
-            updateForegroundNotification("Connected • packet path verified")
+            startConnectedNotificationUpdates()
             return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
         } catch (failure: Throwable) {
             NativeDiagnosticsLogStore.warnFailure("VPN session startup or packet-path verification", failure)
@@ -899,6 +911,7 @@ class NativeXrayVpnService : VpnService() {
         serviceTerminated = true
         val cleanupSucceeded = closeProtectedResources()
         NativeDiagnosticsLogStore.info("Native VPN service destruction cleanup completed (success=$cleanupSucceeded).")
+        notificationScope.cancel()
         super.onDestroy()
     }
 
@@ -915,6 +928,8 @@ class NativeXrayVpnService : VpnService() {
         sessionResourceGroup = null
         protectedRuntimeResources = null
         runtimeTransportCommitted = false
+        notificationJob?.cancel()
+        notificationJob = null
         activeProfileNotificationName = null
         runtimeXrayProcess = null
         runtimeTunResource = null
@@ -964,17 +979,20 @@ class NativeXrayVpnService : VpnService() {
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
-                    "Nexo Native VPN",
+                    "Nexo",
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = "Shown only while the Native VPN service is active."
+                    description = "Shown only while the VPN is active."
                     setShowBadge(false)
                 },
             )
         }
     }
 
-    private fun buildForegroundNotification(contentText: String = "Preparing Native VPN connection…"): Notification {
+    private fun buildForegroundNotification(
+        contentText: String = "Connecting…",
+        expandedText: String? = null,
+    ): Notification {
         val launchIntent = Intent(this, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
             this,
@@ -993,6 +1011,7 @@ class NativeXrayVpnService : VpnService() {
             .setSmallIcon(R.drawable.ic_notification_nexo)
             .setContentTitle("Nexo")
             .setContentText(contentText)
+            .apply { expandedText?.let { setStyle(NotificationCompat.BigTextStyle().bigText(it)) } }
             .setContentIntent(pendingIntent)
             .addAction(
                 android.R.drawable.ic_media_pause,
@@ -1001,19 +1020,52 @@ class NativeXrayVpnService : VpnService() {
             )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setShowWhen(false)
             .build()
     }
 
-    private fun updateForegroundNotification(contentText: String) {
-        if (!foregroundStarted) return
-        val showProfile = runCatching {
-            runBlocking(Dispatchers.IO) {
-                AppPreferencesRepository(applicationContext).notificationProfileDetailsEnabled.first()
+    /**
+     * Keeps the connected notification current: the profile name and, if enabled, the
+     * traffic rate of this app's UID. The in-process Xray sockets belong to that UID, so
+     * this approximates the tunnel traffic. Setting changes apply on the next tick.
+     */
+    @Synchronized
+    private fun startConnectedNotificationUpdates() {
+        if (!foregroundStarted || !runtimeTransportCommitted) return
+        notificationJob?.cancel()
+        notificationJob = notificationScope.launch {
+            val preferences = AppPreferencesRepository(applicationContext)
+            val power = getSystemService(PowerManager::class.java)
+            val meter = NativeTrafficRateMeter()
+            var shown: Pair<String, String?>? = null
+            while (isActive) {
+                val showName = runCatching { preferences.notificationProfileDetailsEnabled.first() }.getOrDefault(true)
+                val showSpeed = runCatching { preferences.notificationTrafficSpeedEnabled.first() }.getOrDefault(true)
+                val name = activeProfileNotificationName?.takeIf { showName } ?: "Connected"
+                val speed = if (showSpeed) {
+                    meter.sample(
+                        receivedBytes = TrafficStats.getUidRxBytes(Process.myUid()),
+                        sentBytes = TrafficStats.getUidTxBytes(Process.myUid()),
+                        nowMillis = SystemClock.elapsedRealtime(),
+                    )
+                } else {
+                    meter.reset()
+                    null
+                }
+                val content = if (speed == null) name to null else "$name • $speed" to "$name\n$speed"
+                if (content != shown && postConnectedNotification(content.first, content.second)) shown = content
+                delay(if (showSpeed && power?.isInteractive != false) 1_000L else 3_000L)
             }
-        }.getOrDefault(true)
-        val details = if (showProfile) activeProfileNotificationName?.let { " • $it" }.orEmpty() else ""
+        }
+    }
+
+    /** Shares the teardown monitor so a late tick can never re-post a removed notification. */
+    @Synchronized
+    private fun postConnectedNotification(contentText: String, expandedText: String?): Boolean {
+        if (!foregroundStarted || !runtimeTransportCommitted) return false
         getSystemService(NotificationManager::class.java)
-            ?.notify(NOTIFICATION_ID, buildForegroundNotification(contentText + details))
+            ?.notify(NOTIFICATION_ID, buildForegroundNotification(contentText, expandedText))
+        return true
     }
 
     companion object {

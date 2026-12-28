@@ -4,6 +4,14 @@ All notable changes to Nexo are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- The ongoing notification is titled "Nexo", shows the connected server's name and, optionally, live download and upload speed (Network → VPN notification).
+- The selected server is marked with an accent bar, tinted row and coloured name.
+- Ping results are shown as four animated signal bars (green, yellow, red for timeout) without a number.
+
+### Added
+- Long-press a server on Home or Profiles to select several, then share, copy or delete them, with "Select all".
+
 ## [5.7.1] - 2026-12-28 (stable release candidate; not published)
 
 - Prepare the next Native Android stable candidate as versionName `5.7.1`, fallback versionCode `48`, and manual stable workflow tag `v5.7.1`.

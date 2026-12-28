@@ -72,6 +72,7 @@ class NexoAppContainer(context: Context) {
         networkPreferences = preferencesRepository.nativeNetworkPreferences,
         resolver = nativeProfileConfigResolver,
         xrayConfigPreparer = nativeXraySessionConfigPreparer,
+        profileDisplayName = { id -> profileRepository.findById(id)?.displayName },
     )
 
     // Inert readiness verifier; it performs no network request until verify() is called.
@@ -113,7 +114,7 @@ class NexoAppContainer(context: Context) {
      * caller explicitly invokes connect() with an ActivityResult consent launcher.
      */
     internal fun createNativeVpnConnectionSession(
-        sessionName: String = "Nexo Native VPN",
+        sessionName: String = "Nexo",
     ): NativeVpnConnectionSession {
         require(sessionName.isNotBlank())
         return NativeVpnConnectionSession(

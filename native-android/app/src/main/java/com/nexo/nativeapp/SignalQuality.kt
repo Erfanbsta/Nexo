@@ -1,0 +1,17 @@
+package com.nexo.nativeapp
+
+internal enum class SignalTone { GOOD, SLOW, FAILED }
+
+internal data class SignalQuality(val bars: Int, val tone: SignalTone)
+
+/**
+ * The tester measures a full request through the server, so delays above a second are
+ * normal. A negative value means the request failed or timed out.
+ */
+internal fun signalQuality(latencyMillis: Long): SignalQuality = when {
+    latencyMillis < 0 -> SignalQuality(1, SignalTone.FAILED)
+    latencyMillis < 1_000 -> SignalQuality(4, SignalTone.GOOD)
+    latencyMillis < 1_800 -> SignalQuality(3, SignalTone.GOOD)
+    latencyMillis < 3_000 -> SignalQuality(2, SignalTone.SLOW)
+    else -> SignalQuality(1, SignalTone.SLOW)
+}
