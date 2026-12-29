@@ -1,5 +1,21 @@
 # What's new in Nexo
 
+## 6.1.0
+
+### Improvements
+- Screen navigation uses directional transitions, including Android predictive Back gestures.
+- Connection and completed-ping events provide subtle haptic confirmation and respect system and in-app haptic settings.
+- Existing screen and list animations are preserved, with more efficient visible-item calculations.
+- Settings, diagnostics and app information are easier to navigate.
+
+### Fixes
+- Subscription imports now accept raw pretty-printed Xray JSON and Base64-encoded Xray JSON.
+- Improved handling of connection feedback and profile-list interactions.
+
+### Reliability
+- Improved recovery behavior after repeated runtime health failures; recovery remains explicit to avoid unsafe automatic restarts.
+- Android 12 (API 31) or newer is required.
+
 ## 6.1.0-beta.3
 
 ### Improvements
