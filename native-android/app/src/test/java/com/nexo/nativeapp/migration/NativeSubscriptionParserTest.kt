@@ -149,3 +149,23 @@ class NativeSubscriptionParserTest {
         }
     }
 }
+
+    @Test
+    fun acceptsXrayJsonOutboundsForHysteriaAndMasque() {
+        listOf("hysteria", "masque", "wireguard").forEach { protocol ->
+            val json = """{"remarks":"$protocol config","outbounds":[{"protocol":"$protocol","settings":{}}]}"""
+            val parsed = NativeProfilePayloadParser.parse(json)
+            assertTrue(parsed is ParsedNativeProfilePayload.XrayJson)
+            assertEquals(protocol, org.json.JSONObject(json)
+                .getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+        }
+    }
+
+    @Test
+    fun rejectsNonXrayProtocolNamesInRawJson() {
+        val json = """{"outbounds":[{"protocol":"hysteria2","settings":{}}]}"""
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            NativeProfilePayloadParser.parse(json)
+        }
+        assertTrue(failure.message!!.contains("Unsupported Xray outbound protocol"))
+    }
