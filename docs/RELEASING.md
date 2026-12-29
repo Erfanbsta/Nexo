@@ -15,7 +15,7 @@ Configure these repository secrets once under **Settings → Secrets and variabl
 
 Use the same permanent signing key as previous production Nexo releases. Back up the keystore and passwords securely in at least two places. Never commit the keystore or `key.properties`, and never put secrets in issues or pull requests. Losing the key prevents in-place updates signed with it.
 
-## First beta: 6.1.0-beta.2
+## Second beta: 6.1.0-beta.2
 
 1. Merge the reviewed beta-preparation PR into `main`.
 2. Open **Actions → Nexo Android → Run workflow** on that exact `main` commit.
