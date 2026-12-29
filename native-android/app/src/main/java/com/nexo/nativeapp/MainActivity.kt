@@ -241,18 +241,19 @@ class MainActivity : ComponentActivity() {
                         // A shared profile link must still have Home underneath for Back.
                         startDestination = "home",
                         modifier = Modifier.fillMaxSize().backdropSource(backdrop),
-                        // Pushed screens slide over the previous one, which drifts and dims; tabs cross-fade.
+                        // Push: the new page enters from the right while the previous page
+                        // shifts just enough to remain visible underneath. Pop reverses the motion.
                         enterTransition = {
                             if (isTabSwitch(initialState, targetState)) NexoMotion.tabEnter(motionReduced)
                             else NexoMotion.enter(true, motionReduced)
                         },
                         exitTransition = {
                             if (isTabSwitch(initialState, targetState)) NexoMotion.tabExit(motionReduced)
-                            else NexoMotion.exit(true, motionReduced, 0.3f)
+                            else NexoMotion.exit(true, motionReduced, 0.24f)
                         },
                         popEnterTransition = {
                             if (isTabSwitch(initialState, targetState)) NexoMotion.tabEnter(motionReduced)
-                            else NexoMotion.enter(false, motionReduced, 0.3f)
+                            else NexoMotion.enter(false, motionReduced, 0.42f)
                         },
                         popExitTransition = {
                             if (isTabSwitch(initialState, targetState)) NexoMotion.tabExit(motionReduced)
