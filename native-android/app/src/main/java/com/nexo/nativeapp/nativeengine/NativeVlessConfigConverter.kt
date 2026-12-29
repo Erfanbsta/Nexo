@@ -35,7 +35,7 @@ object NativeVlessConfigConverter {
         require(network in setOf("ws", "httpupgrade") || xhttpNetwork || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
             "VLESS WebSocket path/host options require the ws transport."
         }
-        require(query["mode"].isNullOrBlank() || query["mode"] == "multi" || (xhttpNetwork && query["mode"] in setOf("auto", "packet-up", "stream-up"))) { "Unsupported VLESS transport mode." }
+        require(query["mode"].isNullOrBlank() || query["mode"] == "multi" || (xhttpNetwork && query["mode"]?.let { it in setOf("auto", "packet-up", "stream-up") } == true)) { "Unsupported VLESS transport mode." }
         require(network == "grpc" || xhttpNetwork || (query["servicename"].isNullOrBlank() && query["mode"].isNullOrBlank())) {
             "VLESS gRPC serviceName/mode options require the grpc transport."
         }
