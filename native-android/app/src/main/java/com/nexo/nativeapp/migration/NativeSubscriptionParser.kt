@@ -21,7 +21,16 @@ object NativeSubscriptionParser {
             "Subscription content is too large."
         }
 
-        val decoded = decodeIfBase64(content.trim().removePrefix("\uFEFF"))
+        val normalized = content.trim().removePrefix("\uFEFF")
+        if (normalized.startsWith("{")) {
+            val jsonProfile = NativeProfilePayloadParser.parse(normalized)
+            require(jsonProfile is ParsedNativeProfilePayload.XrayJson) {
+                "Subscription JSON must be a raw Xray config."
+            }
+            return ParsedSubscription(listOf(jsonProfile))
+        }
+
+        val decoded = decodeIfBase64(normalized)
         val entries = decoded.lineSequence()
             .map { it.trim().removePrefix("\uFEFF") }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
@@ -76,7 +85,10 @@ object NativeSubscriptionParser {
             bytes.fill(0)
         }
 
-        return decoded.takeIf { decodedText -> SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) } } ?: value
+        return decoded.takeIf { decodedText ->
+            decodedText.trimStart().startsWith("{") ||
+                SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) }
+        } ?: value
     }
 
     // socks5 is accepted by NativeProfilePayloadParser and must not be dropped here.
