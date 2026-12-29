@@ -30,6 +30,8 @@ A check in one column never implies a check in another. A resolver unit test is 
 | HTTPS proxy | TLS-capable HTTP converter and resolver dispatch (PR #344) | Import-supported | Not recorded per golden fixture | Not recorded |
 | Hysteria2 / hy2 | `NativeHysteria2ConfigConverter`, resolver dispatch (PR #344) | Import-supported | Not recorded per golden fixture | Not recorded |
 | Raw Xray JSON | bounded payload parser and resolver pass-through | Import-supported only; pass-through is not schema validation | Runtime validator exists in app path; per-feature results not recorded | Not recorded |
+| WireGuard outbound in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `wireguard` | Import-supported (raw JSON only); no WireGuard URI/file importer | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
+| MASQUE transport in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `masque`; stream config passes through | Import-supported (raw JSON only); no MASQUE URI importer | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
 | SOCKS4 / SOCKS4a | no converter; deliberately rejected | Unsupported / intentionally rejected | N/A | N/A |
 | WireGuard URI | no complete Nexo share-link converter | Not audited | Not recorded | Not recorded |
 | MASQUE URI | no complete Nexo share-link converter | Not audited | Not recorded | Not recorded |
@@ -90,4 +92,6 @@ The following areas are in the master-plan backlog. Do not advertise them as ful
 - `infra/conf/transport_internet.go`: `TransportProtocol.Build` and `StreamConfig`.
 - `infra/conf/transport_method.go`: `KCPConfig.Build` and transport settings builders.
 - `infra/conf/vless.go`: `VLessOutboundConfig.Build` and `parseVLESSEncryption`.
-- Nexo: `NativeProfileConfigResolver.kt`, `NativeVlessConfigConverter.kt`, `NativeVmessConfigConverter.kt`, `NativeHysteria2ConfigConverter.kt`, `NativeHttpConfigConverter.kt`, `NativeXrayConfigCompatibilityValidator.kt`.
+- `infra/conf/wireguard.go`: WireGuard outbound schema and key parsing.
+- `infra/conf/transport_method.go`: MASQUE transport schema and validation.
+- Nexo: `NativeProfilePayloadParser.kt`, `NativeProfileConfigResolver.kt`, `NativeXrayConfigAssembler.kt`, `NativeVlessConfigConverter.kt`, `NativeVmessConfigConverter.kt`, `NativeHysteria2ConfigConverter.kt`, `NativeHttpConfigConverter.kt`, `NativeXrayConfigCompatibilityValidator.kt`.
