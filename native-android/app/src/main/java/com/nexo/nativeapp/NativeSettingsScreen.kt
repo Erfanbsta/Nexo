@@ -173,12 +173,18 @@ internal fun NativeSettingsScreen(
             }
             InsetDivider()
             SwitchRow(
-                "Reduce motion",
-                checked = reduceMotionPreference || forceReduceMotion,
-                onCheckedChange = { scope.launch { preferences.setReduceMotionEnabled(it) } },
+                "Animations",
+                checked = !reduceMotionPreference && !forceReduceMotion,
+                onCheckedChange = { enabled ->
+                    scope.launch { preferences.setReduceMotionEnabled(!enabled) }
+                },
                 enabled = !forceReduceMotion,
                 icon = R.drawable.ic_motion,
-                supporting = if (forceReduceMotion) "Set by Android animation settings" else "Turn off animations",
+                supporting = if (forceReduceMotion) {
+                    "Disabled by Android animation settings"
+                } else {
+                    "Enable smooth screen and interface transitions"
+                },
             )
             InsetDivider()
             SwitchRow(
