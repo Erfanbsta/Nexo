@@ -48,14 +48,16 @@ object NativeVmessConfigConverter {
             "Unsupported VMess security '$cipher'."
         }
         val network = profile.optString("net", "tcp").lowercase()
-        require(network in setOf("tcp", "raw", "kcp", "ws", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VMess transport '$network'." }
+        require(network in setOf("tcp", "raw", "kcp", "mkcp", "ws", "websocket", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VMess transport '$network'." }
+        val kcpNetwork = network == "kcp" || network == "mkcp"
+        val websocketNetwork = network == "ws" || network == "websocket"
         val xhttpNetwork = network == "xhttp" || network == "splithttp"
         val httpUpgradeNetwork = network == "httpupgrade"
         val transportHost = profile.optString("host")
         val transportPath = profile.optString("path")
         val grpcMode = profile.optString("mode")
-        require(network in setOf("ws", "httpupgrade") || xhttpNetwork || transportHost.isBlank()) { "VMess transport host requires ws, HTTPUpgrade or XHTTP." }
-        require(network in setOf("ws", "httpupgrade") || xhttpNetwork || transportPath.isBlank() || network == "grpc") { "VMess transport path requires ws, HTTPUpgrade, XHTTP or grpc." }
+        require(websocketNetwork || httpUpgradeNetwork || xhttpNetwork || transportHost.isBlank()) { "VMess transport host requires ws, HTTPUpgrade or XHTTP." }
+        require(websocketNetwork || httpUpgradeNetwork || xhttpNetwork || transportPath.isBlank() || network == "grpc") { "VMess transport path requires ws, HTTPUpgrade, XHTTP or grpc." }
         require(network == "grpc" || xhttpNetwork || grpcMode.isBlank()) { "VMess mode requires grpc or XHTTP." }
         require(!xhttpNetwork || grpcMode.isBlank() || grpcMode in setOf("auto", "packet-up", "stream-up")) { "Unsupported VMess XHTTP mode." }
         require(network != "grpc" || grpcMode.isBlank() || grpcMode.equals("multi", true)) { "Unsupported VMess gRPC mode." }
@@ -68,41 +70,30 @@ object NativeVmessConfigConverter {
             else -> throw IllegalArgumentException("Unsupported VMess mKCP header type '$headerType'.")
         }
         val kcpSeed = profile.optString("seed").takeIf { it.isNotBlank() }
-        require(kcpSeed == null || kcpSeed.length <= 256) { "VMess mKCP seed is too long." }
-        val kcpFields = listOf("mtu", "tti", "uplinkCapacity", "downlinkCapacity", "congestion", "readBufferSize", "writeBufferSize")
-        require(network == "kcp" || (headerType == "none" && kcpSeed == null && kcpFields.none { profile.has(it) })) {
+        val kcpFields = listOf("mtu", "tti", "uplinkCapacity", "downlinkCapacity", "cwndMultiplier", "maxSendingWindow", "congestion", "readBufferSize", "writeBufferSize")
+        require(kcpNetwork || (headerType == "none" && kcpSeed == null && kcpFields.none { profile.has(it) })) {
             "VMess mKCP settings require the kcp transport."
         }
         val tlsMode = profile.optString("tls", "").lowercase()
         require(tlsMode in setOf("", "tls", "true", "1", "none", "false", "0")) { "Unsupported VMess security mode." }
         val tlsEnabled = tlsMode in setOf("tls", "true", "1")
-        require(profile.optString("allowInsecure", "false").lowercase() !in setOf("true", "1")) { "Insecure TLS bypass is unsupported." }
-        val stream = JSONObject().put("network", if (xhttpNetwork) "xhttp" else network).put("security", if (tlsEnabled) "tls" else "none")
-        if (network == "kcp") { stream.remove("network"); stream.put("method", "mkcp") }
+        val allowInsecure = profile.optString("allowInsecure", "false").trim().lowercase()
+        require(allowInsecure in setOf("false", "0")) { "Insecure TLS bypass or malformed allowInsecure value is unsupported." }
+        val stream = JSONObject().put("network", when {
+            xhttpNetwork -> "xhttp"
+            kcpNetwork -> "mkcp"
+            else -> network
+        }).put("security", if (tlsEnabled) "tls" else "none")
         transportHost.takeIf { it.isNotBlank() }?.let { require(it.length <= 253 && it.none(Char::isWhitespace)) { "VMess transport host is invalid." } }
         transportPath.takeIf { it.isNotBlank() }?.let { require(it.length <= 2048) { "VMess transport path is too long." } }
-        if (network == "kcp") {
-            val numericKcpFields = listOf("mtu", "tti", "uplinkCapacity", "downlinkCapacity")
-            require(numericKcpFields.all { field -> profile.optString(field).isBlank() || profile.optString(field).toIntOrNull() != null }) {
-                "VMess mKCP numeric options must be valid integers."
-            }
+        if (kcpNetwork) {
             val kcp = JSONObject()
-            profile.optString("mtu").takeIf { it.isNotBlank() }?.toIntOrNull()?.let {
-                require(it in 576..1460) { "VMess mKCP MTU must be between 576 and 1460." }
-                kcp.put("mtu", it)
-            }
-            profile.optString("tti").takeIf { it.isNotBlank() }?.toIntOrNull()?.let {
-                require(it in 10..100) { "VMess mKCP TTI must be between 10 and 100 ms." }
-                kcp.put("tti", it)
-            }
-            profile.optString("uplinkCapacity").takeIf { it.isNotBlank() }?.toIntOrNull()?.let {
-                require(it in 0..1000) { "VMess mKCP uplink capacity is invalid." }
-                kcp.put("uplinkCapacity", it)
-            }
-            profile.optString("downlinkCapacity").takeIf { it.isNotBlank() }?.toIntOrNull()?.let {
-                require(it in 0..1000) { "VMess mKCP downlink capacity is invalid." }
-                kcp.put("downlinkCapacity", it)
-            }
+            putUnsignedKcpOption(profile, kcp, "mtu", minimum = 21)
+            putUnsignedKcpOption(profile, kcp, "tti", minimum = 10, maximum = 1000)
+            putUnsignedKcpOption(profile, kcp, "uplinkCapacity")
+            putUnsignedKcpOption(profile, kcp, "downlinkCapacity")
+            putUnsignedKcpOption(profile, kcp, "cwndMultiplier", minimum = 1)
+            putUnsignedKcpOption(profile, kcp, "maxSendingWindow", minimum = 1)
             require(profile.optString("congestion").isBlank() && profile.optString("readBufferSize").isBlank() && profile.optString("writeBufferSize").isBlank()) {
                 "Legacy VMess congestion/read/write buffer options have no equivalent in the pinned Xray mKCP schema."
             }
@@ -114,7 +105,7 @@ object NativeVmessConfigConverter {
                 )))
             }
         }
-        if (network == "ws") {
+        if (websocketNetwork) {
             val ws = JSONObject()
             profile.optString("path").takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
             profile.optString("host").takeIf { it.isNotBlank() }?.let { ws.put("headers", JSONObject().put("Host", it)) }
