@@ -69,12 +69,22 @@ object NativeHysteria2ConfigConverter {
             .put("alpn", JSONArray(alpn ?: listOf("h3")))
         if (insecure == "1" || insecure == "true") tls.put("allowInsecure", true)
         stream.put("tlsSettings", tls)
+        val finalmask = JSONObject()
         if (obfs == "salamander") {
-            stream.put("finalmask", JSONObject().put("udp", JSONArray().put(
-                JSONObject().put("type", "salamander")
-                    .put("settings", JSONObject().put("password", obfsPassword))
-            )))
+            finalmask.put("udp", JSONArray().put(JSONObject().put("type", "salamander")
+                .put("settings", JSONObject().put("password", obfsPassword))))
         }
+        if (hopPorts != null || (upMbps != null && upMbps > 0) || (downMbps != null && downMbps > 0)) {
+            val quicParams = JSONObject()
+            if (hopPorts != null) quicParams.put("udpHop", JSONObject().put("ports", hopPorts).put("interval", hopInterval ?: 30))
+            if ((upMbps != null && upMbps > 0) || (downMbps != null && downMbps > 0)) {
+                quicParams.put("congestion", "force-brutal")
+                if (upMbps != null && upMbps > 0) quicParams.put("brutalUp", "$upMbps mbps")
+                if (downMbps != null && downMbps > 0) quicParams.put("brutalDown", "$downMbps mbps")
+            }
+            finalmask.put("quicParams", quicParams)
+        }
+        if (finalmask.length() > 0) stream.put("finalmask", finalmask)
         val outbound = JSONObject().put("tag", "proxy").put("protocol", "hysteria")
             .put("settings", settings).put("streamSettings", stream)
         return JSONObject().put("log", JSONObject().put("loglevel", "warning"))
@@ -84,7 +94,16 @@ object NativeHysteria2ConfigConverter {
             .toString()
     }
 
-    private fun validatePortRanges(value: String) {\n        require(value.length <= 256) { "Hysteria2 port hopping range is too long." }\n        value.split(",").forEach { item ->\n            val parts = item.trim().split("-")\n            require(parts.size in 1..2 && parts.all { it.toIntOrNull() in 1..65535 }) { "Hysteria2 port hopping range is malformed." }\n            if (parts.size == 2) require(parts[0].toInt() <= parts[1].toInt()) { "Hysteria2 port range start exceeds end." }\n        }\n    }\n\n    private fun parseQuery(raw: String): Map<String, String> {
+    private fun validatePortRanges(value: String) {
+        require(value.length <= 256) { "Hysteria2 port hopping range is too long." }
+        value.split(",").forEach { item ->
+            val parts = item.trim().split("-")
+            require(parts.size in 1..2 && parts.all { it.toIntOrNull() in 1..65535 }) { "Hysteria2 port hopping range is malformed." }
+            if (parts.size == 2) require(parts[0].toInt() <= parts[1].toInt()) { "Hysteria2 port range start exceeds end." }
+        }
+    }
+
+    private fun parseQuery(raw: String): Map<String, String> {
         if (raw.isBlank()) return emptyMap()
         val result = linkedMapOf<String, String>()
         raw.split('&').filter { it.isNotBlank() }.forEach { pair ->
