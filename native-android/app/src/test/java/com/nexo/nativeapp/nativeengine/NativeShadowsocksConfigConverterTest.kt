@@ -66,6 +66,15 @@ class NativeShadowsocksConfigConverterTest {
         assertEquals("2022-blake3-aes-128-gcm", aes128Server.getString("method"))
         assertEquals(aes128Key, aes128Server.getString("password"))
 
+        val aes256Key = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { (it + 2).toByte() })
+        val aes256 = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("2022-blake3-aes-256-gcm:$aes256Key".toByteArray())
+        val aes256Server = JSONObject(NativeShadowsocksConfigConverter.convert(
+            "ss://$aes256@server.example:8388"
+        )).getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings").getJSONArray("servers").getJSONObject(0)
+        assertEquals("2022-blake3-aes-256-gcm", aes256Server.getString("method"))
+
         val chachaKey = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { (it + 1).toByte() })
         val chacha = java.util.Base64.getUrlEncoder().withoutPadding()
             .encodeToString("2022-blake3-chacha20-poly1305:$chachaKey".toByteArray())
