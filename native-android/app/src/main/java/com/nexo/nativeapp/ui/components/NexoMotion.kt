@@ -12,7 +12,7 @@ import androidx.compose.animation.slideOutHorizontally
 /** One motion language for the whole app: a fast start with a long, soft landing. */
 object NexoMotion {
     val Easing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
-    const val DURATION = 320
+    const val DURATION = 260
 
     /** [forward] enters from the trailing edge, otherwise from the leading edge. */
     fun enter(forward: Boolean, reduced: Boolean, distance: Float = 1f): EnterTransition =
