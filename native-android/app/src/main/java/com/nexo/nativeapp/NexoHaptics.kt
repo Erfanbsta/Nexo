@@ -1,27 +1,16 @@
 package com.nexo.nativeapp
 
-import android.content.Context
-import android.os.VibrationEffect
-import android.os.VibratorManager
-import android.provider.Settings
+import android.view.HapticFeedbackConstants
+import android.view.View
 
-/** Device-level haptic confirmation for connection and completed-ping events. */
+/**
+ * Uses Android's view haptic-feedback pipeline for semantic UI confirmations.
+ *
+ * Unlike calling Vibrator directly, performHapticFeedback lets the platform and
+ * device manufacturer apply the user's system haptic settings and tuned effect.
+ */
 internal object NexoHaptics {
-    fun tick(context: Context) {
-        val systemHapticsEnabled = runCatching {
-            Settings.System.getInt(
-                context.contentResolver,
-                Settings.System.HAPTIC_FEEDBACK_ENABLED,
-                1,
-            ) != 0
-        }.getOrDefault(true)
-        if (!systemHapticsEnabled) return
-
-        runCatching {
-            val vibrator = context.getSystemService(VibratorManager::class.java)?.defaultVibrator
-                ?: return
-            if (!vibrator.hasVibrator()) return
-            vibrator.vibrate(VibrationEffect.createOneShot(32L, 110))
-        }
+    fun tick(view: View) {
+        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
     }
 }
