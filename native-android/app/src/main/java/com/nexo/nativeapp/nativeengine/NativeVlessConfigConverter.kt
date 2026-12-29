@@ -46,7 +46,17 @@ object NativeVlessConfigConverter {
             "VLESS gRPC serviceName/mode options require the grpc transport."
         }
         require(securityOptionsAllowed(query)) { "VLESS TLS options require TLS or Reality security." }
-        require(query["headertype"].isNullOrBlank() || query["headertype"] == "none") { "Unsupported TCP header obfuscation." }
+        val kcpHeader = when (query["headertype"]?.lowercase()) {
+            null, "", "none" -> ""
+            "srtp", "utp", "dtls", "wireguard", "dns" -> query.getValue("headertype").lowercase()
+            "wechat-video", "wechat" -> "wechat"
+            else -> throw IllegalArgumentException("Unsupported VLESS mKCP header type.")
+        }
+        val kcpSeed = query["seed"]?.takeIf { it.isNotBlank() }
+        require(kcpSeed == null || kcpSeed.length <= 256) { "VLESS mKCP seed is too long." }
+        require(kcpNetwork || (kcpHeader.isBlank() && kcpSeed == null)) {
+            "VLESS mKCP header/seed options require the kcp transport."
+        }
         require(query["flow"].isNullOrBlank() || query["flow"] == "xtls-rprx-vision") { "Unsupported VLESS flow." }
         require(query["allowinsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
         val security = query["security"]?.lowercase() ?: "none"
@@ -93,6 +103,14 @@ object NativeVlessConfigConverter {
             putUnsignedKcpOption(query, kcp, "cwndMultiplier", minimum = 1)
             putUnsignedKcpOption(query, kcp, "maxSendingWindow", minimum = 1)
             stream.put("kcpSettings", kcp)
+            if (kcpHeader.isNotBlank() || kcpSeed != null) {
+                stream.put("finalmask", JSONObject().put("udp", JSONArray().put(
+                    JSONObject().put("type", "mkcp-legacy").put(
+                        "settings",
+                        JSONObject().put("header", kcpHeader).put("value", kcpSeed.orEmpty()),
+                    ),
+                )))
+            }
         }
         if (network == "ws") {
             val ws = JSONObject()
@@ -186,7 +204,7 @@ object NativeVlessConfigConverter {
         "type", "network", "headertype", "flow", "allowinsecure", "security",
         "path", "host", "servicename", "mode", "authority", "extra", "sni", "fp", "alpn",
         "pbk", "sid", "spx", "encryption", "mtu", "tti", "uplinkcapacity",
-        "downlinkcapacity", "cwndmultiplier", "maxsendingwindow"
+        "downlinkcapacity", "cwndmultiplier", "maxsendingwindow", "seed"
     )
 
     private fun putUnsignedKcpOption(
