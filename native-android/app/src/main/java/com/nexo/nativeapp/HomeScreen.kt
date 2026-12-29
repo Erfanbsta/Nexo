@@ -435,7 +435,7 @@ internal fun HomeScreen(
                     GroupedRow(0, members.size + 1, Modifier.alive(life, "source-${source.id}").then(slideIn)) { SourceHeader(source, members.size, subscriptions, reduceMotion) }
                 }
                 itemsIndexed(members, key = { _, it -> "${source.id}-${it.id}" }) { index, profile ->
-                    row(profile, index + 1, members.size + 1, (if (lowRamDevice) Modifier else Modifier.animateItem()).alive(life, "${source.id}-${profile.id}"))
+                    row(profile, index + 1, members.size + 1, Modifier.animateItem().alive(life, "${source.id}-${profile.id}"))
                 }
             }
         }
