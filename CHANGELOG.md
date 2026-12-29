@@ -4,6 +4,9 @@
 
 ### Improvements
 - All dialogs, menus and short messages share one look and entrance animation.
+- The add menu and subscription menu are now the same card, growing out of their button.
+- The screen behind menus and dialogs is blurred (Android 12 and later).
+- Back gestures preview the previous screen as you swipe, and bottom tabs cross-fade.
 - The selected config is outlined along its card shape.
 - "Server" and "profile" wording is now "config" throughout.
 

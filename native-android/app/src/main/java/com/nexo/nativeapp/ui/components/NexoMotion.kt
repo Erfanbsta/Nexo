@@ -1,5 +1,7 @@
 package com.nexo.nativeapp.ui.components
 
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
@@ -24,4 +26,12 @@ object NexoMotion {
         val slide = slideOutHorizontally(tween(DURATION, easing = Easing)) { width -> ((if (forward) -width else width) * distance).toInt() }
         return if (distance < 1f) slide + fadeOut(tween(DURATION, easing = Easing), targetAlpha = 0.6f) else slide
     }
+
+    /** Bottom tabs sit side by side, so they cross-fade in place instead of sliding. */
+    fun tabEnter(reduced: Boolean): EnterTransition =
+        if (reduced) EnterTransition.None
+        else fadeIn(tween(260, delayMillis = 60, easing = Easing)) + scaleIn(tween(320, easing = Easing), initialScale = 0.97f)
+
+    fun tabExit(reduced: Boolean): ExitTransition =
+        if (reduced) ExitTransition.None else fadeOut(tween(110))
 }

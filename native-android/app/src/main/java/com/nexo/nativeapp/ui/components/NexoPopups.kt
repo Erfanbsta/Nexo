@@ -1,5 +1,27 @@
 package com.nexo.nativeapp.ui.components
 
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.blur
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
+import androidx.annotation.DrawableRes
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -67,6 +89,130 @@ fun Modifier.popIn(origin: TransformOrigin = TransformOrigin.Center): Modifier {
     }
 }
 
+/** How many popups are open, so the screen behind them can be blurred. */
+private object PopupBackdrop {
+    var open by mutableIntStateOf(0)
+}
+
+/** Put this on the root of the app. Real blur needs Android 12; older versions only dim. */
+@Composable
+fun Modifier.popupBlur(): Modifier {
+    val radius by animateDpAsState(
+        if (PopupBackdrop.open > 0) 16.dp else 0.dp,
+        tween(if (LocalReduceMotion.current) 0 else 260),
+        label = "popup-blur",
+    )
+    return if (radius > 0.5.dp) blur(radius) else this
+}
+
+@Composable
+private fun BlursBackdrop() {
+    DisposableEffect(Unit) {
+        PopupBackdrop.open++
+        onDispose { PopupBackdrop.open-- }
+    }
+}
+
+/** Call inside a Dialog: a light dim, because the blur already separates the popup. */
+@Composable
+private fun SoftDim() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+    SideEffect { window?.setDimAmount(if (Build.VERSION.SDK_INT >= 31) 0.22f else 0.45f) }
+}
+
+class NexoMenuItem(
+    @DrawableRes val icon: Int,
+    val label: String,
+    val destructive: Boolean = false,
+    val onClick: () -> Unit,
+)
+
+/**
+ * The one popup menu: a rounded card that grows out of its button, over a blurred screen.
+ * [anchor] is the button's bounds on screen; the card opens below it, or above when there is no room.
+ */
+@Composable
+fun NexoMenu(anchor: Rect, onDismiss: () -> Unit, items: List<NexoMenuItem>) {
+    val reduced = LocalReduceMotion.current
+    val scope = rememberCoroutineScope()
+    val progress = remember { Animatable(if (reduced) 1f else 0f) }
+    var closing by remember { mutableStateOf(false) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val opensUp = remember { booleanArrayOf(false) }
+
+    fun close(then: () -> Unit = {}) {
+        if (closing) return
+        closing = true
+        scope.launch {
+            if (!reduced) progress.animateTo(0f, tween(150, easing = NexoMotion.Easing))
+            onDismiss()
+            then()
+        }
+    }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow))
+    }
+    if (!closing) BlursBackdrop()
+
+    Dialog(
+        onDismissRequest = { close() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        SoftDim()
+        Box(
+            Modifier.fillMaxSize()
+                .onGloballyPositioned { origin = it.positionOnScreen() }
+                .clickable(interactionSource = null, indication = null, onClickLabel = "Close menu") { close() },
+        ) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = 12.dp,
+                modifier = Modifier
+                    .layout { measurable, constraints ->
+                        val margin = 18.dp.roundToPx()
+                        val gap = 6.dp.roundToPx()
+                        val bottomLimit = constraints.maxHeight - 56.dp.roundToPx()
+                        val width = minOf(264.dp.roundToPx(), constraints.maxWidth - margin * 2)
+                        val card = measurable.measure(
+                            Constraints(minWidth = width, maxWidth = width, maxHeight = bottomLimit - margin),
+                        )
+                        val below = (anchor.bottom - origin.y).roundToInt() + gap
+                        val above = (anchor.top - origin.y).roundToInt() - gap - card.height
+                        opensUp[0] = below + card.height > bottomLimit && above >= margin
+                        val top = if (opensUp[0]) above
+                        else below.coerceAtMost(bottomLimit - card.height).coerceAtLeast(margin)
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            card.place(constraints.maxWidth - margin - card.width, top)
+                        }
+                    }
+                    .graphicsLayer {
+                        val scale = 0.6f + 0.4f * progress.value
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = progress.value.coerceIn(0f, 1f)
+                        transformOrigin = TransformOrigin(1f, if (opensUp[0]) 1f else 0f)
+                    },
+            ) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    items.forEachIndexed { index, item ->
+                        NavRow(
+                            item.icon,
+                            item.label,
+                            onClick = { close(item.onClick) },
+                            chevron = false,
+                            destructive = item.destructive,
+                        )
+                        if (index < items.lastIndex) InsetDivider()
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Nexo dialog card with two equal pill buttons. Takes the same slots as a Material AlertDialog. */
 @Composable
 fun NexoDialog(
@@ -76,7 +222,9 @@ fun NexoDialog(
     dismissButton: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
 ) {
+    BlursBackdrop()
     Dialog(onDismissRequest = onDismissRequest) {
+        SoftDim()
         Surface(
             modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth().popIn(),
             shape = RoundedCornerShape(28.dp),
