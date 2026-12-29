@@ -192,7 +192,7 @@ internal fun NativeSettingsScreen(
                 checked = hapticsEnabled,
                 onCheckedChange = { scope.launch { preferences.setHapticsEnabled(it) } },
                 icon = R.drawable.ic_vibrate,
-                supporting = "Vibrate on connect",
+                supporting = "Vibrate on connect and when ping tests finish",
             )
         }
 
