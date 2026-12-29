@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -67,8 +68,11 @@ class NativeVlessConfigConverterTest {
     fun rejectsUnsupportedTransportAndInsecureTls() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         try {
-            NativeVlessConfigConverter.convert(base + "type=kcp&security=none")
-            throw AssertionError("Unsupported transport must be rejected")
+            NativeVlessConfigConverter.convert(base + "type=quic&security=none")
+            throw AssertionError("Removed QUIC transport must be rejected")
+        assertRejected(base + "type=h2&security=none")
+        assertRejected(base + "type=h3&security=none")
+        assertRejected(base + "type=http&security=none")
         } catch (_: IllegalArgumentException) { }
         try {
             NativeVlessConfigConverter.convert(base + "type=tcp&security=tls&allowInsecure=1")
@@ -94,6 +98,8 @@ class NativeVlessConfigConverterTest {
         assertRejected(base + "type=tcp&security=reality&pbk=key")
         assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&allowInsecure=1")
         assertRejected(base + "type=tcp&security=tls&allowInsecure=True")
+        assertRejected(base + "type=tcp&security=tls&allowInsecure=%20true%20")
+        assertRejected(base + "type=tcp&security=tls&allowInsecure=maybe")
     }
 
     @Test
@@ -112,6 +118,28 @@ class NativeVlessConfigConverterTest {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         assertRejected(base + "type=tcp&security=none&flow=xtls-rprx-vision")
         assertRejected(base + "type=tcp&security=tls&headerType=http")
+    }
+
+    @Test
+    fun acceptsRawAliasForVlessVisionFlow() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=raw&security=tls&flow=xtls-rprx-vision"
+        val user = JSONObject(NativeVlessConfigConverter.convert(link))
+            .getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings").getJSONArray("vnext").getJSONObject(0)
+            .getJSONArray("users").getJSONObject(0)
+        assertEquals("xtls-rprx-vision", user.getString("flow"))
+    }
+
+    @Test
+    fun supportsPinnedXrayVisionUdp443Flow() {
+        val raw = NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=tls&sni=front.example&flow=xtls-rprx-vision-udp443"
+        )
+        val session = NativeXrayConfigAssembler(portAllocator = { 24_323 }).assemble(raw)
+        val outbounds = JSONObject(session.json).getJSONArray("outbounds")
+        val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
+            .single { it.optString("tag") == "proxy" }
+        assertEquals("xtls-rprx-vision-udp443", proxy.getJSONObject("settings").getString("flow"))
     }
 
     @Test
@@ -173,12 +201,31 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
+    fun acceptsPinnedXrayWebsocketAlias() {
+        val stream = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=websocket&path=%2Fedge&host=cdn.example"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("websocket", stream.getString("network"))
+        assertEquals("/edge", stream.getJSONObject("wsSettings").getString("path"))
+        assertEquals("cdn.example", stream.getJSONObject("wsSettings").getJSONObject("headers").getString("Host"))
+    }
+
+    @Test
     fun acceptsCaseInsensitiveKnownQueryKeys() {
         val link = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?TYPE=ws&SECURITY=tls&SNI=cdn.example.com"
         val stream = JSONObject(NativeVlessConfigConverter.convert(link))
             .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
         assertEquals("ws", stream.getString("network"))
         assertEquals("cdn.example.com", stream.getJSONObject("tlsSettings").getString("serverName"))
+    }
+
+    @Test
+    fun acceptsEquivalentCaseVariantNetworkAliasesAndRejectsRealConflicts() {
+        val stream = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=TCP&network=tcp"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("tcp", stream.getString("network"))
+        assertRejected("vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=ws&network=tcp")
     }
 
     @Test
@@ -203,6 +250,98 @@ class NativeVlessConfigConverterTest {
     @Test
     fun rejectsMalformedXhttpExtraJson() {
         assertRejected("vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=xhttp&extra=%7Bbad%7D")
+    }
+
+    @Test
+    fun convertsLegacyMkcpHeaderAndSeedThroughPinnedFinalMaskSchema() {
+        val config = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=kcp&headerType=wechat-video&seed=secret-seed"
+        ))
+        val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
+        assertEquals("mkcp-legacy", mask.getString("type"))
+        assertEquals("wechat", mask.getJSONObject("settings").getString("header"))
+        assertEquals("secret-seed", mask.getJSONObject("settings").getString("value"))
+    }
+
+    @Test
+    fun rejectsUnknownMkcpHeaderAndSeedOnOtherTransports() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?"
+        assertRejected(base + "type=kcp&headerType=unknown")
+        assertRejected(base + "type=tcp&seed=secret-seed")
+    }
+
+    @Test
+    fun rejectsRealityOnTransportsNotSupportedByPinnedXray() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?"
+        val reality = "security=reality&sni=front.example&fp=chrome&pbk=public-key"
+        assertRejected(base + "type=ws&" + reality)
+        assertRejected(base + "type=httpupgrade&" + reality)
+        assertRejected(base + "type=kcp&" + reality)
+    }
+
+    @Test
+    fun convertsVlessMkcpAndPreservesPinnedXraySettings() {
+        val config = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=kcp&security=none&mtu=1350&tti=50&uplinkCapacity=12&downlinkCapacity=100&cwndMultiplier=2&maxSendingWindow=64"
+        ))
+        val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("mkcp", stream.getString("network"))
+        val kcp = stream.getJSONObject("kcpSettings")
+        assertEquals(1350, kcp.getInt("mtu"))
+        assertEquals(50, kcp.getInt("tti"))
+        assertEquals(12, kcp.getInt("uplinkCapacity"))
+        assertEquals(100, kcp.getInt("downlinkCapacity"))
+        assertEquals(2, kcp.getInt("cwndMultiplier"))
+        assertEquals(64, kcp.getInt("maxSendingWindow"))
+    }
+
+    @Test
+    fun acceptsMkcpAliasAndRejectsInvalidOrMisplacedKcpOptions() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?"
+        val stream = JSONObject(NativeVlessConfigConverter.convert(base + "type=mkcp&mtu=1350"))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("mkcp", stream.getString("network"))
+        assertEquals(1350, stream.getJSONObject("kcpSettings").getInt("mtu"))
+
+        assertRejected(base + "type=kcp&mtu=20")
+        assertRejected(base + "type=kcp&tti=1001")
+        assertRejected(base + "type=kcp&cwndMultiplier=0")
+        assertRejected(base + "type=kcp&maxSendingWindow=0")
+        assertRejected(base + "type=kcp&mtu=not-a-number")
+        assertRejected(base + "type=tcp&mtu=1350")
+    }
+
+    @Test
+    fun preservesMlkemEncryptionThroughNativeSessionAssembly() {
+        val encryption = "mlkem768x25519plus.random.1rtt.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+        val raw = NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?encryption=$encryption"
+        )
+        val session = NativeXrayConfigAssembler(portAllocator = { 24_321 }).assemble(raw)
+        val outbounds = JSONObject(session.json).getJSONArray("outbounds")
+        val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
+            .single { it.optString("tag") == "proxy" }
+        assertEquals(encryption, proxy.getJSONObject("settings").getString("encryption"))
+        assertFalse(proxy.getJSONObject("settings").has("vnext"))
+    }
+
+    @Test
+    fun preservesMkcpTransportAndFinalMaskThroughNativeSessionAssembly() {
+        val raw = NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=kcp&mtu=1350&tti=50&headerType=wechat-video&seed=secret-seed"
+        )
+        val session = NativeXrayConfigAssembler(portAllocator = { 24_322 }).assemble(raw)
+        val outbounds = JSONObject(session.json).getJSONArray("outbounds")
+        val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
+            .single { it.optString("tag") == "proxy" }
+        val stream = proxy.getJSONObject("streamSettings")
+        assertEquals("mkcp", stream.getString("network"))
+        assertEquals(1350, stream.getJSONObject("kcpSettings").getInt("mtu"))
+        val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
+        assertEquals("mkcp-legacy", mask.getString("type"))
+        assertEquals("wechat", mask.getJSONObject("settings").getString("header"))
+        assertEquals("secret-seed", mask.getJSONObject("settings").getString("value"))
     }
 
     private fun assertRejected(link: String) {

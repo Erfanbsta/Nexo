@@ -2,6 +2,7 @@ package com.nexo.nativeapp.migration
 
 import java.net.URI
 import java.net.URLDecoder
+import java.util.Locale
 
 /**
  * Validated VLESS link metadata for the Native profile pipeline.
@@ -56,7 +57,7 @@ object ProfileLinkParser {
         val alpn = parameters["alpn"]?.takeIf { it.isNotBlank() }
         val transportPath = parameters["path"]?.takeIf { it.isNotBlank() }
         val transportHost = parameters["host"]?.takeIf { it.isNotBlank() }
-        val serviceName = parameters["serviceName"]?.takeIf { it.isNotBlank() }
+        val serviceName = parameters["servicename"]?.takeIf { it.isNotBlank() }
 
         listOfNotNull(network, security, flow, serverName, fingerprint, alpn, transportPath, transportHost, serviceName)
             .forEach { require(it.length <= MAX_PARAMETER_LENGTH) { "VLESS parameter is too long." } }
@@ -80,7 +81,7 @@ object ProfileLinkParser {
         val result = linkedMapOf<String, String>()
         rawQuery.split('&').filter { it.isNotBlank() }.forEach { pair ->
             val parts = pair.split('=', limit = 2)
-            val key = decode(parts[0]).trim()
+            val key = decode(parts[0]).trim().lowercase(Locale.ROOT)
             val value = decode(parts.getOrElse(1) { "" })
             require(key.isNotBlank() && key.length <= 64) { "VLESS parameter name is invalid." }
             require(key !in result) { "VLESS link contains duplicate parameter '$key'." }

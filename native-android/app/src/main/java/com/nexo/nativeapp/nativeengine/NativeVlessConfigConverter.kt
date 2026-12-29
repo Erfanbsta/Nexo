@@ -27,29 +27,52 @@ object NativeVlessConfigConverter {
         require(uuid.matches(Regex("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}"))) { "VLESS UUID is malformed." }
 
         val query = parseQuery(uri.rawQuery.orEmpty())
-        require(query["type"].isNullOrBlank() || query["network"].isNullOrBlank() ||
-            query["type"] == query["network"]) { "Conflicting VLESS network options." }
-        val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
-        require(network in setOf("tcp", "raw", "ws", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VLESS transport '$network'." }
+        val typeNetwork = query["type"]?.lowercase()
+        val networkAlias = query["network"]?.lowercase()
+        require(typeNetwork.isNullOrBlank() || networkAlias.isNullOrBlank() ||
+            typeNetwork == networkAlias) { "Conflicting VLESS network options." }
+        val network = typeNetwork ?: networkAlias ?: "tcp"
+        require(network in setOf("tcp", "raw", "kcp", "mkcp", "ws", "websocket", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VLESS transport '$network'." }
+        val kcpNetwork = network == "kcp" || network == "mkcp"
+        val kcpOptionKeys = setOf("mtu", "tti", "uplinkcapacity", "downlinkcapacity", "cwndmultiplier", "maxsendingwindow")
+        require(kcpNetwork || kcpOptionKeys.none { !query[it].isNullOrBlank() }) {
+            "VLESS mKCP options require the kcp transport."
+        }
+        val websocketNetwork = network == "ws" || network == "websocket"
         val xhttpNetwork = network == "xhttp" || network == "splithttp"
         val httpUpgradeNetwork = network == "httpupgrade"
-        require(network in setOf("ws", "httpupgrade") || xhttpNetwork || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
-            "VLESS WebSocket path/host options require the ws transport."
+        require(websocketNetwork || httpUpgradeNetwork || xhttpNetwork || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
+            "VLESS path/host options require a transport that supports them."
         }
         require(query["mode"].isNullOrBlank() || query["mode"] == "multi" || (xhttpNetwork && query["mode"]?.let { it in setOf("auto", "packet-up", "stream-up", "stream-one") } == true)) { "Unsupported VLESS transport mode." }
         require(network == "grpc" || xhttpNetwork || (query["servicename"].isNullOrBlank() && query["mode"].isNullOrBlank())) {
             "VLESS gRPC serviceName/mode options require the grpc transport."
         }
         require(securityOptionsAllowed(query)) { "VLESS TLS options require TLS or Reality security." }
-        require(query["headertype"].isNullOrBlank() || query["headertype"] == "none") { "Unsupported TCP header obfuscation." }
-        require(query["flow"].isNullOrBlank() || query["flow"] == "xtls-rprx-vision") { "Unsupported VLESS flow." }
-        require(query["allowinsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
+        val kcpHeader = when (query["headertype"]?.lowercase()) {
+            null, "", "none" -> ""
+            "srtp", "utp", "dtls", "wireguard", "dns" -> query.getValue("headertype").lowercase()
+            "wechat-video", "wechat" -> "wechat"
+            else -> throw IllegalArgumentException("Unsupported VLESS mKCP header type.")
+        }
+        val kcpSeed = query["seed"]?.takeIf { it.isNotBlank() }
+        require(kcpNetwork || (kcpHeader.isBlank() && kcpSeed == null)) {
+            "VLESS mKCP header/seed options require the kcp transport."
+        }
+        require(query["flow"].isNullOrBlank() || query["flow"] in setOf("xtls-rprx-vision", "xtls-rprx-vision-udp443")) { "Unsupported VLESS flow." }
+        val allowInsecure = query["allowinsecure"]?.trim()?.lowercase()
+        require(allowInsecure.isNullOrEmpty() || allowInsecure in setOf("0", "false")) {
+            "Insecure TLS bypass or malformed allowInsecure value is unsupported."
+        }
         val security = query["security"]?.lowercase() ?: "none"
         require(security in setOf("none", "tls", "reality")) { "Unsupported VLESS security '$security'." }
+        require(security != "reality" || network in setOf("tcp", "raw", "grpc", "xhttp", "splithttp")) {
+            "Pinned Xray REALITY transport support is limited to RAW, XHTTP and gRPC."
+        }
         require(query["flow"].isNullOrBlank() || security in setOf("tls", "reality")) {
             "VLESS Vision flow requires TLS or Reality security."
         }
-        require(query["flow"].isNullOrBlank() || network == "tcp") {
+        require(query["flow"].isNullOrBlank() || network in setOf("tcp", "raw")) {
             "VLESS Vision flow is supported only with TCP transport."
         }
         // The value is deliberately case-sensitive: Xray's Base64URL key
@@ -70,8 +93,31 @@ object NativeVlessConfigConverter {
             }
         }
 
-        val stream = JSONObject().put("network", if (xhttpNetwork) "xhttp" else network).put("security", security)
-        if (network == "ws") {
+        val stream = JSONObject().put("network", when {
+            xhttpNetwork -> "xhttp"
+            kcpNetwork -> "mkcp"
+            network == "raw" -> "raw"
+            else -> network
+        }).put("security", security)
+        if (kcpNetwork) {
+            val kcp = JSONObject()
+            putUnsignedKcpOption(query, kcp, "mtu", minimum = 21)
+            putUnsignedKcpOption(query, kcp, "tti", minimum = 10, maximum = 1000)
+            putUnsignedKcpOption(query, kcp, "uplinkCapacity")
+            putUnsignedKcpOption(query, kcp, "downlinkCapacity")
+            putUnsignedKcpOption(query, kcp, "cwndMultiplier", minimum = 1)
+            putUnsignedKcpOption(query, kcp, "maxSendingWindow", minimum = 1)
+            stream.put("kcpSettings", kcp)
+            if (kcpHeader.isNotBlank() || kcpSeed != null) {
+                stream.put("finalmask", JSONObject().put("udp", JSONArray().put(
+                    JSONObject().put("type", "mkcp-legacy").put(
+                        "settings",
+                        JSONObject().put("header", kcpHeader).put("value", kcpSeed.orEmpty()),
+                    ),
+                )))
+            }
+        }
+        if (websocketNetwork) {
             val ws = JSONObject()
             query["path"]?.takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
             query["host"]?.takeIf { it.isNotBlank() }?.let { ws.put("headers", JSONObject().put("Host", it)) }
@@ -108,9 +154,6 @@ object NativeVlessConfigConverter {
             query["sni"]?.takeIf { it.isNotBlank() }?.let { tls.put("serverName", it) }
             query["fp"]?.takeIf { it.isNotBlank() }?.let { tls.put("fingerprint", it) }
             query["alpn"]?.takeIf { it.isNotBlank() }?.let { tls.put("alpn", JSONArray(it.split(','))) }
-            require(query["allowinsecure"] != "1" && query["allowinsecure"] != "true") {
-                "Insecure TLS certificate bypass is not supported in Native conversion."
-            }
             stream.put("tlsSettings", tls)
         }
         if (security == "reality") {
@@ -162,8 +205,24 @@ object NativeVlessConfigConverter {
     private val SUPPORTED_QUERY_KEYS = setOf(
         "type", "network", "headertype", "flow", "allowinsecure", "security",
         "path", "host", "servicename", "mode", "authority", "extra", "sni", "fp", "alpn",
-        "pbk", "sid", "spx", "encryption"
+        "pbk", "sid", "spx", "encryption", "mtu", "tti", "uplinkcapacity",
+        "downlinkcapacity", "cwndmultiplier", "maxsendingwindow", "seed"
     )
+
+    private fun putUnsignedKcpOption(
+        query: Map<String, String>,
+        target: JSONObject,
+        key: String,
+        minimum: Long = 0,
+        maximum: Long = 4_294_967_295L,
+    ) {
+        query[key.lowercase()]?.takeIf { it.isNotBlank() }?.let { raw ->
+            val value = raw.toLongOrNull()
+                ?: throw IllegalArgumentException("VLESS mKCP $key must be an integer.")
+            require(value in minimum..maximum) { "VLESS mKCP $key is outside the supported range." }
+            target.put(key, value)
+        }
+    }
 
     private fun parseQuery(raw: String): Map<String, String> {
         if (raw.isBlank()) return emptyMap()

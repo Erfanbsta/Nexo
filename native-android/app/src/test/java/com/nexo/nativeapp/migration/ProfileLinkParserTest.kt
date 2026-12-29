@@ -31,6 +31,21 @@ class ProfileLinkParserTest {
     }
 
     @Test
+    fun normalizesQueryKeyCaseAndRejectsCaseVariantDuplicates() {
+        val encryption = "mlkem768x25519plus.native.1rtt.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+        val parsed = ProfileLinkParser.parse(
+            "vless://id@example.com:443?ENCRYPTION=$encryption&TYPE=grpc&SERVICENAME=edge"
+        )
+        assertEquals(encryption, parsed.encryption)
+        assertEquals("grpc", parsed.network)
+        assertEquals("edge", parsed.serviceName)
+
+        assertThrows(IllegalArgumentException::class.java) {
+            ProfileLinkParser.parse("vless://id@example.com:443?type=ws&TYPE=tcp")
+        }
+    }
+
+    @Test
     fun rejectsUnsupportedOrMalformedVlessEncryption() {
         assertThrows(IllegalArgumentException::class.java) {
             ProfileLinkParser.parse("vless://id@example.com:443?encryption=aes-128-gcm")
