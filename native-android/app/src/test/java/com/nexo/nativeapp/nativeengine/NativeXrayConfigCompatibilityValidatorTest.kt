@@ -16,6 +16,19 @@ class NativeXrayConfigCompatibilityValidatorTest {
     }
 
     @Test
+    fun rejectsRemovedNonZeroVmessAlterIdButAllowsZero() {
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vmess","settings":{"alterId":1}}]}"""
+        ))
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vmess","settings":{"alterId":0}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vmess","settings":{"alterId":"1"}}]}"""
+        ))
+    }
+
+    @Test
     fun rejectsXdriveManagedTransportOnInboundAndOutbound() {
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
             """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"xdrive"}}]}"""

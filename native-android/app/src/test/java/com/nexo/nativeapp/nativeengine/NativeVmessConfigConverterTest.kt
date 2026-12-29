@@ -32,10 +32,13 @@ class NativeVmessConfigConverterTest {
 
     @Test
     fun rejectsUnsupportedNetworkMalformedUuidAndInsecureTls() {
-        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"bad","net":"kcp"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"bad","net":"quic"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":true}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"reality"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"1"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":"1"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":"maybe"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":" true "}"""))
     }
 
     @Test
@@ -112,11 +115,79 @@ class NativeVmessConfigConverterTest {
 
     @Test
     fun rejectsInvalidMtuTtiAndUnknownKcpHeader() {
-        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","mtu":"500"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","mtu":"20"}"""))
         assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","tti":"6000"}"""))
         assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","congestion":"true"}"""))
         assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","mtu":"not-a-number"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","tti":"1001"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","cwndMultiplier":"0"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","maxSendingWindow":"0"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","uplinkCapacity":"4294967296"}"""))
         assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","type":"unknown"}"""))
+    }
+
+
+    @Test
+    fun acceptsPinnedXrayMkcpRangesAndAlias() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"mkcp","mtu":"1500","tti":"500","uplinkCapacity":"1500","downlinkCapacity":"2000","cwndMultiplier":"2","maxSendingWindow":"1500"}"""
+        val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("mkcp", stream.getString("method"))
+        val kcp = stream.getJSONObject("kcpSettings")
+        assertEquals(1500, kcp.getInt("mtu"))
+        assertEquals(500, kcp.getInt("tti"))
+        assertEquals(1500, kcp.getInt("uplinkCapacity"))
+        assertEquals(2000, kcp.getInt("downlinkCapacity"))
+        assertEquals(2, kcp.getInt("cwndMultiplier"))
+        assertEquals(1500, kcp.getInt("maxSendingWindow"))
+    }
+
+    @Test
+    fun acceptsPinnedXrayWebsocketAlias() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"websocket","host":"cdn.example","path":"/edge"}"""
+        val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("websocket", stream.getString("network"))
+        assertEquals("/edge", stream.getJSONObject("wsSettings").getString("path"))
+    }
+
+    @Test
+    fun preservesMkcpOptionsThroughNativeSessionAssembly() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","mtu":"1500","tti":"500","cwndMultiplier":"2","maxSendingWindow":"1500","type":"srtp","seed":"session-seed"}"""
+        val raw = NativeVmessConfigConverter.convert("vmess://" + encoded(profile))
+        val session = NativeXrayConfigAssembler(portAllocator = { 24_324 }).assemble(raw)
+        val outbounds = JSONObject(session.json).getJSONArray("outbounds")
+        val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
+            .single { it.optString("tag") == "proxy" }
+        val stream = proxy.getJSONObject("streamSettings")
+        assertEquals("mkcp", stream.getString("method"))
+        assertEquals(1500, stream.getJSONObject("kcpSettings").getInt("mtu"))
+        val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
+        assertEquals("srtp", mask.getJSONObject("settings").getString("header"))
+        assertEquals("session-seed", mask.getJSONObject("settings").getString("value"))
+    }
+
+
+    @Test
+    fun preservesVmessMkcpSettingsThroughNativeSessionAssembly() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"mkcp","mtu":"1500","tti":"500","uplinkCapacity":"1500","downlinkCapacity":"2000","cwndMultiplier":"2","maxSendingWindow":"1500","type":"wechat-video","seed":"session-seed"}"""
+        val raw = NativeVmessConfigConverter.convert("vmess://" + encoded(profile))
+        val session = NativeXrayConfigAssembler(portAllocator = { 24_325 }).assemble(raw)
+        val outbounds = JSONObject(session.json).getJSONArray("outbounds")
+        val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
+            .single { it.optString("tag") == "proxy" }
+        val stream = proxy.getJSONObject("streamSettings")
+        assertEquals("mkcp", stream.getString("method"))
+        val kcp = stream.getJSONObject("kcpSettings")
+        assertEquals(1500, kcp.getInt("mtu"))
+        assertEquals(500, kcp.getInt("tti"))
+        assertEquals(1500, kcp.getInt("uplinkCapacity"))
+        assertEquals(2000, kcp.getInt("downlinkCapacity"))
+        assertEquals(2, kcp.getInt("cwndMultiplier"))
+        assertEquals(1500, kcp.getInt("maxSendingWindow"))
+        val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
+        assertEquals("wechat", mask.getJSONObject("settings").getString("header"))
+        assertEquals("session-seed", mask.getJSONObject("settings").getString("value"))
     }
 
     private fun encoded(json: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())

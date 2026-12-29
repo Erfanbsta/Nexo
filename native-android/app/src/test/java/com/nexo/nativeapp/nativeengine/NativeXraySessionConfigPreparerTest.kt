@@ -44,6 +44,32 @@ class NativeXraySessionConfigPreparerTest {
     }
 
     @Test
+    fun removedVmessAlterIdIsRejectedBeforeCallingPinnedRuntime() {
+        val root = createTempDirectory(prefix = "nexo-vmess-alterid-policy").toFile()
+        val assets = assetInstaller(root)
+        var runtimeCalled = false
+        val api = NativeLibXrayApi {
+            runtimeCalled = true
+            """{"success":true,"data":{},"error":""}"""
+        }
+        val preparer = NativeXraySessionConfigPreparer(
+            assembler = NativeXrayConfigAssembler(portAllocator = { 24_324 }),
+            validator = legacyValidator(root, assets),
+            libXray = api,
+            assetInstaller = assets,
+        )
+
+        val result = kotlinx.coroutines.runBlocking {
+            preparer.prepare(
+                """{"outbounds":[{"tag":"proxy","protocol":"vmess","settings":{"vnext":[{"address":"node.example","port":443,"users":[{"id":"123e4567-e89b-12d3-a456-426614174000","alterId":1,"security":"auto"}]}]}}]}"""
+            )
+        }
+
+        assertEquals(NativeXraySessionConfigPreparer.Result.InvalidProfileConfig, result)
+        assertEquals(false, runtimeCalled)
+    }
+
+    @Test
     fun activeLibXrayRejectionIsNotMaskedByLegacyCliSuccess() {
         val root = createTempDirectory(prefix = "nexo-libxray-rejected").toFile()
         val assets = assetInstaller(root)
