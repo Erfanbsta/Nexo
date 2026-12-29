@@ -53,7 +53,6 @@ object NativeVlessConfigConverter {
             else -> throw IllegalArgumentException("Unsupported VLESS mKCP header type.")
         }
         val kcpSeed = query["seed"]?.takeIf { it.isNotBlank() }
-        require(kcpSeed == null || kcpSeed.length <= 256) { "VLESS mKCP seed is too long." }
         require(kcpNetwork || (kcpHeader.isBlank() && kcpSeed == null)) {
             "VLESS mKCP header/seed options require the kcp transport."
         }
