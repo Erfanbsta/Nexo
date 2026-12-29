@@ -105,7 +105,7 @@ class NativeProfileConfigValidationUseCaseTest {
             error("Engine must not run when profile conversion fails")
         }
         val useCase = NativeProfileConfigValidationUseCase(
-            NativeProfileConfigResolver(Repo("hysteria2://secret@server.example:443"), Cipher),
+            NativeProfileConfigResolver(Repo("socks4://user:secret@server.example:1080"), Cipher),
             NativeXrayConfigAssembler(),
             validator,
         )
