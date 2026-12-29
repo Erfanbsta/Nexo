@@ -148,15 +148,14 @@ internal fun HomeScreen(
         }
         connectionWasConnected = connectedNow
     }
-    var pingFeedbackSent by remember { mutableStateOf(false) }
+    var pingBatchWasRunning by remember { mutableStateOf(false) }
     LaunchedEffect(testing) {
-        if (testing) pingFeedbackSent = false
-    }
-    LaunchedEffect(testing, latencies) {
-        // The first completed server result confirms the ping batch without buzzing for every row.
-        if (testing && !pingFeedbackSent && latencies.isNotEmpty()) {
+        if (testing) {
+            pingBatchWasRunning = true
+        } else if (pingBatchWasRunning) {
+            // Give one subtle confirmation only after the entire ping batch has finished.
             if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            pingFeedbackSent = true
+            pingBatchWasRunning = false
         }
     }
 
