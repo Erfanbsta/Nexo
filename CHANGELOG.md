@@ -1,21 +1,23 @@
 # What's new in Nexo
 
-## Unreleased
+## 6.0.0
 
 ### Improvements
-- All dialogs, menus and short messages share one look and entrance animation.
-- The add menu and subscription menu are now the same card, growing out of their button.
-- The screen behind menus and dialogs is blurred (Android 12 and later).
-- Back gestures preview the previous screen as you swipe, and bottom tabs cross-fade.
-- The selected config is outlined along its card shape.
-- "Server" and "profile" wording is now "config" throughout.
+- A refreshed native Android experience with clearer configuration management and reorganized Settings.
+- A consistent design for dialogs, menus and in-app messages, with smoother transitions and predictive back navigation.
+- Refined dark mode, system splash screen and Nexo connection status icon.
+- Clearer DNS, routing and per-app VPN settings.
+- Smoother configuration-list interactions, with motion controls that respect Android's Reduce motion setting.
+- Subscription refresh and update controls provide clearer progress and failure feedback.
+- Improved diagnostic redaction for authorization credentials and common API-token fields.
 
 ### Fixes
-- A subscription update no longer makes every later disconnect run a ping test again.
-- Closing the QR scanner is no longer reported as a failed import.
-- Updates: an old downloaded file can no longer be offered in place of the new one, failed downloads can be retried, fast toggling of pre-releases no longer shows stale results, and beta installs check for newer betas by default.
+- Fixed subscription refresh triggering unnecessary ping tests on later disconnects.
+- Fixed QR scanner cancellation being reported as an import failure.
+- Improved update downloads and installation handling, including stale APK prevention and retry behavior.
+- Fixed connection timer flicker and several profile-selection, notification and UI-state issues.
 
-## Unreleased
+A short, user-focused summary of changes. Internal build, signing, workflow and release-preparation notes are intentionally excluded.
 
 ## 6.0.0-beta.4
 
@@ -54,9 +56,6 @@
 ### Fixes
 - Simplified release notes to focus on changes users need to know.
 
-
-A short, user-focused summary of changes. Internal build, signing, workflow and release-preparation notes are intentionally excluded.
-
 ## 6.0.0-beta.1
 
 ### Features
@@ -77,7 +76,6 @@ A short, user-focused summary of changes. Internal build, signing, workflow and 
 
 ### Reliability
 - Improved VPN lifecycle handling and recovery after connection problems.
-- Safer cleanup when a connection cannot be restored.
 
 ## 5.8.1-beta.1
 
