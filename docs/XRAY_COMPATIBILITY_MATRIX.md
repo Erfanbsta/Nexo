@@ -21,7 +21,7 @@ A check in one column never implies a check in another. A resolver unit test is 
 
 | Protocol / input | Import and resolver implementation | Current evidence status | Runtime config-test evidence | Physical-device evidence |
 |---|---|---|---|---|
-| VLESS | `ProfileLinkParser`, `NativeVlessConfigConverter`, `NativeProfileConfigResolver` | Import-supported; ML-KEM PR #346 and mKCP PR #347 are pending merge in this stacked work | Not recorded per golden fixture | Not recorded |
+| VLESS | `ProfileLinkParser`, `NativeVlessConfigConverter`, `NativeProfileConfigResolver` | ML-KEM is merged via PR #346; mKCP/transport fixes are pending PR #354 | Not recorded per golden fixture | Not recorded |
 | VMess | `NativeVmessConfigConverter`, resolver dispatch | Import-supported; PR #350 extends Xray mKCP ranges/aliases and rejects removed non-zero `alterId` | Not recorded per golden fixture | Not recorded |
 | Trojan | `NativeTrojanConfigConverter`, resolver dispatch | Import-supported; PR #352 hardens query aliases, WebSocket alias and insecure-TLS flags | Not recorded per golden fixture | Not recorded |
 | Shadowsocks | `NativeShadowsocksConfigConverter`, resolver dispatch | Import-supported; PR #351 adds XChaCha20 and Shadowsocks 2022 cipher/key validation | Not recorded per golden fixture | Not recorded |
@@ -60,8 +60,8 @@ This table is scoped to the URI converters and the pinned Xray schema. It does n
 | TLS | VLESS/VMess/Hysteria2 converter fields | Import-supported | Exact config fixtures, certificate/SNI/ALPN behavior and device traffic |
 | REALITY | VLESS converter fields and unit tests | Import-supported | Exact pinned config test and live REALITY connection |
 | VLESS Vision flow | VLESS converter validates flow and transport/security constraints | Import-supported | Valid-combination matrix and device test |
-| VLESS ML-KEM encryption | PR #346 adds pinned outbound grammar validation and case-preserving conversion | Pending merge; then Import-supported until runtime-tested | Verify emitted config against pinned libXray and physical server |
-| VLESS mKCP | PR #347 adds pinned schema-backed fields | Pending merge; then Import-supported until runtime-tested | Verify emitted config against pinned libXray and physical server |
+| VLESS ML-KEM encryption | PR #346 merged; pinned outbound grammar validation and case-preserving conversion are on `main` | Import-supported; runtime fixture pending | Verify emitted config against pinned libXray and physical server |
+| VLESS mKCP | PR #347 was merged into its dependency branch; PR #354 carries the changes into `main` | Pending PR #354; then Import-supported until runtime-tested | Verify emitted config against pinned libXray and physical server |
 | VMess mKCP and legacy options | PR #350 adds full pinned KCP uint32 settings and `mkcp-legacy` FinalMask mapping | Pending merge; then Import-supported until runtime-tested | Verify emitted config against pinned libXray; device UDP test |
 | VMess non-zero alterId | Pinned outbound schema has no `alterId`; PR #350 rejects it in imports and raw JSON | Unsupported / intentionally rejected | Confirm raw-config policy rejects before libXray; preserve zero as legacy compatibility only |
 | Shadowsocks XChaCha20 and 2022 | PR #351 maps Xray cipher aliases and 2022 PSK rules | Pending merge; then Import-supported until runtime-tested | Test exact key lengths, AES multi-key and ChaCha single-key with pinned config-test |
