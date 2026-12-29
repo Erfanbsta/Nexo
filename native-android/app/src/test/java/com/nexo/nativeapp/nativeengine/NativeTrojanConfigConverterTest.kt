@@ -49,6 +49,16 @@ class NativeTrojanConfigConverterTest {
     }
 
     @Test
+    fun preservesGrpcAuthorityForTrojanShareLinks() {
+        val config = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://secret@example.com:443?type=grpc&serviceName=grpc-edge&authority=front.example"
+        ))
+        val grpc = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("grpcSettings")
+        assertEquals("front.example", grpc.getString("authority"))
+    }
+
+    @Test
     fun mapsPeerParameterToTlsServerNameWhenSniIsAbsent() {
         val config = JSONObject(NativeTrojanConfigConverter.convert(
             "trojan://secret@example.com:443?peer=origin.example"

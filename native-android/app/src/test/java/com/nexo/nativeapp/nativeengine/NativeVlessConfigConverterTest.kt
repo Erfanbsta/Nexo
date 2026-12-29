@@ -54,6 +54,16 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
+    fun preservesGrpcAuthorityForVlessShareLinks() {
+        val config = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=grpc&serviceName=grpc-edge&authority=front.example"
+        ))
+        val grpc = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("grpcSettings")
+        assertEquals("front.example", grpc.getString("authority"))
+    }
+
+    @Test
     fun rejectsUnsupportedTransportAndInsecureTls() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         try {

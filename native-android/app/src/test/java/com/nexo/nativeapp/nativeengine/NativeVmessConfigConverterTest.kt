@@ -56,6 +56,20 @@ class NativeVmessConfigConverterTest {
     }
 
     @Test
+    fun preservesGrpcAuthorityFromVmessJsonProfile() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"grpc","path":"grpc-edge","authority":"front.example"}"""
+        val grpc = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings").getJSONObject("grpcSettings")
+        assertEquals("front.example", grpc.getString("authority"))
+    }
+
+    @Test
+    fun rejectsUnsupportedTcpHeaderType() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"tcp","type":"http"}"""
+        assertRejected("vmess://" + encoded(profile))
+    }
+
+    @Test
     fun rejectsMalformedTlsFingerprintAndAlpn() {
         val base = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"tls","net":"tcp"}"""
         assertRejected("vmess://" + encoded(base.replace("\"tls\":\"tls\"", "\"tls\":\"tls\",\"fp\":\"unknown\"")))

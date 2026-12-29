@@ -78,8 +78,10 @@ object NativeVlessConfigConverter {
         }
         if (network == "grpc") {
             val serviceName = query["serviceName"] ?: query["serviceName".lowercase()]
-            stream.put("grpcSettings", JSONObject().put("serviceName", serviceName.orEmpty())
-                .put("multiMode", query["mode"]?.equals("multi", true) == true))
+            val grpc = JSONObject().put("serviceName", serviceName.orEmpty())
+                .put("multiMode", query["mode"]?.equals("multi", true) == true)
+            query["authority"]?.takeIf { it.isNotBlank() }?.let { grpc.put("authority", it) }
+            stream.put("grpcSettings", grpc)
         }
         if (httpUpgradeNetwork) {
             val settings = JSONObject()
