@@ -196,7 +196,7 @@ object NativeVlessConfigConverter {
         minimum: Long = 0,
         maximum: Long = 4_294_967_295L,
     ) {
-        query[key]?.takeIf { it.isNotBlank() }?.let { raw ->
+        query[key.lowercase()]?.takeIf { it.isNotBlank() }?.let { raw ->
             val value = raw.toLongOrNull()
                 ?: throw IllegalArgumentException("VLESS mKCP $key must be an integer.")
             require(value in minimum..maximum) { "VLESS mKCP $key is outside the supported range." }
