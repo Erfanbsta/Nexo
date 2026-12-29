@@ -144,6 +144,10 @@ The following status is tied to the pinned engine and the exact repository commi
 - PR #346 is open and not merged as of this plan revision. It adds the pinned Xray VLESS ML-KEM outbound encryption grammar to both import validation and URI conversion. Its parser/converter tests are present on that branch, but merge, CI and actual pinned-runtime config-test evidence remain gates.
 - This PR is stacked on #346 and adds VLESS mKCP URI conversion. The pinned Xray source maps `kcp`/`mkcp` to `mkcp`; its `KCPConfig` schema includes `mtu`, `tti`, `uplinkCapacity`, `downlinkCapacity`, `cwndMultiplier` and `maxSendingWindow`. The implementation maps these schema-backed values and maps legacy `headerType`/`seed` through the pinned `finalmask.udp` `mkcp-legacy` config type; invalid ranges, unsupported header types and misplaced KCP-only options are rejected. It does not claim device verification.
 - VLESS converter coverage still needs a systematic cross-product audit for transport × TLS/REALITY × flow × encryption. A supported individual field does not imply every combination is valid.
+- PR #349 is open and hardens Hysteria2 URI option validation: conflicting aliases, malformed/blank numeric values and hop intervals without `mport` are rejected instead of silently ignored. Its tests are not yet run.
+- PR #350 is open and aligns VMess mKCP ranges/aliases with the pinned schema, adds `cwndMultiplier`/`maxSendingWindow`, and rejects non-zero `alterId` in both share-link conversion and raw JSON before libXray validation. Its converter, session-assembly and session-preparer tests are not yet run.
+- PR #351 is open and adds XChaCha20-Poly1305 plus Shadowsocks 2022 AES/ChaCha methods, with exact PSK length, standard Base64 and multi-key validation. Its tests are not yet run.
+- PR #352 is open and hardens Trojan query alias normalization, WebSocket alias handling and fail-closed TLS bypass parsing. Its tests are not yet run.
 - XDRIVE exists in the pinned core as a transport and has a config builder, but Nexo intentionally rejects it in `NativeXrayConfigCompatibilityValidator` until its Android managed-network/session lifecycle is reviewed. Do not remove this guard based only on upstream availability.
 - Raw Xray JSON accepts a bounded payload and passes through Nexo's resolver, but this is not equivalent to full schema validation. The packaged pinned Xray config-test is a separate validation gate.
 - WireGuard and MASQUE are accepted by the bounded raw-JSON protocol allow-list and included in the session assembler's proxy-outbound set. The active session preparer invokes the pinned `libXray.testXray` before starting a session, so each imported config is runtime-schema checked on-device; however, no dedicated golden fixture/result or physical traffic test is recorded for either capability. They remain Import-supported, not Device-verified.
@@ -164,6 +168,7 @@ Pinned-source evidence for transport mapping is `infra/conf/transport_internet.g
 ### Phase 1 — Close import-to-runtime dispatch gaps (P0/P1)
 - [x] Hysteria2/hy2 and HTTPS dispatch through their converters (PR #344).
 - [x] Add resolver-level regression coverage for the currently supported share-link families (PRs #344/#345 and current tests).
+- [ ] Merge and validate Hysteria2 option hardening (PR #349).
 - [ ] Run pinned-runtime config tests for every golden profile. Current resolver tests assert dispatch and JSON shape; they do not prove the packaged Xray parser accepts every generated config.
 - [ ] Record precise failure categories and user-facing unsupported-option behavior across all converter paths.
 
@@ -182,12 +187,15 @@ Pinned-source evidence for transport mapping is `infra/conf/transport_internet.g
 
 ### Phase 3 — Protocol and transport completion (P1)
 1. Merge and validate VLESS ML-KEM encryption (PR #346), then validate its emitted JSON using the pinned runtime.
-2. Merge and validate VLESS mKCP transport (this stacked PR), including the exact `mkcp` JSON schema.
-3. Audit all remaining VLESS combinations and complete only those proven valid by the pinned source.
-4. Audit VMess, Trojan, Shadowsocks, SOCKS5, HTTP/HTTPS and Hysteria2 field-by-field against the same pinned source; close only evidenced gaps.
-5. WireGuard and MASQUE: establish exact outbound schema, profile UX, resolver behavior, UDP/TUN ownership and runtime/device behavior before advertising support.
-6. Keep XDRIVE rejected until the Android managed transport lifecycle is designed and verified.
-7. Complete TLS/REALITY/ALPN/fingerprint and protocol-specific constraints without insecure silent fallback.
+2. Merge and validate VLESS mKCP transport (PR #347), including the exact `mkcp` and `mkcp-legacy` FinalMask schemas.
+3. Merge and validate VMess mKCP/alias parity and non-zero `alterId` rejection (PR #350).
+4. Merge and validate Shadowsocks XChaCha/2022 cipher support (PR #351), including PSK key and multi-key cases.
+5. Merge and validate Trojan query/security hardening (PR #352).
+6. Audit all remaining VLESS combinations and complete only those proven valid by the pinned source.
+7. Audit SOCKS5, HTTP/HTTPS and remaining Hysteria2 fields against the same pinned source; close only evidenced gaps.
+8. WireGuard and MASQUE: establish exact outbound schema, profile UX, resolver behavior, UDP/TUN ownership and runtime/device behavior before advertising support.
+9. Keep XDRIVE rejected until the Android managed transport lifecycle is designed and verified.
+10. Complete TLS/REALITY/ALPN/fingerprint and protocol-specific constraints without insecure silent fallback.
 
 **Exit:** every advertised combination has positive and negative tests plus exact pinned-core config-test evidence. Device claims remain separate.
 
