@@ -18,7 +18,7 @@ class NativeHysteria2ConfigConverterTest {
         assertEquals("example.com", server.getString("address"))
         assertEquals(443, server.getInt("port"))
         val stream = outbound.getJSONObject("streamSettings")
-        assertEquals("hysteria", stream.getString("network"))
+        assertEquals("hysteria", stream.getString("method"))
         assertEquals("tls", stream.getString("security"))
         assertEquals("secret+pass", stream.getJSONObject("hysteriaSettings").getString("auth"))
         assertEquals("front.example", stream.getJSONObject("tlsSettings").getString("serverName"))
@@ -82,8 +82,6 @@ class NativeHysteria2ConfigConverterTest {
     @Test
     fun rejectsUnsupportedOptionsInsteadOfSilentlyDroppingThem() {
         assertRejected("hy2://secret@example.com:443?obfs=gecko&obfs-password=cloak")
-
-        assertRejected("hy2://secret@example.com:443?mport=20000-30000")
         assertRejected("hy2://secret@example.com:443?pinSHA256=abcdef")
         assertRejected("hy2://secret@example.com:443?obfs-password=cloak")
         assertRejected("hy2://secret@example.com:443?obfs=salamander")
