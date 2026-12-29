@@ -166,6 +166,29 @@ class NativeVmessConfigConverterTest {
         assertEquals("session-seed", mask.getJSONObject("settings").getString("value"))
     }
 
+
+    @Test
+    fun preservesVmessMkcPSettingsThroughNativeSessionAssembly() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"mkcp","mtu":"1500","tti":"500","uplinkCapacity":"1500","downlinkCapacity":"2000","cwndMultiplier":"2","maxSendingWindow":"1500","type":"wechat-video","seed":"session-seed"}"""
+        val raw = NativeVmessConfigConverter.convert("vmess://" + encoded(profile))
+        val session = NativeXrayConfigAssembler(portAllocator = { 24_325 }).assemble(raw)
+        val outbounds = JSONObject(session.json).getJSONArray("outbounds")
+        val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
+            .single { it.optString("tag") == "proxy" }
+        val stream = proxy.getJSONObject("streamSettings")
+        assertEquals("mkcp", stream.getString("method"))
+        val kcp = stream.getJSONObject("kcpSettings")
+        assertEquals(1500, kcp.getInt("mtu"))
+        assertEquals(500, kcp.getInt("tti"))
+        assertEquals(1500, kcp.getInt("uplinkCapacity"))
+        assertEquals(2000, kcp.getInt("downlinkCapacity"))
+        assertEquals(2, kcp.getInt("cwndMultiplier"))
+        assertEquals(1500, kcp.getInt("maxSendingWindow"))
+        val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
+        assertEquals("wechat", mask.getJSONObject("settings").getString("header"))
+        assertEquals("session-seed", mask.getJSONObject("settings").getString("value"))
+    }
+
     private fun encoded(json: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
 
     private fun assertRejected(link: String) {
