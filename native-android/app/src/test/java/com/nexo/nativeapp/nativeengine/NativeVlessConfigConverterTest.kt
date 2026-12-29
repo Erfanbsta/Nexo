@@ -227,9 +227,6 @@ class NativeVlessConfigConverterTest {
         assertRejected("vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=xhttp&extra=%7Bbad%7D")
     }
 
-
-
-
     @Test
     fun convertsLegacyMkcpHeaderAndSeedThroughPinnedFinalMaskSchema() {
         val config = JSONObject(NativeVlessConfigConverter.convert(
@@ -289,7 +286,6 @@ class NativeVlessConfigConverterTest {
         assertRejected(base + "type=kcp&mtu=not-a-number")
         assertRejected(base + "type=tcp&mtu=1350")
     }
-
 
     @Test
     fun preservesMlkemEncryptionThroughNativeSessionAssembly() {
