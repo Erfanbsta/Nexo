@@ -111,7 +111,13 @@ object NativeShadowsocksConfigConverter {
         }
         keys.forEach { key ->
             val decoded = try {
-                java.util.Base64.getDecoder().decode(key)
+                val candidate = java.util.Base64.getDecoder().decode(key)
+                if (java.util.Base64.getEncoder().encodeToString(candidate) == key) {
+                    candidate
+                } else {
+                    candidate.fill(0)
+                    key.toByteArray(Charsets.UTF_8)
+                }
             } catch (_: IllegalArgumentException) {
                 key.toByteArray(Charsets.UTF_8)
             }
