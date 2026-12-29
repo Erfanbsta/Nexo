@@ -69,7 +69,7 @@ object NativeProfilePayloadParser {
 
     private fun parseOtherShareLink(value: String, requestedName: String?): ParsedNativeProfilePayload.GenericShareLink? {
         val scheme = value.substringBefore("://", "").lowercase()
-        if (scheme !in setOf("vmess", "trojan", "ss", "socks", "socks5", "http")) return null
+        if (scheme !in setOf("vmess", "trojan", "ss", "socks", "socks5", "http", "hysteria2", "hy2")) return null
         require(value.length <= MAX_PAYLOAD_BYTES) { "Share link is too large." }
         val decodedVmess = if (scheme == "vmess") {
             val encoded = value.substringAfter("://").substringBefore('#').trim()
@@ -117,8 +117,8 @@ object NativeProfilePayloadParser {
             val uri = try { java.net.URI(value) } catch (failure: Exception) {
                 throw IllegalArgumentException("Share link is not a valid URI.", failure)
             }
-            require(!uri.host.isNullOrBlank() && uri.port in 1..65535) { "Share link must include a host and valid port." }
-            if (scheme == "trojan") {
+            require(!uri.host.isNullOrBlank() && (uri.port in 1..65535 || (scheme in setOf("hysteria2", "hy2") && uri.port == -1))) { "Share link must include a host and valid port." }
+            if (scheme == "trojan" || scheme == "hysteria2" || scheme == "hy2") {
                 require(!uri.rawUserInfo.isNullOrBlank()) { "Share link must include its password/credential." }
             }
         }
@@ -130,6 +130,7 @@ object NativeProfilePayloadParser {
             "ss" -> com.nexo.nativeapp.nativeengine.NativeShadowsocksConfigConverter.convert(value)
             "socks", "socks5" -> com.nexo.nativeapp.nativeengine.NativeSocksConfigConverter.convert(value)
             "http" -> com.nexo.nativeapp.nativeengine.NativeHttpConfigConverter.convert(value)
+            "hysteria2", "hy2" -> com.nexo.nativeapp.nativeengine.NativeHysteria2ConfigConverter.convert(value)
         }
 
         val fragment = value.substringAfter('#', "").takeIf { it.isNotBlank() }

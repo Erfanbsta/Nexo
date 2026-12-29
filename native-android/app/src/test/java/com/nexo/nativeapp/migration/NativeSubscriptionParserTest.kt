@@ -93,12 +93,12 @@ class NativeSubscriptionParserTest {
     }
 
     @Test
-    fun skipsHysteriaAndKeepsOtherSupportedProfiles() {
+    fun parsesHysteria2AndKeepsOtherSupportedProfiles() {
         val trojan = "trojan://secret@example.org:443#Trojan"
         val hysteria = "hysteria2://secret@example.net:443/?sni=example.net#Hysteria"
         val parsed = NativeSubscriptionParser.parse("$hysteria\n$first\n$trojan")
-        assertEquals(listOf(first, trojan), parsed.profiles.map { it.payload })
-        assertEquals(1, parsed.skippedCount)
+        assertEquals(listOf(hysteria, first, trojan), parsed.profiles.map { it.payload })
+        assertEquals(0, parsed.skippedCount)
     }
 
     @Test
