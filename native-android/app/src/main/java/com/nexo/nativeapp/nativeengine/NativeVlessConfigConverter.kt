@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.nativeengine
 
 import com.nexo.nativeapp.migration.ProfileLinkParser
+import com.nexo.nativeapp.migration.VlessEncryptionValidator
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -51,10 +52,10 @@ object NativeVlessConfigConverter {
         require(query["flow"].isNullOrBlank() || network == "tcp") {
             "VLESS Vision flow is supported only with TCP transport."
         }
-        val encryption = query["encryption"]?.lowercase() ?: "none"
-        require(encryption == "none") {
-            "Unsupported VLESS encryption mode '$encryption'."
-        }
+        // The value is deliberately case-sensitive: Xray's Base64URL key
+        // material must be preserved byte-for-byte and must never be lowercased.
+        val encryption = query["encryption"] ?: "none"
+        VlessEncryptionValidator.validate(encryption)
         query["fp"]?.takeIf { it.isNotBlank() }?.let { fingerprint ->
             require(fingerprint.lowercase() in setOf("chrome", "firefox", "safari", "ios", "android", "edge", "qq", "random", "randomized")) {
                 "Unsupported TLS fingerprint."

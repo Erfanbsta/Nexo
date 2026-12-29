@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Audit baseline:** `main` after PRs #337–#341; source review initiated 2026-12-30  
+**Audit baseline:** `main` after PRs #337–#345; source review refreshed 2026-12-30  
 **Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.
 
@@ -138,14 +138,16 @@ Provider-supplied JSON or subscription options must be schema-validated, bounded
 These are confirmed starting observations from the current source, not a complete compatibility verdict:
 
 - The libXray/Xray pin is `v26.12.22` / Xray-core commit `cb0b20ee851d`.
-- Hysteria2/hy2 share links pass the import parser and have a converter, but `NativeProfileConfigResolver` currently rejects both schemes before conversion. This is a concrete import-to-runtime gap.
-- HTTPS proxy share links have a converter with TLS in `streamSettings`, but the resolver currently dispatches only `http://`; HTTPS cannot complete the saved-profile runtime path yet.
-- VLESS share-link conversion supports a subset of transports and TLS/REALITY, but currently rejects every `encryption` value except `none`.
+- Hysteria2/hy2 and HTTPS proxy import-to-runtime resolver gaps were closed by PR #344. PR #345 refreshed stale Hysteria2/unsupported-protocol tests; CI run #664 on merge commit `6aee66c0750eaaa78ea863753001363d4950757a` passed APK assembly, manifest verification and all Native unit tests.
+- HTTPS proxy share links are now dispatched through the TLS-capable converter by PR #344; they still require pinned-runtime config-test fixtures and physical-device traffic validation.
+- VLESS share-link conversion supports a subset of transports and TLS/REALITY. The pinned outbound parser in `infra/conf/vless.go` confirms `none` plus `mlkem768x25519plus` modes (`native`, `xorpub`, `random`) and RTT selectors (`1rtt`, `0rtt`); Nexo's previous `none`-only restriction is addressed by PR #346; merge/CI and pinned-runtime config-test evidence remain required before marking the feature Runtime-supported. Preserve the encryption value exactly because key segments are case-sensitive Base64URL.
 - The VLESS converter's accepted transport set and Xray's full transport schema are not identical; XDRIVE and all pinned-core combinations still require source audit.
 - Raw Xray JSON protocol allow-list currently includes WireGuard and MASQUE, but this is only importer-level protocol-name acceptance; schema validation, runtime acceptance and Android traffic behavior remain unproven.
 - Share-link converters are protocol-specific and do not yet provide complete WireGuard/MASQUE URI ingestion.
 - VMess mKCP, gRPC authority, Hysteria2 URI conversion, HTTPS proxy conversion and several import paths have recent changes; they must be revalidated against the exact runtime, not assumed correct because their PRs merged.
-- A recent failed CI run #662 had APK assembly and manifest verification green but three JVM tests failing. PR #342 addresses the stale expectations and exception contract; its CI result is still pending at the time this plan is written.
+- PRs #342–#345 are merged. The latest main workflow run #664 is green on the exact merge commit; this is the current automated baseline, not device-acceptance evidence.
+
+Pinned-source review also confirms XDRIVE is implemented as a transport in `transport/internet/xdrive` and has a JSON config builder in `infra/conf/transport_method.go`; Nexo intentionally rejects it in `NativeXrayConfigCompatibilityValidator` because transport availability alone does not prove that its managed network/session lifecycle is safely integrated. Keep it rejected until that integration is audited. MASQUE likewise has upstream implementation, but Nexo's raw JSON allow-list is not proof of Android TUN/runtime support. Update the matrix only with exact config-test and device evidence.
 
 Before expanding features, rerun a fresh source audit on the merge base and update this section with file/line evidence. If a finding has changed, update the matrix rather than retaining stale status.
 
