@@ -70,6 +70,9 @@ class NativeVlessConfigConverterTest {
         try {
             NativeVlessConfigConverter.convert(base + "type=quic&security=none")
             throw AssertionError("Removed QUIC transport must be rejected")
+        assertRejected(base + "type=h2&security=none")
+        assertRejected(base + "type=h3&security=none")
+        assertRejected(base + "type=http&security=none")
         } catch (_: IllegalArgumentException) { }
         try {
             NativeVlessConfigConverter.convert(base + "type=tcp&security=tls&allowInsecure=1")
@@ -183,6 +186,16 @@ class NativeVlessConfigConverterTest {
         assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&sid=xyz")
         assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&sid=1234567890abcdef12")
         assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&sid=abc")
+    }
+
+    @Test
+    fun acceptsPinnedXrayWebsocketAlias() {
+        val stream = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=websocket&path=%2Fedge&host=cdn.example"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("websocket", stream.getString("network"))
+        assertEquals("/edge", stream.getJSONObject("wsSettings").getString("path"))
+        assertEquals("cdn.example", stream.getJSONObject("wsSettings").getJSONObject("headers").getString("Host"))
     }
 
     @Test
