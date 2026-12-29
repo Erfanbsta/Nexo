@@ -35,7 +35,7 @@ class NativeXrayPinnedConfigGoldenTest {
         val profile = """{"v":"2","ps":"golden","add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"0","scy":"auto","net":"tcp","type":"none","tls":""}"""
         val link = "vmess://" + Base64.getUrlEncoder().withoutPadding()
             .encodeToString(profile.toByteArray(Charsets.UTF_8))
-        assertPinnedConfigAccepted(NativeVmessConfigConverter.convert(link), 24_502)
+        assertPinnedConfigAccepted(NativeVmessConfigConverter.convert(link))
     }
 
     @Test
@@ -43,7 +43,7 @@ class NativeXrayPinnedConfigGoldenTest {
         val profile = """{"v":"2","ps":"golden-kcp","add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"0","scy":"auto","net":"kcp","type":"none","mtu":"1350","tti":"50"}"""
         val link = "vmess://" + Base64.getUrlEncoder().withoutPadding()
             .encodeToString(profile.toByteArray(Charsets.UTF_8))
-        assertPinnedConfigAccepted(NativeVmessConfigConverter.convert(link), 24_503)
+        assertPinnedConfigAccepted(NativeVmessConfigConverter.convert(link))
     }
 
     @Test
