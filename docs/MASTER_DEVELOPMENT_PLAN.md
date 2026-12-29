@@ -3,7 +3,8 @@
 **Single source of truth · Replaces the previous master development roadmap**  
 **Audit baseline:** `main` after PRs #337–#345; source review refreshed 2026-12-30  
 **Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
-**Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.
+**Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
+**Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
 
 ---
 
@@ -152,7 +153,7 @@ Pinned-source evidence for transport mapping is `infra/conf/transport_internet.g
 
 ## 8. Implementation roadmap and PR sequencing
 
-### Phase 0 — Trustworthy automated baseline <badge status omitted> (P0; baseline established)
+### Phase 0 — Trustworthy automated baseline (P0; baseline established)
 - [x] Merge PRs #342–#345.
 - [x] Run Native Android validation on exact main commit `6aee66c0750eaaa78ea863753001363d4950757a`.
 - [x] Confirm APK assembly, manifest verification and Native unit tests passed in Actions run #664.
