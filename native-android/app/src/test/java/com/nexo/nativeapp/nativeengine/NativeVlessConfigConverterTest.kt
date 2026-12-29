@@ -129,6 +129,34 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
+    fun preservesCaseSensitiveMlkemEncryptionAndSupportsAllPinnedOutboundModes() {
+        val key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+        for (mode in listOf("native", "xorpub", "random")) {
+            for (rtt in listOf("1rtt", "0rtt")) {
+                val encryption = "mlkem768x25519plus.$mode.$rtt.$key"
+                val config = JSONObject(NativeVlessConfigConverter.convert(
+                    "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=none&encryption=$encryption"
+                ))
+                val user = config.getJSONArray("outbounds").getJSONObject(0)
+                    .getJSONObject("settings").getJSONArray("vnext").getJSONObject(0)
+                    .getJSONArray("users").getJSONObject(0)
+                assertEquals(encryption, user.getString("encryption"))
+            }
+        }
+    }
+
+    @Test
+    fun rejectsMalformedMlkemEncryptionGrammarAndKeyMaterial() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=none&encryption="
+        val key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+        assertRejected(base + "mlkem768x25519plus.unknown.1rtt.$key")
+        assertRejected(base + "mlkem768x25519plus.native.2rtt.$key")
+        assertRejected(base + "mlkem768x25519plus.native.1rtt.not_base64!")
+        assertRejected(base + "mlkem768x25519plus.native.1rtt.AA")
+        assertRejected(base + "NONE")
+    }
+
+    @Test
     fun rejectsUnknownOptionsInsteadOfSilentlyDroppingThem() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         assertRejected(base + "type=tcp&security=none&unsupportedFeature=enabled")
