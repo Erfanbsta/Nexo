@@ -32,15 +32,16 @@ object NativeVlessConfigConverter {
         require(typeNetwork.isNullOrBlank() || networkAlias.isNullOrBlank() ||
             typeNetwork == networkAlias) { "Conflicting VLESS network options." }
         val network = typeNetwork ?: networkAlias ?: "tcp"
-        require(network in setOf("tcp", "raw", "kcp", "mkcp", "ws", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VLESS transport '$network'." }
+        require(network in setOf("tcp", "raw", "kcp", "mkcp", "ws", "websocket", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VLESS transport '$network'." }
         val kcpNetwork = network == "kcp" || network == "mkcp"
         val kcpOptionKeys = setOf("mtu", "tti", "uplinkcapacity", "downlinkcapacity", "cwndmultiplier", "maxsendingwindow")
         require(kcpNetwork || kcpOptionKeys.none { !query[it].isNullOrBlank() }) {
             "VLESS mKCP options require the kcp transport."
         }
+        val websocketNetwork = network == "ws" || network == "websocket"
         val xhttpNetwork = network == "xhttp" || network == "splithttp"
         val httpUpgradeNetwork = network == "httpupgrade"
-        require(network in setOf("ws", "httpupgrade") || xhttpNetwork || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
+        require(websocketNetwork || httpUpgradeNetwork || xhttpNetwork || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
             "VLESS WebSocket path/host options require the ws transport."
         }
         require(query["mode"].isNullOrBlank() || query["mode"] == "multi" || (xhttpNetwork && query["mode"]?.let { it in setOf("auto", "packet-up", "stream-up", "stream-one") } == true)) { "Unsupported VLESS transport mode." }
@@ -116,7 +117,7 @@ object NativeVlessConfigConverter {
                 )))
             }
         }
-        if (network == "ws") {
+        if (websocketNetwork) {
             val ws = JSONObject()
             query["path"]?.takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
             query["host"]?.takeIf { it.isNotBlank() }?.let { ws.put("headers", JSONObject().put("Host", it)) }
