@@ -22,16 +22,16 @@ A check in one column never implies a check in another. A resolver unit test is 
 | Protocol / input | Import and resolver implementation | Current evidence status | Runtime config-test evidence | Physical-device evidence |
 |---|---|---|---|---|
 | VLESS | `ProfileLinkParser`, `NativeVlessConfigConverter`, `NativeProfileConfigResolver` | Import-supported; ML-KEM PR #346 and mKCP PR #347 are pending merge in this stacked work | Not recorded per golden fixture | Not recorded |
-| VMess | `NativeVmessConfigConverter`, resolver dispatch | Import-supported | Not recorded per golden fixture | Not recorded |
-| Trojan | `NativeTrojanConfigConverter`, resolver dispatch | Import-supported | Not recorded per golden fixture | Not recorded |
-| Shadowsocks | `NativeShadowsocksConfigConverter`, resolver dispatch | Import-supported | Not recorded per golden fixture | Not recorded |
+| VMess | `NativeVmessConfigConverter`, resolver dispatch | Import-supported; PR #350 extends Xray mKCP ranges/aliases and rejects removed non-zero `alterId` | Not recorded per golden fixture | Not recorded |
+| Trojan | `NativeTrojanConfigConverter`, resolver dispatch | Import-supported; PR #352 hardens query aliases, WebSocket alias and insecure-TLS flags | Not recorded per golden fixture | Not recorded |
+| Shadowsocks | `NativeShadowsocksConfigConverter`, resolver dispatch | Import-supported; PR #351 adds XChaCha20 and Shadowsocks 2022 cipher/key validation | Not recorded per golden fixture | Not recorded |
 | SOCKS5 | `NativeSocksConfigConverter`, resolver dispatch | Import-supported | Not recorded per golden fixture | Not recorded |
 | HTTP proxy | `NativeHttpConfigConverter`, resolver dispatch | Import-supported | Not recorded per golden fixture | Not recorded |
 | HTTPS proxy | TLS-capable HTTP converter and resolver dispatch (PR #344) | Import-supported | Not recorded per golden fixture | Not recorded |
-| Hysteria2 / hy2 | `NativeHysteria2ConfigConverter`, resolver dispatch (PR #344) | Import-supported | Not recorded per golden fixture | Not recorded |
+| Hysteria2 / hy2 | `NativeHysteria2ConfigConverter`, resolver dispatch (PR #344) | Import-supported; PR #349 hardens alias/numeric/port-hopping option validation | Not recorded per golden fixture | Not recorded |
 | Raw Xray JSON | bounded payload parser and resolver pass-through | Import-supported only; pass-through is not schema validation | Runtime validator exists in app path; per-feature results not recorded | Not recorded |
 | WireGuard outbound in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `wireguard` | Import-supported (raw JSON only); no WireGuard URI/file importer | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
-| MASQUE transport in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `masque`; stream config passes through | Import-supported (raw JSON only); no MASQUE URI importer | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
+| MASQUE outbound/transport in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `masque`; stream config passes through | Import-supported (raw JSON only); no MASQUE URI importer | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
 | SOCKS4 / SOCKS4a | no converter; deliberately rejected | Unsupported / intentionally rejected | N/A | N/A |
 | WireGuard URI | no complete Nexo share-link converter | Not audited | Not recorded | Not recorded |
 | MASQUE URI | no complete Nexo share-link converter | Not audited | Not recorded | Not recorded |
@@ -43,12 +43,12 @@ This table is scoped to the URI converters and the pinned Xray schema. It does n
 | Transport | Nexo implementation evidence | Current status | Notes / constraints |
 |---|---|---|---|
 | RAW / TCP | VLESS and VMess converters emit pinned-core RAW stream settings | Import-supported | Xray maps `tcp` and `raw` to protocol name `raw`. Validate each protocol/security combination independently. |
-| WebSocket | VLESS and VMess converter settings and unit tests | Import-supported | Host/path mapping is converter-specific; runtime config fixture still required. |
+| WebSocket | VLESS and VMess converter settings; PRs #347/#350 add the `websocket` alias, and #352 adds it for Trojan | Import-supported; alias changes pending merge | Host/path mapping is converter-specific; runtime config fixture still required. |
 | gRPC | VLESS and VMess converters; authority/serviceName/multiMode mapping | Import-supported | Pinned schema supports authority, serviceName and multiMode; not every field is exposed by every importer. |
 | HTTPUpgrade | VLESS and VMess converters | Import-supported | Path/host mapping is implemented; runtime fixture required. |
 | XHTTP / SplitHTTP | VLESS and VMess converters | Import-supported | Modes and `extra` JSON are accepted with local bounds; complete upstream field coverage is not established. |
-| mKCP | VMess converter; VLESS support proposed in PR #347 | Import-supported for VMess; VLESS pending merge | Pinned Xray maps `kcp`/`mkcp` to `mkcp`. Schema fields include `mtu`, `tti`, `uplinkCapacity`, `downlinkCapacity`, `cwndMultiplier` and `maxSendingWindow`. Legacy `headerType`/`seed` are mapped through the pinned `finalmask.udp` `mkcp-legacy` schema, not the KCP transport settings object. Unsupported legacy congestion/read/write buffer options must not be silently mapped. |
-| Hysteria2 outbound protocol | Hysteria2 converter emits the standalone `hysteria` outbound | Import-supported | UDP, QUIC and Android traffic behavior still need dedicated runtime/device fixtures. |
+| mKCP | VMess converter; PR #350 aligns VMess settings to pinned schema; PR #347 adds VLESS settings | VMess/VLESS improvements pending merge | Pinned Xray maps `kcp`/`mkcp` to `mkcp`. Schema fields include `mtu`, `tti`, `uplinkCapacity`, `downlinkCapacity`, `cwndMultiplier` and `maxSendingWindow`. Legacy `headerType`/`seed` are mapped through the pinned `finalmask.udp` `mkcp-legacy` schema, not the KCP transport settings object. Unsupported legacy congestion/read/write buffer options must not be silently mapped. |
+| Hysteria2 outbound protocol | Hysteria2 converter emits the standalone `hysteria` outbound; PR #349 hardens URI option parsing | Import-supported; PR #349 pending merge | UDP, QUIC and Android traffic behavior still need dedicated runtime/device fixtures. |
 | Hysteria stream transport | Pinned Xray maps `network: hysteria` and exposes `hysteriaSettings`; raw JSON passes through the VLESS outbound session path, but URI conversion does not map this settings object | Import-supported (raw JSON only) | Do not confuse the standalone Hysteria2 outbound with VLESS-over-Hysteria transport. Dedicated golden config and device UDP test remain open. |
 | MASQUE stream transport | Pinned Xray maps `network: masque` and exposes `masqueSettings`; raw JSON can pass through the active config-test path | Import-supported (raw JSON only); share-link conversion not implemented | Dedicated golden config and Android UDP/TUN traffic evidence are still required. |
 | XDRIVE transport | Upstream pinned-core transport exists; Nexo compatibility gate rejects it | Unsupported / intentionally rejected | Keep rejected until the managed network/session lifecycle is audited and verified. |
@@ -62,6 +62,11 @@ This table is scoped to the URI converters and the pinned Xray schema. It does n
 | VLESS Vision flow | VLESS converter validates flow and transport/security constraints | Import-supported | Valid-combination matrix and device test |
 | VLESS ML-KEM encryption | PR #346 adds pinned outbound grammar validation and case-preserving conversion | Pending merge; then Import-supported until runtime-tested | Verify emitted config against pinned libXray and physical server |
 | VLESS mKCP | PR #347 adds pinned schema-backed fields | Pending merge; then Import-supported until runtime-tested | Verify emitted config against pinned libXray and physical server |
+| VMess mKCP and legacy options | PR #350 adds full pinned KCP uint32 settings and `mkcp-legacy` FinalMask mapping | Pending merge; then Import-supported until runtime-tested | Verify emitted config against pinned libXray; device UDP test |
+| VMess non-zero alterId | Pinned outbound schema has no `alterId`; PR #350 rejects it in imports and raw JSON | Unsupported / intentionally rejected | Confirm raw-config policy rejects before libXray; preserve zero as legacy compatibility only |
+| Shadowsocks XChaCha20 and 2022 | PR #351 maps Xray cipher aliases and 2022 PSK rules | Pending merge; then Import-supported until runtime-tested | Test exact key lengths, AES multi-key and ChaCha single-key with pinned config-test |
+| Trojan TLS bypass/query aliases | PR #352 rejects malformed/truthy insecure flags and normalizes transport aliases | Pending merge; then Import-supported | Runtime fixture and TLS/device verification |
+| Hysteria2 URI aliases | PR #349 rejects conflicting aliases and malformed/blank numeric options | Pending merge; then Import-supported | Runtime fixture for UDP hopping and bandwidth options |
 | TLS insecure bypass | rejected by VLESS converter | Unsupported / intentionally rejected | This is a deliberate security policy, not a missing feature |
 | XDRIVE | compatibility validator explicitly rejects managed transport | Unsupported / intentionally rejected | Requires separate architecture/security review |
 
