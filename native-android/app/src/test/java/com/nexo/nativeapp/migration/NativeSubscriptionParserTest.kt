@@ -45,6 +45,13 @@ class NativeSubscriptionParserTest {
     }
 
     @Test
+    fun parsesHttpsProxySubscriptionEntries() {
+        val https = "https://user:pass@proxy.example:443#HTTPS"
+        val parsed = NativeSubscriptionParser.parse("$first\n$https")
+        assertEquals(listOf(first, https), parsed.profiles.map { it.payload })
+    }
+
+    @Test
     fun parsesPrettyPrintedRawXrayJsonAsOneSubscriptionProfile() {
         val json = """
             {
