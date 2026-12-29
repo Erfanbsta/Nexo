@@ -27,9 +27,11 @@ object NativeVlessConfigConverter {
         require(uuid.matches(Regex("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}"))) { "VLESS UUID is malformed." }
 
         val query = parseQuery(uri.rawQuery.orEmpty())
-        require(query["type"].isNullOrBlank() || query["network"].isNullOrBlank() ||
-            query["type"] == query["network"]) { "Conflicting VLESS network options." }
-        val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
+        val typeNetwork = query["type"]?.lowercase()
+        val networkAlias = query["network"]?.lowercase()
+        require(typeNetwork.isNullOrBlank() || networkAlias.isNullOrBlank() ||
+            typeNetwork == networkAlias) { "Conflicting VLESS network options." }
+        val network = typeNetwork ?: networkAlias ?: "tcp"
         require(network in setOf("tcp", "raw", "kcp", "mkcp", "ws", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VLESS transport '$network'." }
         val kcpNetwork = network == "kcp" || network == "mkcp"
         val kcpOptionKeys = setOf("mtu", "tti", "uplinkcapacity", "downlinkcapacity", "cwndmultiplier", "maxsendingwindow")
