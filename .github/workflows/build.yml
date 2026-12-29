@@ -15,12 +15,17 @@ on:
         options:
           - stable
           - beta
-        default: beta
+        default: stable
       release_tag:
         description: Stable vX.Y.Z or beta vX.Y.Z-beta.N (used only when publishing)
         required: true
         type: string
-        default: "v6.0.0-beta.4"
+        default: "v6.0.0"
+      stable_device_acceptance_confirmed:
+        description: Confirm physical-device VPN, DNS, network-handover and no-leak acceptance before publishing Stable
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -143,9 +148,14 @@ jobs:
         id: release
         env:
           TAG: ${{ inputs.release_tag }}
+          STABLE_DEVICE_ACCEPTANCE: ${{ inputs.stable_device_acceptance_confirmed }}
         run: |
           set -euo pipefail
           CHANNEL="${{ inputs.release_channel }}"
+          if [[ "$CHANNEL" == "stable" && "$STABLE_DEVICE_ACCEPTANCE" != "true" ]]; then
+            echo "Stable publishing requires explicit confirmation of physical-device VPN and no-leak acceptance."
+            exit 1
+          fi
           if [[ "$CHANNEL" == "stable" ]]; then
             [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Stable tags must use vX.Y.Z'; exit 1; }
           elif [[ "$CHANNEL" == "beta" ]]; then
