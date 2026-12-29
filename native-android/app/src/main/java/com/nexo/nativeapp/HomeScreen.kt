@@ -71,7 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.connection.ConnectionController
@@ -135,7 +135,7 @@ internal fun HomeScreen(
     var requestingNotificationPermission by remember { mutableStateOf(false) }
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
-    val hapticContext = LocalContext.current
+    val hapticView = LocalView.current
     val latestHaptics = rememberUpdatedState(haptics)
 
     // Emit one light confirmation when a ping batch finishes or the VPN becomes connected.
@@ -144,7 +144,7 @@ internal fun HomeScreen(
     LaunchedEffect(state) {
         val connectedNow = state == State.Connected
         if (connectedNow && !connectionWasConnected && latestHaptics.value) {
-            NexoHaptics.tick(hapticContext)
+            NexoHaptics.tick(hapticView)
         }
         connectionWasConnected = connectedNow
     }
