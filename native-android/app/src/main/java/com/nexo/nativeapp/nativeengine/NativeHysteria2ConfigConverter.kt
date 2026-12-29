@@ -28,7 +28,7 @@ object NativeHysteria2ConfigConverter {
         val query = parseQuery(uri.rawQuery.orEmpty())
         val allowed = setOf("sni", "obfs", "obfs-password", "alpn", "insecure", "mport", "hop-interval", "mporthopint", "upmbps", "downmbps", "up", "down")
         require(query.keys.all { it in allowed }) {
-            "Unsupported Hysteria2 options (including bandwidth, port hopping and certificate pinning) cannot be represented safely in this Xray conversion."
+            "Unsupported Hysteria2 options cannot be represented safely in this Xray conversion."
         }
         val obfs = query["obfs"]?.lowercase()
         require(obfs.isNullOrBlank() || obfs == "salamander") {
@@ -53,8 +53,6 @@ object NativeHysteria2ConfigConverter {
         val downMbps = (query["downmbps"] ?: query["down"])?.toIntOrNull()
         require(upMbps == null || upMbps in 0..100_000) { "Hysteria2 upload bandwidth is invalid." }
         require(downMbps == null || downMbps in 0..100_000) { "Hysteria2 download bandwidth is invalid." }
-        require(upMbps == null || upMbps == 0 || upMbps >= 1) { "Hysteria2 upload rate must be at least 1 Mbps." }
-        require(downMbps == null || downMbps == 0 || downMbps >= 1) { "Hysteria2 download rate must be at least 1 Mbps." }
         val sni = query["sni"]?.takeIf { it.isNotBlank() } ?: host
         val alpn = query["alpn"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
         require(alpn == null || (alpn.isNotEmpty() && alpn.all { it.length <= 255 })) {
@@ -63,7 +61,8 @@ object NativeHysteria2ConfigConverter {
 
         val settings = JSONObject().put("version", 2).put("address", host).put("port", port)
         val hysteriaSettings = JSONObject().put("version", 2).put("auth", auth)
-        val stream = JSONObject().put("network", "hysteria").put("security", "tls")
+        // Xray names the Hysteria transport selector 'method', not 'network'.
+        val stream = JSONObject().put("method", "hysteria").put("security", "tls")
             .put("hysteriaSettings", hysteriaSettings)
         val tls = JSONObject().put("serverName", sni)
             .put("alpn", JSONArray(alpn ?: listOf("h3")))
