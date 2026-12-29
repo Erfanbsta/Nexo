@@ -84,6 +84,12 @@ class NativeHysteria2ConfigConverterTest {
         assertRejected("hy2://secret@example.com?mport=3000-2000")
         assertRejected("hy2://secret@example.com?hop-interval=4")
         assertRejected("hy2://secret@example.com?upmbps=-1")
+        assertRejected("hy2://secret@example.com?upmbps=not-a-number")
+        assertRejected("hy2://secret@example.com?down=not-a-number")
+        assertRejected("hy2://secret@example.com?mport=1000-2000&hop-interval=not-a-number")
+        assertRejected("hy2://secret@example.com?mport=1000-2000&hop-interval=")
+        assertRejected("hy2://secret@example.com?hop-interval=15")
+        assertRejected("hy2://secret@example.com?upmbps=")
     }
 
     @Test
