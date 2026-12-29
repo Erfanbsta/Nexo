@@ -48,8 +48,9 @@ This table is scoped to the URI converters and the pinned Xray schema. It does n
 | HTTPUpgrade | VLESS and VMess converters | Import-supported | Path/host mapping is implemented; runtime fixture required. |
 | XHTTP / SplitHTTP | VLESS and VMess converters | Import-supported | Modes and `extra` JSON are accepted with local bounds; complete upstream field coverage is not established. |
 | mKCP | VMess converter; VLESS support proposed in PR #347 | Import-supported for VMess; VLESS pending merge | Pinned Xray maps `kcp`/`mkcp` to `mkcp`. Schema fields include `mtu`, `tti`, `uplinkCapacity`, `downlinkCapacity`, `cwndMultiplier` and `maxSendingWindow`. Legacy `headerType`/`seed` are mapped through the pinned `finalmask.udp` `mkcp-legacy` schema, not the KCP transport settings object. Unsupported legacy congestion/read/write buffer options must not be silently mapped. |
-| Hysteria transport | Hysteria2 converter emits `method: hysteria` | Import-supported | UDP, QUIC, FinalMask and Android traffic behavior still need runtime/device evidence. |
-| MASQUE transport | Upstream pinned-core transport exists; no complete Nexo managed integration | Not audited | Must establish outbound schema, UDP/TUN ownership and device behavior before enabling. |
+| Hysteria2 outbound protocol | Hysteria2 converter emits the standalone `hysteria` outbound | Import-supported | UDP, QUIC and Android traffic behavior still need dedicated runtime/device fixtures. |
+| Hysteria stream transport | Pinned Xray maps `network: hysteria` and exposes `hysteriaSettings`; VLESS URI converter does not yet map this settings object | Not audited | Do not confuse the standalone Hysteria2 outbound with VLESS-over-Hysteria transport. Requires a source-backed URI/config contract and device UDP test. |
+| MASQUE stream transport | Pinned Xray maps `network: masque` and exposes `masqueSettings`; raw JSON can pass through the active config-test path | Import-supported (raw JSON only); share-link conversion not implemented | Dedicated golden config and Android UDP/TUN traffic evidence are still required. |
 | XDRIVE transport | Upstream pinned-core transport exists; Nexo compatibility gate rejects it | Unsupported / intentionally rejected | Keep rejected until the managed network/session lifecycle is audited and verified. |
 
 ## Security and protocol-specific capabilities
@@ -76,7 +77,8 @@ The following areas are in the master-plan backlog. Do not advertise them as ful
 - Routing rules, rule precedence, balancers, observatory and health checks.
 - GeoIP/Geosite asset versions, checksums, update/rollback and offline behavior.
 - IPv4/IPv6, app inclusion/exclusion and DNS/no-leak boundaries.
-- WireGuard and MASQUE outbound schema, import/export and device-level UDP/TUN behavior.
+- WireGuard outbound schema and device-level UDP/TUN behavior.
+- Hysteria/MASQUE as VLESS stream transports, including settings mapping and device-level UDP behavior.
 
 ## Required evidence before changing a row to Runtime-supported
 
