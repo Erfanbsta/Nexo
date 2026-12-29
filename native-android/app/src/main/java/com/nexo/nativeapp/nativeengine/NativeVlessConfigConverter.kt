@@ -30,7 +30,12 @@ object NativeVlessConfigConverter {
         require(query["type"].isNullOrBlank() || query["network"].isNullOrBlank() ||
             query["type"] == query["network"]) { "Conflicting VLESS network options." }
         val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
-        require(network in setOf("tcp", "raw", "ws", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VLESS transport '$network'." }
+        require(network in setOf("tcp", "raw", "kcp", "mkcp", "ws", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VLESS transport '$network'." }
+        val kcpNetwork = network == "kcp" || network == "mkcp"
+        val kcpOptionKeys = setOf("mtu", "tti", "uplinkcapacity", "downlinkcapacity", "cwndmultiplier", "maxsendingwindow")
+        require(kcpNetwork || kcpOptionKeys.none { !query[it].isNullOrBlank() }) {
+            "VLESS mKCP options require the kcp transport."
+        }
         val xhttpNetwork = network == "xhttp" || network == "splithttp"
         val httpUpgradeNetwork = network == "httpupgrade"
         require(network in setOf("ws", "httpupgrade") || xhttpNetwork || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
@@ -70,7 +75,22 @@ object NativeVlessConfigConverter {
             }
         }
 
-        val stream = JSONObject().put("network", if (xhttpNetwork) "xhttp" else network).put("security", security)
+        val stream = JSONObject().put("network", when {
+            xhttpNetwork -> "xhttp"
+            kcpNetwork -> "mkcp"
+            network == "raw" -> "raw"
+            else -> network
+        }).put("security", security)
+        if (kcpNetwork) {
+            val kcp = JSONObject()
+            putUnsignedKcpOption(query, kcp, "mtu", minimum = 21)
+            putUnsignedKcpOption(query, kcp, "tti", minimum = 10, maximum = 1000)
+            putUnsignedKcpOption(query, kcp, "uplinkCapacity")
+            putUnsignedKcpOption(query, kcp, "downlinkCapacity")
+            putUnsignedKcpOption(query, kcp, "cwndMultiplier", minimum = 1)
+            putUnsignedKcpOption(query, kcp, "maxSendingWindow", minimum = 1)
+            stream.put("kcpSettings", kcp)
+        }
         if (network == "ws") {
             val ws = JSONObject()
             query["path"]?.takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
@@ -162,8 +182,24 @@ object NativeVlessConfigConverter {
     private val SUPPORTED_QUERY_KEYS = setOf(
         "type", "network", "headertype", "flow", "allowinsecure", "security",
         "path", "host", "servicename", "mode", "authority", "extra", "sni", "fp", "alpn",
-        "pbk", "sid", "spx", "encryption"
+        "pbk", "sid", "spx", "encryption", "mtu", "tti", "uplinkcapacity",
+        "downlinkcapacity", "cwndmultiplier", "maxsendingwindow"
     )
+
+    private fun putUnsignedKcpOption(
+        query: Map<String, String>,
+        target: JSONObject,
+        key: String,
+        minimum: Long = 0,
+        maximum: Long = 4_294_967_295L,
+    ) {
+        query[key]?.takeIf { it.isNotBlank() }?.let { raw ->
+            val value = raw.toLongOrNull()
+                ?: throw IllegalArgumentException("VLESS mKCP $key must be an integer.")
+            require(value in minimum..maximum) { "VLESS mKCP $key is outside the supported range." }
+            target.put(key, value)
+        }
+    }
 
     private fun parseQuery(raw: String): Map<String, String> {
         if (raw.isBlank()) return emptyMap()
