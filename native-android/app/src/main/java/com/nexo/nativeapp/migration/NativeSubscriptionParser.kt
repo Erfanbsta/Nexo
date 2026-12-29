@@ -31,7 +31,15 @@ object NativeSubscriptionParser {
         }
 
         val decoded = decodeIfBase64(normalized)
-        val entries = decoded.lineSequence()
+        val decodedNormalized = decoded.trim().removePrefix("\uFEFF")
+        if (decodedNormalized.startsWith("{")) {
+            val jsonProfile = NativeProfilePayloadParser.parse(decodedNormalized)
+            require(jsonProfile is ParsedNativeProfilePayload.XrayJson) {
+                "Subscription JSON must be a raw Xray config."
+            }
+            return ParsedSubscription(listOf(jsonProfile))
+        }
+        val entries = decodedNormalized.lineSequence()
             .map { it.trim().removePrefix("\uFEFF") }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .toList()
