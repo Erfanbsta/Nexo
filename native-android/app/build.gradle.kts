@@ -30,7 +30,7 @@ android {
     }
     defaultConfig {
         applicationId = "com.nexo.nexo_vpn"
-        minSdk = 29
+        minSdk = 31
         targetSdk = 35
         versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 58
         versionName = project.findProperty("versionName") as String? ?: "6.0.0"
