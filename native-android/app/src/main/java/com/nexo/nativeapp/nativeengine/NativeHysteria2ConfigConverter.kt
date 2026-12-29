@@ -31,6 +31,7 @@ object NativeHysteria2ConfigConverter {
         require(query.keys.all { it in allowed }) {
             "Unsupported Hysteria2 options cannot be represented safely in this Xray conversion."
         }
+        require(query["obfs"] == null || query["obfs"]?.isNotBlank() == true) { "Hysteria2 obfs type must not be blank." }
         val obfs = query["obfs"]?.lowercase()
         require(obfs.isNullOrBlank() || obfs == "salamander") {
             "Unsupported Hysteria2 obfuscation type '$obfs'."
@@ -42,8 +43,10 @@ object NativeHysteria2ConfigConverter {
         require(obfs != "salamander" || !obfsPassword.isNullOrBlank()) {
             "Hysteria2 Salamander obfuscation requires obfs-password."
         }
-        val insecure = query["insecure"]?.lowercase()
-        require(insecure.isNullOrBlank() || insecure in setOf("0", "1", "false", "true")) {
+        val insecureRaw = query["insecure"]
+        require(insecureRaw == null || insecureRaw.isNotBlank()) { "Hysteria2 insecure must not be blank." }
+        val insecure = insecureRaw?.trim()?.lowercase()
+        require(insecure == null || insecure in setOf("0", "1", "false", "true")) {
             "Hysteria2 insecure must be a boolean."
         }
         require(query["hop-interval"].isNullOrBlank() || query["mporthopint"].isNullOrBlank()) {
@@ -55,7 +58,7 @@ object NativeHysteria2ConfigConverter {
         require(query["downmbps"].isNullOrBlank() || query["down"].isNullOrBlank()) {
             "Specify only one Hysteria2 download bandwidth option."
         }
-        val hopPorts = query["mport"]?.takeIf { it.isNotBlank() }
+        val hopPorts = query["mport"]?.also { require(it.isNotBlank()) { "Hysteria2 mport must not be blank." } }
         hopPorts?.let { validatePortRanges(it) }
         val hopInterval = parseOptionalInt(query, "hop-interval", "mporthopint", "hop interval")
         require(hopInterval == null || hopInterval in 5..3600) { "Hysteria2 hop interval must be 5..3600 seconds." }
