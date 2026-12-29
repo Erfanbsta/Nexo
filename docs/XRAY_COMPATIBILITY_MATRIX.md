@@ -15,7 +15,7 @@ The project uses the status definitions in `MASTER_DEVELOPMENT_PLAN.md`:
 - **Unsupported / intentionally rejected:** Nexo deliberately rejects the capability.
 - **Not audited:** source/schema/runtime behavior has not been established sufficiently.
 
-A check in one column never implies a check in another. A resolver unit test is not a runtime config test. A runtime config test is not a live connection test.
+A check in one column never implies a check in another. A resolver unit test is not a runtime config test. A runtime config test is not a live connection test. PR #353 adds Android instrumentation tests for the packaged libXray config-test API; until they are run on a device/emulator, no Runtime-supported claim is made from those fixtures.
 
 ## Share-link protocol inventory
 
