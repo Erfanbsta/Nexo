@@ -2,17 +2,20 @@
 
 ## Unreleased
 
+## 6.0.0-beta.4
+
 ### Improvements
-- The status bar now shows the Nexo "N" mark while connected.
-- Dark mode uses true black and neutral grey surfaces.
-- Settings are regrouped, with one consistent row style.
-- Server cards rise into place and move elastically while scrolling (off with Reduce motion).
-- Updating a subscription shows a spinning Nexo arrows icon instead of status text and a progress bar.
+- The status bar now shows the Nexo “N” mark while connected.
+- Dark mode uses true black and neutral grey surfaces, including the system splash screen.
+- Settings have a more consistent layout and clearer per-app VPN, routing and DNS navigation.
+- Server cards use a softer, elastic scrolling animation (disabled with Reduce motion).
+- Subscription updates use an animated sync icon instead of a progress bar and status text.
 
 ### Fixes
-- The logo on the About screen no longer appears as a white square in dark mode.
+- The About screen logo displays correctly in dark mode.
 - The connection timer no longer flickers every second.
-- Switching servers while connected now explains why nothing changed.
+- Switching servers while connected now explains that disconnection is required.
+- Ping controls and subscription update failures provide clearer feedback.
 
 ## 6.0.0-beta.3
 
