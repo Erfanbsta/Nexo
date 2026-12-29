@@ -63,6 +63,22 @@ class NativeVmessConfigConverterTest {
         assertRejected("vmess://" + encoded(base.replace("\"tls\":\"tls\"", "\"tls\":\"tls\",\"alpn\":\"h2,,http/1.1\"")))
     }
 
+    @Test
+    fun convertsHttpUpgradeAndXhttpVmessProfiles() {
+        val httpUpgrade = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"httpupgrade","host":"cdn.example","path":"/upgrade"}"""
+        val upgradeStream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(httpUpgrade)))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("httpupgrade", upgradeStream.getString("network"))
+        assertEquals("/upgrade", upgradeStream.getJSONObject("httpupgradeSettings").getString("path"))
+        assertEquals("cdn.example", upgradeStream.getJSONObject("httpupgradeSettings").getString("host"))
+
+        val xhttp = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"splithttp","host":"cdn.example","path":"/xh","mode":"auto","tls":"tls"}"""
+        val xhttpStream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(xhttp)))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("xhttp", xhttpStream.getString("network"))
+        assertEquals("auto", xhttpStream.getJSONObject("xhttpSettings").getString("mode"))
+    }
+
     private fun encoded(json: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
 
     private fun assertRejected(link: String) {
