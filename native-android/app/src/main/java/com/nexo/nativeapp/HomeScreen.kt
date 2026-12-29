@@ -154,7 +154,7 @@ internal fun HomeScreen(
             pingBatchWasRunning = true
         } else if (pingBatchWasRunning) {
             // Give one subtle confirmation only after the entire ping batch has finished.
-            if (latestHaptics.value) NexoHaptics.tick(hapticContext)
+            if (latestHaptics.value) NexoHaptics.tick(hapticView)
             pingBatchWasRunning = false
         }
     }
