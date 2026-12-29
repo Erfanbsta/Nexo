@@ -186,8 +186,8 @@ Pinned-source evidence for transport mapping is `infra/conf/transport_internet.g
 **Exit:** no capability is described as complete without a matrix row, source evidence, reproducible runtime-config result and (where relevant) physical-device record.
 
 ### Phase 3 — Protocol and transport completion (P1)
-1. Merge and validate VLESS ML-KEM encryption (PR #346), then validate its emitted JSON using the pinned runtime.
-2. Merge and validate VLESS mKCP transport (PR #347), including the exact `mkcp` and `mkcp-legacy` FinalMask schemas.
+1. [x] Merge VLESS ML-KEM encryption (PR #346); [ ] validate its emitted JSON using the pinned runtime.
+2. Merge and validate VLESS mKCP transport (PR #354), including the exact `mkcp` and `mkcp-legacy` FinalMask schemas.
 3. Merge and validate VMess mKCP/alias parity and non-zero `alterId` rejection (PR #350).
 4. Merge and validate Shadowsocks XChaCha/2022 cipher support (PR #351), including PSK key and multi-key cases.
 5. Merge and validate Trojan query/security hardening (PR #352).
