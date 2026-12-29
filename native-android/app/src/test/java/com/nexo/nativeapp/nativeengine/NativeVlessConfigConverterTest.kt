@@ -207,6 +207,26 @@ class NativeVlessConfigConverterTest {
 
 
 
+
+    @Test
+    fun convertsLegacyMkcpHeaderAndSeedThroughPinnedFinalMaskSchema() {
+        val config = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=kcp&headerType=wechat-video&seed=secret-seed"
+        ))
+        val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
+        assertEquals("mkcp-legacy", mask.getString("type"))
+        assertEquals("wechat", mask.getJSONObject("settings").getString("header"))
+        assertEquals("secret-seed", mask.getJSONObject("settings").getString("value"))
+    }
+
+    @Test
+    fun rejectsUnknownMkcpHeaderAndSeedOnOtherTransports() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?"
+        assertRejected(base + "type=kcp&headerType=unknown")
+        assertRejected(base + "type=tcp&seed=secret-seed")
+    }
+
     @Test
     fun rejectsRealityOnTransportsNotSupportedByPinnedXray() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?"
