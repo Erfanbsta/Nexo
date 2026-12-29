@@ -117,7 +117,7 @@ object NativeProfilePayloadParser {
             val uri = try { java.net.URI(value) } catch (failure: Exception) {
                 throw IllegalArgumentException("Share link is not a valid URI.", failure)
             }
-            require(!uri.host.isNullOrBlank() && uri.port in 1..65535) { "Share link must include a host and valid port." }
+            require(!uri.host.isNullOrBlank() && (uri.port in 1..65535 || (scheme in setOf("hysteria2", "hy2") && uri.port == -1))) { "Share link must include a host and valid port." }
             if (scheme == "trojan" || scheme == "hysteria2" || scheme == "hy2") {
                 require(!uri.rawUserInfo.isNullOrBlank()) { "Share link must include its password/credential." }
             }
