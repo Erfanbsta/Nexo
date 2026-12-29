@@ -143,6 +143,30 @@ class NativeVlessConfigConverterTest {
         assertEquals("cdn.example.com", stream.getJSONObject("tlsSettings").getString("serverName"))
     }
 
+    @Test
+    fun convertsHttpUpgradeAndXhttpShareLinks() {
+        val httpUpgrade = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=httpupgrade&security=tls&path=%2Fupgrade&host=cdn.example"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("httpupgrade", httpUpgrade.getString("network"))
+        assertEquals("/upgrade", httpUpgrade.getJSONObject("httpupgradeSettings").getString("path"))
+        assertEquals("cdn.example", httpUpgrade.getJSONObject("httpupgradeSettings").getString("host"))
+
+        val xhttp = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=splithttp&security=reality&sni=front.example&fp=chrome&pbk=public-key&sid=abcd&path=%2Fxh&host=cdn.example&mode=auto&extra=%7B%22xPaddingBytes%22%3A%22100-200%22%7D"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("xhttp", xhttp.getString("network"))
+        val settings = xhttp.getJSONObject("xhttpSettings")
+        assertEquals("/xh", settings.getString("path"))
+        assertEquals("auto", settings.getString("mode"))
+        assertEquals("100-200", settings.getJSONObject("extra").getString("xPaddingBytes"))
+    }
+
+    @Test
+    fun rejectsMalformedXhttpExtraJson() {
+        assertRejected("vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=xhttp&extra=%7Bbad%7D")
+    }
+
     private fun assertRejected(link: String) {
         try {
             NativeVlessConfigConverter.convert(link)

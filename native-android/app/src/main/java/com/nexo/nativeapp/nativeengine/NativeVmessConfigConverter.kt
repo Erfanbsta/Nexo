@@ -48,13 +48,16 @@ object NativeVmessConfigConverter {
             "Unsupported VMess security '$cipher'."
         }
         val network = profile.optString("net", "tcp").lowercase()
-        require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VMess transport '$network'." }
+        require(network in setOf("tcp", "raw", "ws", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VMess transport '$network'." }
+        val xhttpNetwork = network == "xhttp" || network == "splithttp"
+        val httpUpgradeNetwork = network == "httpupgrade"
         val transportHost = profile.optString("host")
         val transportPath = profile.optString("path")
         val grpcMode = profile.optString("mode")
-        require(network == "ws" || transportHost.isBlank()) { "VMess transport host requires ws." }
-        require(network == "ws" || transportPath.isBlank() || network == "grpc") { "VMess transport path requires ws or grpc." }
-        require(network == "grpc" || grpcMode.isBlank()) { "VMess mode requires grpc." }
+        require(network in setOf("ws", "httpupgrade") || xhttpNetwork || transportHost.isBlank()) { "VMess transport host requires ws, HTTPUpgrade or XHTTP." }
+        require(network in setOf("ws", "httpupgrade") || xhttpNetwork || transportPath.isBlank() || network == "grpc") { "VMess transport path requires ws, HTTPUpgrade, XHTTP or grpc." }
+        require(network == "grpc" || xhttpNetwork || grpcMode.isBlank()) { "VMess mode requires grpc or XHTTP." }
+        require(!xhttpNetwork || grpcMode.isBlank() || grpcMode in setOf("auto", "packet-up", "stream-up")) { "Unsupported VMess XHTTP mode." }
         require(grpcMode.isBlank() || grpcMode.equals("multi", true)) { "Unsupported VMess gRPC mode." }
         val headerType = profile.optString("type", "none").lowercase()
         require(network != "tcp" || headerType in setOf("", "none")) { "Unsupported VMess TCP header obfuscation." }
@@ -62,7 +65,7 @@ object NativeVmessConfigConverter {
         require(tlsMode in setOf("", "tls", "true", "1", "none", "false", "0")) { "Unsupported VMess security mode." }
         val tlsEnabled = tlsMode in setOf("tls", "true", "1")
         require(profile.optString("allowInsecure", "false").lowercase() !in setOf("true", "1")) { "Insecure TLS bypass is unsupported." }
-        val stream = JSONObject().put("network", network).put("security", if (tlsEnabled) "tls" else "none")
+        val stream = JSONObject().put("network", if (xhttpNetwork) "xhttp" else network).put("security", if (tlsEnabled) "tls" else "none")
         transportHost.takeIf { it.isNotBlank() }?.let { require(it.length <= 253 && it.none(Char::isWhitespace)) { "VMess transport host is invalid." } }
         transportPath.takeIf { it.isNotBlank() }?.let { require(it.length <= 2048) { "VMess transport path is too long." } }
         if (network == "ws") {
@@ -74,6 +77,25 @@ object NativeVmessConfigConverter {
         if (network == "grpc") {
             stream.put("grpcSettings", JSONObject().put("serviceName", transportPath)
                 .put("multiMode", grpcMode.equals("multi", true)))
+        }
+        if (httpUpgradeNetwork) {
+            val settings = JSONObject()
+            transportPath.takeIf { it.isNotBlank() }?.let { settings.put("path", it) }
+            transportHost.takeIf { it.isNotBlank() }?.let { settings.put("host", it) }
+            stream.put("httpupgradeSettings", settings)
+        }
+        if (xhttpNetwork) {
+            val settings = JSONObject()
+            transportPath.takeIf { it.isNotBlank() }?.let { settings.put("path", it) }
+            transportHost.takeIf { it.isNotBlank() }?.let { settings.put("host", it) }
+            grpcMode.takeIf { it.isNotBlank() }?.let { settings.put("mode", it) }
+            profile.optString("extra").takeIf { it.isNotBlank() }?.let { extra ->
+                val extraJson = try { JSONObject(extra) } catch (failure: Exception) {
+                    throw IllegalArgumentException("VMess XHTTP extra must be JSON.", failure)
+                }
+                settings.put("extra", extraJson)
+            }
+            stream.put("xhttpSettings", settings)
         }
         if (tlsEnabled) {
             profile.optString("fp").takeIf { it.isNotBlank() }?.let { fingerprint ->

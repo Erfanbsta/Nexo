@@ -20,15 +20,17 @@ object NativeTrojanConfigConverter {
             ?: error("Trojan link has no password.")
         require(password.length <= 1024) { "Trojan password is too large." }
         val query = parseQuery(uri.rawQuery.orEmpty())
-        require(query.keys.all { it in setOf("type", "network", "security", "allowinsecure", "insecure", "path", "host", "servicename", "mode", "sni", "fp", "alpn", "remarks", "peer") }) { "Unknown Trojan query options are unsupported." }
+        require(query.keys.all { it in setOf("type", "network", "security", "allowinsecure", "insecure", "path", "host", "servicename", "mode", "extra", "sni", "fp", "alpn", "remarks", "peer") }) { "Unknown Trojan query options are unsupported." }
         val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
         require(query["type"].isNullOrBlank() || query["network"].isNullOrBlank() || query["type"] == query["network"]) { "Conflicting Trojan network options." }
-        require(network in setOf("tcp", "ws", "grpc")) { "Unsupported Trojan transport '$network'." }
-        require(network == "ws" || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
+        require(network in setOf("tcp", "raw", "ws", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported Trojan transport '$network'." }
+        val xhttpNetwork = network == "xhttp" || network == "splithttp"
+        val httpUpgradeNetwork = network == "httpupgrade"
+        require(network in setOf("ws", "httpupgrade") || xhttpNetwork || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
             "Trojan WebSocket path/host options require the ws transport."
         }
-        require(query["mode"].isNullOrBlank() || query["mode"] == "multi") { "Unsupported Trojan gRPC mode." }
-        require(network == "grpc" || (query["servicename"].isNullOrBlank() && query["mode"].isNullOrBlank())) {
+        require(query["mode"].isNullOrBlank() || query["mode"] == "multi" || (xhttpNetwork && query["mode"]?.let { it in setOf("auto", "packet-up", "stream-up", "stream-one") } == true)) { "Unsupported Trojan transport mode." }
+        require(network == "grpc" || xhttpNetwork || (query["servicename"].isNullOrBlank() && query["mode"].isNullOrBlank())) {
             "Trojan gRPC serviceName/mode options require the grpc transport."
         }
         require(query["allowinsecure"]?.lowercase() !in setOf("1", "true") && query["insecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
@@ -48,7 +50,7 @@ object NativeTrojanConfigConverter {
         query["alpn"]?.takeIf { it.isNotBlank() }?.let { alpn ->
             require(alpn.split(",").all { it.isNotBlank() && it.length <= 255 }) { "Malformed ALPN list." }
         }
-        val stream = JSONObject().put("network", network).put("security", security)
+        val stream = JSONObject().put("network", if (xhttpNetwork) "xhttp" else network).put("security", security)
         if (network == "ws") {
             val ws = JSONObject()
             query["path"]?.takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
@@ -58,6 +60,25 @@ object NativeTrojanConfigConverter {
         if (network == "grpc") {
             stream.put("grpcSettings", JSONObject().put("serviceName", query["servicename"].orEmpty())
                 .put("multiMode", query["mode"]?.equals("multi", true) == true))
+        }
+        if (httpUpgradeNetwork) {
+            val settings = JSONObject()
+            query["path"]?.takeIf { it.isNotBlank() }?.let { settings.put("path", it) }
+            query["host"]?.takeIf { it.isNotBlank() }?.let { settings.put("host", it) }
+            stream.put("httpupgradeSettings", settings)
+        }
+        if (xhttpNetwork) {
+            val settings = JSONObject()
+            query["path"]?.takeIf { it.isNotBlank() }?.let { settings.put("path", it) }
+            query["host"]?.takeIf { it.isNotBlank() }?.let { settings.put("host", it) }
+            query["mode"]?.takeIf { it.isNotBlank() }?.let { settings.put("mode", it) }
+            query["extra"]?.takeIf { it.isNotBlank() }?.let { encoded ->
+                val extraJson = try { JSONObject(encoded) } catch (failure: Exception) {
+                    throw IllegalArgumentException("Trojan XHTTP extra must be URL-encoded JSON.", failure)
+                }
+                settings.put("extra", extraJson)
+            }
+            stream.put("xhttpSettings", settings)
         }
         if (security == "tls") {
             val tls = JSONObject()

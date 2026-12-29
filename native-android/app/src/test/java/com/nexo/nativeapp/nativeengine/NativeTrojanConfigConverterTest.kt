@@ -102,6 +102,23 @@ class NativeTrojanConfigConverterTest {
         assertRejected("trojan://secret@example.com:443?security=tls&alpn=h2,,http%2F1.1")
     }
 
+    @Test
+    fun convertsHttpUpgradeAndXhttpTrojanLinks() {
+        val upgrade = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://secret@example.com:443?type=httpupgrade&security=tls&path=%2Fupgrade&host=cdn.example"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("httpupgrade", upgrade.getString("network"))
+        assertEquals("/upgrade", upgrade.getJSONObject("httpupgradeSettings").getString("path"))
+        assertEquals("cdn.example", upgrade.getJSONObject("httpupgradeSettings").getString("host"))
+
+        val xhttp = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://secret@example.com:443?type=splithttp&security=tls&sni=front.example&path=%2Fxh&mode=auto&extra=%7B%22xPaddingBytes%22%3A%22100-200%22%7D"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("xhttp", xhttp.getString("network"))
+        assertEquals("auto", xhttp.getJSONObject("xhttpSettings").getString("mode"))
+        assertEquals("100-200", xhttp.getJSONObject("xhttpSettings").getJSONObject("extra").getString("xPaddingBytes"))
+    }
+
     private fun assertRejected(link: String) {
         try {
             NativeTrojanConfigConverter.convert(link)
