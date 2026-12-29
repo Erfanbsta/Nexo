@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Improvements
+- All dialogs, menus and short messages share one look and entrance animation.
+- The selected config is outlined along its card shape.
+- "Server" and "profile" wording is now "config" throughout.
+
+### Fixes
+- A subscription update no longer makes every later disconnect run a ping test again.
+- Closing the QR scanner is no longer reported as a failed import.
+- Updates: an old downloaded file can no longer be offered in place of the new one, failed downloads can be retried, fast toggling of pre-releases no longer shows stale results, and beta installs check for newer betas by default.
+
+## Unreleased
+
 ## 6.0.0-beta.4
 
 ### Improvements

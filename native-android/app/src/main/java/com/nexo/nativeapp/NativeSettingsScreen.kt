@@ -103,7 +103,7 @@ internal fun NativeSettingsScreen(
                     "google" -> "Google"
                     "quad9" -> "Quad9"
                     "custom" -> "Custom DoH"
-                    else -> "Profile default"
+                    else -> "Config default"
                 },
                 { onOpenNetworkSection("dns") },
             )
@@ -120,7 +120,7 @@ internal fun NativeSettingsScreen(
             )
         }
 
-        SectionCaption("Servers")
+        SectionCaption("Configs")
         GlassCard {
             NavRow(R.drawable.ic_list, "Sort order", serverSort.label, onClick = { sortOpen = !sortOpen })
             if (sortOpen) {
@@ -193,8 +193,8 @@ internal fun NativeSettingsScreen(
         SectionCaption("Notification")
         GlassCard {
             SwitchRow(
-                "Server name",
-                supporting = "Show the connected server",
+                "Config name",
+                supporting = "Show the connected config",
                 checked = notificationProfileDetails,
                 onCheckedChange = { enabled -> scope.launch { preferences.setNotificationProfileDetailsEnabled(enabled) } },
                 icon = R.drawable.ic_info,

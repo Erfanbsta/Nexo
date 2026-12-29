@@ -82,7 +82,7 @@ internal fun NativeProfileImportScreen(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
-                        error = "Could not add this server. Check the link or configuration format and try again."
+                        error = "Could not add this config. Check the link or configuration format and try again."
                     } finally {
                         importing = false
                     }

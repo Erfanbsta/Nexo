@@ -1,12 +1,7 @@
 package com.nexo.nativeapp
 
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.border
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -31,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -99,30 +95,24 @@ internal fun ProfileRow(
     val accent = MaterialTheme.colorScheme.primary
     val highlighted = if (selectionMode) checked else selected
     val fill by animateColorAsState(
-        if (highlighted) accent.copy(alpha = if (selectionMode) 0.10f else 0.16f) else Color.Transparent,
+        if (highlighted) accent.copy(alpha = if (selectionMode) 0.10f else 0.11f) else Color.Transparent,
         tween(if (reduceMotion) 0 else 200),
         label = "profile-fill",
     )
     val showMarker = selected && !selectionMode
+    val outline by animateColorAsState(
+        if (showMarker) accent else Color.Transparent,
+        tween(if (reduceMotion) 0 else 200),
+        label = "profile-outline",
+    )
     Row(
         Modifier.fillMaxWidth()
             .background(fill)
-            // A bar at the leading edge marks the server that Connect will use.
-            .drawBehind {
-                if (showMarker) {
-                    val width = 5.dp.toPx()
-                    val inset = 10.dp.toPx()
-                    drawRoundRect(
-                        color = accent,
-                        topLeft = Offset(if (layoutDirection == LayoutDirection.Ltr) 4.dp.toPx() else size.width - 4.dp.toPx() - width, inset),
-                        size = Size(width, size.height - inset * 2),
-                        cornerRadius = CornerRadius(width / 2),
-                    )
-                }
-            }
+            // The server that Connect will use is outlined along the card's own rounded shape.
+            .border(2.dp, outline, RoundedCornerShape(22.dp))
             .combinedClickable(
                 role = if (selectionMode) Role.Checkbox else Role.RadioButton,
-                onLongClickLabel = if (onLongClick != null) "Select servers" else null,
+                onLongClickLabel = if (onLongClick != null) "Select configs" else null,
                 onLongClick = onLongClick,
                 onClick = onClick,
             )
@@ -141,8 +131,7 @@ internal fun ProfileRow(
             }
         } else {
             Box(
-                Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
-                    .then(if (selected) Modifier.border(2.dp, accent, CircleShape) else Modifier),
+                Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 val flag = countryFlagFromName(profile.displayName)

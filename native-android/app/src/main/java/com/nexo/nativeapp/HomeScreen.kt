@@ -28,7 +28,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.AlertDialog
+import com.nexo.nativeapp.ui.components.NexoDialog
+import com.nexo.nativeapp.ui.components.DialogConfirm
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -65,9 +66,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
-import android.widget.Toast
 import com.nexo.nativeapp.ui.components.SyncButton
+import com.nexo.nativeapp.ui.components.NexoMessages
+import com.nexo.nativeapp.ui.components.popIn
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nexo.nativeapp.ui.components.alive
 import com.nexo.nativeapp.ui.components.rememberListLife
 import androidx.compose.runtime.rememberCoroutineScope
@@ -141,12 +145,15 @@ internal fun HomeScreen(
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
 
     var subscriptionRefreshVersion by remember { mutableStateOf(0) }
     fun runPingTest() = pingSession.test(profileList)
+    var pingedRefreshVersion by remember { mutableStateOf(0) }
     LaunchedEffect(subscriptionRefreshVersion, summaries, state) {
-        if (subscriptionRefreshVersion > 0 && state == State.Disconnected && profileList.isNotEmpty() && !testing) {
+        if (subscriptionRefreshVersion > pingedRefreshVersion && state == State.Disconnected &&
+            profileList.isNotEmpty() && profileList.all { it.id in summaries } && !testing
+        ) {
+            pingedRefreshVersion = subscriptionRefreshVersion
             runPingTest()
         }
     }
@@ -198,7 +205,7 @@ internal fun HomeScreen(
     val cleanupRetry = connection.canRetryDisconnect
     val canConnect = profileList.any { it.id == selectedId }
     val status = when (state) {
-        State.Disconnected -> if (canConnect) "Tap to connect" else "Select a server first"
+        State.Disconnected -> if (canConnect) "Tap to connect" else "Select a config first"
         State.Connecting -> "Connecting…"
         State.Connected -> "Connected"
         State.Disconnecting -> "Disconnecting…"
@@ -206,20 +213,20 @@ internal fun HomeScreen(
     }
 
     importMessage?.let { (text, success) ->
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { importMessage = null },
             title = { Text(if (success) "Import complete" else "Import failed") },
             text = { Text(text) },
-            confirmButton = { TextButton(onClick = { importMessage = null }) { Text("OK") } },
+            confirmButton = { DialogConfirm(onClick = { importMessage = null }) { Text("OK") } },
         )
     }
 
     if (profileSelectionError) {
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { profileSelectionError = false },
-            title = { Text("Could not select server") },
-            text = { Text("Nexo could not update the selected server. Please try again.") },
-            confirmButton = { TextButton(onClick = { profileSelectionError = false }) { Text("OK") } },
+            title = { Text("Could not select config") },
+            text = { Text("Nexo could not update the selected configuration. Please try again.") },
+            confirmButton = { DialogConfirm(onClick = { profileSelectionError = false }) { Text("OK") } },
         )
     }
 
@@ -343,7 +350,7 @@ internal fun HomeScreen(
                 }
             }
             SegmentedTabs(
-                listOf("Local Profiles", "Subscriptions"),
+                listOf("Local Configs", "Subscriptions"),
                 tab,
                 { switchTab(it) },
                 icons = listOf(R.drawable.ic_list, R.drawable.ic_cloud),
@@ -369,7 +376,7 @@ internal fun HomeScreen(
                     onClick = {
                         if (selecting) toggle(profile.id)
                         else if (connected || busy) {
-                            Toast.makeText(context, "Disconnect to switch servers", Toast.LENGTH_SHORT).show()
+                            NexoMessages.show("Disconnect to switch configs")
                         } else scope.launch {
                             try {
                                 onSelectProfile(profile.id)
@@ -390,13 +397,13 @@ internal fun HomeScreen(
             if (local.isEmpty()) item {
                 GlassCard {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("No local servers yet", style = MaterialTheme.typography.titleMedium)
+                        Text("No local configs yet", style = MaterialTheme.typography.titleMedium)
                         Text(
                             "Import a link, scan a QR code, paste from clipboard or open a file using the + menu.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        TextButton(onClick = onImportManually) { Text("Import first server") }
+                        TextButton(onClick = onImportManually) { Text("Import first config") }
                     }
                 }
             }
@@ -446,9 +453,10 @@ private fun AddMenu(onDismiss: () -> Unit, entries: List<Triple<Int, String, () 
         ) {
             Surface(
                 shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                shadowElevation = 8.dp,
-                modifier = Modifier.widthIn(max = 270.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = 12.dp,
+                modifier = Modifier.widthIn(max = 270.dp).popIn(TransformOrigin(1f, 0f)),
             ) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     entries.forEachIndexed { index, (icon, label, action) ->
@@ -488,7 +496,7 @@ private fun SourceHeader(
                 else -> "Updated $updated"
             }
             Text(
-                "$serverCount servers • $state",
+                "$serverCount configs • $state",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -504,7 +512,13 @@ private fun SourceHeader(
             IconButton(onClick = { moreOpen = true }, enabled = !actions.busy) {
                 Icon(painterResource(R.drawable.ic_more), "More actions for ${source.displayName}", Modifier.size(20.dp))
             }
-            DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
+            DropdownMenu(
+                expanded = moreOpen,
+                onDismissRequest = { moreOpen = false },
+                shape = RoundedCornerShape(20.dp),
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
                 DropdownMenuItem(text = { Text("Edit") }, onClick = { moreOpen = false; actions.edit(source) })
                 DropdownMenuItem(text = { Text("Delete") }, onClick = { moreOpen = false; actions.delete(source) })
             }

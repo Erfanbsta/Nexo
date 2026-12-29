@@ -6,18 +6,18 @@ import com.nexo.nativeapp.nativeengine.toSafeUiMessage
 /** User-facing result of testing a saved config with the Xray engine. */
 internal fun NativeProfileConfigValidationUseCase.Outcome.toUserMessage(): String = when (this) {
     NativeProfileConfigValidationUseCase.Outcome.ConfigAcceptedByEngine ->
-        "Xray accepted this profile configuration. No VPN connection was started."
+        "Xray accepted this configuration. No VPN connection was started."
     is NativeProfileConfigValidationUseCase.Outcome.ProfileResolutionFailed -> failure.toSafeUiMessage()
     NativeProfileConfigValidationUseCase.Outcome.UnsupportedProfileProtocol ->
-        "This profile protocol is not supported by the Xray-only engine."
+        "This config protocol is not supported by the Xray-only engine."
     NativeProfileConfigValidationUseCase.Outcome.InvalidConfig ->
-        "The profile configuration is empty or invalid."
+        "The configuration is empty or invalid."
     NativeProfileConfigValidationUseCase.Outcome.UnsupportedFeature ->
         "This config uses an Xray feature or field combination that Native Nexo does not support yet."
     NativeProfileConfigValidationUseCase.Outcome.SessionAssemblyFailed ->
-        "Native could not prepare the Xray TUN session configuration for this profile."
+        "Native could not prepare the Xray TUN session configuration for this config."
     NativeProfileConfigValidationUseCase.Outcome.ConfigTooLarge ->
-        "The profile configuration exceeds the size limit."
+        "The configuration exceeds the size limit."
     NativeProfileConfigValidationUseCase.Outcome.RuntimeUnavailable ->
         "The packaged Xray runtime is unavailable."
     NativeProfileConfigValidationUseCase.Outcome.AssetsUnavailable ->
@@ -27,5 +27,5 @@ internal fun NativeProfileConfigValidationUseCase.Outcome.toUserMessage(): Strin
     NativeProfileConfigValidationUseCase.Outcome.EngineTestTimedOut ->
         "Xray configuration validation timed out."
     NativeProfileConfigValidationUseCase.Outcome.EngineRejectedConfig ->
-        "Xray rejected this profile configuration."
+        "Xray rejected this configuration."
 }

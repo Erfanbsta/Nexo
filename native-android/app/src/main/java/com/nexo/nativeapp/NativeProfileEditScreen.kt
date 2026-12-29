@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.nexo.nativeapp.ui.components.NexoDialog
+import com.nexo.nativeapp.ui.components.DialogConfirm
+import com.nexo.nativeapp.ui.components.DialogDismiss
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -130,7 +132,7 @@ internal fun NativeProfileEditScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenInsetsPadding().padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        BackHeader({ requestBack() }, "Edit server")
+        BackHeader({ requestBack() }, "Edit config")
         GlassCard {
             LabeledField("Name", name, { name = it.take(120); error = null }, enabled = !busy)
             fields?.let { values ->
@@ -179,7 +181,7 @@ internal fun NativeProfileEditScreen(
             NavRow(R.drawable.ic_file, "Advanced (raw config)", if (advancedOpen) "Hide" else null, onClick = { advancedOpen = !advancedOpen })
             if (advancedOpen) {
                 Text(
-                    "Keep the full configuration intact when changing one value. Removing transport, TLS or authentication fields can stop the server from connecting.",
+                    "Keep the full configuration intact when changing one value. Removing transport, TLS or authentication fields can stop the config from connecting.",
                     Modifier.padding(horizontal = 16.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -206,7 +208,7 @@ internal fun NativeProfileEditScreen(
                 onClick = {
                     attempt("Could not duplicate") {
                         onDuplicate()
-                        notice = Notice("Profile duplicated", "A copy was added to your profiles.")
+                        notice = Notice("Config duplicated", "A copy was added to your configs.")
                     }
                 },
             )
@@ -222,7 +224,7 @@ internal fun NativeProfileEditScreen(
                 BarAction("Copy link", {
                     attempt("Copy failed") {
                         clipboard.setText(AnnotatedString(onExport()))
-                        notice = Notice("Link copied", "It contains your server credentials. Share it only with people you trust.")
+                        notice = Notice("Link copied", "It contains your connection credentials. Share it only with people you trust.")
                     }
                 }, enabled = !busy),
                 BarAction("Delete", { confirmDelete = true }, enabled = !busy, destructive = true),
@@ -265,61 +267,61 @@ internal fun NativeProfileEditScreen(
     }
 
     notice?.let {
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { notice = null },
             title = { Text(it.title) },
             text = { Text(it.text) },
-            confirmButton = { TextButton(onClick = { notice = null }) { Text("OK") } },
+            confirmButton = { DialogConfirm(onClick = { notice = null }) { Text("OK") } },
         )
     }
     qr?.let { modules ->
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { qr = null },
             title = { Text("Share QR") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     QrImage(modules)
-                    Text("This code contains your server credentials. Show it only to people you trust.", style = MaterialTheme.typography.bodySmall)
+                    Text("This code contains your connection credentials. Show it only to people you trust.", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { qr = null }) { Text("Done") } },
+            confirmButton = { DialogConfirm(onClick = { qr = null }) { Text("Done") } },
         )
     }
     groupDraft?.let { draft ->
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { groupDraft = null },
-            title = { Text("Profile group") },
+            title = { Text("Config group") },
             text = { NexoTextField(draft, { groupDraft = it.take(120) }, "Group name (blank clears)") },
             confirmButton = {
-                TextButton(onClick = {
+                DialogConfirm(onClick = {
                     groupDraft = null
                     attempt("Group update failed") { onSetGroup(draft.trim()) }
                 }) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { groupDraft = null }) { Text("Cancel") } },
+            dismissButton = { DialogDismiss(onClick = { groupDraft = null }) { Text("Cancel") } },
         )
     }
     if (confirmDiscard) {
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { confirmDiscard = false },
             title = { Text("Discard unsaved changes?") },
             text = { Text("Your edits have not been saved.") },
             confirmButton = {
-                TextButton(onClick = {
+                DialogConfirm(destructive = true, onClick = {
                     confirmDiscard = false
                     onBack()
                 }) { Text("Discard") }
             },
-            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
+            dismissButton = { DialogDismiss(onClick = { confirmDiscard = false }) { Text("Keep editing") } },
         )
     }
     if (confirmDelete) {
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this server?") },
+            title = { Text("Delete this config?") },
             text = { Text("\"$profileName\" will be removed from this device.") },
             confirmButton = {
-                TextButton(onClick = {
+                DialogConfirm(destructive = true, onClick = {
                     confirmDelete = false
                     attempt("Delete failed") {
                         onDelete()
@@ -327,7 +329,7 @@ internal fun NativeProfileEditScreen(
                     }
                 }) { Text("Delete") }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { DialogDismiss(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
     }
 }
@@ -337,7 +339,7 @@ internal fun NativeProfileEditScreen(
 private fun QrImage(modules: Array<BooleanArray>) {
     Canvas(
         Modifier.fillMaxWidth().aspectRatio(1f).background(Color.White)
-            .semantics { contentDescription = "QR code for this server" },
+            .semantics { contentDescription = "QR code for this config" },
     ) {
         val cell = size.minDimension / (modules.size + 8)
         modules.forEachIndexed { y, row ->

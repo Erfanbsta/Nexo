@@ -69,7 +69,7 @@ class ConnectionController(
                 NativeVpnConnectionSession.ConnectResult.ConsentRequired -> "Android VPN permission is required."
                 NativeVpnConnectionSession.ConnectResult.StartFailed ->
                     (session.state.value as? NativeVpnConnectionSession.State.Failed)?.message
-                        ?: "The VPN could not start. Check the profile and retry."
+                        ?: "The VPN could not start. Check the config and retry."
                 NativeVpnConnectionSession.ConnectResult.SessionClosed -> "The VPN session is no longer available."
                 is NativeVpnConnectionSession.ConnectResult.PreparationFailed ->
                     result.reason.toSafeUiMessage()
@@ -107,7 +107,7 @@ private fun com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.O
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.PreferenceReadFailed ->
             "Saved VPN settings could not be read."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.NoProfileSelected ->
-            "Select a profile before connecting."
+            "Select a config before connecting."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.InvalidSplitTunnelPolicy ->
             "The saved split-tunnel app selection is invalid."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.InvalidDnsPolicy ->
@@ -117,17 +117,17 @@ private fun com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.O
         is com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.ProfileResolutionFailed ->
             this.failure.toSafeUiMessage()
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.UnsupportedProfileProtocol ->
-            "This profile protocol is not supported by the current Xray-only engine."
+            "This config protocol is not supported by the current Xray-only engine."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.InvalidProfileConfig ->
-            "The selected profile contains invalid Xray configuration."
+            "The selected config contains invalid Xray configuration."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.SessionAssemblyFailed ->
             "Nexo could not prepare the VPN tunnel configuration."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.EngineValidationFailed ->
-            "Xray could not validate this profile. Check the server settings and supported features."
+            "Xray could not validate this config. Check its settings and supported features."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.EngineValidationTimedOut ->
             "Xray configuration validation timed out. Try again."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.EngineRejectedConfig ->
-            "The installed Xray engine rejected this profile configuration."
+            "The installed Xray engine rejected this configuration."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.RuntimeUnavailable ->
             "The Xray runtime is missing or could not be started."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.RuntimeAssetsUnavailable ->
@@ -135,5 +135,5 @@ private fun com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.O
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.PrivateStorageFailure ->
             "Nexo could not securely prepare the temporary VPN configuration."
         is com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime ->
-            "The VPN profile is ready."
+            "The VPN config is ready."
     }

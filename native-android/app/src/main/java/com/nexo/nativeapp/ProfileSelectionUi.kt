@@ -7,13 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.PersistableBundle
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
+import com.nexo.nativeapp.ui.components.NexoDialog
+import com.nexo.nativeapp.ui.components.DialogConfirm
+import com.nexo.nativeapp.ui.components.DialogDismiss
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.ui.components.ActionBar
 import com.nexo.nativeapp.ui.components.BarAction
 import com.nexo.nativeapp.ui.components.GlassCard
+import com.nexo.nativeapp.ui.components.NexoMessages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -69,13 +71,13 @@ internal fun ProfileSelectionPanel(
         }
     }
 
-    fun export(use: (String) -> Unit) = attempt("These servers could not be exported as share links.") {
+    fun export(use: (String) -> Unit) = attempt("These configs could not be exported as share links.") {
         val ids = selected
         val links = onExport(ids)
         check(links.isNotEmpty())
         use(links.joinToString("\n"))
         if (links.size < ids.size) {
-            Toast.makeText(context, "${ids.size - links.size} could not be exported", Toast.LENGTH_LONG).show()
+            NexoMessages.show("${ids.size - links.size} could not be exported")
         }
     }
 
@@ -97,42 +99,42 @@ internal fun ProfileSelectionPanel(
     }
 
     if (confirmDelete) {
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text(if (selected.size == 1) "Delete 1 server?" else "Delete ${selected.size} servers?") },
-            text = { Text("This removes them from this device. Subscription servers may return on the next update. A running VPN connection is not changed.") },
+            title = { Text(if (selected.size == 1) "Delete 1 config?" else "Delete ${selected.size} configs?") },
+            text = { Text("This removes them from this device. Subscription configs may return on the next update. A running VPN connection is not changed.") },
             confirmButton = {
-                TextButton(onClick = {
+                DialogConfirm(destructive = true, onClick = {
                     confirmDelete = false
                     val ids = selected
-                    attempt("The servers could not be deleted.") {
+                    attempt("The configs could not be deleted.") {
                         onDelete(ids)
                         onClear()
                     }
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text("Delete") }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { DialogDismiss(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
     }
 
     error?.let { message ->
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { error = null },
             title = { Text("Action failed") },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } },
+            confirmButton = { DialogConfirm(onClick = { error = null }) { Text("OK") } },
         )
     }
 }
 
 private fun shareText(context: Context, text: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-    context.startActivity(Intent.createChooser(send, "Share servers"))
+    context.startActivity(Intent.createChooser(send, "Share configs"))
 }
 
 /** Share links contain credentials, so Android is asked not to preview them. */
 private fun copySecret(context: Context, text: String) {
-    val clip = ClipData.newPlainText("Nexo servers", text)
+    val clip = ClipData.newPlainText("Nexo configs", text)
     if (Build.VERSION.SDK_INT >= 24) {
         clip.description.extras = PersistableBundle().apply {
             val key = if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE"
@@ -140,5 +142,5 @@ private fun copySecret(context: Context, text: String) {
         }
     }
     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
-    if (Build.VERSION.SDK_INT < 33) Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+    if (Build.VERSION.SDK_INT < 33) NexoMessages.show("Copied")
 }

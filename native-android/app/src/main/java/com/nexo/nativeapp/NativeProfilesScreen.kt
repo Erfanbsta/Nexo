@@ -13,7 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.AlertDialog
+import com.nexo.nativeapp.ui.components.NexoDialog
+import com.nexo.nativeapp.ui.components.DialogConfirm
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -172,11 +173,11 @@ internal fun NativeProfilesScreen(
     }
 
     error?.let { message ->
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { error = null },
             title = { Text("Profile action failed") },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } },
+            confirmButton = { DialogConfirm(onClick = { error = null }) { Text("OK") } },
         )
     }
 }
