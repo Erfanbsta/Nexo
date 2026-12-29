@@ -692,6 +692,27 @@ class NativeXrayVpnService : VpnService() {
         }
     }
 
+    /**
+     * Reports a lost packet path without releasing the Android TUN. Keeping the
+     * established VPN interface in place prevents a recovery attempt from briefly
+     * removing VPN routes on devices that have not enabled system lockdown.
+     */
+    @Synchronized
+    internal fun markRuntimeDegraded() {
+        if (!foregroundStarted || !runtimeTransportCommitted) return
+        notificationJob?.cancel()
+        notificationJob = null
+        runtimeTransportCommitted = false
+        getSystemService(NotificationManager::class.java)?.notify(
+            NOTIFICATION_ID,
+            buildForegroundNotification(
+                contentText = "Connection interrupted — reconnect required",
+                expandedText = "The VPN tunnel is being retained to prevent traffic from falling back outside the VPN. Reconnect to restore service.",
+            ),
+        )
+        NativeDiagnosticsLogStore.warn("VPN session marked degraded; TUN and session resources remain owned until explicit stop/reconnect.")
+    }
+
     /** Idempotent adapter stop entry point; never leaves the foreground service running. */
     internal fun stopRuntimeSession() {
         NativeDiagnosticsLogStore.info("VPN session stop requested.")
