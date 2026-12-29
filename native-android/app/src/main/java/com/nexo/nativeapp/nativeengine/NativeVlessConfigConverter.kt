@@ -69,7 +69,7 @@ object NativeVlessConfigConverter {
             }
         }
 
-        val stream = JSONObject().put("network", network).put("security", security)
+        val stream = JSONObject().put("network", if (xhttpNetwork) "xhttp" else network).put("security", security)
         if (network == "ws") {
             val ws = JSONObject()
             query["path"]?.takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
