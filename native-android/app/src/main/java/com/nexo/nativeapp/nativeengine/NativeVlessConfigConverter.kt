@@ -51,10 +51,10 @@ object NativeVlessConfigConverter {
         require(query["flow"].isNullOrBlank() || network == "tcp") {
             "VLESS Vision flow is supported only with TCP transport."
         }
-        val encryption = query["encryption"]?.lowercase() ?: "none"
-        require(encryption == "none") {
-            "Unsupported VLESS encryption mode '$encryption'."
-        }
+        // The value is deliberately case-sensitive: Xray's Base64URL key
+        // material must be preserved byte-for-byte and must never be lowercased.
+        val encryption = query["encryption"] ?: "none"
+        validateVlessEncryption(encryption)
         query["fp"]?.takeIf { it.isNotBlank() }?.let { fingerprint ->
             require(fingerprint.lowercase() in setOf("chrome", "firefox", "safari", "ios", "android", "edge", "qq", "random", "randomized")) {
                 "Unsupported TLS fingerprint."
@@ -143,6 +143,41 @@ object NativeVlessConfigConverter {
         // display-name/URI assumptions stay aligned with import validation.
         require(parsed.payload.isNotBlank())
         return config.toString()
+    }
+
+    /**
+     * Mirrors the VLESS outbound encryption grammar in the pinned Xray-core
+     * infra/conf/vless.go parseVLESSEncryption(..., isOutbound=true).
+     * The engine remains the final authority for cryptographic/config acceptance.
+     */
+    private fun validateVlessEncryption(value: String) {
+        if (value == "none") return
+        val parts = value.split('.')
+        require(parts.size >= 4 && parts[0] == "mlkem768x25519plus") {
+            "Unsupported VLESS encryption format."
+        }
+        require(parts[1] in setOf("native", "xorpub", "random")) {
+            "Unsupported VLESS encryption mode."
+        }
+        require(parts[2] in setOf("1rtt", "0rtt")) {
+            "Unsupported VLESS encryption RTT mode."
+        }
+
+        val keyStart = (3 until parts.size).firstOrNull { parts[it].length >= 20 }
+        require(keyStart != null) { "VLESS encryption is missing key material." }
+        for (segment in parts.drop(keyStart)) {
+            require(segment.matches(Regex("[A-Za-z0-9_-]+"))) {
+                "VLESS encryption key material must use unpadded Base64URL."
+            }
+            val decoded = try {
+                java.util.Base64.getUrlDecoder().decode(segment)
+            } catch (failure: IllegalArgumentException) {
+                throw IllegalArgumentException("VLESS encryption key material is malformed.", failure)
+            }
+            require(decoded.size == 32 || decoded.size == 1184) {
+                "VLESS encryption key segments must decode to 32 or 1184 bytes."
+            }
+        }
     }
 
     private fun securityOptionsAllowed(query: Map<String, String>): Boolean {
