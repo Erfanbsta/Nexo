@@ -78,6 +78,7 @@ object NativeVmessConfigConverter {
         val tlsEnabled = tlsMode in setOf("tls", "true", "1")
         require(profile.optString("allowInsecure", "false").lowercase() !in setOf("true", "1")) { "Insecure TLS bypass is unsupported." }
         val stream = JSONObject().put("network", if (xhttpNetwork) "xhttp" else network).put("security", if (tlsEnabled) "tls" else "none")
+        if (network == "kcp") { stream.remove("network"); stream.put("method", "mkcp") }
         transportHost.takeIf { it.isNotBlank() }?.let { require(it.length <= 253 && it.none(Char::isWhitespace)) { "VMess transport host is invalid." } }
         transportPath.takeIf { it.isNotBlank() }?.let { require(it.length <= 2048) { "VMess transport path is too long." } }
         if (network == "kcp") {
@@ -87,28 +88,19 @@ object NativeVmessConfigConverter {
                 kcp.put("mtu", it)
             }
             profile.optString("tti").takeIf { it.isNotBlank() }?.toIntOrNull()?.let {
-                require(it in 10..5000) { "VMess mKCP TTI must be between 10 and 5000 ms." }
+                require(it in 10..100) { "VMess mKCP TTI must be between 10 and 100 ms." }
                 kcp.put("tti", it)
             }
             profile.optString("uplinkCapacity").takeIf { it.isNotBlank() }?.toIntOrNull()?.let {
-                require(it in 1..1000) { "VMess mKCP uplink capacity is invalid." }
+                require(it in 0..1000) { "VMess mKCP uplink capacity is invalid." }
                 kcp.put("uplinkCapacity", it)
             }
             profile.optString("downlinkCapacity").takeIf { it.isNotBlank() }?.toIntOrNull()?.let {
-                require(it in 1..1000) { "VMess mKCP downlink capacity is invalid." }
+                require(it in 0..1000) { "VMess mKCP downlink capacity is invalid." }
                 kcp.put("downlinkCapacity", it)
             }
-            profile.optString("congestion").takeIf { it.isNotBlank() }?.lowercase()?.let {
-                require(it in setOf("true", "false", "1", "0")) { "VMess mKCP congestion must be boolean." }
-                kcp.put("congestion", it in setOf("true", "1"))
-            }
-            profile.optString("readBufferSize").takeIf { it.isNotBlank() }?.toIntOrNull()?.let {
-                require(it in 1..100) { "VMess mKCP read buffer size is invalid." }
-                kcp.put("readBufferSize", it)
-            }
-            profile.optString("writeBufferSize").takeIf { it.isNotBlank() }?.toIntOrNull()?.let {
-                require(it in 1..100) { "VMess mKCP write buffer size is invalid." }
-                kcp.put("writeBufferSize", it)
+            require(profile.optString("congestion").isBlank() && profile.optString("readBufferSize").isBlank() && profile.optString("writeBufferSize").isBlank()) {
+                "Legacy VMess congestion/read/write buffer options have no equivalent in the pinned Xray mKCP schema."
             }
             stream.put("kcpSettings", kcp)
             if (kcpHeader.isNotBlank() || kcpSeed != null) {
