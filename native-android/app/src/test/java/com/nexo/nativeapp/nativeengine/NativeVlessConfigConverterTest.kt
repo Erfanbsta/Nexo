@@ -117,6 +117,16 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
+    fun acceptsRawAliasForVlessVisionFlow() {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=raw&security=tls&flow=xtls-rprx-vision"
+        val user = JSONObject(NativeVlessConfigConverter.convert(link))
+            .getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings").getJSONArray("vnext").getJSONObject(0)
+            .getJSONArray("users").getJSONObject(0)
+        assertEquals("xtls-rprx-vision", user.getString("flow"))
+    }
+
+    @Test
     fun rejectsVisionFlowOnNonTcpTransports() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         assertRejected(base + "type=ws&security=tls&flow=xtls-rprx-vision")
