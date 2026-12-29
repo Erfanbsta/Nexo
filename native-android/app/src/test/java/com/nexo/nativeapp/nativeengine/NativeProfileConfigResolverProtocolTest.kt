@@ -32,6 +32,16 @@ class NativeProfileConfigResolverProtocolTest {
 
         val httpConfig = JSONObject(NativeProfileConfigResolver(FakeRepository("http://user:pass@proxy.example:8080"), Cipher).resolve("p"))
         assertEquals("http", httpConfig.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+
+        val httpsConfig = JSONObject(NativeProfileConfigResolver(FakeRepository("https://user:pass@proxy.example:443"), Cipher).resolve("p"))
+        val httpsOutbound = httpsConfig.getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("http", httpsOutbound.getString("protocol"))
+        assertEquals("tls", httpsOutbound.getJSONObject("streamSettings").getString("security"))
+
+        val hysteriaConfig = JSONObject(NativeProfileConfigResolver(FakeRepository("hysteria2://secret@server.example:443"), Cipher).resolve("p"))
+        val hysteriaOutbound = hysteriaConfig.getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("hysteria", hysteriaOutbound.getString("protocol"))
+        assertEquals(2, hysteriaOutbound.getJSONObject("settings").getInt("version"))
     }
 
     @Test

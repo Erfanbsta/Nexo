@@ -60,10 +60,28 @@ class NativeProfileConfigResolverTest {
     }
 
     @Test
+    fun resolvesHysteria2AndHttpsShareLinks() = runTest {
+        val hysteria = NativeProfileConfigResolver(
+            FakeRepository("hy2://secret@server.example:443?sni=front.example"), PlainCipher,
+        ).resolve("profile-1")
+        val hysteriaOutbound = JSONObject(hysteria).getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("hysteria", hysteriaOutbound.getString("protocol"))
+        assertEquals("front.example", hysteriaOutbound.getJSONObject("streamSettings")
+            .getJSONObject("tlsSettings").getString("serverName"))
+
+        val https = NativeProfileConfigResolver(
+            FakeRepository("https://user:pass@proxy.example:443"), PlainCipher,
+        ).resolve("profile-1")
+        val httpsOutbound = JSONObject(https).getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("http", httpsOutbound.getString("protocol"))
+        assertEquals("tls", httpsOutbound.getJSONObject("streamSettings").getString("security"))
+    }
+
+    @Test
     fun rejectsUnsupportedProtocolsAndMissingProfile() = runTest {
         try {
-            NativeProfileConfigResolver(FakeRepository("hysteria2://pw@server.example:443"), PlainCipher).resolve("profile-1")
-            fail("Unsupported protocol must not be silently converted")
+            NativeProfileConfigResolver(FakeRepository("socks4://user@server.example:1080"), PlainCipher).resolve("profile-1")
+            fail("Unsupported SOCKS4 protocol must not be silently converted")
         } catch (_: IllegalArgumentException) { }
         try {
             NativeProfileConfigResolver(FakeRepository(null), PlainCipher).resolve("missing")
