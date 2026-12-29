@@ -133,7 +133,7 @@ class NativeVlessConfigConverterTest {
     @Test
     fun supportsPinnedXrayVisionUdp443Flow() {
         val raw = NativeVlessConfigConverter.convert(
-            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=reality&sni=front.example&fp=chrome&pbk=public-key&flow=xtls-rprx-vision-udp443"
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=tls&sni=front.example&flow=xtls-rprx-vision-udp443"
         )
         val session = NativeXrayConfigAssembler(portAllocator = { 24_323 }).assemble(raw)
         val outbounds = JSONObject(session.json).getJSONArray("outbounds")
