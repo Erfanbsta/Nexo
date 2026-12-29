@@ -58,7 +58,7 @@ class NativeRuntimeChildProcessTest {
         createExecutable(
             nativeDir,
             "libxray.so",
-            "#!/bin/sh\nenv > \"\$1\"\nexec sleep 30\n",
+            "#!/bin/sh\n/usr/bin/env > \"\$1\"\nexec sleep 30\n",
         )
         val supervisor = NativeRuntimeChildProcess(nativeDir, privateDir, startupGraceMillis = 50)
         val resource = supervisor.startOwned(
