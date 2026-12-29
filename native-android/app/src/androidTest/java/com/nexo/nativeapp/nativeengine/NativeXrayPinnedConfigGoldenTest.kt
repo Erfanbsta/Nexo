@@ -26,8 +26,7 @@ class NativeXrayPinnedConfigGoldenTest {
         assertPinnedConfigAccepted(
             NativeVlessConfigConverter.convert(
                 "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=tls&sni=front.example&fp=chrome&alpn=h2"
-            ),
-            24_501,
+            )
         )
     }
 
@@ -52,8 +51,7 @@ class NativeXrayPinnedConfigGoldenTest {
         assertPinnedConfigAccepted(
             NativeTrojanConfigConverter.convert(
                 "trojan://test-password@node.example:443?security=tls&sni=front.example"
-            ),
-            24_504,
+            )
         )
     }
 
@@ -62,32 +60,28 @@ class NativeXrayPinnedConfigGoldenTest {
         val credentials = Base64.getUrlEncoder().withoutPadding()
             .encodeToString("aes-128-gcm:test-password".toByteArray(Charsets.UTF_8))
         assertPinnedConfigAccepted(
-            NativeShadowsocksConfigConverter.convert("ss://$credentials@node.example:8388"),
-            24_505,
+            NativeShadowsocksConfigConverter.convert("ss://$credentials@node.example:8388")
         )
     }
 
     @Test
     fun acceptsSocks5GoldenProfile() {
         assertPinnedConfigAccepted(
-            NativeSocksConfigConverter.convert("socks5://user:password@node.example:1080"),
-            24_506,
+            NativeSocksConfigConverter.convert("socks5://user:password@node.example:1080")
         )
     }
 
     @Test
     fun acceptsHttpGoldenProfile() {
         assertPinnedConfigAccepted(
-            NativeHttpConfigConverter.convert("http://user:password@node.example:8080"),
-            24_507,
+            NativeHttpConfigConverter.convert("http://user:password@node.example:8080")
         )
     }
 
     @Test
     fun acceptsHttpsGoldenProfile() {
         assertPinnedConfigAccepted(
-            NativeHttpConfigConverter.convert("https://user:password@node.example:443"),
-            24_508,
+            NativeHttpConfigConverter.convert("https://user:password@node.example:443")
         )
     }
 
@@ -96,8 +90,7 @@ class NativeXrayPinnedConfigGoldenTest {
         assertPinnedConfigAccepted(
             NativeHysteria2ConfigConverter.convert(
                 "hysteria2://test-password@node.example:443?sni=front.example"
-            ),
-            24_509,
+            )
         )
     }
 
@@ -106,13 +99,12 @@ class NativeXrayPinnedConfigGoldenTest {
         assertPinnedConfigAccepted(
             NativeHysteria2ConfigConverter.convert(
                 "hysteria2://test-password@node.example:443?sni=front.example&mport=20000-20010&hop-interval=30&upmbps=100&downmbps=100"
-            ),
-            24_510,
+            )
         )
     }
 
-    private fun assertPinnedConfigAccepted(rawProfile: String, localPort: Int) {
-        val session = NativeXrayConfigAssembler(portAllocator = { localPort }).assemble(rawProfile)
+    private fun assertPinnedConfigAccepted(rawProfile: String) {
+        val session = NativeXrayConfigAssembler().assemble(rawProfile)
         val testJson = session.xrayTestJson()
         assertTrue("Nexo compatibility policy rejected a golden profile.", NativeXrayConfigCompatibilityValidator.isSupported(testJson))
         api.testXray(testJson)
