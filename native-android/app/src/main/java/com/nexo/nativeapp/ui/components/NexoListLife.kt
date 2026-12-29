@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -32,6 +33,7 @@ class ListLife internal constructor(
     internal val edge: Float,
 ) {
     internal val stretch = Animatable(0f)
+    internal val visibleItemsByKey = derivedStateOf { listState.layoutInfo.visibleItemsInfo.associateBy { it.key } }
     private var settle: Job? = null
 
     val scrollConnection = object : NestedScrollConnection {
@@ -62,7 +64,7 @@ fun rememberListLife(listState: LazyListState, reduceMotion: Boolean): ListLife 
 fun Modifier.alive(life: ListLife, key: Any): Modifier =
     if (!life.enabled) this else graphicsLayer {
         val layout = life.listState.layoutInfo
-        val item = layout.visibleItemsInfo.firstOrNull { it.key == key } ?: return@graphicsLayer
+        val item = life.visibleItemsByKey.value[key] ?: return@graphicsLayer
         val start = layout.viewportStartOffset.toFloat()
         val end = (layout.viewportEndOffset - layout.afterContentPadding).toFloat()
         val span = (end - start).coerceAtLeast(1f)

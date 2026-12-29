@@ -45,6 +45,38 @@ class NativeSubscriptionParserTest {
     }
 
     @Test
+    fun parsesPrettyPrintedRawXrayJsonAsOneSubscriptionProfile() {
+        val json = """
+            {
+              "remarks": "JSON node",
+              "outbounds": [
+                {
+                  "protocol": "vless",
+                  "settings": {
+                    "vnext": []
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = NativeSubscriptionParser.parse(json)
+        assertEquals(1, parsed.profiles.size)
+        assertEquals(json, parsed.profiles.single().payload)
+        assertEquals("JSON node", parsed.profiles.single().displayName)
+        assertTrue(parsed.profiles.single() is ParsedNativeProfilePayload.XrayJson)
+    }
+
+    @Test
+    fun parsesBase64WrappedRawXrayJsonSubscription() {
+        val json = """{"remarks":"Encoded JSON","outbounds":[{"protocol":"vless"}]}"""
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+        val parsed = NativeSubscriptionParser.parse(encoded)
+        assertEquals(1, parsed.profiles.size)
+        assertEquals(json, parsed.profiles.single().payload)
+        assertEquals("Encoded JSON", parsed.profiles.single().displayName)
+    }
+
+    @Test
     fun rejectsBase64SubscriptionWithMalformedUtf8() {
         val encoded = Base64.getEncoder().encodeToString(byteArrayOf(0xC3.toByte(), 0x28))
         val failure = assertThrows(IllegalArgumentException::class.java) {
