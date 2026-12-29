@@ -3,7 +3,9 @@ package com.nexo.nativeapp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.AlertDialog
+import com.nexo.nativeapp.ui.components.NexoDialog
+import com.nexo.nativeapp.ui.components.DialogConfirm
+import com.nexo.nativeapp.ui.components.DialogDismiss
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -97,7 +99,7 @@ internal fun rememberSubscriptionActions(
     }
 
     editTarget?.let { id ->
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { editTarget = null },
             title = { Text(if (id.isEmpty()) "Add subscription" else "Edit subscription") },
             text = {
@@ -128,7 +130,7 @@ internal fun rememberSubscriptionActions(
                 }
             },
             confirmButton = {
-                TextButton(enabled = !busy && editName.isNotBlank() && editUrl.isNotBlank(), onClick = {
+                DialogConfirm(enabled = !busy && editName.isNotBlank() && editUrl.isNotBlank(), onClick = {
                     var saved = false
                     runBusy(onError = { if (saved) failure = it else editError = it }) {
                         if (id.isEmpty()) {
@@ -143,33 +145,33 @@ internal fun rememberSubscriptionActions(
                     }
                 }) { Text("Save") }
             },
-            dismissButton = { TextButton(onClick = { editTarget = null }) { Text("Cancel") } },
+            dismissButton = { DialogDismiss(onClick = { editTarget = null }) { Text("Cancel") } },
         )
     }
 
     pendingDelete?.let { source ->
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text("Delete ${source.displayName}?") },
-            text = { Text("The saved URL is removed. Imported servers are kept as local profiles.") },
+            text = { Text("The saved URL is removed. Imported configs are kept as local configs.") },
             confirmButton = {
-                TextButton(enabled = !busy, onClick = {
+                DialogConfirm(destructive = true, enabled = !busy, onClick = {
                     pendingDelete = null
                     runBusy {
                         sources.remove(source.id)
                     }
                 }) { Text("Delete") }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
+            dismissButton = { DialogDismiss(onClick = { pendingDelete = null }) { Text("Cancel") } },
         )
     }
 
     failure?.let { text ->
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { failure = null },
             title = { Text("Subscription problem") },
             text = { Text(text) },
-            confirmButton = { TextButton(onClick = { failure = null }) { Text("OK") } },
+            confirmButton = { DialogConfirm(onClick = { failure = null }) { Text("OK") } },
         )
     }
 

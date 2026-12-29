@@ -11,9 +11,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.nexo.nativeapp.ui.components.NexoDialog
+import com.nexo.nativeapp.ui.components.DialogConfirm
+import com.nexo.nativeapp.ui.components.DialogDismiss
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,17 +39,17 @@ internal fun NativeLogsScreen(onBack: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     var confirmClear by remember { mutableStateOf(false) }
     if (confirmClear) {
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear connection logs?") },
             text = { Text("This removes the diagnostic history held in memory on this device. It cannot be restored.") },
             confirmButton = {
-                TextButton(onClick = {
+                DialogConfirm(destructive = true, onClick = {
                     NativeDiagnosticsLogStore.clear()
                     confirmClear = false
                 }) { Text("Clear logs") }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Cancel") } },
+            dismissButton = { DialogDismiss(onClick = { confirmClear = false }) { Text("Cancel") } },
         )
     }
     Column(

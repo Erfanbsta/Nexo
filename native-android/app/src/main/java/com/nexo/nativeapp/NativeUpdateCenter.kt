@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,9 +36,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.nexo.nativeapp.ui.components.GlassCard
+import com.nexo.nativeapp.ui.components.NexoMessages
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
@@ -58,8 +58,10 @@ private data class NexoRelease(
 @Composable
 internal fun NativeUpdateCenter() {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var includePreReleases by remember { mutableStateOf(false) }
+    // Someone already on a beta should see newer betas without ticking the box.
+    var includePreReleases by remember { mutableStateOf("-beta" in BuildConfig.VERSION_NAME) }
+    var checkRequest by remember { mutableStateOf(0) }
+    var downloadFailed by remember { mutableStateOf(false) }
     var release by remember { mutableStateOf<NexoRelease?>(null) }
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -69,23 +71,21 @@ internal fun NativeUpdateCenter() {
     var downloadMessage by remember { mutableStateOf<String?>(null) }
     var readyFile by remember { mutableStateOf<File?>(null) }
 
-    fun checkUpdates() {
+    // Keyed, so a newer request cancels the older one and stale results cannot win.
+    LaunchedEffect(includePreReleases, checkRequest) {
         checking = true
         error = null
         release = null
-        scope.launch {
-            try {
-                release = withContext(Dispatchers.IO) { fetchNexoRelease(includePreReleases) }
-                if (release == null) error = "No matching GitHub release with an APK was found."
-            } catch (_: Exception) {
-                error = "Could not check GitHub Releases. Check your internet connection and try again."
-            } finally {
-                checking = false
-            }
+        try {
+            release = withContext(Dispatchers.IO) { fetchNexoRelease(includePreReleases) }
+            if (release == null) error = "No matching GitHub release with an APK was found."
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            error = "Could not check GitHub Releases. Check your internet connection and try again."
         }
+        checking = false
     }
-
-    LaunchedEffect(includePreReleases) { checkUpdates() }
 
     LaunchedEffect(downloadId) {
         val id = downloadId ?: return@LaunchedEffect
@@ -103,6 +103,7 @@ internal fun NativeUpdateCenter() {
             }
             if (snapshot == null) {
                 downloadMessage = "Download could not be found."
+                downloadFailed = true
                 break
             }
             val (status, received, total) = snapshot
@@ -118,11 +119,13 @@ internal fun NativeUpdateCenter() {
                         downloadMessage = "Download complete. Ready to install."
                     } else {
                         downloadMessage = "Download finished, but the APK file is missing."
+                        downloadFailed = true
                     }
                     break
                 }
                 DownloadManager.STATUS_FAILED -> {
                     downloadMessage = "Download failed. Please try again."
+                    downloadFailed = true
                     break
                 }
             }
@@ -157,7 +160,7 @@ internal fun NativeUpdateCenter() {
                     }
                 }
                 OutlinedButton(
-                    onClick = { checkUpdates() },
+                    onClick = { checkRequest++ },
                     enabled = !checking,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(if (checking) "Checking GitHub…" else "Check again") }
@@ -206,13 +209,21 @@ internal fun NativeUpdateCenter() {
                                     .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, fileName)
                                     .setAllowedOverMetered(true)
                                     .setAllowedOverRoaming(false)
+                                // A leftover file would make DownloadManager pick another name,
+                                // and the old file would then be offered for install.
+                                File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), fileName).delete()
                                 downloadName = fileName
+                                downloadFailed = false
                                 downloadProgress = 0f
                                 readyFile = null
                                 downloadMessage = "Starting download…"
-                                downloadId = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                                try {
+                                    downloadId = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                                } catch (_: Exception) {
+                                    error = "Android could not start the download. Check that the system Download manager is enabled."
+                                }
                             },
-                            enabled = downloadId == null || readyFile != null || downloadMessage?.contains("failed", true) == true,
+                            enabled = downloadId == null || readyFile != null || downloadFailed,
                             modifier = Modifier.fillMaxWidth(),
                         ) { Text(if (readyFile != null) "Download again" else "Download update") }
                     }
@@ -226,7 +237,13 @@ internal fun NativeUpdateCenter() {
                     LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth())
                     Text(downloadMessage ?: "Downloading official APK…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     readyFile?.let { file ->
-                        Button(onClick = { installNexoApk(context, file) }, modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = {
+                                runCatching { installNexoApk(context, file) }
+                                    .onFailure { NexoMessages.show("Could not open the installer") }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Text("Install update")
                         }
                     }

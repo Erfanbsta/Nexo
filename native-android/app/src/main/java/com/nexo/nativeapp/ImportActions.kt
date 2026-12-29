@@ -50,10 +50,10 @@ internal suspend fun importConfiguration(
 ): String = withContext(Dispatchers.Default) {
     if (isSingleProfileClipboardPayload(text) && runCatching { NativeProfilePayloadParser.parse(text) }.isSuccess) {
         importer.importPayload(text, name)
-        "Profile imported."
+        "Config imported."
     } else {
         val imported = subscriptionImporter.importContentDetailed(text)
-        "Imported ${imported.profiles.size} profiles; ${imported.skippedCount} invalid or unsupported entries skipped."
+        "Imported ${imported.profiles.size} configs; ${imported.skippedCount} invalid or unsupported entries skipped."
     }
 }
 
@@ -140,7 +140,7 @@ internal fun rememberImportActions(
                         else startImport { text }
                     }
                     .addOnFailureListener { onResult(unavailable, false) }
-                    .addOnCanceledListener { onResult("QR scan cancelled.", false) }
+                    .addOnCanceledListener { /* Closing the scanner is not a failure. */ }
             } catch (_: Exception) {
                 onResult(unavailable, false)
             }

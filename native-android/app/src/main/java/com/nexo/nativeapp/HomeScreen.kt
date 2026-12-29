@@ -1,5 +1,11 @@
 package com.nexo.nativeapp
 
+import com.nexo.nativeapp.ui.components.NexoMenuItem
+import com.nexo.nativeapp.ui.components.NexoMenu
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Rect
 import kotlin.math.abs
 import com.nexo.nativeapp.ui.components.NexoMotion
 import com.nexo.nativeapp.ui.components.LocalScreenInsets
@@ -28,23 +34,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import com.nexo.nativeapp.ui.components.NexoDialog
+import com.nexo.nativeapp.ui.components.DialogConfirm
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.nexo.nativeapp.ui.components.GroupedRow
-import com.nexo.nativeapp.ui.components.NavRow
 import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import com.nexo.nativeapp.migration.NativeProfileImporter
 import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
@@ -65,9 +62,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
-import android.widget.Toast
 import com.nexo.nativeapp.ui.components.SyncButton
+import com.nexo.nativeapp.ui.components.NexoMessages
 import com.nexo.nativeapp.ui.components.alive
 import com.nexo.nativeapp.ui.components.rememberListLife
 import androidx.compose.runtime.rememberCoroutineScope
@@ -141,12 +137,15 @@ internal fun HomeScreen(
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
 
     var subscriptionRefreshVersion by remember { mutableStateOf(0) }
     fun runPingTest() = pingSession.test(profileList)
+    var pingedRefreshVersion by remember { mutableStateOf(0) }
     LaunchedEffect(subscriptionRefreshVersion, summaries, state) {
-        if (subscriptionRefreshVersion > 0 && state == State.Disconnected && profileList.isNotEmpty() && !testing) {
+        if (subscriptionRefreshVersion > pingedRefreshVersion && state == State.Disconnected &&
+            profileList.isNotEmpty() && profileList.all { it.id in summaries } && !testing
+        ) {
+            pingedRefreshVersion = subscriptionRefreshVersion
             runPingTest()
         }
     }
@@ -198,7 +197,7 @@ internal fun HomeScreen(
     val cleanupRetry = connection.canRetryDisconnect
     val canConnect = profileList.any { it.id == selectedId }
     val status = when (state) {
-        State.Disconnected -> if (canConnect) "Tap to connect" else "Select a server first"
+        State.Disconnected -> if (canConnect) "Tap to connect" else "Select a config first"
         State.Connecting -> "Connecting…"
         State.Connected -> "Connected"
         State.Disconnecting -> "Disconnecting…"
@@ -206,35 +205,37 @@ internal fun HomeScreen(
     }
 
     importMessage?.let { (text, success) ->
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { importMessage = null },
             title = { Text(if (success) "Import complete" else "Import failed") },
             text = { Text(text) },
-            confirmButton = { TextButton(onClick = { importMessage = null }) { Text("OK") } },
+            confirmButton = { DialogConfirm(onClick = { importMessage = null }) { Text("OK") } },
         )
     }
 
     if (profileSelectionError) {
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { profileSelectionError = false },
-            title = { Text("Could not select server") },
-            text = { Text("Nexo could not update the selected server. Please try again.") },
-            confirmButton = { TextButton(onClick = { profileSelectionError = false }) { Text("OK") } },
+            title = { Text("Could not select config") },
+            text = { Text("Nexo could not update the selected configuration. Please try again.") },
+            confirmButton = { DialogConfirm(onClick = { profileSelectionError = false }) { Text("OK") } },
         )
     }
 
+    var addAnchor by remember { mutableStateOf(Rect.Zero) }
     if (menuOpen) {
-        AddMenu(
+        NexoMenu(
+            anchor = addAnchor,
             onDismiss = { menuOpen = false },
-            entries = listOf(
-                Triple(R.drawable.ic_clipboard, "Paste from clipboard") { imports.pasteClipboard() },
-                Triple(R.drawable.ic_qr, "Scan QR code") { imports.scanQr() },
-                Triple(R.drawable.ic_cloud, "Add subscription") {
+            items = listOf(
+                NexoMenuItem(R.drawable.ic_clipboard, "Paste from clipboard") { imports.pasteClipboard() },
+                NexoMenuItem(R.drawable.ic_qr, "Scan QR code") { imports.scanQr() },
+                NexoMenuItem(R.drawable.ic_cloud, "Add subscription") {
                     chosenTab = 1
                     subscriptions.add()
                 },
-                Triple(R.drawable.ic_file, "Open file") { imports.openFile() },
-                Triple(R.drawable.ic_edit, "Import manually") { onImportManually() },
+                NexoMenuItem(R.drawable.ic_file, "Open file") { imports.openFile() },
+                NexoMenuItem(R.drawable.ic_edit, "Import manually") { onImportManually() },
             ),
         )
     }
@@ -292,7 +293,10 @@ internal fun HomeScreen(
                         reduceMotion = reduceMotion,
                     )
                 }
-                Box(Modifier.align(Alignment.CenterEnd)) {
+                Box(
+                    Modifier.align(Alignment.CenterEnd)
+                        .onGloballyPositioned { addAnchor = Rect(it.positionOnScreen(), it.size.toSize()) },
+                ) {
                     CircleIconButton(
                         R.drawable.ic_plus,
                         if (menuOpen) "Close add menu" else "Add",
@@ -343,7 +347,7 @@ internal fun HomeScreen(
                 }
             }
             SegmentedTabs(
-                listOf("Local Profiles", "Subscriptions"),
+                listOf("Local Configs", "Subscriptions"),
                 tab,
                 { switchTab(it) },
                 icons = listOf(R.drawable.ic_list, R.drawable.ic_cloud),
@@ -369,7 +373,7 @@ internal fun HomeScreen(
                     onClick = {
                         if (selecting) toggle(profile.id)
                         else if (connected || busy) {
-                            Toast.makeText(context, "Disconnect to switch servers", Toast.LENGTH_SHORT).show()
+                            NexoMessages.show("Disconnect to switch configs")
                         } else scope.launch {
                             try {
                                 onSelectProfile(profile.id)
@@ -390,13 +394,13 @@ internal fun HomeScreen(
             if (local.isEmpty()) item {
                 GlassCard {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("No local servers yet", style = MaterialTheme.typography.titleMedium)
+                        Text("No local configs yet", style = MaterialTheme.typography.titleMedium)
                         Text(
                             "Import a link, scan a QR code, paste from clipboard or open a file using the + menu.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        TextButton(onClick = onImportManually) { Text("Import first server") }
+                        TextButton(onClick = onImportManually) { Text("Import first config") }
                     }
                 }
             }
@@ -433,34 +437,6 @@ internal fun HomeScreen(
     }
 }
 
-/** Add-server menu over a dimmed screen, anchored under the + button. */
-@Composable
-private fun AddMenu(onDismiss: () -> Unit, entries: List<Triple<Int, String, () -> Unit>>) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(
-            Modifier.fillMaxSize()
-                .clickable(interactionSource = null, indication = null, onClickLabel = "Close add menu", onClick = onDismiss)
-                .statusBarsPadding()
-                .padding(start = 18.dp, end = 18.dp, top = 64.dp),
-            contentAlignment = Alignment.TopEnd,
-        ) {
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                shadowElevation = 8.dp,
-                modifier = Modifier.widthIn(max = 270.dp),
-            ) {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    entries.forEachIndexed { index, (icon, label, action) ->
-                        NavRow(icon, label, onClick = { onDismiss(); action() }, chevron = false)
-                        if (index < entries.lastIndex) InsetDivider()
-                    }
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun SourceHeader(
     source: NativeSubscriptionSource,
@@ -474,6 +450,7 @@ private fun SourceHeader(
     }
     val failed = source.lastFetchStatus?.startsWith("ERROR:") == true
     var moreOpen by remember { mutableStateOf(false) }
+    var moreAnchor by remember { mutableStateOf(Rect.Zero) }
     Row(
         Modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))
@@ -488,7 +465,7 @@ private fun SourceHeader(
                 else -> "Updated $updated"
             }
             Text(
-                "$serverCount servers • $state",
+                "$serverCount ${if (serverCount == 1) "config" else "configs"} • $state",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -500,13 +477,19 @@ private fun SourceHeader(
             reduceMotion = reduceMotion,
             onClick = { actions.refresh(source) },
         )
-        Box {
+        Box(Modifier.onGloballyPositioned { moreAnchor = Rect(it.positionOnScreen(), it.size.toSize()) }) {
             IconButton(onClick = { moreOpen = true }, enabled = !actions.busy) {
                 Icon(painterResource(R.drawable.ic_more), "More actions for ${source.displayName}", Modifier.size(20.dp))
             }
-            DropdownMenu(expanded = moreOpen, onDismissRequest = { moreOpen = false }) {
-                DropdownMenuItem(text = { Text("Edit") }, onClick = { moreOpen = false; actions.edit(source) })
-                DropdownMenuItem(text = { Text("Delete") }, onClick = { moreOpen = false; actions.delete(source) })
+            if (moreOpen) {
+                NexoMenu(
+                    anchor = moreAnchor,
+                    onDismiss = { moreOpen = false },
+                    items = listOf(
+                        NexoMenuItem(R.drawable.ic_edit, "Edit") { actions.edit(source) },
+                        NexoMenuItem(R.drawable.ic_trash, "Delete", destructive = true) { actions.delete(source) },
+                    ),
+                )
             }
         }
     }

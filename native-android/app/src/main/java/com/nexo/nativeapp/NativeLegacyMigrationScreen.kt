@@ -13,10 +13,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
+import com.nexo.nativeapp.ui.components.NexoDialog
+import com.nexo.nativeapp.ui.components.DialogConfirm
+import com.nexo.nativeapp.ui.components.DialogDismiss
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -287,14 +288,14 @@ fun NativeLegacyMigrationScreen(
                 }
             }
             if (showRecoveryConfirmation) {
-                AlertDialog(
+                NexoDialog(
                     onDismissRequest = { showRecoveryConfirmation = false },
                     title = { Text("Export recovery snapshot?") },
                     text = {
                         Text("The encrypted backup will be decrypted in memory, verified, and saved as plaintext JSON. It contains connection credentials. Keep it private. The encrypted original will not be deleted and Native profiles will not be changed.")
                     },
                     confirmButton = {
-                        TextButton(onClick = {
+                        DialogConfirm(onClick = {
                             showRecoveryConfirmation = false
                             busy = true
                             scope.launch {
@@ -321,7 +322,7 @@ fun NativeLegacyMigrationScreen(
                         }) { Text("Verify and export") }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showRecoveryConfirmation = false }) { Text("Cancel") }
+                        DialogDismiss(onClick = { showRecoveryConfirmation = false }) { Text("Cancel") }
                     },
                 )
             }

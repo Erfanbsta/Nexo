@@ -519,13 +519,14 @@ fun SectionHeader(@DrawableRes icon: Int, title: String, subtitle: String? = nul
 
 /** The tinted square behind a row icon, shared by every settings row. */
 @Composable
-fun RowIcon(@DrawableRes icon: Int) {
+fun RowIcon(@DrawableRes icon: Int, destructive: Boolean = false) {
+    val accent = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     Box(
         Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
+            .background(accent.copy(alpha = 0.13f)),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = accent)
     }
 }
 
@@ -537,6 +538,7 @@ fun NavRow(
     value: String? = null,
     onClick: (() -> Unit)? = null,
     chevron: Boolean = true,
+    destructive: Boolean = false,
 ) {
     Row(
         Modifier.fillMaxWidth()
@@ -546,9 +548,13 @@ fun NavRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        RowIcon(icon)
+        RowIcon(icon, destructive)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified,
+            )
             if (value != null) {
                 Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

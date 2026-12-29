@@ -123,8 +123,7 @@ private fun NativeAboutInfoContent() {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Before connecting", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Nexo stores imported profiles locally on this device. Profile payloads are encrypted at rest. " +
-                    "This beta still needs real-device leak, DNS, reconnect and network-switch testing before production use.",
+                "Nexo stores imported configs locally on this device. Configs are encrypted at rest.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

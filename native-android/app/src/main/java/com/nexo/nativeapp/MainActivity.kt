@@ -1,5 +1,6 @@
 package com.nexo.nativeapp
 
+import com.nexo.nativeapp.ui.components.popupBlur
 import com.nexo.nativeapp.ui.components.NexoMotion
 import com.nexo.nativeapp.ui.components.screenInsetsPadding
 import com.nexo.nativeapp.ui.components.backdropSource
@@ -41,6 +42,9 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.nexo.nativeapp.ui.components.NexoBottomBar
+import com.nexo.nativeapp.ui.components.NexoMessageHost
+import com.nexo.nativeapp.ui.components.LocalReduceMotion
+import androidx.compose.foundation.layout.padding
 import com.nexo.nativeapp.ui.components.nexoBackgroundBrush
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -95,7 +99,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingSharedProfileLink = runCatching { NativeProfileShareIntentParser.extract(intent) }.getOrNull()
-        pendingSharedProfileLink?.let { nativeNavController?.navigate("import-profile") }
+        pendingSharedProfileLink?.let { nativeNavController?.navigate("import-profile") { launchSingleTop = true } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -116,6 +120,7 @@ class MainActivity : ComponentActivity() {
             }
             val motionReduced = reduceMotion || systemAnimationsDisabled
             NexoNativeTheme(theme, textScale) {
+              CompositionLocalProvider(LocalReduceMotion provides motionReduced) {
                 val navController = rememberNavController()
                 nativeNavController = navController
                 var migrationRecoveryMessage by remember { mutableStateOf<String?>(null) }
@@ -142,7 +147,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else if (marker == null) {
                                 migrationRecoveryMessage =
-                                    "An interrupted migration was found before its profile batch was committed. The original source-app data and its installed app remain untouched. Reopen Manage native profiles → Migrate Flutter data and settings, select the same JSON file and retry. You can export the retained encrypted backup from the Recovery section."
+                                    "An earlier data migration did not finish. Your original data has not been changed."
                             } else {
                                 migrationRecoveryMessage =
                                     "The pending migration journal does not match the saved completion marker. No preferences were reapplied. Keep the original exported profile data and encrypted backup; do not retry with a different snapshot."
@@ -207,7 +212,7 @@ class MainActivity : ComponentActivity() {
                     color = Color.Transparent,
                     contentColor = MaterialTheme.colorScheme.onBackground,
                 ) {
-                Box(Modifier.fillMaxSize().background(nexoBackgroundBrush())) {
+                Box(Modifier.fillMaxSize().popupBlur().background(nexoBackgroundBrush())) {
                     val deleteProfiles: suspend (List<String>) -> Unit = { ids ->
                         withContext(NonCancellable) {
                             ids.forEach { container.profileRepository.remove(it) }
@@ -236,14 +241,23 @@ class MainActivity : ComponentActivity() {
                         // A shared profile link must still have Home underneath for Back.
                         startDestination = "home",
                         modifier = Modifier.fillMaxSize().backdropSource(backdrop),
-                        enterTransition = { NexoMotion.enter(true, motionReduced) },
+                        // Pushed screens slide over the previous one, which drifts and dims; tabs cross-fade.
+                        enterTransition = {
+                            if (isTabSwitch(initialState, targetState)) NexoMotion.tabEnter(motionReduced)
+                            else NexoMotion.enter(true, motionReduced)
+                        },
                         exitTransition = {
-                            NexoMotion.exit(true, motionReduced, if (isTabSwitch(initialState, targetState)) 1f else 0.3f)
+                            if (isTabSwitch(initialState, targetState)) NexoMotion.tabExit(motionReduced)
+                            else NexoMotion.exit(true, motionReduced, 0.3f)
                         },
                         popEnterTransition = {
-                            NexoMotion.enter(false, motionReduced, if (isTabSwitch(initialState, targetState)) 1f else 0.3f)
+                            if (isTabSwitch(initialState, targetState)) NexoMotion.tabEnter(motionReduced)
+                            else NexoMotion.enter(false, motionReduced, 0.3f)
                         },
-                        popExitTransition = { NexoMotion.exit(false, motionReduced) },
+                        popExitTransition = {
+                            if (isTabSwitch(initialState, targetState)) NexoMotion.tabExit(motionReduced)
+                            else NexoMotion.exit(false, motionReduced)
+                        },
                     ) {
                         screen("home") {
                             HomeScreen(
@@ -313,7 +327,7 @@ class MainActivity : ComponentActivity() {
                             if (current != null) lastSeen[0] = current
                             val profile = current ?: lastSeen[0]
                             if (profile == null) {
-                                Text("Loading profile…", Modifier.screenInsetsPadding())
+                                Text("Loading config…", Modifier.screenInsetsPadding())
                             } else {
                                 val plaintext = remember(profile.secretKey) {
                                   runCatching {
@@ -337,7 +351,7 @@ class MainActivity : ComponentActivity() {
                                   }.getOrNull()
                                 }
                                 if (plaintext == null) {
-                                    Text("Stored profile could not be decoded safely; editing is disabled.", Modifier.screenInsetsPadding())
+                                    Text("Stored config could not be decoded safely; editing is disabled.", Modifier.screenInsetsPadding())
                                 } else {
                                     val editor = NativeProfileEditor(container.profileRepository, container.profileSecretStore)
                                     NativeProfileEditScreen(
@@ -451,8 +465,10 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    NexoMessageHost(Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarHeight + 8.dp))
                 }
                 }
+              }
             }
         }
     }

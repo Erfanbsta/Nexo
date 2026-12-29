@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import com.nexo.nativeapp.ui.components.NexoDialog
+import com.nexo.nativeapp.ui.components.DialogConfirm
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -212,7 +213,7 @@ fun NativeNetworkSettingsScreen(
                         Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 "One rule per line, for example: domain:example.com => direct. Matchers: domain, ip, cidr, geoip, geosite. " +
-                                "Actions: proxy, direct, block. Rules run before imported profile rules.",
+                                "Actions: proxy, direct, block. Rules run before imported config rules.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -252,7 +253,7 @@ fun NativeNetworkSettingsScreen(
             else -> {
                 GlassCard {
                     listOf(
-                        Triple("profile", "Profile default", null),
+                        Triple("profile", "Config default", null),
                         Triple("cloudflare", "Cloudflare", "1.1.1.1"),
                         Triple("google", "Google", "8.8.8.8"),
                         Triple("quad9", "Quad9", "9.9.9.9"),
@@ -332,7 +333,7 @@ private fun SplitTunnellingEditor(
 
     if (pickerOpen) {
         val selected = value.lineSequence().map(String::trim).filter(String::isNotEmpty).toSet()
-        AlertDialog(
+        NexoDialog(
             onDismissRequest = { pickerOpen = false },
             title = { Text("Exclude installed apps") },
             text = {
@@ -368,7 +369,7 @@ private fun SplitTunnellingEditor(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { pickerOpen = false }) { Text("Done") } },
+            confirmButton = { DialogConfirm(onClick = { pickerOpen = false }) { Text("Done") } },
         )
     }
 
