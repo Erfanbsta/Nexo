@@ -126,11 +126,6 @@ class NativeProfilePayloadParserTest {
         NativeProfilePayloadParser.parse("http://proxy.example:8080?udp=true")
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun rejectsHttpsProxyShareUriUntilTlsProxyTransportIsImplemented() {
-        NativeProfilePayloadParser.parse("https://proxy.example:443")
-    }
-
     @Test
     fun acceptsHttpsProxyShareLinkWithTlsConversion() {
         assertEquals("https", (NativeProfilePayloadParser.parse("https://proxy.example:443") as ParsedNativeProfilePayload.GenericShareLink).protocol)
