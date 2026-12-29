@@ -11,7 +11,7 @@ body:
     id: app-version
     attributes:
       label: Nexo version
-      placeholder: "3.7.0+27"
+      placeholder: "6.1.0"
     validations:
       required: true
   - type: input
@@ -27,6 +27,21 @@ body:
       label: Device model
     validations:
       required: true
+  - type: input
+    id: xray-version
+    attributes:
+      label: Xray/libXray runtime version
+      description: Usually 26.12.22 for the currently pinned runtime; include only if visible in diagnostics.
+      placeholder: "26.12.22"
+    validations:
+      required: false
+  - type: input
+    id: network
+    attributes:
+      label: Network and connection type
+      placeholder: "Wi-Fi / mobile data; VLESS + REALITY + XHTTP"
+    validations:
+      required: false
   - type: textarea
     id: steps
     attributes:
