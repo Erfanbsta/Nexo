@@ -16,8 +16,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.Animatable
-import android.app.ActivityManager
-import android.content.Context
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -140,10 +138,6 @@ internal fun HomeScreen(
     val scope = rememberCoroutineScope()
     val hapticView = LocalView.current
     val hapticContext = LocalContext.current
-    val lowRamDevice = remember(hapticContext) {
-        (hapticContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
-            ?.isLowRamDevice == true
-    }
     val latestHaptics = rememberUpdatedState(haptics)
 
     // Emit one light confirmation when a ping batch finishes or the VPN becomes connected.
@@ -292,7 +286,7 @@ internal fun HomeScreen(
         alpha = 1f - abs(tabSlide.value)
     }
     val listState = rememberLazyListState()
-    val life = rememberListLife(listState, reduceMotion || lowRamDevice)
+    val life = rememberListLife(listState, reduceMotion)
     // The gesture block is created once, so it must reach the latest tab state through this.
     val swipeTo by rememberUpdatedState<(Int) -> Unit>({ switchTab(it) })
     Box(Modifier.fillMaxSize()) {
@@ -432,7 +426,7 @@ internal fun HomeScreen(
                     }
                 }
             }
-            itemsIndexed(local, key = { _, it -> it.id }) { index, profile -> row(profile, index, local.size, (if (lowRamDevice) Modifier else Modifier.animateItem()).alive(life, profile.id)) }
+            itemsIndexed(local, key = { _, it -> it.id }) { index, profile -> row(profile, index, local.size, Modifier.animateItem().alive(life, profile.id)) }
         } else {
             if (sourceList.isEmpty()) item { EmptyHint("No subscriptions yet. Tap Add subscription.") }
             sourceList.forEach { source ->
