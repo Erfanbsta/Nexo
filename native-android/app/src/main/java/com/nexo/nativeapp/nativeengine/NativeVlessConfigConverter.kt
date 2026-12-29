@@ -29,12 +29,14 @@ object NativeVlessConfigConverter {
         require(query["type"].isNullOrBlank() || query["network"].isNullOrBlank() ||
             query["type"] == query["network"]) { "Conflicting VLESS network options." }
         val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
-        require(network in setOf("tcp", "ws", "grpc")) { "Unsupported VLESS transport '$network'." }
-        require(network == "ws" || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
+        require(network in setOf("tcp", "raw", "ws", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VLESS transport '$network'." }
+        val xhttpNetwork = network == "xhttp" || network == "splithttp"
+        val httpUpgradeNetwork = network == "httpupgrade"
+        require(network in setOf("ws", "httpupgrade") || xhttpNetwork || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
             "VLESS WebSocket path/host options require the ws transport."
         }
-        require(query["mode"].isNullOrBlank() || query["mode"] == "multi") { "Unsupported VLESS gRPC mode." }
-        require(network == "grpc" || (query["servicename"].isNullOrBlank() && query["mode"].isNullOrBlank())) {
+        require(query["mode"].isNullOrBlank() || query["mode"] == "multi" || (xhttpNetwork && query["mode"] in setOf("auto", "packet-up", "stream-up"))) { "Unsupported VLESS transport mode." }
+        require(network == "grpc" || xhttpNetwork || (query["servicename"].isNullOrBlank() && query["mode"].isNullOrBlank())) {
             "VLESS gRPC serviceName/mode options require the grpc transport."
         }
         require(securityOptionsAllowed(query)) { "VLESS TLS options require TLS or Reality security." }
@@ -78,6 +80,25 @@ object NativeVlessConfigConverter {
             val serviceName = query["serviceName"] ?: query["serviceName".lowercase()]
             stream.put("grpcSettings", JSONObject().put("serviceName", serviceName.orEmpty())
                 .put("multiMode", query["mode"]?.equals("multi", true) == true))
+        }
+        if (httpUpgradeNetwork) {
+            val settings = JSONObject()
+            query["path"]?.takeIf { it.isNotBlank() }?.let { settings.put("path", it) }
+            query["host"]?.takeIf { it.isNotBlank() }?.let { settings.put("host", it) }
+            stream.put("httpupgradeSettings", settings)
+        }
+        if (xhttpNetwork) {
+            val settings = JSONObject()
+            query["path"]?.takeIf { it.isNotBlank() }?.let { settings.put("path", it) }
+            query["host"]?.takeIf { it.isNotBlank() }?.let { settings.put("host", it) }
+            query["mode"]?.takeIf { it.isNotBlank() }?.let { settings.put("mode", it) }
+            query["extra"]?.takeIf { it.isNotBlank() }?.let { encoded ->
+                val extraJson = try { JSONObject(encoded) } catch (failure: Exception) {
+                    throw IllegalArgumentException("VLESS XHTTP extra must be URL-encoded JSON.", failure)
+                }
+                settings.put("extra", extraJson)
+            }
+            stream.put("xhttpSettings", settings)
         }
         if (security == "tls") {
             val tls = JSONObject()
@@ -137,7 +158,7 @@ object NativeVlessConfigConverter {
 
     private val SUPPORTED_QUERY_KEYS = setOf(
         "type", "network", "headertype", "flow", "allowinsecure", "security",
-        "path", "host", "servicename", "mode", "sni", "fp", "alpn",
+        "path", "host", "servicename", "mode", "authority", "extra", "sni", "fp", "alpn",
         "pbk", "sid", "spx", "encryption"
     )
 
