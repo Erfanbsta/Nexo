@@ -28,6 +28,13 @@ class NativeSocksConfigConverterTest {
     }
 
     @Test
+    fun rejectsSocks4AndSocks4aInsteadOfGeneratingUnsupportedOutbound() {
+        assertRejected("socks4://alice@proxy.example:1080")
+        assertRejected("socks4a://proxy.example:1080")
+        assertRejected("socks4://alice:password@proxy.example:1080")
+    }
+
+    @Test
     fun rejectsMissingPortAndUnsupportedOptions() {
         assertRejected("socks5://proxy.example")
         assertRejected("socks5://proxy.example:1080?udp=1")

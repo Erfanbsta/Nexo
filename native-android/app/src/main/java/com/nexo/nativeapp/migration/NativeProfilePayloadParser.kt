@@ -69,7 +69,7 @@ object NativeProfilePayloadParser {
 
     private fun parseOtherShareLink(value: String, requestedName: String?): ParsedNativeProfilePayload.GenericShareLink? {
         val scheme = value.substringBefore("://", "").lowercase()
-        if (scheme !in setOf("vmess", "trojan", "ss", "socks", "socks5", "http", "hysteria2", "hy2")) return null
+        if (scheme !in setOf("vmess", "trojan", "ss", "socks", "socks5", "socks4", "socks4a", "http", "hysteria2", "hy2")) return null
         require(value.length <= MAX_PAYLOAD_BYTES) { "Share link is too large." }
         val decodedVmess = if (scheme == "vmess") {
             val encoded = value.substringAfter("://").substringBefore('#').trim()
@@ -128,7 +128,7 @@ object NativeProfilePayloadParser {
             "vmess" -> com.nexo.nativeapp.nativeengine.NativeVmessConfigConverter.convert(value)
             "trojan" -> com.nexo.nativeapp.nativeengine.NativeTrojanConfigConverter.convert(value)
             "ss" -> com.nexo.nativeapp.nativeengine.NativeShadowsocksConfigConverter.convert(value)
-            "socks", "socks5" -> com.nexo.nativeapp.nativeengine.NativeSocksConfigConverter.convert(value)
+            "socks", "socks5", "socks4", "socks4a" -> com.nexo.nativeapp.nativeengine.NativeSocksConfigConverter.convert(value)
             "http" -> com.nexo.nativeapp.nativeengine.NativeHttpConfigConverter.convert(value)
             "hysteria2", "hy2" -> com.nexo.nativeapp.nativeengine.NativeHysteria2ConfigConverter.convert(value)
         }
