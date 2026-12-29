@@ -58,7 +58,7 @@ object NativeVmessConfigConverter {
         require(network in setOf("ws", "httpupgrade") || xhttpNetwork || transportPath.isBlank() || network == "grpc") { "VMess transport path requires ws, HTTPUpgrade, XHTTP or grpc." }
         require(network == "grpc" || xhttpNetwork || grpcMode.isBlank()) { "VMess mode requires grpc or XHTTP." }
         require(!xhttpNetwork || grpcMode.isBlank() || grpcMode in setOf("auto", "packet-up", "stream-up")) { "Unsupported VMess XHTTP mode." }
-        require(grpcMode.isBlank() || grpcMode.equals("multi", true)) { "Unsupported VMess gRPC mode." }
+        require(network != "grpc" || grpcMode.isBlank() || grpcMode.equals("multi", true)) { "Unsupported VMess gRPC mode." }
         val headerType = profile.optString("type", "none").lowercase()
         require(network != "tcp" || headerType in setOf("", "none")) { "Unsupported VMess TCP header obfuscation." }
         val tlsMode = profile.optString("tls", "").lowercase()
