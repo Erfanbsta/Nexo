@@ -20,7 +20,7 @@ on:
         description: Stable vX.Y.Z or beta vX.Y.Z-beta.N (used only when publishing)
         required: true
         type: string
-        default: "v6.1.0-beta.1"
+        default: "v6.1.0-beta.2"
       stable_device_acceptance_confirmed:
         description: Confirm physical-device VPN, DNS, network-handover and no-leak acceptance before publishing Stable
         required: true
@@ -168,7 +168,7 @@ jobs:
           grep -Eq "^## (\\[$VERSION\\]|$VERSION)$" CHANGELOG.md || { echo "Version $VERSION is missing from CHANGELOG.md"; exit 1; }
           echo "version_name=$VERSION" >> "$GITHUB_OUTPUT"
           VERSION_CODE=$((GITHUB_RUN_NUMBER + 35))
-          [[ "$VERSION_CODE" -gt 58 ]] || { echo "Release versionCode must exceed the Stable 6.0.0 fallback baseline (58)."; exit 1; }
+          [[ "$VERSION_CODE" -gt 59 ]] || { echo "Release versionCode must exceed the 6.1.0-beta.1 fallback baseline (59)."; exit 1; }
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
           if git ls-remote --exit-code origin "refs/tags/$TAG" >/dev/null 2>&1; then

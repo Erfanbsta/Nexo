@@ -1,5 +1,14 @@
 # What's new in Nexo
 
+## 6.1.0-beta.2
+
+### Fixes
+- Haptic feedback now uses Android's vibration service for connection and completed-ping confirmations.
+- Settings changes are saved safely when navigating away from Settings.
+- Animations are off by default.
+- Logs now have a dedicated Diagnostics section.
+- Info brings app version, core details and update checking together on one screen.
+
 ## 6.1.0-beta.1
 
 ### Improvements

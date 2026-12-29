@@ -215,11 +215,14 @@ internal fun NativeSettingsScreen(
             )
         }
 
-        SectionCaption("Support")
+        SectionCaption("Diagnostics")
         GlassCard {
-            NavRow(R.drawable.ic_log, "Connection log", "Events and errors", onClick = onOpenLogs)
-            InsetDivider()
-            NavRow(R.drawable.ic_info, "About", "Version and updates", onClick = onOpenAbout)
+            NavRow(R.drawable.ic_log, "Logs", "Connection events and errors", onClick = onOpenLogs)
+        }
+
+        SectionCaption("About")
+        GlassCard {
+            NavRow(R.drawable.ic_info, "Info", "Version and updates", onClick = onOpenAbout)
         }
     }
 }
