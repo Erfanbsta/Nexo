@@ -216,8 +216,8 @@ class NativeVlessConfigConverterTest {
         val kcp = stream.getJSONObject("kcpSettings")
         assertEquals(1350, kcp.getInt("mtu"))
         assertEquals(50, kcp.getInt("tti"))
-        assertEquals(12, kcp.getInt("uplinkcapacity"))
-        assertEquals(100, kcp.getInt("downlinkcapacity"))
+        assertEquals(12, kcp.getInt("uplinkCapacity"))
+        assertEquals(100, kcp.getInt("downlinkCapacity"))
         assertEquals(2, kcp.getInt("cwndMultiplier"))
         assertEquals(64, kcp.getInt("maxSendingWindow"))
     }
