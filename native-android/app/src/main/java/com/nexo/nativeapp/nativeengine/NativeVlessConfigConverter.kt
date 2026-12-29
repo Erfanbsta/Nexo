@@ -57,7 +57,10 @@ object NativeVlessConfigConverter {
             "VLESS mKCP header/seed options require the kcp transport."
         }
         require(query["flow"].isNullOrBlank() || query["flow"] == "xtls-rprx-vision") { "Unsupported VLESS flow." }
-        require(query["allowinsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
+        val allowInsecure = query["allowinsecure"]?.trim()?.lowercase()
+        require(allowInsecure.isNullOrEmpty() || allowInsecure in setOf("0", "false")) {
+            "Insecure TLS bypass or malformed allowInsecure value is unsupported."
+        }
         val security = query["security"]?.lowercase() ?: "none"
         require(security in setOf("none", "tls", "reality")) { "Unsupported VLESS security '$security'." }
         require(security != "reality" || network in setOf("tcp", "raw", "grpc", "xhttp", "splithttp")) {
@@ -148,9 +151,6 @@ object NativeVlessConfigConverter {
             query["sni"]?.takeIf { it.isNotBlank() }?.let { tls.put("serverName", it) }
             query["fp"]?.takeIf { it.isNotBlank() }?.let { tls.put("fingerprint", it) }
             query["alpn"]?.takeIf { it.isNotBlank() }?.let { tls.put("alpn", JSONArray(it.split(','))) }
-            require(query["allowinsecure"] != "1" && query["allowinsecure"] != "true") {
-                "Insecure TLS certificate bypass is not supported in Native conversion."
-            }
             stream.put("tlsSettings", tls)
         }
         if (security == "reality") {
