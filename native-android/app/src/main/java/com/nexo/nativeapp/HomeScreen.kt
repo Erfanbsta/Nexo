@@ -138,6 +138,24 @@ internal fun HomeScreen(
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
 
+    // Emit one light confirmation when a ping batch finishes or the VPN becomes connected.
+    // Seed from the current state so restoring an already-running session does not vibrate.
+    var connectionWasConnected by remember { mutableStateOf(state == State.Connected) }
+    LaunchedEffect(state) {
+        val connectedNow = state == State.Connected
+        if (connectedNow && !connectionWasConnected && haptics) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        connectionWasConnected = connectedNow
+    }
+    var pingWasTesting by remember { mutableStateOf(testing) }
+    LaunchedEffect(testing) {
+        if (pingWasTesting && !testing && haptics) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        pingWasTesting = testing
+    }
+
     var subscriptionRefreshVersion by remember { mutableStateOf(0) }
     fun runPingTest() = pingSession.test(profileList)
     var pingedRefreshVersion by remember { mutableStateOf(0) }
@@ -315,7 +333,6 @@ internal fun HomeScreen(
                     reduceMotion = reduceMotion,
                     description = if (connected) "Disconnect" else "Connect",
                 ) {
-                    if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     if (connected) connection.disconnect() else {
                         requestingNotificationPermission = true
                         scope.launch {
