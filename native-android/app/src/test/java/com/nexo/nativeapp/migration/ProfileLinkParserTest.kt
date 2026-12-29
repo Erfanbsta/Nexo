@@ -30,7 +30,6 @@ class ProfileLinkParserTest {
         assertEquals(encryption, parsed.encryption)
     }
 
-
     @Test
     fun normalizesQueryKeyCaseAndRejectsCaseVariantDuplicates() {
         val encryption = "mlkem768x25519plus.native.1rtt.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
