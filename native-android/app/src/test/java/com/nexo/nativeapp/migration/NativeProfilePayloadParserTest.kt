@@ -131,6 +131,11 @@ class NativeProfilePayloadParserTest {
         NativeProfilePayloadParser.parse("https://proxy.example:443")
     }
 
+    @Test
+    fun acceptsHttpsProxyShareLinkWithTlsConversion() {
+        assertEquals("https", (NativeProfilePayloadParser.parse("https://proxy.example:443") as ParsedNativeProfilePayload.GenericShareLink).protocol)
+    }
+
     @Test fun acceptsRawXrayJsonWithProxyOutbound() {
         val json = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[]}}],"remarks":"Imported"}"""
         val parsed = NativeProfilePayloadParser.parse(json)
