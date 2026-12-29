@@ -148,6 +148,7 @@ The following status is tied to the pinned engine and the exact repository commi
 - PR #350 is open and aligns VMess mKCP ranges/aliases with the pinned schema, adds `cwndMultiplier`/`maxSendingWindow`, and rejects non-zero `alterId` in both share-link conversion and raw JSON before libXray validation. Its converter, session-assembly and session-preparer tests are not yet run.
 - PR #351 is open and adds XChaCha20-Poly1305 plus Shadowsocks 2022 AES/ChaCha methods, with exact PSK length, standard Base64 and multi-key validation. Its tests are not yet run.
 - PR #352 is open and hardens Trojan query alias normalization, WebSocket alias handling and fail-closed TLS bypass parsing. Its tests are not yet run.
+- PR #353 is open and adds Android instrumentation golden-config tests that call the exact packaged libXray `testXray` API for VLESS, VMess TCP/mKCP, Trojan, Shadowsocks AEAD, SOCKS5, HTTP/HTTPS and Hysteria2. These tests validate config parsing only; they are not yet run and do not prove live traffic.
 - XDRIVE exists in the pinned core as a transport and has a config builder, but Nexo intentionally rejects it in `NativeXrayConfigCompatibilityValidator` until its Android managed-network/session lifecycle is reviewed. Do not remove this guard based only on upstream availability.
 - Raw Xray JSON accepts a bounded payload and passes through Nexo's resolver, but this is not equivalent to full schema validation. The packaged pinned Xray config-test is a separate validation gate.
 - WireGuard and MASQUE are accepted by the bounded raw-JSON protocol allow-list and included in the session assembler's proxy-outbound set. The active session preparer invokes the pinned `libXray.testXray` before starting a session, so each imported config is runtime-schema checked on-device; however, no dedicated golden fixture/result or physical traffic test is recorded for either capability. They remain Import-supported, not Device-verified.
@@ -178,8 +179,9 @@ Pinned-source evidence for transport mapping is `infra/conf/transport_internet.g
 - [x] Establish a single status taxonomy and source-of-truth development plan.
 - [x] Add the initial compatibility ledger in `docs/XRAY_COMPATIBILITY_MATRIX.md`, explicitly separating import, conversion, runtime-config, and device evidence.
 - [ ] Complete field-level mapping from upstream schema to parser, domain model, converter, canonical config builder, resolver and libXray.
-- [ ] Add golden config fixtures for each valid protocol × transport × security combination.
-- [ ] Exercise the exact packaged libXray config-test contract against those fixtures and record results by engine checksum.
+- [x] Add initial converter-generated Android golden-config tests for current protocol families (PR #353).
+- [ ] Expand fixtures to every valid protocol × transport × security combination, including the pending PR #346/#347/#350/#351 changes.
+- [ ] Run the connected Android instrumentation suite against the exact packaged libXray config-test API and record results by engine checksum.
 - [ ] Add round-trip tests for supported settings and negative tests for unknown, duplicate, malformed and oversized inputs.
 - [ ] Add property/fuzz tests for URI parsing, JSON bounds and secret redaction.
 
