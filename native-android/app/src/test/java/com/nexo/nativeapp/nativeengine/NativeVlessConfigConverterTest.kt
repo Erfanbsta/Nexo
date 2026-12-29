@@ -206,6 +206,16 @@ class NativeVlessConfigConverterTest {
     }
 
 
+
+    @Test
+    fun rejectsRealityOnTransportsNotSupportedByPinnedXray() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?"
+        val reality = "security=reality&sni=front.example&fp=chrome&pbk=public-key"
+        assertRejected(base + "type=ws&" + reality)
+        assertRejected(base + "type=httpupgrade&" + reality)
+        assertRejected(base + "type=kcp&" + reality)
+    }
+
     @Test
     fun convertsVlessMkcpAndPreservesPinnedXraySettings() {
         val config = JSONObject(NativeVlessConfigConverter.convert(
