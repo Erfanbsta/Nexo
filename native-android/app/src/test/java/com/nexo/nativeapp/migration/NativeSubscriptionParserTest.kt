@@ -148,7 +148,6 @@ class NativeSubscriptionParserTest {
             NativeSubscriptionParser.parse("x".repeat(1024 * 1024 + 1))
         }
     }
-}
 
     @Test
     fun acceptsXrayJsonOutboundsForHysteriaAndMasque() {
