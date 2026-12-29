@@ -289,6 +289,39 @@ class NativeVlessConfigConverterTest {
         assertRejected(base + "type=tcp&mtu=1350")
     }
 
+
+    @Test
+    fun preservesMlkemEncryptionThroughNativeSessionAssembly() {
+        val encryption = "mlkem768x25519plus.random.1rtt.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+        val raw = NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?encryption=$encryption"
+        )
+        val session = NativeXrayConfigAssembler(portAllocator = { 24_321 }).assemble(raw)
+        val outbounds = JSONObject(session.json).getJSONArray("outbounds")
+        val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
+            .single { it.optString("tag") == "proxy" }
+        assertEquals(encryption, proxy.getJSONObject("settings").getString("encryption"))
+        assertFalse(proxy.getJSONObject("settings").has("vnext"))
+    }
+
+    @Test
+    fun preservesMkcpTransportAndFinalMaskThroughNativeSessionAssembly() {
+        val raw = NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=kcp&mtu=1350&tti=50&headerType=wechat-video&seed=secret-seed"
+        )
+        val session = NativeXrayConfigAssembler(portAllocator = { 24_322 }).assemble(raw)
+        val outbounds = JSONObject(session.json).getJSONArray("outbounds")
+        val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
+            .single { it.optString("tag") == "proxy" }
+        val stream = proxy.getJSONObject("streamSettings")
+        assertEquals("mkcp", stream.getString("network"))
+        assertEquals(1350, stream.getJSONObject("kcpSettings").getInt("mtu"))
+        val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
+        assertEquals("mkcp-legacy", mask.getString("type"))
+        assertEquals("wechat", mask.getJSONObject("settings").getString("header"))
+        assertEquals("secret-seed", mask.getJSONObject("settings").getString("value"))
+    }
+
     private fun assertRejected(link: String) {
         try {
             NativeVlessConfigConverter.convert(link)
