@@ -47,9 +47,7 @@ object ProfileLinkParser {
 
         val parameters = parseQuery(uri.rawQuery)
         val encryption = parameters["encryption"] ?: "none"
-        require(encryption.equals("none", ignoreCase = true)) {
-            "VLESS encryption parameter is unsupported; expected none."
-        }
+        VlessEncryptionValidator.validate(encryption)
         val network = parameters["type"] ?: parameters["network"] ?: "tcp"
         val security = parameters["security"] ?: "none"
         val flow = parameters["flow"]?.takeIf { it.isNotBlank() }
