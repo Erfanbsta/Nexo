@@ -26,7 +26,7 @@ object NativeHysteria2ConfigConverter {
         require(auth.length <= 1024) { "Hysteria2 authentication is too large." }
 
         val query = parseQuery(uri.rawQuery.orEmpty())
-        val allowed = setOf("sni", "obfs", "obfs-password", "alpn", "insecure")
+        val allowed = setOf("sni", "obfs", "obfs-password", "alpn", "insecure", "mport", "hop-interval", "mportHopInt", "upmbps", "downmbps", "up", "down")
         require(query.keys.all { it in allowed }) {
             "Unsupported Hysteria2 options (including bandwidth, port hopping and certificate pinning) cannot be represented safely in this Xray conversion."
         }
@@ -45,6 +45,16 @@ object NativeHysteria2ConfigConverter {
         require(insecure.isNullOrBlank() || insecure in setOf("0", "1", "false", "true")) {
             "Hysteria2 insecure must be a boolean."
         }
+        val hopPorts = query["mport"]?.takeIf { it.isNotBlank() }
+        hopPorts?.let { validatePortRanges(it) }
+        val hopInterval = (query["hop-interval"] ?: query["mportHopInt"])?.toIntOrNull()
+        require(hopInterval == null || hopInterval in 5..3600) { "Hysteria2 hop interval must be 5..3600 seconds." }
+        val upMbps = (query["upmbps"] ?: query["up"])?.toIntOrNull()
+        val downMbps = (query["downmbps"] ?: query["down"])?.toIntOrNull()
+        require(upMbps == null || upMbps in 0..100_000) { "Hysteria2 upload bandwidth is invalid." }
+        require(downMbps == null || downMbps in 0..100_000) { "Hysteria2 download bandwidth is invalid." }
+        require(upMbps == null || upMbps == 0 || upMbps >= 1) { "Hysteria2 upload rate must be at least 1 Mbps." }
+        require(downMbps == null || downMbps == 0 || downMbps >= 1) { "Hysteria2 download rate must be at least 1 Mbps." }
         val sni = query["sni"]?.takeIf { it.isNotBlank() } ?: host
         val alpn = query["alpn"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
         require(alpn == null || (alpn.isNotEmpty() && alpn.all { it.length <= 255 })) {
@@ -74,7 +84,7 @@ object NativeHysteria2ConfigConverter {
             .toString()
     }
 
-    private fun parseQuery(raw: String): Map<String, String> {
+    private fun validatePortRanges(value: String) {\n        require(value.length <= 256) { "Hysteria2 port hopping range is too long." }\n        value.split(",").forEach { item ->\n            val parts = item.trim().split("-")\n            require(parts.size in 1..2 && parts.all { it.toIntOrNull() in 1..65535 }) { "Hysteria2 port hopping range is malformed." }\n            if (parts.size == 2) require(parts[0].toInt() <= parts[1].toInt()) { "Hysteria2 port range start exceeds end." }\n        }\n    }\n\n    private fun parseQuery(raw: String): Map<String, String> {
         if (raw.isBlank()) return emptyMap()
         val result = linkedMapOf<String, String>()
         raw.split('&').filter { it.isNotBlank() }.forEach { pair ->
