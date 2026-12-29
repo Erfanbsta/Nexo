@@ -20,7 +20,7 @@ object NativeTrojanConfigConverter {
             ?: error("Trojan link has no password.")
         require(password.length <= 1024) { "Trojan password is too large." }
         val query = parseQuery(uri.rawQuery.orEmpty())
-        require(query.keys.all { it in setOf("type", "network", "security", "allowinsecure", "insecure", "path", "host", "servicename", "mode", "sni", "fp", "alpn", "remarks", "peer") }) { "Unknown Trojan query options are unsupported." }
+        require(query.keys.all { it in setOf("type", "network", "security", "allowinsecure", "insecure", "path", "host", "servicename", "mode", "extra", "sni", "fp", "alpn", "remarks", "peer") }) { "Unknown Trojan query options are unsupported." }
         val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
         require(query["type"].isNullOrBlank() || query["network"].isNullOrBlank() || query["type"] == query["network"]) { "Conflicting Trojan network options." }
         require(network in setOf("tcp", "raw", "ws", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported Trojan transport '$network'." }
@@ -50,7 +50,7 @@ object NativeTrojanConfigConverter {
         query["alpn"]?.takeIf { it.isNotBlank() }?.let { alpn ->
             require(alpn.split(",").all { it.isNotBlank() && it.length <= 255 }) { "Malformed ALPN list." }
         }
-        val stream = JSONObject().put("network", network).put("security", security)
+        val stream = JSONObject().put("network", if (xhttpNetwork) "xhttp" else network).put("security", security)
         if (network == "ws") {
             val ws = JSONObject()
             query["path"]?.takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
