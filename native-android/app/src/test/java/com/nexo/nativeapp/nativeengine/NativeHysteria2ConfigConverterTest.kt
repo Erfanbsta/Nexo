@@ -26,6 +26,15 @@ class NativeHysteria2ConfigConverterTest {
     }
 
     @Test
+    fun defaultsMissingPortTo443AndUsesHostAsSni() {
+        val config = JSONObject(NativeHysteria2ConfigConverter.convert("hy2://secret@example.com"))
+        val outbound = config.getJSONArray("outbounds").getJSONObject(0)
+        assertEquals(443, outbound.getJSONObject("settings").getInt("port"))
+        assertEquals("example.com", outbound.getJSONObject("streamSettings")
+            .getJSONObject("tlsSettings").getString("serverName"))
+    }
+
+    @Test
     fun mapsSalamanderObfuscationAndExplicitInsecureFlag() {
         val config = JSONObject(NativeHysteria2ConfigConverter.convert(
             "hysteria2://secret@example.com:8443?sni=front.example&obfs=salamander&obfs-password=cloak&insecure=1&alpn=h3"
