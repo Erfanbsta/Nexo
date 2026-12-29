@@ -46,6 +46,15 @@ object NativeHysteria2ConfigConverter {
         require(insecure.isNullOrBlank() || insecure in setOf("0", "1", "false", "true")) {
             "Hysteria2 insecure must be a boolean."
         }
+        require(query["hop-interval"].isNullOrBlank() || query["mporthopint"].isNullOrBlank()) {
+            "Specify only one Hysteria2 hop interval option."
+        }
+        require(query["upmbps"].isNullOrBlank() || query["up"].isNullOrBlank()) {
+            "Specify only one Hysteria2 upload bandwidth option."
+        }
+        require(query["downmbps"].isNullOrBlank() || query["down"].isNullOrBlank()) {
+            "Specify only one Hysteria2 download bandwidth option."
+        }
         val hopPorts = query["mport"]?.takeIf { it.isNotBlank() }
         hopPorts?.let { validatePortRanges(it) }
         val hopInterval = (query["hop-interval"] ?: query["mporthopint"])?.toIntOrNull()
