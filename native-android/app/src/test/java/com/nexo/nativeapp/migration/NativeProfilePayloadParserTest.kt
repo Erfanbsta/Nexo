@@ -92,9 +92,10 @@ class NativeProfilePayloadParserTest {
         NativeProfilePayloadParser.parse("socks5://proxy.example:1080?udp=true")
     }
 
-    @Test(expected = IllegalArgumentException::class)
-    fun rejectsHysteriaShareLinkWithoutNativeConverter() {
-        NativeProfilePayloadParser.parse("hysteria2://password@example.com:443")
+    @Test
+    fun acceptsHysteria2ShareLinksThroughXrayConverter() {
+        val parsed = NativeProfilePayloadParser.parse("hysteria2://password@example.com:443")
+        assertEquals("hysteria2", (parsed as ParsedNativeProfilePayload.GenericShareLink).protocol)
     }
 
     @Test(expected = IllegalArgumentException::class)
