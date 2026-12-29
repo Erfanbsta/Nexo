@@ -1,5 +1,6 @@
 package com.nexo.nativeapp.data
 import android.content.Context
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -16,6 +17,8 @@ import org.json.JSONObject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 private val Context.nexoPreferences by preferencesDataStore(name = "nexo_native_preferences")
 enum class ThemePreference { SYSTEM, LIGHT, DARK }
 
@@ -84,30 +87,37 @@ class AppPreferencesRepository(
     val legacyEngineOptionsJson: Flow<String?> = context.nexoPreferences.data.map {
         decryptSetting(it[legacyEngineOptionsJsonKey])
     }
-    val reduceMotionEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[reduceMotionKey] ?: false }
+    val reduceMotionEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[reduceMotionKey] ?: true }
     val notificationProfileDetailsEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[notificationProfileDetailsKey] ?: true }
     val notificationTrafficSpeedEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[notificationTrafficSpeedKey] ?: true }
     val serverSort: Flow<String?> = context.nexoPreferences.data.map { it[serverSortKey] }
     val textScaleFactor: Flow<Float> = context.nexoPreferences.data.map { it[textScaleKey] ?: 1f }
+    private suspend fun editPreferences(transform: (MutablePreferences) -> Unit) {
+        // Finish a DataStore transaction even if its settings screen leaves composition.
+        withContext(NonCancellable) {
+            context.nexoPreferences.edit(transform)
+        }
+    }
+
     suspend fun setTheme(theme: ThemePreference) {
-        context.nexoPreferences.edit { it[themeKey] = theme.name }
+        editPreferences { it[themeKey] = theme.name }
     }
     suspend fun setHapticsEnabled(enabled: Boolean) {
-        context.nexoPreferences.edit { it[hapticsKey] = enabled }
+        editPreferences { it[hapticsKey] = enabled }
     }
-    suspend fun setNotificationProfileDetailsEnabled(enabled: Boolean) { context.nexoPreferences.edit { it[notificationProfileDetailsKey] = enabled } }
-    suspend fun setNotificationTrafficSpeedEnabled(enabled: Boolean) { context.nexoPreferences.edit { it[notificationTrafficSpeedKey] = enabled } }
-    suspend fun setServerSort(key: String) { context.nexoPreferences.edit { it[serverSortKey] = key } }
+    suspend fun setNotificationProfileDetailsEnabled(enabled: Boolean) { editPreferences { it[notificationProfileDetailsKey] = enabled } }
+    suspend fun setNotificationTrafficSpeedEnabled(enabled: Boolean) { editPreferences { it[notificationTrafficSpeedKey] = enabled } }
+    suspend fun setServerSort(key: String) { editPreferences { it[serverSortKey] = key } }
     suspend fun setReduceMotionEnabled(enabled: Boolean) {
-        context.nexoPreferences.edit { it[reduceMotionKey] = enabled }
+        editPreferences { it[reduceMotionKey] = enabled }
     }
     suspend fun setTextScaleFactor(scale: Float) {
         val validated = validateTextScaleFactor(scale)
-        context.nexoPreferences.edit { it[textScaleKey] = validated }
+        editPreferences { it[textScaleKey] = validated }
     }
     suspend fun setBlockedApplications(packageNames: List<String>) {
         val validated = validateBlockedApplications(packageNames)
-        context.nexoPreferences.edit { values -> values[blockedApplicationsKey] = validated.toSet() }
+        editPreferences { values -> values[blockedApplicationsKey] = validated.toSet() }
     }
     /** Applies the reviewed, portable subset of Flutter preferences in one DataStore transaction. */
     suspend fun applyLegacySettings(settings: LegacyAppSettings) {
@@ -116,7 +126,7 @@ class AppPreferencesRepository(
         val encryptedUserAgent = settings.subscriptionUserAgent?.let(::encryptSetting)
         val encryptedCustomDnsEndpoint = settings.customDnsEndpoint?.let(::encryptSetting)
         val encryptedEngineOptions = settings.engineOptionsJson?.let(::encryptSetting)
-        context.nexoPreferences.edit { values ->
+        editPreferences { values ->
             settings.theme?.let { values[themeKey] = it.uppercase() }
             settings.hapticsEnabled?.let { values[hapticsKey] = it }
             settings.reduceMotion?.let { values[reduceMotionKey] = it }
@@ -174,7 +184,7 @@ class AppPreferencesRepository(
         } finally {
             plaintext.fill(0)
         }
-        context.nexoPreferences.edit { values -> values[pendingLegacyMigrationKey] = encrypted }
+        editPreferences { values -> values[pendingLegacyMigrationKey] = encrypted }
     }
 
     /** Reads and validates the Keystore-encrypted journal without applying it. */
@@ -239,7 +249,7 @@ class AppPreferencesRepository(
     }
 
     suspend fun clearPendingLegacyMigration() {
-        context.nexoPreferences.edit { it.remove(pendingLegacyMigrationKey) }
+        editPreferences { it.remove(pendingLegacyMigrationKey) }
     }
 
     private fun encodeLegacySettings(settings: LegacyAppSettings): JSONObject =
@@ -283,7 +293,7 @@ class AppPreferencesRepository(
         val encryptedRules = rules?.let(::encryptSetting)
         val encryptedUserAgent = userAgent?.let(::encryptSetting)
         val encryptedEndpoint = endpoint?.let(::encryptSetting)
-        context.nexoPreferences.edit { values ->
+        editPreferences { values ->
             if (dns == null) values.remove(legacyDnsModeKey) else values[legacyDnsModeKey] = dns
             if (encryptedRules == null) values.remove(legacyRoutingRulesKey) else values[legacyRoutingRulesKey] = encryptedRules
             if (encryptedUserAgent == null) values.remove(legacySubscriptionUserAgentKey) else values[legacySubscriptionUserAgentKey] = encryptedUserAgent
@@ -294,7 +304,7 @@ class AppPreferencesRepository(
     }
 
     suspend fun selectNativeProfile(profileId: String?) {
-        context.nexoPreferences.edit { values ->
+        editPreferences { values ->
             if (profileId.isNullOrBlank()) values.remove(selectedProfileKey)
             else values[selectedProfileKey] = profileId
         }

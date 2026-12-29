@@ -15,11 +15,11 @@ Configure these repository secrets once under **Settings → Secrets and variabl
 
 Use the same permanent signing key as previous production Nexo releases. Back up the keystore and passwords securely in at least two places. Never commit the keystore or `key.properties`, and never put secrets in issues or pull requests. Losing the key prevents in-place updates signed with it.
 
-## First beta: 6.1.0-beta.1
+## Second beta: 6.1.0-beta.2
 
 1. Merge the reviewed beta-preparation PR into `main`.
 2. Open **Actions → Nexo Android → Run workflow** on that exact `main` commit.
-3. For validation only, keep `publish_release=false`, select `release_channel=beta`, and set `release_tag=v6.1.0-beta.1`.
+3. For validation only, keep `publish_release=false`, select `release_channel=beta`, and set `release_tag=v6.1.0-beta.2`.
 4. Confirm the debug build, repository/runtime checks, manifest checks and Native unit tests all pass.
 5. Test the candidate on a physical Android 12+ device before distributing the beta.
 
@@ -31,12 +31,12 @@ After validation, run the same workflow on the exact reviewed commit with:
 
 - `publish_release=true`
 - `release_channel=beta`
-- `release_tag=v6.1.0-beta.1`
+- `release_tag=v6.1.0-beta.2`
 - `stable_device_acceptance_confirmed=false` (the Stable-only gate does not apply to beta)
 
-The workflow verifies the beta tag format and the matching `## 6.1.0-beta.1` changelog heading, checks the four signing secrets, validates the keystore alias, builds signed APKs for `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` plus a universal APK, verifies packaged runtime assets, creates SHA-256 checksums, and publishes the GitHub pre-release.
+The workflow verifies the beta tag format and the matching `## 6.1.0-beta.2` changelog heading, checks the four signing secrets, validates the keystore alias, builds signed APKs for `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` plus a universal APK, verifies packaged runtime assets, creates SHA-256 checksums, and publishes the GitHub pre-release.
 
-The generic `Nexo-v6.1.0-beta.1.apk` is the ARM64 APK. Use `Nexo-v6.1.0-beta.1-universal.apk` when a universal package is needed.
+The generic `Nexo-v6.1.0-beta.2.apk` is the ARM64 APK. Use `Nexo-v6.1.0-beta.2-universal.apk` when a universal package is needed.
 
 ## Physical-device acceptance
 
@@ -58,9 +58,9 @@ The Stable workflow still requires `stable_device_acceptance_confirmed=true` bef
 - Production `applicationId` must remain `com.nexo.nexo_vpn`.
 - Debug builds use `com.nexo.nexo_vpn.native` and are separate from the production install.
 - Android 12 (API 31) is the minimum supported version; Android 11 and older cannot install or update this version.
-- The beta Gradle fallback is `6.1.0-beta.1` / versionCode `59`.
+- The beta Gradle fallback is `6.1.0-beta.2` / versionCode `60`.
 - The release workflow derives the version name from the tag and sets `versionCode = GITHUB_RUN_NUMBER + 35`. Android requires a strictly higher versionCode for an in-place update; confirm it exceeds the versionCode installed on the target device before publishing.
-- Never reuse `v6.1.0-beta.1` for a different source commit.
+- Never reuse `v6.1.0-beta.2` for a different source commit.
 
 ## Scope and limitations
 
