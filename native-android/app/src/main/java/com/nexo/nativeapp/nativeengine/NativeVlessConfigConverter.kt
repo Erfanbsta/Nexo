@@ -59,7 +59,7 @@ object NativeVlessConfigConverter {
         require(kcpNetwork || (kcpHeader.isBlank() && kcpSeed == null)) {
             "VLESS mKCP header/seed options require the kcp transport."
         }
-        require(query["flow"].isNullOrBlank() || query["flow"] == "xtls-rprx-vision") { "Unsupported VLESS flow." }
+        require(query["flow"].isNullOrBlank() || query["flow"] in setOf("xtls-rprx-vision", "xtls-rprx-vision-udp443")) { "Unsupported VLESS flow." }
         val allowInsecure = query["allowinsecure"]?.trim()?.lowercase()
         require(allowInsecure.isNullOrEmpty() || allowInsecure in setOf("0", "false")) {
             "Insecure TLS bypass or malformed allowInsecure value is unsupported."
