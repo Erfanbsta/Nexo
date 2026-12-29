@@ -82,6 +82,10 @@ object NativeVmessConfigConverter {
         transportHost.takeIf { it.isNotBlank() }?.let { require(it.length <= 253 && it.none(Char::isWhitespace)) { "VMess transport host is invalid." } }
         transportPath.takeIf { it.isNotBlank() }?.let { require(it.length <= 2048) { "VMess transport path is too long." } }
         if (network == "kcp") {
+            val numericKcpFields = listOf("mtu", "tti", "uplinkCapacity", "downlinkCapacity")
+            require(numericKcpFields.all { field -> profile.optString(field).isBlank() || profile.optString(field).toIntOrNull() != null }) {
+                "VMess mKCP numeric options must be valid integers."
+            }
             val kcp = JSONObject()
             profile.optString("mtu").takeIf { it.isNotBlank() }?.toIntOrNull()?.let {
                 require(it in 576..1460) { "VMess mKCP MTU must be between 576 and 1460." }
