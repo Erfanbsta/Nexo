@@ -181,8 +181,8 @@ class LegacyProfileMigrationPreflightTest {
     @Test fun rejectsLegacyProfilesWhoseProtocolIsNotSupportedByNative() {
         val unsupported = record().copy(
             payloadJson = JSONObject(record().payloadJson)
-                .put("uri", "hysteria2://secret@example.test:443")
-                .put("protocol", "HYSTERIA2")
+                .put("uri", "socks4://alice@example.test:1080")
+                .put("protocol", "SOCKS4")
                 .toString(),
         )
         assertThrows(IllegalArgumentException::class.java) {

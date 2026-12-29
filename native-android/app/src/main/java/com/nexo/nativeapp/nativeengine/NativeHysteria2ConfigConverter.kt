@@ -18,11 +18,12 @@ object NativeHysteria2ConfigConverter {
         require(uri.scheme.equals("hysteria2", true) || uri.scheme.equals("hy2", true)) {
             "Only Hysteria2 share links are supported."
         }
-        val host = uri.host?.takeIf { it.isNotBlank() } ?: error("Hysteria2 link has no server host.")
+        val host = uri.host?.takeIf { it.isNotBlank() }
+        require(host != null) { "Hysteria2 link has no server host." }
         val port = if (uri.port == -1) 443 else uri.port
         require(port in 1..65535) { "Hysteria2 link has an invalid server port." }
         val auth = uri.rawUserInfo?.takeIf { it.isNotBlank() }?.let(::decode)
-            ?: error("Hysteria2 link has no authentication password.")
+        require(auth != null) { "Hysteria2 link has no authentication password." }
         require(auth.length <= 1024) { "Hysteria2 authentication is too large." }
 
         val query = parseQuery(uri.rawQuery.orEmpty())
