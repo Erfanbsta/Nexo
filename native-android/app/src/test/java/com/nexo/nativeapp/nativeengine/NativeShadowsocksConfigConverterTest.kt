@@ -45,6 +45,74 @@ class NativeShadowsocksConfigConverterTest {
         assertRejected("ss://$invalidUtf8@server.example:8388")
     }
 
+
+    @Test
+    fun supportsXchacha20Poly1305AndPinnedShadowsocks2022Methods() {
+        val xchacha = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("xchacha20-poly1305:legacy-secret".toByteArray())
+        val xchachaServer = JSONObject(NativeShadowsocksConfigConverter.convert(
+            "ss://$xchacha@server.example:8388"
+        )).getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings").getJSONArray("servers").getJSONObject(0)
+        assertEquals("xchacha20-poly1305", xchachaServer.getString("method"))
+
+        val aes128Key = java.util.Base64.getEncoder().encodeToString(ByteArray(16) { it.toByte() })
+        val aes128 = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("2022-blake3-aes-128-gcm:$aes128Key".toByteArray())
+        val aes128Server = JSONObject(NativeShadowsocksConfigConverter.convert(
+            "ss://$aes128@server.example:8388"
+        )).getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings").getJSONArray("servers").getJSONObject(0)
+        assertEquals("2022-blake3-aes-128-gcm", aes128Server.getString("method"))
+        assertEquals(aes128Key, aes128Server.getString("password"))
+
+        val aes256Key = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { (it + 2).toByte() })
+        val aes256 = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("2022-blake3-aes-256-gcm:$aes256Key".toByteArray())
+        val aes256Server = JSONObject(NativeShadowsocksConfigConverter.convert(
+            "ss://$aes256@server.example:8388"
+        )).getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings").getJSONArray("servers").getJSONObject(0)
+        assertEquals("2022-blake3-aes-256-gcm", aes256Server.getString("method"))
+
+        val chachaKey = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { (it + 1).toByte() })
+        val chacha = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("2022-blake3-chacha20-poly1305:$chachaKey".toByteArray())
+        val chachaServer = JSONObject(NativeShadowsocksConfigConverter.convert(
+            "ss://$chacha@server.example:8388"
+        )).getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings").getJSONArray("servers").getJSONObject(0)
+        assertEquals("2022-blake3-chacha20-poly1305", chachaServer.getString("method"))
+    }
+
+    @Test
+    fun validatesShadowsocks2022KeyLengthsAndMultiKeyRules() {
+        val unpaddedKey = java.util.Base64.getEncoder().withoutPadding().encodeToString(ByteArray(16) { 4 })
+        val unpadded = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("2022-blake3-aes-128-gcm:$unpaddedKey".toByteArray())
+        assertRejected("ss://$unpadded@server.example:8388")
+
+        val shortKey = java.util.Base64.getEncoder().encodeToString(ByteArray(8))
+        val aes128Bad = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("2022-blake3-aes-128-gcm:$shortKey".toByteArray())
+        assertRejected("ss://$aes128Bad@server.example:8388")
+
+        val keyA = java.util.Base64.getEncoder().encodeToString(ByteArray(16) { 1 })
+        val keyB = java.util.Base64.getEncoder().encodeToString(ByteArray(16) { 2 })
+        val aesMulti = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("2022-blake3-aes-128-gcm:$keyA:$keyB".toByteArray())
+        val multiServer = JSONObject(NativeShadowsocksConfigConverter.convert(
+            "ss://$aesMulti@server.example:8388"
+        )).getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings").getJSONArray("servers").getJSONObject(0)
+        assertEquals("$keyA:$keyB", multiServer.getString("password"))
+
+        val chachaKey = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { 3 })
+        val chachaMulti = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("2022-blake3-chacha20-poly1305:$chachaKey:$chachaKey".toByteArray())
+        assertRejected("ss://$chachaMulti@server.example:8388")
+    }
+
     private fun assertRejected(link: String) {
         try {
             NativeShadowsocksConfigConverter.convert(link)
