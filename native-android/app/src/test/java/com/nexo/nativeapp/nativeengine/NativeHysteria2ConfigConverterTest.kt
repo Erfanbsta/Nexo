@@ -72,6 +72,13 @@ class NativeHysteria2ConfigConverterTest {
     }
 
     @Test
+    fun rejectsConflictingAliasFormsInsteadOfSilentlyChoosingOne() {
+        assertRejected("hy2://secret@example.com?upmbps=30&up=40")
+        assertRejected("hy2://secret@example.com?downmbps=30&down=40")
+        assertRejected("hy2://secret@example.com?hop-interval=15&mportHopInt=20")
+    }
+
+    @Test
     fun rejectsInvalidPortHoppingAndBandwidthValues() {
         assertRejected("hy2://secret@example.com?mport=70000")
         assertRejected("hy2://secret@example.com?mport=3000-2000")
