@@ -121,8 +121,10 @@ object NativeVmessConfigConverter {
             stream.put("wsSettings", ws)
         }
         if (network == "grpc") {
-            stream.put("grpcSettings", JSONObject().put("serviceName", transportPath)
-                .put("multiMode", grpcMode.equals("multi", true)))
+            val grpc = JSONObject().put("serviceName", transportPath)
+                .put("multiMode", grpcMode.equals("multi", true))
+            profile.optString("authority").takeIf { it.isNotBlank() }?.let { grpc.put("authority", it) }
+            stream.put("grpcSettings", grpc)
         }
         if (httpUpgradeNetwork) {
             val settings = JSONObject()
