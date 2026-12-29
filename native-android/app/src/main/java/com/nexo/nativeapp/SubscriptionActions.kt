@@ -28,7 +28,8 @@ import kotlinx.coroutines.withContext
 
 internal class SubscriptionActions(
     val busy: Boolean,
-    val status: String?,
+    /** Source being updated right now, so only its button spins. */
+    val refreshingId: String?,
     val add: () -> Unit,
     val addFromClipboard: (String) -> Unit,
     val refresh: (NativeSubscriptionSource) -> Unit,
@@ -47,7 +48,8 @@ internal fun rememberSubscriptionActions(
 ): SubscriptionActions {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
-    var status by remember { mutableStateOf<String?>(null) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var refreshingId by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     // null = closed; empty id = new source.
     var editTarget by remember { mutableStateOf<String?>(null) }
@@ -56,7 +58,7 @@ internal fun rememberSubscriptionActions(
     var editError by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<NativeSubscriptionSource?>(null) }
 
-    fun runBusy(onError: (String) -> Unit = { status = it }, block: suspend () -> Unit) {
+    fun runBusy(onError: (String) -> Unit = { failure = it }, block: suspend () -> Unit) {
         if (busy) return
         busy = true
         scope.launch {
@@ -73,23 +75,24 @@ internal fun rememberSubscriptionActions(
     }
 
     suspend fun refreshSource(source: NativeSubscriptionSource) {
-        status = "Refreshing ${source.displayName}…"
+        refreshingId = source.id
         try {
             val content = fetcher.fetch(sources.getUrl(source.id), userAgent)
             // Leaving the screen must not separate imported profiles from their source.
-            val result = withContext(NonCancellable + Dispatchers.Default) {
+            withContext(NonCancellable + Dispatchers.Default) {
                 importer.refreshContent(content, source.id).also {
                     sources.setLinkedProfiles(source.id, it.sourceProfileIds)
                     sources.recordFetchResult(source.id, true, "OK")
                 }
             }
             onRefreshed()
-            status = "Added ${result.addedProfiles.size} new servers; ${result.alreadyPresentCount} already existed; ${result.skippedCount} skipped."
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             sources.recordFetchResult(source.id, false, "")
             throw failure
+        } finally {
+            refreshingId = null
         }
     }
 
@@ -127,7 +130,7 @@ internal fun rememberSubscriptionActions(
             confirmButton = {
                 TextButton(enabled = !busy && editName.isNotBlank() && editUrl.isNotBlank(), onClick = {
                     var saved = false
-                    runBusy(onError = { if (saved) status = it else editError = it }) {
+                    runBusy(onError = { if (saved) failure = it else editError = it }) {
                         if (id.isEmpty()) {
                             val created = sources.add(editUrl, editName)
                             saved = true
@@ -136,7 +139,6 @@ internal fun rememberSubscriptionActions(
                         } else {
                             sources.update(id, editName, editUrl)
                             editTarget = null
-                            status = "Subscription updated."
                         }
                     }
                 }) { Text("Save") }
@@ -155,7 +157,6 @@ internal fun rememberSubscriptionActions(
                     pendingDelete = null
                     runBusy {
                         sources.remove(source.id)
-                        status = "Subscription deleted."
                     }
                 }) { Text("Delete") }
             },
@@ -163,9 +164,18 @@ internal fun rememberSubscriptionActions(
         )
     }
 
+    failure?.let { text ->
+        AlertDialog(
+            onDismissRequest = { failure = null },
+            title = { Text("Subscription problem") },
+            text = { Text(text) },
+            confirmButton = { TextButton(onClick = { failure = null }) { Text("OK") } },
+        )
+    }
+
     return SubscriptionActions(
         busy = busy,
-        status = status,
+        refreshingId = refreshingId,
         add = {
             editName = ""
             editUrl = ""

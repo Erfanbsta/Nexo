@@ -41,7 +41,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.nexo.nativeapp.ui.components.GroupedRow
@@ -63,6 +62,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import com.nexo.nativeapp.ui.components.SyncButton
+import com.nexo.nativeapp.ui.components.alive
+import com.nexo.nativeapp.ui.components.rememberListLife
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -134,6 +141,7 @@ internal fun HomeScreen(
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
 
     var subscriptionRefreshVersion by remember { mutableStateOf(0) }
     fun runPingTest() = pingSession.test(profileList)
@@ -253,6 +261,10 @@ internal fun HomeScreen(
         translationX = tabSlide.value * size.width * 0.35f
         alpha = 1f - abs(tabSlide.value)
     }
+    val listState = rememberLazyListState()
+    val life = rememberListLife(listState, reduceMotion)
+    // The gesture block is created once, so it must reach the latest tab state through this.
+    val swipeTo by rememberUpdatedState<(Int) -> Unit>({ switchTab(it) })
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize()
@@ -261,10 +273,7 @@ internal fun HomeScreen(
                     detectHorizontalDragGestures(
                         onDragStart = { dragged = 0f },
                         onDragEnd = {
-                            if (abs(dragged) > 72.dp.toPx()) {
-                                checkedIds = emptyList()
-                                chosenTab = if (dragged < 0) 1 else 0
-                            }
+                            if (abs(dragged) > 72.dp.toPx()) swipeTo(if (dragged < 0) 1 else 0)
                         },
                     ) { _, amount -> dragged += amount }
                 }
@@ -341,7 +350,8 @@ internal fun HomeScreen(
                 reduceMotion = reduceMotion,
             )
             LazyColumn(
-                modifier = Modifier.fillMaxWidth().weight(1f),
+                state = listState,
+                modifier = Modifier.fillMaxWidth().weight(1f).nestedScroll(life.scrollConnection),
                 contentPadding = PaddingValues(bottom = insets.bottom + if (selecting) 180.dp else 28.dp),
             ) {
         val row: @Composable (ProfileReference, Int, Int, Modifier) -> Unit = { profile, index, count, itemModifier ->
@@ -358,7 +368,9 @@ internal fun HomeScreen(
                     onLongClick = { if (profile.id !in checked) toggle(profile.id) },
                     onClick = {
                         if (selecting) toggle(profile.id)
-                        else if (!connected && !busy) scope.launch {
+                        else if (connected || busy) {
+                            Toast.makeText(context, "Disconnect to switch servers", Toast.LENGTH_SHORT).show()
+                        } else scope.launch {
                             try {
                                 onSelectProfile(profile.id)
                             } catch (cancelled: CancellationException) {
@@ -370,15 +382,6 @@ internal fun HomeScreen(
                     },
                     onEdit = { onEditProfile(profile.id) },
                     pending = testing && profile.id !in latencies,
-                )
-            }
-        }
-        if (testing) {
-            item(key = "ping-progress") {
-                val done = latencies.size.coerceAtMost(ping.total)
-                LinearProgressIndicator(
-                    progress = { if (ping.total == 0) 0f else done.toFloat() / ping.total },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                 )
             }
         }
@@ -397,19 +400,16 @@ internal fun HomeScreen(
                     }
                 }
             }
-            itemsIndexed(local, key = { _, it -> it.id }) { index, profile -> row(profile, index, local.size, Modifier.animateItem()) }
+            itemsIndexed(local, key = { _, it -> it.id }) { index, profile -> row(profile, index, local.size, Modifier.animateItem().alive(life, profile.id)) }
         } else {
-            subscriptions.status?.let { text ->
-                item { Text(text, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
-            }
             if (sourceList.isEmpty()) item { EmptyHint("No subscriptions yet. Tap Add subscription.") }
             sourceList.forEach { source ->
                 val members = sortServers(profileList.filter { it.id in links[source.id].orEmpty() }, sort, ping.completed)
                 item(key = "source-${source.id}") {
-                    GroupedRow(0, members.size + 1, slideIn) { SourceHeader(source, members.size, subscriptions) }
+                    GroupedRow(0, members.size + 1, Modifier.alive(life, "source-${source.id}").then(slideIn)) { SourceHeader(source, members.size, subscriptions, reduceMotion) }
                 }
                 itemsIndexed(members, key = { _, it -> "${source.id}-${it.id}" }) { index, profile ->
-                    row(profile, index + 1, members.size + 1, Modifier.animateItem())
+                    row(profile, index + 1, members.size + 1, Modifier.animateItem().alive(life, "${source.id}-${profile.id}"))
                 }
             }
         }
@@ -462,7 +462,12 @@ private fun AddMenu(onDismiss: () -> Unit, entries: List<Triple<Int, String, () 
 }
 
 @Composable
-private fun SourceHeader(source: NativeSubscriptionSource, serverCount: Int, actions: SubscriptionActions) {
+private fun SourceHeader(
+    source: NativeSubscriptionSource,
+    serverCount: Int,
+    actions: SubscriptionActions,
+    reduceMotion: Boolean,
+) {
     val updated = source.lastFetchAtMillis?.let {
         java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
             .format(java.util.Date(it))
@@ -488,7 +493,13 @@ private fun SourceHeader(source: NativeSubscriptionSource, serverCount: Int, act
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onClick = { actions.refresh(source) }, enabled = !actions.busy) { Text("Update") }
+        SyncButton(
+            description = "Update ${source.displayName}",
+            spinning = actions.refreshingId == source.id,
+            enabled = !actions.busy,
+            reduceMotion = reduceMotion,
+            onClick = { actions.refresh(source) },
+        )
         Box {
             IconButton(onClick = { moreOpen = true }, enabled = !actions.busy) {
                 Icon(painterResource(R.drawable.ic_more), "More actions for ${source.displayName}", Modifier.size(20.dp))
@@ -512,13 +523,10 @@ private fun ConnectionTimer(since: Long?) {
     }
     val seconds = if (since == null) 0L else ((now - since) / 1_000).coerceAtLeast(0)
     Text("Connection Time", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    AnimatedContent(
-        targetState = "%02d:%02d:%02d".format(java.util.Locale.US, seconds / 3600, seconds / 60 % 60, seconds % 60),
-        transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
-        label = "connection-timer",
-    ) { time ->
-        Text(time, style = MaterialTheme.typography.headlineLarge)
-    }
+    Text(
+        "%02d:%02d:%02d".format(java.util.Locale.US, seconds / 3600, seconds / 60 % 60, seconds % 60),
+        style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
+    )
 }
 
 @Composable

@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -70,7 +72,7 @@ fun NativeAboutScreen(onBack: () -> Unit, reduceMotion: Boolean = false) {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Image(painterResource(R.drawable.nexo_logo), "Nexo logo", Modifier.size(76.dp))
+                                Image(painterResource(R.drawable.nexo_logo), "Nexo logo", Modifier.size(76.dp).clip(RoundedCornerShape(22.dp)))
                                 Text("Nexo", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                                 Text("Private connections, made simple.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -104,7 +106,7 @@ private fun NativeAboutInfoContent() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Image(painterResource(R.drawable.nexo_logo), "Nexo logo", Modifier.size(88.dp))
+            Image(painterResource(R.drawable.nexo_logo), "Nexo logo", Modifier.size(88.dp).clip(RoundedCornerShape(22.dp)))
             Text("Nexo", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("Private connections, made simple.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Open-source Android VPN client", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
