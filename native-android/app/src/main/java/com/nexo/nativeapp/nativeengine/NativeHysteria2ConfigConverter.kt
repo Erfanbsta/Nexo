@@ -57,10 +57,11 @@ object NativeHysteria2ConfigConverter {
         }
         val hopPorts = query["mport"]?.takeIf { it.isNotBlank() }
         hopPorts?.let { validatePortRanges(it) }
-        val hopInterval = (query["hop-interval"] ?: query["mporthopint"])?.toIntOrNull()
+        val hopInterval = parseOptionalInt(query, "hop-interval", "mporthopint", "hop interval")
         require(hopInterval == null || hopInterval in 5..3600) { "Hysteria2 hop interval must be 5..3600 seconds." }
-        val upMbps = (query["upmbps"] ?: query["up"])?.toIntOrNull()
-        val downMbps = (query["downmbps"] ?: query["down"])?.toIntOrNull()
+        require(hopInterval == null || hopPorts != null) { "Hysteria2 hop interval requires mport." }
+        val upMbps = parseOptionalInt(query, "upmbps", "up", "upload bandwidth")
+        val downMbps = parseOptionalInt(query, "downmbps", "down", "download bandwidth")
         require(upMbps == null || upMbps in 0..100_000) { "Hysteria2 upload bandwidth is invalid." }
         require(downMbps == null || downMbps in 0..100_000) { "Hysteria2 download bandwidth is invalid." }
         val sni = query["sni"]?.takeIf { it.isNotBlank() } ?: host
@@ -101,6 +102,18 @@ object NativeHysteria2ConfigConverter {
             .put("routing", JSONObject().put("domainStrategy", "AsIs")
                 .put("rules", JSONArray().put(JSONObject().put("type", "field").put("outboundTag", "proxy").put("network", "tcp,udp"))))
             .toString()
+    }
+
+    private fun parseOptionalInt(
+        query: Map<String, String>,
+        primary: String,
+        alias: String,
+        label: String,
+    ): Int? {
+        val raw = query[primary] ?: query[alias] ?: return null
+        require(raw.isNotBlank()) { "Hysteria2 $label must not be blank." }
+        return raw.toIntOrNull()
+            ?: throw IllegalArgumentException("Hysteria2 $label must be an integer.")
     }
 
     private fun validatePortRanges(value: String) {
