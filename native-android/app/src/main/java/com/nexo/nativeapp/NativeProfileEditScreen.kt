@@ -134,12 +134,12 @@ internal fun NativeProfileEditScreen(
         GlassCard {
             LabeledField("Name", name, { name = it.take(120); error = null }, enabled = !busy)
             fields?.let { values ->
-                InsetDivider()
+                InsetDivider(16.dp)
                 LabeledField("Address", values.address, { text -> edit { it.copy(address = text.take(253)) } }, enabled = !busy, keyboardType = KeyboardType.Uri)
-                InsetDivider()
+                InsetDivider(16.dp)
                 LabeledField("Port", values.port, { text -> edit { it.copy(port = text.filter(Char::isDigit).take(5)) } }, enabled = !busy, keyboardType = KeyboardType.Number)
                 values.secret?.let { secret ->
-                    InsetDivider()
+                    InsetDivider(16.dp)
                     LabeledField(
                         ShareLinkFields.secretLabel(base),
                         secret,
@@ -152,7 +152,7 @@ internal fun NativeProfileEditScreen(
                     )
                 }
                 values.sni?.let { sni ->
-                    InsetDivider()
+                    InsetDivider(16.dp)
                     LabeledField("SNI", sni, { text -> edit { it.copy(sni = text.take(253)) } }, enabled = !busy, keyboardType = KeyboardType.Uri)
                 }
             }

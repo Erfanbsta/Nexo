@@ -1079,14 +1079,19 @@ class NativeXrayVpnService : VpnService() {
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
+            // Importance cannot be raised on an existing channel, and many devices hide
+            // low-importance (silent) icons from the status bar, so the channel is replaced.
+            runCatching { manager.deleteNotificationChannel(LEGACY_CHANNEL_ID) }
             manager.createNotificationChannel(
                 NotificationChannel(
                     CHANNEL_ID,
-                    "Nexo",
-                    NotificationManager.IMPORTANCE_LOW,
+                    "Connection status",
+                    NotificationManager.IMPORTANCE_DEFAULT,
                 ).apply {
                     description = "Shown only while the VPN is active."
                     setShowBadge(false)
+                    setSound(null, null)
+                    enableVibration(false)
                 },
             )
         }
@@ -1123,6 +1128,7 @@ class NativeXrayVpnService : VpnService() {
             )
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setShowWhen(false)
             .build()
     }
@@ -1177,7 +1183,8 @@ class NativeXrayVpnService : VpnService() {
         internal val externalStops: kotlinx.coroutines.flow.SharedFlow<Boolean> = externalStopEvents
         const val ACTION_START = "com.nexo.nativeapp.nativeengine.action.START"
         const val ACTION_STOP = "com.nexo.nativeapp.nativeengine.action.STOP"
-        private const val CHANNEL_ID = "nexo_native_vpn"
+        private const val CHANNEL_ID = "nexo_connection_status"
+        private const val LEGACY_CHANNEL_ID = "nexo_native_vpn"
         private const val STOP_REQUEST_CODE = 2
         private const val PHYSICAL_UNDERLAY_WAIT_MILLIS = 10_000L
         private const val PHYSICAL_UNDERLAY_POLL_INTERVAL_MILLIS = 250L

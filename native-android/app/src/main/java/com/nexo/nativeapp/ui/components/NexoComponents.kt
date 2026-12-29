@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.rotate
@@ -61,19 +62,25 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.rotate as rotateCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.nexo.nativeapp.R
 
 /** Soft gradient behind every screen; screens themselves stay transparent. */
 @Composable
-fun nexoBackgroundBrush(): Brush = Brush.verticalGradient(
-    listOf(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.surfaceVariant),
-)
+fun nexoBackgroundBrush(): Brush {
+    val colors = MaterialTheme.colorScheme
+    // Dark mode stays flat black; only the light theme has a tinted gradient.
+    val dark = colors.background.luminance() < 0.5f
+    return Brush.verticalGradient(listOf(colors.background, if (dark) colors.background else colors.surfaceVariant))
+}
 
 @Composable
 fun GlassCard(
@@ -193,7 +200,9 @@ fun PingTestButton(
         shape = CircleShape,
         color = if (loading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
         shadowElevation = 2.dp,
-        modifier = modifier.size(48.dp).semantics { contentDescription = if (loading) "Testing ping" else "Test ping" },
+        modifier = modifier.size(48.dp)
+            .alpha(if (enabled || loading) 1f else 0.4f)
+            .semantics { contentDescription = if (loading) "Testing ping" else "Test ping" },
     ) {
         Canvas(Modifier.padding(11.dp).size(26.dp)) {
             val stroke = 2.dp.toPx()
@@ -508,7 +517,19 @@ fun SectionHeader(@DrawableRes icon: Int, title: String, subtitle: String? = nul
     }
 }
 
-/** Icon, label and either a value or a chevron. Used by Settings and About. */
+/** The tinted square behind a row icon, shared by every settings row. */
+@Composable
+fun RowIcon(@DrawableRes icon: Int) {
+    Box(
+        Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** Icon, title with its current value underneath, and a chevron. Used by Settings and About. */
 @Composable
 fun NavRow(
     @DrawableRes icon: Int,
@@ -520,27 +541,24 @@ fun NavRow(
     Row(
         Modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 15.dp),
+            .heightIn(min = 60.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Icon(painterResource(icon), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        if (value != null) {
-            Text(
-                value,
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                maxLines = 2,
-            )
+        RowIcon(icon)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (value != null) {
+                Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         if (onClick != null && chevron) Icon(painterResource(R.drawable.ic_chevron), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/** [start] defaults to the text edge of a row with an icon; rows without one pass 16.dp. */
 @Composable
-fun InsetDivider() {
-    HorizontalDivider(Modifier.padding(start = 54.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+fun InsetDivider(start: Dp = 66.dp) {
+    HorizontalDivider(Modifier.padding(start = start, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }

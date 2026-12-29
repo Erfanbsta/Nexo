@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,8 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +43,7 @@ import com.nexo.nativeapp.domain.RoutingPreset
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.InsetDivider
 import com.nexo.nativeapp.ui.components.NavRow
+import com.nexo.nativeapp.ui.components.RowIcon
 import com.nexo.nativeapp.ui.components.SectionCaption
 import com.nexo.nativeapp.ui.components.SwitchRow
 import kotlinx.coroutines.launch
@@ -91,6 +88,14 @@ internal fun NativeSettingsScreen(
         SectionCaption("Connection")
         GlassCard {
             NavRow(
+                R.drawable.ic_route,
+                "Routing",
+                if (routingRules?.trim() == RoutingPreset.LOCAL_NETWORK.rules.single()) "Bypass LAN"
+                else RoutingPreset.summary(routingRules),
+                { onOpenNetworkSection("routing") },
+            )
+            InsetDivider()
+            NavRow(
                 R.drawable.ic_globe,
                 "DNS",
                 when (dnsMode) {
@@ -104,35 +109,33 @@ internal fun NativeSettingsScreen(
             )
             InsetDivider()
             NavRow(
-                R.drawable.ic_route,
-                "Routing",
-                if (routingRules?.trim() == RoutingPreset.LOCAL_NETWORK.rules.single()) "Bypass LAN"
-                else RoutingPreset.summary(routingRules),
-                { onOpenNetworkSection("routing") },
-            )
-            InsetDivider()
-            NavRow(
                 R.drawable.ic_apps,
-                "Split tunnelling",
-                if (blockedApps.size == 1) "1 app" else "${blockedApps.size} apps",
+                "Per-app VPN",
+                when (blockedApps.size) {
+                    0 -> "All apps use the VPN"
+                    1 -> "1 app bypasses the VPN"
+                    else -> "${blockedApps.size} apps bypass the VPN"
+                },
                 { onOpenNetworkSection("apps") },
             )
         }
 
-        SectionCaption("Profiles")
+        SectionCaption("Servers")
         GlassCard {
-            NavRow(R.drawable.ic_list, "Sort by", serverSort.label, onClick = { sortOpen = !sortOpen })
+            NavRow(R.drawable.ic_list, "Sort order", serverSort.label, onClick = { sortOpen = !sortOpen })
             if (sortOpen) {
                 ServerSort.entries.forEach { choice ->
                     InsetDivider()
-                    CheckRow(choice.label, null, selected = choice == serverSort) {
-                        scope.launch { preferences.setServerSort(choice.key) }
+                    Box(Modifier.padding(start = 50.dp)) {
+                        CheckRow(choice.label, null, selected = choice == serverSort) {
+                            scope.launch { preferences.setServerSort(choice.key) }
+                        }
                     }
                 }
                 if (serverSort == ServerSort.PING) {
                     Text(
                         "Uses the last ping test on Home.",
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.padding(start = 66.dp, end = 16.dp, bottom = 10.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -142,27 +145,8 @@ internal fun NativeSettingsScreen(
             NavRow(
                 R.drawable.ic_cloud,
                 "Subscriptions",
-                if (userAgent.isNullOrBlank()) "Default agent" else "Custom agent",
+                if (userAgent.isNullOrBlank()) "Default User-Agent" else "Custom User-Agent",
                 { onOpenNetworkSection("subscriptions") },
-            )
-        }
-
-        SectionCaption("Notifications")
-        GlassCard {
-            SwitchRow(
-                "Server name",
-                supporting = "Show which server is connected.",
-                checked = notificationProfileDetails,
-                onCheckedChange = { enabled -> scope.launch { preferences.setNotificationProfileDetailsEnabled(enabled) } },
-                icon = R.drawable.ic_globe,
-            )
-            InsetDivider()
-            SwitchRow(
-                "Traffic speed",
-                supporting = "Show live download and upload.",
-                checked = notificationTrafficSpeed,
-                onCheckedChange = { enabled -> scope.launch { preferences.setNotificationTrafficSpeedEnabled(enabled) } },
-                icon = R.drawable.ic_download,
             )
         }
 
@@ -171,23 +155,22 @@ internal fun NativeSettingsScreen(
             ThemeRow(theme) { choice -> scope.launch { preferences.setTheme(choice) } }
             InsetDivider()
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Icon(painterResource(R.drawable.ic_text_size), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
-                Text("Text size", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                RowIcon(R.drawable.ic_text_size)
+                Column(Modifier.weight(1f)) {
+                    Text("Text size", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "${(textScale * 100).roundToInt()}%",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 StepButton("−", "Decrease text size", textScale > 0.81f) { setTextScale(textScale - 0.1f) }
-                Text("${(textScale * 100).roundToInt()}%", style = MaterialTheme.typography.bodyMedium)
                 StepButton("+", "Increase text size", textScale < 1.39f) { setTextScale(textScale + 0.1f) }
             }
-            InsetDivider()
-            SwitchRow(
-                "Haptic feedback",
-                checked = hapticsEnabled,
-                onCheckedChange = { scope.launch { preferences.setHapticsEnabled(it) } },
-                icon = R.drawable.ic_vibrate,
-            )
             InsetDivider()
             SwitchRow(
                 "Reduce motion",
@@ -195,62 +178,75 @@ internal fun NativeSettingsScreen(
                 onCheckedChange = { scope.launch { preferences.setReduceMotionEnabled(it) } },
                 enabled = !forceReduceMotion,
                 icon = R.drawable.ic_motion,
-                supporting = if (forceReduceMotion) "Set by Android animation settings" else null,
+                supporting = if (forceReduceMotion) "Set by Android animation settings" else "Turn off animations",
+            )
+            InsetDivider()
+            SwitchRow(
+                "Haptic feedback",
+                checked = hapticsEnabled,
+                onCheckedChange = { scope.launch { preferences.setHapticsEnabled(it) } },
+                icon = R.drawable.ic_vibrate,
+                supporting = "Vibrate on connect",
             )
         }
 
-        SectionCaption("Diagnostics")
+        SectionCaption("Notification")
         GlassCard {
-            NavRow(R.drawable.ic_log, "Connection log", onClick = onOpenLogs)
+            SwitchRow(
+                "Server name",
+                supporting = "Show the connected server",
+                checked = notificationProfileDetails,
+                onCheckedChange = { enabled -> scope.launch { preferences.setNotificationProfileDetailsEnabled(enabled) } },
+                icon = R.drawable.ic_info,
+            )
+            InsetDivider()
+            SwitchRow(
+                "Traffic speed",
+                supporting = "Show live download and upload",
+                checked = notificationTrafficSpeed,
+                onCheckedChange = { enabled -> scope.launch { preferences.setNotificationTrafficSpeedEnabled(enabled) } },
+                icon = R.drawable.ic_download,
+            )
         }
 
-        SectionCaption("About Nexo")
+        SectionCaption("Support")
         GlassCard {
-            NavRow(R.drawable.ic_info, "About and updates", onClick = onOpenAbout)
+            NavRow(R.drawable.ic_log, "Connection log", "Events and errors", onClick = onOpenLogs)
+            InsetDivider()
+            NavRow(R.drawable.ic_info, "About", "Version and updates", onClick = onOpenAbout)
         }
     }
 }
 
-/** Theme chips sit beside the label, or under it when the text is enlarged. */
+/** Theme title with a full-width segmented control underneath. */
 @Composable
 private fun ThemeRow(selected: ThemePreference, onSelect: (ThemePreference) -> Unit) {
-    val stacked = LocalDensity.current.fontScale > 1.15f
-    val label: @Composable (Modifier) -> Unit = { modifier ->
-        Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Icon(painterResource(R.drawable.ic_moon), null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            RowIcon(R.drawable.ic_moon)
             Text("Theme", style = MaterialTheme.typography.bodyLarge)
         }
-    }
-    val chips: @Composable () -> Unit = {
-        Row(Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp)) {
+        Row(Modifier.fillMaxWidth().clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp)) {
             ThemePreference.entries.forEach { choice ->
                 val on = choice == selected
                 Text(
                     when (choice) {
-                        ThemePreference.SYSTEM -> "Auto"
+                        ThemePreference.SYSTEM -> "System"
                         ThemePreference.LIGHT -> "Light"
                         ThemePreference.DARK -> "Dark"
                     },
-                    Modifier.clip(CircleShape)
-                        .background(if (on) MaterialTheme.colorScheme.surface else androidx.compose.ui.graphics.Color.Transparent)
+                    Modifier.weight(1f).clip(CircleShape)
+                        .background(if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent)
                         .selectable(selected = on, role = Role.RadioButton) { onSelect(choice) }
-                        .padding(horizontal = 11.dp, vertical = 7.dp),
+                        .padding(vertical = 8.dp),
+                    textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                 )
             }
-        }
-    }
-    val padding = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)
-    if (stacked) {
-        Column(padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            label(Modifier)
-            chips()
-        }
-    } else {
-        Row(padding, verticalAlignment = Alignment.CenterVertically) {
-            label(Modifier.weight(1f))
-            chips()
         }
     }
 }

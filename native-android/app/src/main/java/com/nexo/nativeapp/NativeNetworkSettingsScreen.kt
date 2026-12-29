@@ -152,7 +152,7 @@ fun NativeNetworkSettingsScreen(
         GlassCard {
             NavRow(
                 R.drawable.ic_apps,
-                "Split tunnelling",
+                "Per-app VPN",
                 blocked.lineSequence().count { it.isNotBlank() }.let { if (it == 1) "1 app" else "$it apps" },
                 onClick = { appsOpen = !appsOpen },
             )
@@ -179,7 +179,7 @@ fun NativeNetworkSettingsScreen(
             onBack,
             when (section) {
                 "routing" -> "Routing"
-                "apps" -> "Split tunnelling"
+                "apps" -> "Per-app VPN"
                 "subscriptions" -> "Subscriptions"
                 else -> "DNS"
             },
@@ -205,7 +205,7 @@ fun NativeNetworkSettingsScreen(
                                 save { it.copy(rules = preset.apply(it.rules, enabled)) }
                             },
                         )
-                        InsetDivider()
+                        InsetDivider(16.dp)
                     }
                     NavRow(R.drawable.ic_route, "Custom rules", RoutingPreset.summary(savedRules), onClick = { rulesOpen = !rulesOpen })
                     if (rulesOpen) {
@@ -261,7 +261,7 @@ fun NativeNetworkSettingsScreen(
                             customOpen = false
                             save { it.copy(dnsMode = mode) }
                         }
-                        InsetDivider()
+                        InsetDivider(16.dp)
                     }
                     CheckRow(
                         "Custom DoH",

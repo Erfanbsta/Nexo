@@ -1,5 +1,19 @@
 # What's new in Nexo
 
+## Unreleased
+
+### Improvements
+- The status bar now shows the Nexo "N" mark while connected.
+- Dark mode uses true black and neutral grey surfaces.
+- Settings are regrouped, with one consistent row style.
+- Server cards rise into place and move elastically while scrolling (off with Reduce motion).
+- Updating a subscription shows a spinning Nexo arrows icon instead of status text and a progress bar.
+
+### Fixes
+- The logo on the About screen no longer appears as a white square in dark mode.
+- The connection timer no longer flickers every second.
+- Switching servers while connected now explains why nothing changed.
+
 ## 6.0.0-beta.3
 
 ### Improvements
