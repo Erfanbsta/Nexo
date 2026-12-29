@@ -87,6 +87,11 @@ class NativeShadowsocksConfigConverterTest {
 
     @Test
     fun validatesShadowsocks2022KeyLengthsAndMultiKeyRules() {
+        val unpaddedKey = java.util.Base64.getEncoder().withoutPadding().encodeToString(ByteArray(16) { 4 })
+        val unpadded = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("2022-blake3-aes-128-gcm:$unpaddedKey".toByteArray())
+        assertRejected("ss://$unpadded@server.example:8388")
+
         val shortKey = java.util.Base64.getEncoder().encodeToString(ByteArray(8))
         val aes128Bad = java.util.Base64.getUrlEncoder().withoutPadding()
             .encodeToString("2022-blake3-aes-128-gcm:$shortKey".toByteArray())
