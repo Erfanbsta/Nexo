@@ -67,8 +67,8 @@ class NativeVlessConfigConverterTest {
     fun rejectsUnsupportedTransportAndInsecureTls() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         try {
-            NativeVlessConfigConverter.convert(base + "type=kcp&security=none")
-            throw AssertionError("Unsupported transport must be rejected")
+            NativeVlessConfigConverter.convert(base + "type=quic&security=none")
+            throw AssertionError("Removed QUIC transport must be rejected")
         } catch (_: IllegalArgumentException) { }
         try {
             NativeVlessConfigConverter.convert(base + "type=tcp&security=tls&allowInsecure=1")
@@ -203,6 +203,39 @@ class NativeVlessConfigConverterTest {
     @Test
     fun rejectsMalformedXhttpExtraJson() {
         assertRejected("vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=xhttp&extra=%7Bbad%7D")
+    }
+
+
+    @Test
+    fun convertsVlessMkcpAndPreservesPinnedXraySettings() {
+        val config = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=kcp&security=none&mtu=1350&tti=50&uplinkCapacity=12&downlinkCapacity=100&cwndMultiplier=2&maxSendingWindow=64"
+        ))
+        val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("mkcp", stream.getString("network"))
+        val kcp = stream.getJSONObject("kcpSettings")
+        assertEquals(1350, kcp.getInt("mtu"))
+        assertEquals(50, kcp.getInt("tti"))
+        assertEquals(12, kcp.getInt("uplinkcapacity"))
+        assertEquals(100, kcp.getInt("downlinkcapacity"))
+        assertEquals(2, kcp.getInt("cwndMultiplier"))
+        assertEquals(64, kcp.getInt("maxSendingWindow"))
+    }
+
+    @Test
+    fun acceptsMkcpAliasAndRejectsInvalidOrMisplacedKcpOptions() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?"
+        val stream = JSONObject(NativeVlessConfigConverter.convert(base + "type=mkcp&mtu=1350"))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("mkcp", stream.getString("network"))
+        assertEquals(1350, stream.getJSONObject("kcpSettings").getInt("mtu"))
+
+        assertRejected(base + "type=kcp&mtu=20")
+        assertRejected(base + "type=kcp&tti=1001")
+        assertRejected(base + "type=kcp&cwndMultiplier=0")
+        assertRejected(base + "type=kcp&maxSendingWindow=0")
+        assertRejected(base + "type=kcp&mtu=not-a-number")
+        assertRejected(base + "type=tcp&mtu=1350")
     }
 
     private fun assertRejected(link: String) {
