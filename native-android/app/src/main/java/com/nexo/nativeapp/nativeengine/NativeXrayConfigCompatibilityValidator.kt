@@ -27,6 +27,13 @@ internal object NativeXrayConfigCompatibilityValidator {
                     ) {
                         continue
                     }
+                    if (collection == "outbounds" &&
+                        string(field(entry, "protocol"))?.lowercase(Locale.ROOT) == "vmess"
+                    ) {
+                        val settings = field(entry, "settings") as? JSONObject
+                        val alterId = settings?.let { field(it, "alterId") }
+                        if (alterId != null && !isSupportedVmessAlterId(alterId)) return@runCatching false
+                    }
                     val stream = field(entry, "streamSettings") as? JSONObject ?: continue
                     val method = field(stream, "method")
                     val network = method ?: field(stream, "network") ?: "tcp"
@@ -46,6 +53,12 @@ internal object NativeXrayConfigCompatibilityValidator {
     }
 
     private fun string(value: Any?): String? = value as? String
+
+    private fun isSupportedVmessAlterId(value: Any): Boolean = when (value) {
+        is Byte, is Short, is Int, is Long -> (value as Number).toLong() == 0L
+        is Number -> value.toDouble() == 0.0
+        else -> false
+    }
 
     private fun normalize(value: String): String =
         value.replace('ſ', 's').replace('K', 'k').lowercase(Locale.ROOT)
