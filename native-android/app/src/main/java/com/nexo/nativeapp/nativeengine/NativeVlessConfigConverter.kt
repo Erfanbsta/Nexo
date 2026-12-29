@@ -51,6 +51,9 @@ object NativeVlessConfigConverter {
         require(query["allowinsecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
         val security = query["security"]?.lowercase() ?: "none"
         require(security in setOf("none", "tls", "reality")) { "Unsupported VLESS security '$security'." }
+        require(security != "reality" || network in setOf("tcp", "raw", "grpc", "xhttp", "splithttp")) {
+            "Pinned Xray REALITY transport support is limited to RAW, XHTTP and gRPC."
+        }
         require(query["flow"].isNullOrBlank() || security in setOf("tls", "reality")) {
             "VLESS Vision flow requires TLS or Reality security."
         }
