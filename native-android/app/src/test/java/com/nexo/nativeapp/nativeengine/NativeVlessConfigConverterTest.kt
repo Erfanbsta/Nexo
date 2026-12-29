@@ -184,6 +184,15 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
+    fun acceptsEquivalentCaseVariantNetworkAliasesAndRejectsRealConflicts() {
+        val stream = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=TCP&network=tcp"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("tcp", stream.getString("network"))
+        assertRejected("vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=ws&network=tcp")
+    }
+
+    @Test
     fun convertsHttpUpgradeAndXhttpShareLinks() {
         val httpUpgrade = JSONObject(NativeVlessConfigConverter.convert(
             "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=httpupgrade&security=tls&path=%2Fupgrade&host=cdn.example"
