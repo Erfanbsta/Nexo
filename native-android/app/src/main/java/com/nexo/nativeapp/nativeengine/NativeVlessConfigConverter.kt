@@ -42,7 +42,7 @@ object NativeVlessConfigConverter {
         val xhttpNetwork = network == "xhttp" || network == "splithttp"
         val httpUpgradeNetwork = network == "httpupgrade"
         require(websocketNetwork || httpUpgradeNetwork || xhttpNetwork || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
-            "VLESS WebSocket path/host options require the ws transport."
+            "VLESS path/host options require a transport that supports them."
         }
         require(query["mode"].isNullOrBlank() || query["mode"] == "multi" || (xhttpNetwork && query["mode"]?.let { it in setOf("auto", "packet-up", "stream-up", "stream-one") } == true)) { "Unsupported VLESS transport mode." }
         require(network == "grpc" || xhttpNetwork || (query["servicename"].isNullOrBlank() && query["mode"].isNullOrBlank())) {
