@@ -1,5 +1,11 @@
 # What's new in Nexo
 
+## 6.1.0-beta.3
+
+### Improvements
+- Android system Back now uses directional screen transitions, including predictive Back gestures.
+- Haptic confirmations use Android's semantic feedback API for connection and completed-ping events.
+
 ## 6.1.0-beta.2
 
 ### Fixes

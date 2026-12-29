@@ -20,7 +20,7 @@ on:
         description: Stable vX.Y.Z or beta vX.Y.Z-beta.N (used only when publishing)
         required: true
         type: string
-        default: "v6.1.0-beta.2"
+        default: "v6.1.0-beta.3"
       stable_device_acceptance_confirmed:
         description: Confirm physical-device VPN, DNS, network-handover and no-leak acceptance before publishing Stable
         required: true
