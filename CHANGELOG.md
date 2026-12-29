@@ -1,5 +1,17 @@
 # What's new in Nexo
 
+## 6.1.0-beta.1
+
+### Improvements
+- Screen navigation now uses clearer directional transitions, with the previous screen remaining visible during navigation.
+- Shorter, lighter animations improve responsiveness, especially on less powerful devices.
+- The new Animations setting is enabled by default and lets you turn interface motion off.
+- Haptic feedback is subtle: once when the VPN connects and once after the full ping test finishes.
+
+### Reliability
+- Improved handling of interrupted VPN sessions. After repeated runtime health failures, the VPN remains in a contained state and requires an explicit reconnect.
+- Android 12 (API 31) or newer is now required.
+
 ## 6.0.0
 
 ### Improvements
