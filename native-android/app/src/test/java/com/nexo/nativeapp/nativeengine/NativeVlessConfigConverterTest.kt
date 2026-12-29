@@ -94,6 +94,8 @@ class NativeVlessConfigConverterTest {
         assertRejected(base + "type=tcp&security=reality&pbk=key")
         assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&allowInsecure=1")
         assertRejected(base + "type=tcp&security=tls&allowInsecure=True")
+        assertRejected(base + "type=tcp&security=tls&allowInsecure=%20true%20")
+        assertRejected(base + "type=tcp&security=tls&allowInsecure=maybe")
     }
 
     @Test
