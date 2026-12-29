@@ -79,6 +79,34 @@ class NativeVmessConfigConverterTest {
         assertEquals("auto", xhttpStream.getJSONObject("xhttpSettings").getString("mode"))
     }
 
+    @Test
+    fun convertsLegacyVmessKcpHeaderAndSeedThroughXrayFinalMask() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","type":"wechat-video","seed":"secret-seed","mtu":"1350","tti":"50","uplinkCapacity":"5","downlinkCapacity":"20","congestion":"true","readBufferSize":"2","writeBufferSize":"2"}"""
+        val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("kcp", stream.getString("network"))
+        val kcp = stream.getJSONObject("kcpSettings")
+        assertEquals(1350, kcp.getInt("mtu"))
+        assertEquals(50, kcp.getInt("tti"))
+        assertEquals(5, kcp.getInt("uplinkCapacity"))
+        assertEquals(20, kcp.getInt("downlinkCapacity"))
+        assertEquals(true, kcp.getBoolean("congestion"))
+        assertEquals(2, kcp.getInt("readBufferSize"))
+        assertEquals(2, kcp.getInt("writeBufferSize"))
+        val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
+        assertEquals("mkcp-legacy", mask.getString("type"))
+        assertEquals("wechat", mask.getJSONObject("settings").getString("header"))
+        assertEquals("secret-seed", mask.getJSONObject("settings").getString("value"))
+    }
+
+    @Test
+    fun rejectsInvalidMtuTtiAndUnknownKcpHeader() {
+        val base = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp"}"""
+        assertRejected("vmess://" + encoded(base.replace("\\"net\\":\\"kcp\\"","\\"net\\":\\"kcp\\",\\"mtu\\":\\"500\\"")))
+        assertRejected("vmess://" + encoded(base.replace("\\"net\\":\\"kcp\\"","\\"net\\":\\"kcp\\",\\"tti\\":\\"6000\\"")))
+        assertRejected("vmess://" + encoded(base.replace("\\"net\\":\\"kcp\\"","\\"net\\":\\"kcp\\",\\"type\\":\\"unknown\\"")))
+    }
+
     private fun encoded(json: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
 
     private fun assertRejected(link: String) {
