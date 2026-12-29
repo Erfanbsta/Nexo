@@ -33,7 +33,6 @@ class NativeVmessConfigConverterTest {
     @Test
     fun rejectsUnsupportedNetworkMalformedUuidAndInsecureTls() {
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"bad","net":"kcp"}"""))
-        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":true}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"reality"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":"1"}"""))
@@ -77,6 +76,33 @@ class NativeVmessConfigConverterTest {
             .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
         assertEquals("xhttp", xhttpStream.getString("network"))
         assertEquals("auto", xhttpStream.getJSONObject("xhttpSettings").getString("mode"))
+    }
+
+    @Test
+    fun convertsLegacyVmessKcpHeaderAndSeedThroughXrayFinalMask() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","type":"wechat-video","seed":"secret-seed","mtu":"1350","tti":"50","uplinkCapacity":"5","downlinkCapacity":"20"}"""
+        val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("mkcp", stream.getString("method"))
+        org.junit.Assert.assertFalse(stream.has("network"))
+        val kcp = stream.getJSONObject("kcpSettings")
+        assertEquals(1350, kcp.getInt("mtu"))
+        assertEquals(50, kcp.getInt("tti"))
+        assertEquals(5, kcp.getInt("uplinkCapacity"))
+        assertEquals(20, kcp.getInt("downlinkCapacity"))
+        val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
+        assertEquals("mkcp-legacy", mask.getString("type"))
+        assertEquals("wechat", mask.getJSONObject("settings").getString("header"))
+        assertEquals("secret-seed", mask.getJSONObject("settings").getString("value"))
+    }
+
+    @Test
+    fun rejectsInvalidMtuTtiAndUnknownKcpHeader() {
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","mtu":"500"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","tti":"6000"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","congestion":"true"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","mtu":"not-a-number"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","type":"unknown"}"""))
     }
 
     private fun encoded(json: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
