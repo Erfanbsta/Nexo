@@ -18,6 +18,7 @@
 
 - [ ] `:app:assembleDebug`
 - [ ] `:app:testDebugUnitTest`
+- [ ] `:app:connectedDebugAndroidTest` (run on a device/emulator when changing converters, config assembly or libXray runtime behavior)
 - [ ] `python3 scripts/verify_native_only_repository.py`
 - [ ] `python3 scripts/test_verify_native_android_runtime.py`
 - [ ] `python3 scripts/verify_native_android_runtime.py --apk native-android/app/build/outputs/apk/debug/app-universal-debug.apk`
