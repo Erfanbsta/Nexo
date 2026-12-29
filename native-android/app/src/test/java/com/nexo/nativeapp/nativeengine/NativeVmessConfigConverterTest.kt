@@ -101,10 +101,9 @@ class NativeVmessConfigConverterTest {
 
     @Test
     fun rejectsInvalidMtuTtiAndUnknownKcpHeader() {
-        val base = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp"}"""
-        assertRejected("vmess://" + encoded(base.replace("\\"net\\":\\"kcp\\"","\\"net\\":\\"kcp\\",\\"mtu\\":\\"500\\"")))
-        assertRejected("vmess://" + encoded(base.replace("\\"net\\":\\"kcp\\"","\\"net\\":\\"kcp\\",\\"tti\\":\\"6000\\"")))
-        assertRejected("vmess://" + encoded(base.replace("\\"net\\":\\"kcp\\"","\\"net\\":\\"kcp\\",\\"type\\":\\"unknown\\"")))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","mtu":"500"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","tti":"6000"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","type":"unknown"}"""))
     }
 
     private fun encoded(json: String): String = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
