@@ -16,6 +16,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.Animatable
+import android.app.ActivityManager
+import android.content.Context
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -72,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.connection.ConnectionController
@@ -136,6 +139,11 @@ internal fun HomeScreen(
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     val hapticView = LocalView.current
+    val hapticContext = LocalContext.current
+    val lowRamDevice = remember(hapticContext) {
+        (hapticContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)
+            ?.isLowRamDevice == true
+    }
     val latestHaptics = rememberUpdatedState(haptics)
 
     // Emit one light confirmation when a ping batch finishes or the VPN becomes connected.
@@ -144,7 +152,7 @@ internal fun HomeScreen(
     LaunchedEffect(state) {
         val connectedNow = state == State.Connected
         if (connectedNow && !connectionWasConnected && latestHaptics.value) {
-            NexoHaptics.tick(hapticView)
+            NexoHaptics.tick(hapticContext, hapticView)
         }
         connectionWasConnected = connectedNow
     }
@@ -154,7 +162,7 @@ internal fun HomeScreen(
             pingBatchWasRunning = true
         } else if (pingBatchWasRunning) {
             // Give one subtle confirmation only after the entire ping batch has finished.
-            if (latestHaptics.value) NexoHaptics.tick(hapticView)
+            if (latestHaptics.value) NexoHaptics.tick(hapticContext, hapticView)
             pingBatchWasRunning = false
         }
     }
@@ -284,7 +292,7 @@ internal fun HomeScreen(
         alpha = 1f - abs(tabSlide.value)
     }
     val listState = rememberLazyListState()
-    val life = rememberListLife(listState, reduceMotion)
+    val life = rememberListLife(listState, reduceMotion || lowRamDevice)
     // The gesture block is created once, so it must reach the latest tab state through this.
     val swipeTo by rememberUpdatedState<(Int) -> Unit>({ switchTab(it) })
     Box(Modifier.fillMaxSize()) {
@@ -424,7 +432,7 @@ internal fun HomeScreen(
                     }
                 }
             }
-            itemsIndexed(local, key = { _, it -> it.id }) { index, profile -> row(profile, index, local.size, Modifier.animateItem().alive(life, profile.id)) }
+            itemsIndexed(local, key = { _, it -> it.id }) { index, profile -> row(profile, index, local.size, (if (lowRamDevice) Modifier else Modifier.animateItem()).alive(life, profile.id)) }
         } else {
             if (sourceList.isEmpty()) item { EmptyHint("No subscriptions yet. Tap Add subscription.") }
             sourceList.forEach { source ->
@@ -433,7 +441,7 @@ internal fun HomeScreen(
                     GroupedRow(0, members.size + 1, Modifier.alive(life, "source-${source.id}").then(slideIn)) { SourceHeader(source, members.size, subscriptions, reduceMotion) }
                 }
                 itemsIndexed(members, key = { _, it -> "${source.id}-${it.id}" }) { index, profile ->
-                    row(profile, index + 1, members.size + 1, Modifier.animateItem().alive(life, "${source.id}-${profile.id}"))
+                    row(profile, index + 1, members.size + 1, (if (lowRamDevice) Modifier else Modifier.animateItem()).alive(life, "${source.id}-${profile.id}"))
                 }
             }
         }
