@@ -32,9 +32,10 @@ class NativeVmessConfigConverterTest {
 
     @Test
     fun rejectsUnsupportedNetworkMalformedUuidAndInsecureTls() {
-        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"bad","net":"kcp"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"bad","net":"quic"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":true}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"reality"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"1"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":"1"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":"maybe"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":" true "}"""))
