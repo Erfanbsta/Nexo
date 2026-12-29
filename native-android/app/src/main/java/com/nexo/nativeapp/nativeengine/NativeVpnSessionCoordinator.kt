@@ -263,7 +263,7 @@ class NativeVpnSessionCoordinator(
                 delay(healthCheckIntervalMillis)
                 transitionLock.withLock {
                     if (!isActive || mutableState.value != SessionState.Connected) return@withLock
-                    val request = activeStartRequest ?: run {
+                    if (activeStartRequest == null) {
                         mutableState.value = SessionState.Failed("Native VPN recovery context is unavailable.")
                         return@withLock
                     }
