@@ -129,7 +129,8 @@ object NativeProfilePayloadParser {
             "trojan" -> com.nexo.nativeapp.nativeengine.NativeTrojanConfigConverter.convert(value)
             "ss" -> com.nexo.nativeapp.nativeengine.NativeShadowsocksConfigConverter.convert(value)
             "socks", "socks5" -> com.nexo.nativeapp.nativeengine.NativeSocksConfigConverter.convert(value)
-            "http" -> com.nexo.nativeapp.nativeengine.NativeHttpConfigConverter.convert(value)\n            "hysteria2", "hy2" -> com.nexo.nativeapp.nativeengine.NativeHysteria2ConfigConverter.convert(value)
+            "http" -> com.nexo.nativeapp.nativeengine.NativeHttpConfigConverter.convert(value)
+            "hysteria2", "hy2" -> com.nexo.nativeapp.nativeengine.NativeHysteria2ConfigConverter.convert(value)
         }
 
         val fragment = value.substringAfter('#', "").takeIf { it.isNotBlank() }
