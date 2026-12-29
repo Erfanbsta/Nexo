@@ -19,7 +19,7 @@ object NativeHysteria2ConfigConverter {
             "Only Hysteria2 share links are supported."
         }
         val host = uri.host?.takeIf { it.isNotBlank() } ?: error("Hysteria2 link has no server host.")
-        require(uri.port in 1..65535) { "Hysteria2 link must include a valid server port." }
+        val port = if (uri.port == -1) 443 else uri.port\n        require(port in 1..65535) { "Hysteria2 link has an invalid server port." }
         val auth = uri.rawUserInfo?.takeIf { it.isNotBlank() }?.let(::decode)
             ?: error("Hysteria2 link has no authentication password.")
         require(auth.length <= 1024) { "Hysteria2 authentication is too large." }
@@ -50,7 +50,7 @@ object NativeHysteria2ConfigConverter {
             "Hysteria2 ALPN list is malformed."
         }
 
-        val settings = JSONObject().put("version", 2).put("address", host).put("port", uri.port)
+        val settings = JSONObject().put("version", 2).put("address", host).put("port", port)
         val hysteriaSettings = JSONObject().put("version", 2).put("auth", auth)
         val stream = JSONObject().put("network", "hysteria").put("security", "tls")
             .put("hysteriaSettings", hysteriaSettings)
