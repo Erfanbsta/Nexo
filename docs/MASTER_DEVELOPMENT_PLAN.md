@@ -3,7 +3,8 @@
 **Single source of truth · Replaces the previous master development roadmap**  
 **Audit baseline:** `main` after PRs #337–#345; source review refreshed 2026-12-30  
 **Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
-**Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.
+**Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
+**Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
 
 ---
 
@@ -133,83 +134,91 @@ Audit the full pinned-core schema for these areas, and implement only fields tha
 
 Provider-supplied JSON or subscription options must be schema-validated, bounded and unable to override local safety/security invariants without explicit user consent.
 
-## 7. Current source-level findings to verify and close
+## 7. Current source-level findings and verified baseline
 
-These are confirmed starting observations from the current source, not a complete compatibility verdict:
+The following status is tied to the pinned engine and the exact repository commits listed here. The compatibility matrix in `docs/XRAY_COMPATIBILITY_MATRIX.md` is the capability ledger; this section records only current findings and open gates.
 
-- The libXray/Xray pin is `v26.12.22` / Xray-core commit `cb0b20ee851d`.
-- Hysteria2/hy2 and HTTPS proxy import-to-runtime resolver gaps were closed by PR #344. PR #345 refreshed stale Hysteria2/unsupported-protocol tests; CI run #664 on merge commit `6aee66c0750eaaa78ea863753001363d4950757a` passed APK assembly, manifest verification and all Native unit tests.
-- HTTPS proxy share links are now dispatched through the TLS-capable converter by PR #344; they still require pinned-runtime config-test fixtures and physical-device traffic validation.
-- VLESS share-link conversion supports a subset of transports and TLS/REALITY. The pinned outbound parser in `infra/conf/vless.go` confirms `none` plus `mlkem768x25519plus` modes (`native`, `xorpub`, `random`) and RTT selectors (`1rtt`, `0rtt`); Nexo's previous `none`-only restriction is addressed by PR #346; merge/CI and pinned-runtime config-test evidence remain required before marking the feature Runtime-supported. Preserve the encryption value exactly because key segments are case-sensitive Base64URL.
-- The VLESS converter's accepted transport set and Xray's full transport schema are not identical; XDRIVE and all pinned-core combinations still require source audit.
-- Raw Xray JSON protocol allow-list currently includes WireGuard and MASQUE, but this is only importer-level protocol-name acceptance; schema validation, runtime acceptance and Android traffic behavior remain unproven.
-- Share-link converters are protocol-specific and do not yet provide complete WireGuard/MASQUE URI ingestion.
-- VMess mKCP, gRPC authority, Hysteria2 URI conversion, HTTPS proxy conversion and several import paths have recent changes; they must be revalidated against the exact runtime, not assumed correct because their PRs merged.
-- PRs #342–#345 are merged. The latest main workflow run #664 is green on the exact merge commit; this is the current automated baseline, not device-acceptance evidence.
+- Engine pin: official libXray `v26.12.22`, embedded Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`.
+- PRs #342–#345 are merged. GitHub Actions run #664 passed on merge commit `6aee66c0750eaaa78ea863753001363d4950757a`: Native APK assembly, manifest verification and Native unit tests. This is the current green automated baseline; it is not physical-device acceptance.
+- PR #344 closed Hysteria2/hy2 and HTTPS resolver dispatch gaps. Resolver regression tests now exercise VLESS, Trojan, VMess, Shadowsocks, SOCKS5, HTTP, HTTPS and Hysteria2. HTTPS still needs an exact pinned-runtime config fixture and physical traffic verification.
+- PR #346 is open and not merged as of this plan revision. It adds the pinned Xray VLESS ML-KEM outbound encryption grammar to both import validation and URI conversion. Its parser/converter tests are present on that branch, but merge, CI and actual pinned-runtime config-test evidence remain gates.
+- This PR is stacked on #346 and adds VLESS mKCP URI conversion. The pinned Xray source maps `kcp`/`mkcp` to `mkcp`; its `KCPConfig` schema includes `mtu`, `tti`, `uplinkCapacity`, `downlinkCapacity`, `cwndMultiplier` and `maxSendingWindow`. The implementation maps these schema-backed values and maps legacy `headerType`/`seed` through the pinned `finalmask.udp` `mkcp-legacy` config type; invalid ranges, unsupported header types and misplaced KCP-only options are rejected. It does not claim device verification.
+- VLESS converter coverage still needs a systematic cross-product audit for transport × TLS/REALITY × flow × encryption. A supported individual field does not imply every combination is valid.
+- PR #349 is open and hardens Hysteria2 URI option validation: conflicting aliases, malformed/blank numeric values and hop intervals without `mport` are rejected instead of silently ignored. Its tests are not yet run.
+- PR #350 is open and aligns VMess mKCP ranges/aliases with the pinned schema, adds `cwndMultiplier`/`maxSendingWindow`, and rejects non-zero `alterId` in both share-link conversion and raw JSON before libXray validation. Its converter, session-assembly and session-preparer tests are not yet run.
+- PR #351 is open and adds XChaCha20-Poly1305 plus Shadowsocks 2022 AES/ChaCha methods, with exact PSK length, standard Base64 and multi-key validation. Its tests are not yet run.
+- PR #352 is open and hardens Trojan query alias normalization, WebSocket alias handling and fail-closed TLS bypass parsing. Its tests are not yet run.
+- XDRIVE exists in the pinned core as a transport and has a config builder, but Nexo intentionally rejects it in `NativeXrayConfigCompatibilityValidator` until its Android managed-network/session lifecycle is reviewed. Do not remove this guard based only on upstream availability.
+- Raw Xray JSON accepts a bounded payload and passes through Nexo's resolver, but this is not equivalent to full schema validation. The packaged pinned Xray config-test is a separate validation gate.
+- WireGuard and MASQUE are accepted by the bounded raw-JSON protocol allow-list and included in the session assembler's proxy-outbound set. The active session preparer invokes the pinned `libXray.testXray` before starting a session, so each imported config is runtime-schema checked on-device; however, no dedicated golden fixture/result or physical traffic test is recorded for either capability. They remain Import-supported, not Device-verified.
+- No protocol/transport combination is currently labeled Device-verified in the compatibility ledger unless a dated physical-device record is added. A green JVM/Gradle run is not device evidence.
 
-Pinned-source review also confirms XDRIVE is implemented as a transport in `transport/internet/xdrive` and has a JSON config builder in `infra/conf/transport_method.go`; Nexo intentionally rejects it in `NativeXrayConfigCompatibilityValidator` because transport availability alone does not prove that its managed network/session lifecycle is safely integrated. Keep it rejected until that integration is audited. MASQUE likewise has upstream implementation, but Nexo's raw JSON allow-list is not proof of Android TUN/runtime support. Update the matrix only with exact config-test and device evidence.
-
-Before expanding features, rerun a fresh source audit on the merge base and update this section with file/line evidence. If a finding has changed, update the matrix rather than retaining stale status.
+Pinned-source evidence for transport mapping is `infra/conf/transport_internet.go` (`TransportProtocol.Build`, `StreamConfig`) and `infra/conf/transport_method.go` (`KCPConfig.Build`). VLESS encryption evidence is `infra/conf/vless.go` (`VLessOutboundConfig.Build`, `parseVLESSEncryption`). The exact commit is recorded above.
 
 ## 8. Implementation roadmap and PR sequencing
 
-### Phase 0 — Restore trustworthy CI (P0; blocker)
-1. Merge only after PR #342's exact-head CI passes.
-2. Run the full Native Android build, manifest/APK checks and unit tests on the exact main commit.
-3. Record test count, failures and workflow SHA. Do not start a feature PR on a failing baseline.
-4. Add a CI guard ensuring all test tasks fail the workflow and reports identify failing cases.
+### Phase 0 — Trustworthy automated baseline (P0; baseline established)
+- [x] Merge PRs #342–#345.
+- [x] Run Native Android validation on exact main commit `6aee66c0750eaaa78ea863753001363d4950757a`.
+- [x] Confirm APK assembly, manifest verification and Native unit tests passed in Actions run #664.
+- [ ] Consider adding automatic pull-request validation only as a separate workflow-policy change; the current build workflow is manually dispatched by design.
 
-**Exit:** exact main commit has green build, APK verification, manifest validation and all unit tests.
+**Exit:** achieved for the current main baseline. Any later merge must be validated on its own exact commit before release.
 
-### Phase 1 — Close import-to-runtime gaps (P0/P1)
-1. Hysteria2/hy2: remove the resolver rejection and dispatch through the existing converter; add resolver-level regression tests and exact pinned-core config-test.
-2. HTTPS proxy: route `https://` through the TLS-capable HTTP converter; test profile save → resolve → config test.
-3. Add shared resolver dispatch tests for every URI protocol accepted by the parser. Parser acceptance must never exceed runtime resolution capability.
-4. Ensure typed failures distinguish unsupported protocol, malformed profile, invalid config and runtime rejection.
+### Phase 1 — Close import-to-runtime dispatch gaps (P0/P1)
+- [x] Hysteria2/hy2 and HTTPS dispatch through their converters (PR #344).
+- [x] Add resolver-level regression coverage for the currently supported share-link families (PRs #344/#345 and current tests).
+- [ ] Merge and validate Hysteria2 option hardening (PR #349).
+- [ ] Run pinned-runtime config tests for every golden profile. Current resolver tests assert dispatch and JSON shape; they do not prove the packaged Xray parser accepts every generated config.
+- [ ] Record precise failure categories and user-facing unsupported-option behavior across all converter paths.
 
-**Exit:** every imported share link is either resolvable to its canonical config or rejected at import with a precise explanation. No saved-but-unstartable profiles for known converter-backed schemes.
+**Exit:** resolver dispatch gaps closed for known converter-backed schemes; runtime config evidence remains open.
 
-### Phase 2 — Build the compatibility inventory and test harness (P0/P1)
-1. Extract the pinned Xray config schema and source-level capability list into a versioned machine-readable fixture/matrix.
-2. Map each field to parser, domain model, converter, canonical config builder, resolver and libXray.
-3. Create golden JSON fixtures for each protocol × transport × security combination that is valid in the pinned core.
-4. Run config tests through the actual pinned libXray API, not only mocks or hand-written JSON assertions.
-5. Add negative fixtures for unsupported/invalid combinations, unknown options, duplicate parameters, malformed values and oversized inputs.
-6. Add round-trip tests proving supported settings are not silently lost during import/normalization/export.
-7. Add fuzz/property tests for URI parsing, JSON bounds and secret redaction.
+### Phase 2 — Compatibility inventory and reproducible test harness (P0/P1)
+- [x] Establish a single status taxonomy and source-of-truth development plan.
+- [x] Add the initial compatibility ledger in `docs/XRAY_COMPATIBILITY_MATRIX.md`, explicitly separating import, conversion, runtime-config, and device evidence.
+- [ ] Complete field-level mapping from upstream schema to parser, domain model, converter, canonical config builder, resolver and libXray.
+- [ ] Add golden config fixtures for each valid protocol × transport × security combination.
+- [ ] Exercise the exact packaged libXray config-test contract against those fixtures and record results by engine checksum.
+- [ ] Add round-trip tests for supported settings and negative tests for unknown, duplicate, malformed and oversized inputs.
+- [ ] Add property/fuzz tests for URI parsing, JSON bounds and secret redaction.
 
-**Exit:** a published compatibility matrix with no unclassified feature path and reproducible config-test results tied to the pinned runtime.
+**Exit:** no capability is described as complete without a matrix row, source evidence, reproducible runtime-config result and (where relevant) physical-device record.
 
 ### Phase 3 — Protocol and transport completion (P1)
-Implement in small independent PRs, ordered by audit evidence:
-1. VLESS Encryption with exact upstream schema, strict validation and positive/negative fixtures.
-2. XDRIVE support if confirmed available and usable in the pinned Xray VLESS client path; otherwise mark unsupported with upstream evidence.
-3. WireGuard: raw JSON schema validation, profile UX, safe import/export format if a stable share-link convention is selected, resolver and runtime tests.
-4. MASQUE: same staged approach; establish exact outbound schema and Android UDP/TUN behavior before advertising support.
-5. Complete missing transport converters and valid combinations: XHTTP modes/extra, HTTPUpgrade, gRPC authority/multi-mode, mKCP options, Raw/TCP, WebSocket and any other pinned supported transport.
-6. Complete TLS/REALITY/ALPN/fingerprint mapping and protocol-specific field validation.
+1. Merge and validate VLESS ML-KEM encryption (PR #346), then validate its emitted JSON using the pinned runtime.
+2. Merge and validate VLESS mKCP transport (PR #347), including the exact `mkcp` and `mkcp-legacy` FinalMask schemas.
+3. Merge and validate VMess mKCP/alias parity and non-zero `alterId` rejection (PR #350).
+4. Merge and validate Shadowsocks XChaCha/2022 cipher support (PR #351), including PSK key and multi-key cases.
+5. Merge and validate Trojan query/security hardening (PR #352).
+6. Audit all remaining VLESS combinations and complete only those proven valid by the pinned source.
+7. Audit SOCKS5, HTTP/HTTPS and remaining Hysteria2 fields against the same pinned source; close only evidenced gaps.
+8. WireGuard and MASQUE: establish exact outbound schema, profile UX, resolver behavior, UDP/TUN ownership and runtime/device behavior before advertising support.
+9. Keep XDRIVE rejected until the Android managed transport lifecycle is designed and verified.
+10. Complete TLS/REALITY/ALPN/fingerprint and protocol-specific constraints without insecure silent fallback.
 
-**Exit:** all supported combinations in the matrix have golden fixtures and pinned-core config-test evidence. Device claims remain separate.
+**Exit:** every advertised combination has positive and negative tests plus exact pinned-core config-test evidence. Device claims remain separate.
 
 ### Phase 4 — Advanced Xray controls (P1/P2)
-1. Mux/XUDP settings and compatibility matrix.
-2. FinalMask and Hysteria-specific QUIC, congestion, UDP hopping, bandwidth and obfuscation settings.
-3. Sockopt and dialer/network controls with Android protect/underlay invariants.
-4. DNS and routing schema coverage, Geo assets lifecycle, IPv4/IPv6 and app policy.
-5. Routing explain/test diagnostics and user-visible unsupported-setting reasons.
+1. Audit and implement Mux/XUDP settings and protocol compatibility.
+2. Audit FinalMask, Hysteria QUIC parameters, congestion, UDP hopping, bandwidth and obfuscation settings.
+3. Audit sockopt and dialer/network controls while preserving Android socket protection and underlay ownership.
+4. Audit DNS/DoH/DoT, hosts, routing, GeoIP/Geosite asset lifecycle, IPv4/IPv6 and per-app policy.
+5. Audit balancers, observatory/health checks, routing strategies and diagnostics.
+6. Reject or clearly report every unsupported option; prove no silent field loss.
 
-**Exit:** deterministic unit/config tests, no silent field loss, safe local policy precedence, and device packet/DNS/routing tests for each feature.
+**Exit:** deterministic tests, local-policy precedence, no socket-protection regression and device packet/DNS/routing tests for each advertised feature.
 
 ### Phase 5 — Device acceptance and capability publication (P0 release gate)
 Test representative configurations on physical devices and supported ABIs:
-- each major protocol and transport family;
-- TLS and REALITY, DNS, IPv4/IPv6 and UDP;
-- WireGuard/MASQUE if retained as supported;
+- each advertised protocol and transport family, including UDP where supported;
+- TLS, REALITY and VLESS encryption modes;
+- DNS, IPv4/IPv6, split routing and leak boundaries;
 - Wi-Fi↔mobile handover, offline/online, sleep/wake and process death;
-- repeated connect/disconnect, profile switch and recovery;
-- Always-on/Lockdown and DNS/no-leak behavior.
+- repeated connect/disconnect, profile switch, service restart and recovery;
+- Always-on/Lockdown and app inclusion/exclusion behavior.
 
-Publish capability labels in-app/help/docs using only the status model in section 2. Keep unsupported or experimental features visibly distinct. A device result must name Android version, ABI/device class, exact libXray version, profile fixture and test date.
+Every record must include Android version, device/ABI, exact libXray version and checksum, profile fixture ID, network type, test date, result and sanitized diagnostics. Publish only the evidence-backed status.
 
 ## 9. Test architecture and evidence requirements
 
