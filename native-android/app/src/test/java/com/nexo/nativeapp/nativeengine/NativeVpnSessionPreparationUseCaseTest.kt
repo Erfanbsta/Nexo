@@ -151,16 +151,22 @@ class NativeVpnSessionPreparationUseCaseTest {
     }
 
     @Test
-    fun hysteria2ProfileReturnsExplicitUnsupportedProtocolOutcome() = runTest {
+    fun hysteria2ProfilePreparesAValidatedRuntimeConfig() = runTest {
         val useCase = useCase(
             selected = flowOf("profile-1"),
             exclusions = flowOf(emptyList()),
-            profilePayload = "hysteria2://test-password@server.example:8080?security=tls&sni=front.example",
+            profilePayload = "hysteria2://test-password@server.example:8080?sni=front.example",
         )
-        assertEquals(
-            NativeVpnSessionPreparationUseCase.Outcome.UnsupportedProfileProtocol,
-            useCase.prepare(),
-        )
+        val result = useCase.prepare()
+        assertTrue(result is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime)
+        result as NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime
+        val outbound = org.json.JSONObject(result.sessionConfig.json)
+            .getJSONArray("outbounds")
+            .let { entries -> (0 until entries.length()).map { entries.getJSONObject(it) } }
+            .first { it.optString("tag") == "proxy" }
+        assertEquals("hysteria", outbound.getString("protocol"))
+        assertEquals("front.example", outbound.getJSONObject("streamSettings")
+            .getJSONObject("tlsSettings").getString("serverName"))
     }
 
     @Test
