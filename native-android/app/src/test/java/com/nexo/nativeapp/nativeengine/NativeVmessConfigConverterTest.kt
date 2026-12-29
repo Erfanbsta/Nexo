@@ -81,18 +81,16 @@ class NativeVmessConfigConverterTest {
 
     @Test
     fun convertsLegacyVmessKcpHeaderAndSeedThroughXrayFinalMask() {
-        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","type":"wechat-video","seed":"secret-seed","mtu":"1350","tti":"50","uplinkCapacity":"5","downlinkCapacity":"20","congestion":"true","readBufferSize":"2","writeBufferSize":"2"}"""
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","type":"wechat-video","seed":"secret-seed","mtu":"1350","tti":"50","uplinkCapacity":"5","downlinkCapacity":"20"}"""
         val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
             .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
-        assertEquals("kcp", stream.getString("network"))
+        assertEquals("mkcp", stream.getString("method"))
+        org.junit.Assert.assertFalse(stream.has("network"))
         val kcp = stream.getJSONObject("kcpSettings")
         assertEquals(1350, kcp.getInt("mtu"))
         assertEquals(50, kcp.getInt("tti"))
         assertEquals(5, kcp.getInt("uplinkCapacity"))
         assertEquals(20, kcp.getInt("downlinkCapacity"))
-        assertEquals(true, kcp.getBoolean("congestion"))
-        assertEquals(2, kcp.getInt("readBufferSize"))
-        assertEquals(2, kcp.getInt("writeBufferSize"))
         val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
         assertEquals("mkcp-legacy", mask.getString("type"))
         assertEquals("wechat", mask.getJSONObject("settings").getString("header"))
@@ -103,6 +101,7 @@ class NativeVmessConfigConverterTest {
     fun rejectsInvalidMtuTtiAndUnknownKcpHeader() {
         assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","mtu":"500"}"""))
         assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","tti":"6000"}"""))
+        assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","congestion":"true"}"""))
         assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","type":"unknown"}"""))
     }
 
