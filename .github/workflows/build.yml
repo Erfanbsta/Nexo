@@ -168,7 +168,7 @@ jobs:
           grep -Eq "^## (\\[$VERSION\\]|$VERSION)$" CHANGELOG.md || { echo "Version $VERSION is missing from CHANGELOG.md"; exit 1; }
           echo "version_name=$VERSION" >> "$GITHUB_OUTPUT"
           VERSION_CODE=$((GITHUB_RUN_NUMBER + 35))
-          [[ "$VERSION_CODE" -gt 35 ]] || { echo "Release versionCode must exceed the current Native candidate baseline (35)."; exit 1; }
+          [[ "$VERSION_CODE" -gt 58 ]] || { echo "Release versionCode must exceed the Stable 6.0.0 fallback baseline (58)."; exit 1; }
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
           if git ls-remote --exit-code origin "refs/tags/$TAG" >/dev/null 2>&1; then
