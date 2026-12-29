@@ -80,10 +80,11 @@ For the final Native Android validation run, use the repository workflow so the 
 4. APK runtime and merged-manifest verification.
 5. Deep-link and package-visibility verification.
 6. All Native JVM unit tests, with failure details retained in the job log.
+7. For converter, config-assembly or engine-schema changes, run `./gradlew :app:connectedDebugAndroidTest` on an Android device/emulator. The pinned libXray golden tests call the packaged `testXray` API; they validate config parsing only, not VPN traffic.
 
 The manual workflow does not upload debug APKs or test reports as Actions artifacts. The user may run the final build after the planned PRs are merged. Until then, do not trigger or claim a final build.
 
-When a PR changes engine configuration, also require the exact packaged libXray config-test in the active app path. When it changes Android runtime/TUN behavior, require physical-device testing before any Device-verified or release claim.
+When a PR changes engine configuration, require the exact packaged libXray config-test in the active app path. The connected instrumentation suite is separate from the current manually dispatched build workflow and must be run on a device/emulator. When a PR changes Android runtime/TUN behavior, require physical-device traffic testing before any Device-verified or release claim.
 
 ## 7. Merge and release ownership
 
