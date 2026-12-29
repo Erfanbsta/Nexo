@@ -7,6 +7,7 @@ import com.nexo.nativeapp.ui.components.backdropSource
 import com.nexo.nativeapp.ui.components.ScreenInsets
 import com.nexo.nativeapp.ui.components.LocalScreenInsets
 import com.nexo.nativeapp.ui.components.BackdropBlur
+import androidx.activity.BackEventCompat
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NamedNavArgument
@@ -258,6 +259,23 @@ class MainActivity : ComponentActivity() {
                         popExitTransition = {
                             if (isTabSwitch(initialState, targetState)) NexoMotion.tabExit(motionReduced)
                             else NexoMotion.exit(false, motionReduced)
+                        },
+                        // Navigation 2.10.2 has separate transitions for predictive system Back.
+                        // Match the direction of the edge gesture so the previous page follows it.
+                        predictivePopEnterTransition = { swipeEdge ->
+                            if (isTabSwitch(initialState, targetState)) NexoMotion.tabEnter(motionReduced)
+                            else NexoMotion.enter(
+                                forward = swipeEdge == BackEventCompat.EDGE_RIGHT,
+                                reduced = motionReduced,
+                                distance = 0.42f,
+                            )
+                        },
+                        predictivePopExitTransition = { swipeEdge ->
+                            if (isTabSwitch(initialState, targetState)) NexoMotion.tabExit(motionReduced)
+                            else NexoMotion.exit(
+                                forward = swipeEdge == BackEventCompat.EDGE_RIGHT,
+                                reduced = motionReduced,
+                            )
                         },
                     ) {
                         screen("home") {
