@@ -129,6 +129,29 @@ class NativeTrojanConfigConverterTest {
         assertEquals("100-200", xhttp.getJSONObject("xhttpSettings").getJSONObject("extra").getString("xPaddingBytes"))
     }
 
+
+    @Test
+    fun acceptsEquivalentCaseVariantNetworkAliasesAndWebsocketAlias() {
+        val stream = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://secret@example.com:443?TYPE=TCP&network=tcp"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("tcp", stream.getString("network"))
+
+        val websocket = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://secret@example.com:443?type=websocket&path=%2Fedge&host=cdn.example"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("websocket", websocket.getString("network"))
+        assertEquals("/edge", websocket.getJSONObject("wsSettings").getString("path"))
+    }
+
+    @Test
+    fun rejectsMalformedAndWhitespacePaddedInsecureFlags() {
+        assertRejected("trojan://secret@example.com:443?allowInsecure=maybe")
+        assertRejected("trojan://secret@example.com:443?allowInsecure=%20true%20")
+        assertRejected("trojan://secret@example.com:443?insecure=maybe")
+        assertRejected("trojan://secret@example.com:443?insecure=")
+    }
+
     private fun assertRejected(link: String) {
         try {
             NativeTrojanConfigConverter.convert(link)

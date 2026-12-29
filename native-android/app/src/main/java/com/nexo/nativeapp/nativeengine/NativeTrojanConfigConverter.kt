@@ -21,19 +21,31 @@ object NativeTrojanConfigConverter {
         require(password.length <= 1024) { "Trojan password is too large." }
         val query = parseQuery(uri.rawQuery.orEmpty())
         require(query.keys.all { it in setOf("type", "network", "security", "allowinsecure", "insecure", "path", "host", "servicename", "mode", "extra", "sni", "fp", "alpn", "authority", "remarks", "peer") }) { "Unknown Trojan query options are unsupported." }
-        val network = (query["type"] ?: query["network"] ?: "tcp").lowercase()
-        require(query["type"].isNullOrBlank() || query["network"].isNullOrBlank() || query["type"] == query["network"]) { "Conflicting Trojan network options." }
-        require(network in setOf("tcp", "raw", "ws", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported Trojan transport '$network'." }
+        val typeNetwork = query["type"]?.lowercase()
+        val networkAlias = query["network"]?.lowercase()
+        require(typeNetwork.isNullOrBlank() || networkAlias.isNullOrBlank() || typeNetwork == networkAlias) {
+            "Conflicting Trojan network options."
+        }
+        val network = typeNetwork ?: networkAlias ?: "tcp"
+        require(network in setOf("tcp", "raw", "ws", "websocket", "grpc", "httpupgrade", "xhttp", "splithttp")) {
+            "Unsupported Trojan transport '$network'."
+        }
+        val websocketNetwork = network == "ws" || network == "websocket"
         val xhttpNetwork = network == "xhttp" || network == "splithttp"
         val httpUpgradeNetwork = network == "httpupgrade"
-        require(network in setOf("ws", "httpupgrade") || xhttpNetwork || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
+        require(websocketNetwork || httpUpgradeNetwork || xhttpNetwork || (query["path"].isNullOrBlank() && query["host"].isNullOrBlank())) {
             "Trojan WebSocket path/host options require the ws transport."
         }
         require(query["mode"].isNullOrBlank() || query["mode"] == "multi" || (xhttpNetwork && query["mode"]?.let { it in setOf("auto", "packet-up", "stream-up", "stream-one") } == true)) { "Unsupported Trojan transport mode." }
         require(network == "grpc" || xhttpNetwork || (query["servicename"].isNullOrBlank() && query["mode"].isNullOrBlank())) {
             "Trojan gRPC serviceName/mode options require the grpc transport."
         }
-        require(query["allowinsecure"]?.lowercase() !in setOf("1", "true") && query["insecure"]?.lowercase() !in setOf("1", "true")) { "Insecure TLS bypass is unsupported." }
+        listOf("allowinsecure", "insecure").forEach { key ->
+            val value = query[key]?.trim()?.lowercase() ?: return@forEach
+            require(value in setOf("0", "false")) {
+                "Trojan insecure TLS bypass or malformed $key value is unsupported."
+            }
+        }
         val sni = query["sni"]?.takeIf { it.isNotBlank() }
         val peer = query["peer"]?.takeIf { it.isNotBlank() }
         require(sni == null || peer == null || sni.equals(peer, ignoreCase = true)) {
@@ -51,7 +63,7 @@ object NativeTrojanConfigConverter {
             require(alpn.split(",").all { it.isNotBlank() && it.length <= 255 }) { "Malformed ALPN list." }
         }
         val stream = JSONObject().put("network", if (xhttpNetwork) "xhttp" else network).put("security", security)
-        if (network == "ws") {
+        if (websocketNetwork) {
             val ws = JSONObject()
             query["path"]?.takeIf { it.isNotBlank() }?.let { ws.put("path", it) }
             query["host"]?.takeIf { it.isNotBlank() }?.let { ws.put("headers", JSONObject().put("Host", it)) }
