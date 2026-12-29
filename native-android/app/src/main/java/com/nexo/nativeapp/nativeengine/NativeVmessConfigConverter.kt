@@ -42,7 +42,7 @@ object NativeVmessConfigConverter {
             "VMess profile has a malformed UUID."
         }
         val alterId = profile.optString("aid", "0").toIntOrNull()
-        require(alterId != null && alterId in 0..65535) { "VMess alterId is invalid." }
+        require(alterId == 0) { "Non-zero VMess alterId is not supported by the pinned Xray runtime." }
         val cipher = profile.optString("scy", "auto").lowercase()
         require(cipher in setOf("auto", "aes-128-gcm", "chacha20-poly1305", "none")) {
             "Unsupported VMess security '$cipher'."
