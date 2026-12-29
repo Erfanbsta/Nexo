@@ -71,7 +71,7 @@ object NativeVlessConfigConverter {
         require(query["flow"].isNullOrBlank() || security in setOf("tls", "reality")) {
             "VLESS Vision flow requires TLS or Reality security."
         }
-        require(query["flow"].isNullOrBlank() || network == "tcp") {
+        require(query["flow"].isNullOrBlank() || network in setOf("tcp", "raw")) {
             "VLESS Vision flow is supported only with TCP transport."
         }
         // The value is deliberately case-sensitive: Xray's Base64URL key
