@@ -64,4 +64,10 @@ internal class NativeXrayVpnEngineAdapter(
             service.stopRuntimeSession()
         }
     }
+
+    override suspend fun markSessionUnhealthy() {
+        withContext(Dispatchers.Main.immediate) {
+            service.markRuntimeDegraded()
+        }
+    }
 }

@@ -263,7 +263,7 @@ class NativeVpnSessionCoordinator(
                 delay(healthCheckIntervalMillis)
                 transitionLock.withLock {
                     if (!isActive || mutableState.value != SessionState.Connected) return@withLock
-                    val request = activeStartRequest ?: run {
+                    if (activeStartRequest == null) {
                         mutableState.value = SessionState.Failed("Native VPN recovery context is unavailable.")
                         return@withLock
                     }
@@ -290,90 +290,25 @@ class NativeVpnSessionCoordinator(
                         NativeDiagnosticsLogStore.warn("VPN engine health probe failed transiently; retaining active VPN session (consecutiveFailures=$consecutiveHealthFailures, requiredFailures=$MAX_CONSECUTIVE_HEALTH_FAILURES).")
                         return@withLock
                     }
-                    NativeDiagnosticsLogStore.warn("VPN engine health check failed repeatedly; automatic recovery is starting (consecutiveFailures=$consecutiveHealthFailures).")
-                    consecutiveHealthFailures = 0
-
-                    // Xray sockets are not assumed to migrate to a new underlay.
-                    // Tear down the complete session before creating fresh sockets.
-                    mutableState.value = SessionState.Connecting
-                    val stopped = withContext(NonCancellable) {
-                        runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }
-                    }
-                    if (stopped.isFailure) {
-                        NativeDiagnosticsLogStore.warnFailure("Engine stop before automatic recovery", stopped.exceptionOrNull()!!)
-                        clearActiveConfigFingerprint()
-                        clearActiveStartRequest()
-                        mutableState.value = SessionState.Failed("Native VPN recovery cleanup failed.")
-                        return@withLock
-                    }
-                    clearActiveConfigFingerprint()
-
-                    NativeDiagnosticsLogStore.info("Engine stopped; automatic recovery attempts will begin (maxAttempts=$MAX_AUTOMATIC_RECOVERY_ATTEMPTS).")
-                    var recovered = false
-                    var recoveryCleanupSucceeded = true
-                    val recoveryStartedNanos = System.nanoTime()
-                    for (attempt in 0 until MAX_AUTOMATIC_RECOVERY_ATTEMPTS) {
-                        if (recovered || !recoveryCleanupSucceeded) break
-                        try {
-                            val attemptStartedNanos = System.nanoTime()
-                            NativeDiagnosticsLogStore.info("Automatic VPN recovery attempt started (attempt=${attempt + 1}/$MAX_AUTOMATIC_RECOVERY_ATTEMPTS).")
-                            delay(RECOVERY_BACKOFF_MILLIS * (attempt + 1))
-                            val result = withTimeout(startTimeoutMillis) {
-                                if (request.preparedSession != null) engine.start(request.preparedSession)
-                                else engine.start(request.configJson, request.disallowedApplications)
-                            }
-                            val engineReady = result == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
-                            val healthReady = engineReady &&
-                                withTimeout(HEALTH_CHECK_TIMEOUT_MILLIS) { engine.isSessionHealthy() }
-                            NativeDiagnosticsLogStore.info(
-                                "Automatic VPN recovery verification completed (attempt=${attempt + 1}, engineReady=$engineReady, healthReady=$healthReady, durationMs=${(System.nanoTime() - attemptStartedNanos) / 1_000_000L}).",
-                            )
-                            if (healthReady) {
-                                activeConfigFingerprint = request.fingerprint.copyOf()
-                                mutableState.value = SessionState.Connected
-                                recovered = true
-                                NativeDiagnosticsLogStore.info("Automatic VPN recovery succeeded (attempt=${attempt + 1}).")
-                            } else {
-                                NativeDiagnosticsLogStore.warn(
-                                    "Automatic VPN recovery did not prove a healthy packet path; rolling back attempt (attempt=${attempt + 1}).",
-                                )
-                                withContext(NonCancellable) {
-                                    withTimeout(stopTimeoutMillis) { engine.stop() }
-                                }
-                                NativeDiagnosticsLogStore.info(
-                                    "Automatic VPN recovery attempt rollback completed (attempt=${attempt + 1}).",
-                                )
-                            }
-                        } catch (cancelled: CancellationException) {
-                            withContext(NonCancellable) {
-                                runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }
-                            }
-                            throw cancelled
-                        } catch (failure: Throwable) {
-                            val startupContext = (failure as? NativeVpnStartupFailure)?.let {
-                                " (stage=${it.stage.name}, reason=${it.reason.name})"
-                            }.orEmpty()
-                            NativeDiagnosticsLogStore.warnFailure(
-                                "Automatic VPN recovery attempt ${attempt + 1}$startupContext",
-                                failure,
-                            )
-                            recoveryCleanupSucceeded = withContext(NonCancellable) {
-                                runCatching { withTimeout(stopTimeoutMillis) { engine.stop() } }.isSuccess
-                            }
-                            NativeDiagnosticsLogStore.info(
-                                "Automatic VPN recovery failure cleanup completed (attempt=${attempt + 1}, success=$recoveryCleanupSucceeded).",
-                            )
-                        }
-                    }
-                    NativeDiagnosticsLogStore.info(
-                        "Automatic VPN recovery cycle finished (recovered=$recovered, cleanupSucceeded=$recoveryCleanupSucceeded, durationMs=${(System.nanoTime() - recoveryStartedNanos) / 1_000_000L}).",
+                    NativeDiagnosticsLogStore.warn(
+                        "VPN health checks failed repeatedly; retaining the Android TUN and requiring an explicit reconnect.",
                     )
-                    if (!recovered) {
-                        NativeDiagnosticsLogStore.warn("Automatic VPN recovery exhausted or cleanup failed.")
-                        clearActiveConfigFingerprint()
-                        clearActiveStartRequest()
-                        mutableState.value = SessionState.Failed("Native VPN could not recover after network or runtime loss.")
-                    }
+                    // Do not stop/recreate the VpnService session here. Closing its TUN
+                    // removes Android's VPN routes and can expose traffic on devices
+                    // where Always-on VPN lockdown is not enabled. Keep the established
+                    // TUN owned by the service (traffic remains contained/black-holed),
+                    // mark the session failed, and wait for an explicit user reconnect
+                    // or disconnect to perform the serialized cleanup.
+                    runCatching { engine.markSessionUnhealthy() }
+                        .onFailure { NativeDiagnosticsLogStore.warnFailure("Marking VPN session unhealthy", it) }
+                    clearActiveConfigFingerprint()
+                    clearActiveStartRequest()
+                    mutableState.value = SessionState.Failed(
+                        "VPN connection was interrupted. Reconnect to restore service.",
+                    )
+                    NativeDiagnosticsLogStore.warn(
+                        "VPN session entered fail-closed state; Android TUN retained until explicit cleanup.",
+                    )
                 }
                 if (mutableState.value != SessionState.Connected) break
             }
@@ -415,8 +350,6 @@ class NativeVpnSessionCoordinator(
         private const val MAX_HEALTH_CHECK_INTERVAL_MILLIS = 120_000L
         private const val HEALTH_CHECK_TIMEOUT_MILLIS = 8_000L
         private const val MAX_CONSECUTIVE_HEALTH_FAILURES = 3
-        private const val MAX_AUTOMATIC_RECOVERY_ATTEMPTS = 2
-        private const val RECOVERY_BACKOFF_MILLIS = 1_000L
     }
 
     sealed interface SessionState {
@@ -462,6 +395,9 @@ interface NativeVpnEngine {
     suspend fun isSessionHealthy(): Boolean = true
 
     suspend fun stop()
+
+    /** Update user-visible status without releasing the active Android TUN. */
+    suspend fun markSessionUnhealthy() = Unit
 
     sealed interface StartResult {
         /** The full packet path was verified using an authenticated end-to-end probe. */

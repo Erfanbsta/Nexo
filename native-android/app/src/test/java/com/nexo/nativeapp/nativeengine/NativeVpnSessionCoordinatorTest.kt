@@ -47,8 +47,8 @@ class NativeVpnSessionCoordinatorTest {
     }
 
     @Test
-    fun unhealthyActiveSessionIsStoppedAndRecoveredWithFreshStart() = runBlocking {
-        val engine = RecoveringEngine()
+    fun repeatedHealthFailureRetainsTunnelAndRequiresExplicitReconnect() = runBlocking {
+        val engine = DegradedHealthEngine()
         val coordinator = NativeVpnSessionCoordinator(
             engine = engine,
             healthCheckIntervalMillis = 1,
@@ -56,39 +56,30 @@ class NativeVpnSessionCoordinatorTest {
         coordinator.connect("{}")
 
         withTimeout(3_000) {
-            while (engine.starts < 2 || coordinator.state.value != NativeVpnSessionCoordinator.SessionState.Connected) {
-                delay(5)
-            }
-        }
-
-        assertEquals(2, engine.starts)
-        assertEquals(1, engine.stops)
-        assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
-        coordinator.disconnect()
-    }
-
-    @Test
-    fun recoveryExhaustionLeavesSessionFailedAndNeverClaimsConnected() = runBlocking {
-        val engine = RecoveryExhaustionEngine()
-        val coordinator = NativeVpnSessionCoordinator(
-            engine = engine,
-            healthCheckIntervalMillis = 1,
-        )
-        coordinator.connect("{}")
-
-        withTimeout(10_000) {
             while (coordinator.state.value !is NativeVpnSessionCoordinator.SessionState.Failed) {
                 delay(5)
             }
         }
 
-        assertEquals(3, engine.starts) // initial start + two recovery attempts
-        assertEquals(3, engine.stops) // unhealthy runtime and both failed recovery rollbacks
+        assertEquals(1, engine.starts)
+        assertEquals(0, engine.stops)
+        assertEquals(1, engine.degradedNotifications)
         assertEquals(
-            NativeVpnSessionCoordinator.SessionState.Failed("Native VPN could not recover after network or runtime loss."),
+            NativeVpnSessionCoordinator.SessionState.Failed(
+                "VPN connection was interrupted. Reconnect to restore service.",
+            ),
             coordinator.state.value,
         )
-        coordinator.dispose()
+
+        // A user-initiated reconnect is allowed to clean up the retained TUN,
+        // but only before the replacement runtime starts.
+        engine.healthy = true
+        coordinator.connect("{\"outbounds\":[1]}")
+        assertEquals(2, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
+        coordinator.disconnect()
+        assertEquals(2, engine.stops)
     }
 
     @Test
@@ -480,6 +471,29 @@ class NativeVpnSessionCoordinatorTest {
         } catch (_: IllegalArgumentException) { }
         assertEquals(0, engine.starts)
         assertEquals(NativeVpnSessionCoordinator.SessionState.Disconnected, coordinator.state.value)
+    }
+
+    private class DegradedHealthEngine : NativeVpnEngine {
+        var starts = 0
+        var stops = 0
+        var degradedNotifications = 0
+        var healthy = false
+        override val supportsHealthMonitoring: Boolean = true
+
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult {
+            starts++
+            return NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+        }
+
+        override suspend fun isSessionHealthy(): Boolean = healthy
+
+        override suspend fun markSessionUnhealthy() {
+            degradedNotifications++
+        }
+
+        override suspend fun stop() {
+            stops++
+        }
     }
 
     private class TransientHealthFailureEngine : NativeVpnEngine {
