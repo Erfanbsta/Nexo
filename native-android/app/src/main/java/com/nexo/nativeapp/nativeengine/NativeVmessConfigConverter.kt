@@ -167,5 +167,20 @@ object NativeVmessConfigConverter {
             // even when any validation or conversion step rejects the profile.
             bytes.fill(0)
         }
+
+    private fun putUnsignedKcpOption(
+        profile: JSONObject,
+        target: JSONObject,
+        key: String,
+        minimum: Long = 0,
+        maximum: Long = 4_294_967_295L,
+    ) {
+        val raw = profile.optString(key).takeIf { it.isNotBlank() } ?: return
+        val value = raw.toLongOrNull()
+            ?: throw IllegalArgumentException("VMess mKCP $key must be an integer.")
+        require(value in minimum..maximum) { "VMess mKCP $key is outside the supported range." }
+        target.put(key, value)
+    }
+
     }
 }
