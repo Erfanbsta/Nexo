@@ -168,3 +168,4 @@ class NativeSubscriptionParserTest {
         }
         assertTrue(failure.message!!.contains("Unsupported Xray outbound protocol"))
     }
+}
