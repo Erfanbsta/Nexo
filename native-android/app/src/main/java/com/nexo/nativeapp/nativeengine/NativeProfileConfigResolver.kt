@@ -92,9 +92,6 @@ class NativeProfileConfigResolver(
         }
         return try {
             when {
-                connectionPayload.startsWith("hysteria2://", ignoreCase = true) ||
-                    connectionPayload.startsWith("hy2://", ignoreCase = true) ->
-                    throw UnsupportedProfileProtocolException()
                 connectionPayload.startsWith("vless://", ignoreCase = true) ->
                     NativeVlessConfigConverter.convert(connectionPayload)
                 connectionPayload.startsWith("trojan://", ignoreCase = true) ->
@@ -106,8 +103,12 @@ class NativeProfileConfigResolver(
                 connectionPayload.startsWith("socks://", ignoreCase = true) ||
                     connectionPayload.startsWith("socks5://", ignoreCase = true) ->
                     NativeSocksConfigConverter.convert(connectionPayload)
-                connectionPayload.startsWith("http://", ignoreCase = true) ->
+                connectionPayload.startsWith("http://", ignoreCase = true) ||
+                    connectionPayload.startsWith("https://", ignoreCase = true) ->
                     NativeHttpConfigConverter.convert(connectionPayload)
+                connectionPayload.startsWith("hysteria2://", ignoreCase = true) ||
+                    connectionPayload.startsWith("hy2://", ignoreCase = true) ->
+                    NativeHysteria2ConfigConverter.convert(connectionPayload)
                 connectionPayload.startsWith("{") -> {
                     // Apply the same bounded import/schema checks to stored raw configs;
                     // full engine-specific schema acceptance still requires Xray -test.
