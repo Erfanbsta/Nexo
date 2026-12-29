@@ -1,6 +1,6 @@
-# Releasing Nexo
+# Releasing Nexo 6.0.0
 
-Nexo is built as a Native Android Kotlin + Jetpack Compose application. The manual **Nexo Android** workflow validates the debug app and optionally builds and publishes a signed Native release.
+Nexo is a Native Android Kotlin + Jetpack Compose application. The manual **Nexo Android** workflow validates the debug app and optionally builds and publishes a signed release.
 
 ## Permanent Android signing
 
@@ -13,47 +13,50 @@ Configure these repository secrets once under **Settings → Secrets and variabl
 | `NEXO_KEY_ALIAS` | Alias of the signing key |
 | `NEXO_KEY_PASSWORD` | Key password |
 
-Keep the keystore and passwords in at least two secure backups. Never commit the keystore or `key.properties`, and never share secrets in issues or pull requests. The same key is required for every future update. Losing it prevents updates signed with that key.
+Use the same permanent signing key as previous production Nexo releases. Back up the keystore and passwords securely in at least two places. Never commit the keystore or `key.properties`, and never put secrets in issues or pull requests. Losing the key prevents in-place updates signed with it.
 
-## Validation build
+## Validation build (required first)
 
-1. Merge reviewed changes into `main`.
-2. Open **Actions → Nexo Android → Run workflow** and leave `publish_release` disabled.
-3. The workflow compiles Native Kotlin/Compose, checks packaged Xray and tun2socks assets, and runs Native unit tests.
-4. The debug APK and JUnit reports remain on the ephemeral runner. The workflow does not upload Actions artifacts or consume artifact storage.
+1. Merge the reviewed stable-preparation PR into `main`.
+2. Open **Actions → Nexo Android → Run workflow** on the exact `main` commit.
+3. Keep `publish_release=false`. The default channel and tag are `stable` and `v6.0.0`, but no release is published in this mode.
+4. Confirm the debug build, repository/runtime checks, manifest checks and Native unit tests all pass.
 
-## Optional Beta pre-release
+The validation workflow does not upload APKs or test reports as Actions artifacts.
 
-The current candidate is `5.8.0-beta.3` (tag `v5.8.0-beta.3`, fallback versionCode `51`). Merge the reviewed candidate PR to `main`, then run **Actions → Nexo Android → Run workflow** on that exact commit with `publish_release=false`, channel `beta`, and tag `v5.8.0-beta.3`. This runs the debug build, runtime/manifest checks and Native unit tests without publishing an APK or GitHub Release.
+## Physical-device acceptance (required before Stable publishing)
 
-After validation succeeds and physical-device testing is accepted, run the workflow again on the same commit with `publish_release=true`, channel `beta`, and the same tag. The workflow signs the APKs using the existing permanent signing secrets and publishes a GitHub pre-release with checksums. Do not reuse this tag for another commit.
+A green build is not proof of VPN reliability or leak prevention. Test the exact candidate on a physical device and record the result for:
 
-## Final Stable release
+- Install/upgrade over the existing production app using the same signing key; verify profiles, subscriptions and settings remain intact.
+- VPN consent, connect/disconnect, repeated cycles, foreground notification and process/activity lifecycle.
+- Real routed traffic and DNS behavior; check IPv4 and IPv6, custom DNS, routing rules and per-app exclusions.
+- Wi-Fi ↔ mobile handover, airplane mode, offline/online, sleep/wake, revoke/restart and long-running sessions.
+- Recovery behavior: verify traffic cannot bypass the VPN while the TUN/session is being rebuilt. Use a controlled leak test or packet capture; app logs alone are insufficient.
+- Always-on VPN and Android Lockdown behavior. If unsupported, document that limitation clearly and do not imply support.
 
-1. Update `CHANGELOG.md` with a reviewed version section and merge to `main`. The final release requires an exact `## [X.Y.Z]` entry.
-2. Run the workflow manually, enable `publish_release`, keep the `stable` channel selected, and enter the final stable tag `vX.Y.Z`.
-3. Ensure the four permanent signing secrets are configured. The workflow fails before packaging if signing is absent or invalid.
-4. The workflow builds signed ABI-specific APKs (`arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`) plus a signed universal APK with production package ID `com.nexo.nexo_vpn`. It verifies the runtime in every output, uploads all APKs and their SHA-256 checksums directly to a draft GitHub Release, and then publishes it. The historical generic `Nexo-vX.Y.Z.apk` filename remains an alias of the `arm64-v8a` APK; choose `-universal.apk` for broad compatibility.
+The workflow now requires the explicit `stable_device_acceptance_confirmed=true` input before it will publish a Stable release. Set it only after these checks have actually been completed and accepted.
 
-## App identity, version and upgrade compatibility
+## Publish Stable 6.0.0
 
-- Keep `applicationId` equal to `com.nexo.nexo_vpn` for production releases. Android treats a changed ID as a different app.
-- Release builds must use the same permanent signing key as prior production installs to update in place and preserve app data.
-- Release version name comes from the tag. The current Native candidate fallback versionCode is 49. The release workflow assigns `GITHUB_RUN_NUMBER + 35`, which is expected to exceed the current candidate baseline; confirm the installed production versionCode before publishing because Android requires a strictly higher code for an in-place update. Do not publish from an old source snapshot or reuse a tag for different source.
-- Debug uses the `.native` application ID suffix; do not remove it before the Native app is explicitly approved as the production replacement.
-- The workflow defaults to `publish_release=false`, the `beta` channel, and tag `v5.8.0-beta.1` for this candidate. Select `stable` and enter a `vX.Y.Z` tag only for an explicitly approved stable release.
+Only after validation and device acceptance:
 
-## Build toolchain
+1. Run **Nexo Android** on the exact reviewed `main` commit.
+2. Set `publish_release=true`, `release_channel=stable`, and `release_tag=v6.0.0`.
+3. Set `stable_device_acceptance_confirmed=true` only after completing the device checklist.
+4. The release job verifies the tag format and `## 6.0.0` changelog heading, checks the four signing secrets, and validates the keystore alias.
+5. It builds signed APKs for `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, plus a universal APK; verifies each packaged runtime; creates SHA-256 checksums; and publishes the GitHub Release.
 
-The workflow uses the checked-in Gradle Wrapper (Gradle 9.8.1, with the official distribution SHA-256 pinned) and Java 17. Local builds use the same Wrapper. The Wrapper version is maintained in `native-android/gradle/wrapper/gradle-wrapper.properties`; review Kotlin/AGP compatibility before changing it.
+The generic `Nexo-v6.0.0.apk` is the ARM64 APK. Use `Nexo-v6.0.0-universal.apk` when a universal package is needed.
 
-## Release acceptance
+## App identity and versioning
 
-A successful Actions run proves compilation, unit tests and packaged runtime asset presence—not live VPN operation. Before the final public Stable release, test on physical devices: VPN consent and connection lifecycle, routed traffic, DNS, IPv4/IPv6, split tunneling, routing rules, network handover, revoke/restart, long sessions, notifications, profile import/export, subscriptions, and no-leak behavior. Confirm update/signing identity and profile data continuity separately.
+- Production `applicationId` must remain `com.nexo.nexo_vpn`.
+- Debug builds use `com.nexo.nexo_vpn.native` and are separate from the production install.
+- The release workflow derives the version name from the tag and sets `versionCode = GITHUB_RUN_NUMBER + 35`. Android requires a strictly higher versionCode for an in-place update; confirm it exceeds the versionCode installed on the target device before publishing.
+- The Gradle fallback version for this stable candidate is `6.0.0` / `58`; the release workflow's explicit versionCode overrides this fallback.
+- Never reuse `v6.0.0` for a different source commit.
 
-## Safety
+## Scope and limitations
 
-- Release publishing is gated behind explicit manual `publish_release=true`.
-- Missing signing secrets, invalid tag/channel or changelog mismatch must fail the workflow.
-- Validation APKs and test reports are not uploaded as Actions artifacts; signed APKs are distributed through GitHub Release assets.
-- Never uninstall an existing production app as a casual workaround; uninstalling may erase local profiles/settings.
+Nexo currently uses Xray/libXray as its sole VPN engine. A successful build validates compilation, automated tests and packaged runtime assets; it does not establish production VPN acceptance. The recovery/TUN teardown path and Always-on/Lockdown behavior require explicit device-level verification before describing the release as leak-resistant or fully supported.
