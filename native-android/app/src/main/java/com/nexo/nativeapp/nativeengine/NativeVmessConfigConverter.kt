@@ -84,6 +84,7 @@ object NativeVmessConfigConverter {
             kcpNetwork -> "mkcp"
             else -> network
         }).put("security", if (tlsEnabled) "tls" else "none")
+        if (kcpNetwork) { stream.remove("network"); stream.put("method", "mkcp") }
         transportHost.takeIf { it.isNotBlank() }?.let { require(it.length <= 253 && it.none(Char::isWhitespace)) { "VMess transport host is invalid." } }
         transportPath.takeIf { it.isNotBlank() }?.let { require(it.length <= 2048) { "VMess transport path is too long." } }
         if (kcpNetwork) {
