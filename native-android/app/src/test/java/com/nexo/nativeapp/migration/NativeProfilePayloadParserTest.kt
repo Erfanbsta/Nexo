@@ -31,6 +31,16 @@ class NativeProfilePayloadParserTest {
         assert(parsed is ParsedNativeProfilePayload.GenericShareLink)
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsSocks4BecauseXrayOutboundOnlySupportsSocks5() {
+        NativeProfilePayloadParser.parse("socks4://alice@proxy.example:1080")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsSocks4aBecauseXrayOutboundOnlySupportsSocks5() {
+        NativeProfilePayloadParser.parse("socks4a://proxy.example:1080")
+    }
+
     @Test fun acceptsSupportedNativeConverterProtocols() {
         val socks = NativeProfilePayloadParser.parse("socks5://proxy.example:1080")
         assertEquals("socks5", (socks as ParsedNativeProfilePayload.GenericShareLink).protocol)
