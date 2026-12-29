@@ -47,9 +47,42 @@ class NativeHysteria2ConfigConverterTest {
     }
 
     @Test
+    fun mapsBandwidthAndMportPortHoppingIntoXrayFinalMask() {
+        val config = JSONObject(NativeHysteria2ConfigConverter.convert(
+            "hy2://secret@example.com:443?mport=20000-30000&hop-interval=15&upmbps=50&downmbps=120"
+        ))
+        val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        val quic = stream.getJSONObject("finalmask").getJSONObject("quicParams")
+        assertEquals("20000-30000", quic.getJSONObject("udpHop").getString("ports"))
+        assertEquals(15, quic.getJSONObject("udpHop").getInt("interval"))
+        assertEquals("force-brutal", quic.getString("congestion"))
+        assertEquals("50 mbps", quic.getString("brutalUp"))
+        assertEquals("120 mbps", quic.getString("brutalDown"))
+    }
+
+    @Test
+    fun acceptsAlternativeBandwidthQueryNames() {
+        val stream = JSONObject(NativeHysteria2ConfigConverter.convert(
+            "hy2://secret@example.com?up=30&down=80&mportHopInt=20&mport=1000,2000-3000"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        val quic = stream.getJSONObject("finalmask").getJSONObject("quicParams")
+        assertEquals("30 mbps", quic.getString("brutalUp"))
+        assertEquals("80 mbps", quic.getString("brutalDown"))
+        assertEquals(20, quic.getJSONObject("udpHop").getInt("interval"))
+    }
+
+    @Test
+    fun rejectsInvalidPortHoppingAndBandwidthValues() {
+        assertRejected("hy2://secret@example.com?mport=70000")
+        assertRejected("hy2://secret@example.com?mport=3000-2000")
+        assertRejected("hy2://secret@example.com?hop-interval=4")
+        assertRejected("hy2://secret@example.com?upmbps=-1")
+    }
+
+    @Test
     fun rejectsUnsupportedOptionsInsteadOfSilentlyDroppingThem() {
         assertRejected("hy2://secret@example.com:443?obfs=gecko&obfs-password=cloak")
-        assertRejected("hy2://secret@example.com:443?upmbps=100&downmbps=200")
+
         assertRejected("hy2://secret@example.com:443?mport=20000-30000")
         assertRejected("hy2://secret@example.com:443?pinSHA256=abcdef")
         assertRejected("hy2://secret@example.com:443?obfs-password=cloak")
