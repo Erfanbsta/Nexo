@@ -128,7 +128,7 @@ class NativeVmessConfigConverterTest {
 
 
     @Test
-    fun acceptsPinnedXrayMkcPUpperRangesAndBothAliases() {
+    fun acceptsPinnedXrayMkcpRangesAndAlias() {
         val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"mkcp","mtu":"1500","tti":"500","uplinkCapacity":"1500","downlinkCapacity":"2000","cwndMultiplier":"2","maxSendingWindow":"1500"}"""
         val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
             .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
@@ -152,7 +152,7 @@ class NativeVmessConfigConverterTest {
     }
 
     @Test
-    fun preservesMkcPOptionsThroughNativeSessionAssembly() {
+    fun preservesMkcpOptionsThroughNativeSessionAssembly() {
         val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","mtu":"1500","tti":"500","cwndMultiplier":"2","maxSendingWindow":"1500","type":"srtp","seed":"session-seed"}"""
         val raw = NativeVmessConfigConverter.convert("vmess://" + encoded(profile))
         val session = NativeXrayConfigAssembler(portAllocator = { 24_324 }).assemble(raw)
@@ -169,7 +169,7 @@ class NativeVmessConfigConverterTest {
 
 
     @Test
-    fun preservesVmessMkcPSettingsThroughNativeSessionAssembly() {
+    fun preservesVmessMkcpSettingsThroughNativeSessionAssembly() {
         val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"mkcp","mtu":"1500","tti":"500","uplinkCapacity":"1500","downlinkCapacity":"2000","cwndMultiplier":"2","maxSendingWindow":"1500","type":"wechat-video","seed":"session-seed"}"""
         val raw = NativeVmessConfigConverter.convert("vmess://" + encoded(profile))
         val session = NativeXrayConfigAssembler(portAllocator = { 24_325 }).assemble(raw)
