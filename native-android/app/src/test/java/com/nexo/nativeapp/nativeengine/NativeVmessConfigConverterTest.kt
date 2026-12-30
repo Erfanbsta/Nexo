@@ -50,12 +50,11 @@ class NativeVmessConfigConverterTest {
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"reality"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"1"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":"maybe"}"""))
-        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":" true "}"""))
     }
 
     @Test
     fun acceptsLegacyAllowInsecureFlagsWithoutEmittingRemovedXrayField() {
-        listOf("true", "1").forEach { flag ->
+        listOf("true", "1", " true ").forEach { flag ->
             val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"tls","allowInsecure":"$flag"}"""
             val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
                 .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
