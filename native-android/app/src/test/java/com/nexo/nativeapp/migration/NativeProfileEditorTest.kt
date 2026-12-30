@@ -51,6 +51,39 @@ class NativeProfileEditorTest {
     }
 
     @Test
+    fun payloadAndRenameAreCommittedTogetherForMigratedProfiles() = runTest {
+        val originalLink = "vless://123e4567-e89b-12d3-a456-426614174000@old.example:443"
+        val envelope = JSONObject().apply {
+            put("id", "current")
+            put("name", "Current")
+            put("providerName", "Provider")
+            put("customName", "Current")
+            put("uri", originalLink)
+            put("protocol", "VLESS")
+            put("createdAt", "2026-12-24T00:00:00.000Z")
+            put("subscriptionUrl", "https://sub.example.test/token")
+            put("groupName", "Work")
+        }.toString()
+        val repository = TestRepository(listOf(ProfileReference("current", "Current", envelope, 0, "Work")))
+        val cipher = object : ProfilePayloadCipher {
+            override fun encrypt(plaintext: ByteArray): String = plaintext.decodeToString()
+            override fun decrypt(encoded: String): ByteArray = encoded.toByteArray()
+        }
+        val updatedLink = "vless://123e4567-e89b-12d3-a456-426614174001@new.example:443"
+        val updated = NativeProfileEditor(repository, cipher)
+            .updatePayload("current", updatedLink, "Renamed")
+
+        assertEquals(1, repository.saves)
+        assertEquals("Renamed", updated.displayName)
+        val stored = JSONObject(updated.secretKey)
+        assertEquals("Renamed", stored.getString("name"))
+        assertEquals("Renamed", stored.getString("customName"))
+        assertEquals(updatedLink, stored.getString("uri"))
+        assertEquals("Work", stored.getString("groupName"))
+        assertEquals("https://sub.example.test/token", stored.getString("subscriptionUrl"))
+    }
+
+    @Test
     fun renameAndGroupUpdateKeepLegacyEnvelopeInSyncAndPreserveOtherMetadata() = runTest {
         val originalLink = "trojan://secret@example.test:443#Original"
         val envelope = JSONObject().apply {
