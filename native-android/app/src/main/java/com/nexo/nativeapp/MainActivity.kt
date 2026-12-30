@@ -199,7 +199,7 @@ class MainActivity : ComponentActivity() {
                 val density = LocalDensity.current
                 val statusBar by rememberUpdatedState(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
                 val navigationBar by rememberUpdatedState(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
-                var bottomBarHeight by remember { mutableStateOf(navigationBar + 76.dp) }
+                var bottomBarHeight by remember { mutableStateOf(navigationBar + 84.dp) }
                 // Each destination gets an opaque background (so sliding screens do not show
                 // through each other) and the insets that apply to it.
                 fun NavGraphBuilder.screen(
@@ -470,7 +470,7 @@ class MainActivity : ComponentActivity() {
                             NativeAboutScreen(onBack = { navController.popBackStack() }, reduceMotion = motionReduced)
                         }
                     }
-                    BackdropBlur(backdrop, atTop = true, Modifier.fillMaxWidth().height(statusBar + 10.dp))
+                    BackdropBlur(backdrop, atTop = true, Modifier.fillMaxWidth().height(statusBar + 18.dp))
                     AnimatedVisibility(
                         visible = route in TAB_ROUTES,
                         modifier = Modifier.align(Alignment.BottomCenter),
