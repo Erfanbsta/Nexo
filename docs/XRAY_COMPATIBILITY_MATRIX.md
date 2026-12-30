@@ -22,9 +22,9 @@ A check in one column never implies a check in another. A resolver unit test is 
 
 | Protocol / input | Import and resolver implementation | Current evidence status | Runtime config-test evidence | Physical-device evidence |
 |---|---|---|---|---|
-| VLESS | `ProfileLinkParser`, `NativeVlessConfigConverter`, `NativeProfileConfigResolver` | Import-supported: ML-KEM (PR #346) and mKCP/transport fixes (PR #354) are merged | PR #353 covers baseline TCP/TLS; this PR adds ML-KEM and mKCP fixtures, pending emulator execution | No physical-device evidence |
+| VLESS | `ProfileLinkParser`, `NativeVlessConfigConverter`, `NativeProfileConfigResolver` | Import-supported: ML-KEM (PR #346) and mKCP/transport fixes (PR #354) are merged; legacy `allowInsecure=1` is accepted without disabling TLS verification | PR #353 covers baseline TCP/TLS; this PR adds ML-KEM/mKCP and legacy-flag fixtures, pending emulator execution | No physical-device evidence |
 | VMess | `NativeVmessConfigConverter`, resolver dispatch | Import-supported; PR #350 extends Xray mKCP ranges/aliases and rejects removed non-zero `alterId`; this PR accepts legacy gRPC `mode=gun` and `allowInsecure=1` without emitting removed TLS bypass fields | New gRPC-gun + strict-TLS golden fixture pending emulator execution | No physical-device evidence |
-| Trojan | `NativeTrojanConfigConverter`, resolver dispatch | Import-supported; PR #352 hardens query aliases, WebSocket alias and insecure-TLS flags | PR #353 covers TLS baseline; emulator execution pending | No physical-device evidence |
+| Trojan | `NativeTrojanConfigConverter`, resolver dispatch | Import-supported; PR #352 hardens query aliases and WebSocket alias; legacy `allowInsecure=1/true` is accepted without disabling TLS verification | PR #353 covers TLS baseline; this PR adds a legacy-flag fixture, emulator execution pending | No physical-device evidence |
 | Shadowsocks | `NativeShadowsocksConfigConverter`, resolver dispatch | Import-supported; PR #351 adds XChaCha20 and Shadowsocks 2022 cipher/key validation | PR #353 covers AEAD; this PR adds XChaCha and 2022 AES-128 fixtures, pending emulator execution | No physical-device evidence |
 | SOCKS5 | `NativeSocksConfigConverter`, resolver dispatch | Import-supported | PR #353 baseline fixture; emulator execution pending | No physical-device evidence |
 | HTTP proxy | `NativeHttpConfigConverter`, resolver dispatch | Import-supported | PR #353 baseline fixture; emulator execution pending | No physical-device evidence |
@@ -92,6 +92,7 @@ The following areas are in the master-plan backlog. Do not advertise them as ful
 - VMess `mode=gun` is accepted as the legacy single-mode spelling and emits `grpcSettings.multiMode=false`; `mode=multi` remains `true`.
 - Legacy Hysteria2 `insecure=1` and VMess `allowInsecure=1/true` no longer cause Xray startup failure because the removed `tlsSettings.allowInsecure` field is not emitted. This intentionally does **not** disable certificate verification. The user must still use a certificate trusted by Android/Xray.
 - The user-reported 18-link corpus was not supplied as fixtures in this repository. The new tests cover the named regressions, not a claim that all 18 external links have been reproduced.
+- The same safe legacy TLS-flag handling is applied to VLESS and Trojan `allowInsecure=1/true`; the bypass remains unavailable in the pinned Xray runtime.
 
 ## Required evidence before changing a row to Runtime-supported
 
