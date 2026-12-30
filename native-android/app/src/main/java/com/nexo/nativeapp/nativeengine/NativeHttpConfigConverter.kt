@@ -11,7 +11,7 @@ object NativeHttpConfigConverter {
     fun convert(link: String): String {
         val raw = link.trim()
         require(raw.length in 1..MAX_LINK_LENGTH) { "HTTP proxy link is empty or too large." }
-        val uri = try { URI(raw) } catch (failure: Exception) {
+        val uri = try { NativeShareUri.parse(raw) } catch (failure: Exception) {
             throw IllegalArgumentException("HTTP proxy URI is malformed.", failure)
         }
         require(uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) { "Only HTTP/HTTPS proxy share links are supported." }
