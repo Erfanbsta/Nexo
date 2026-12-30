@@ -49,13 +49,13 @@ Targeted source search and inspection was performed after the original map, agai
 ### Confirmed production wiring
 
 - `NexoAppContainer` creates one process-wide `NativeLibXrayApi` instance and shares it with config preparation, manual profile validation, outbound latency/ping, and the active VPN engine adapter.
-- `NativeXraySessionConfigPreparer` uses the official `libXray.testXray(...)` when that API is injected; the packaged CLI validator is only reached through its nullable legacy fallback branch.
-- `NativeProfileConfigValidationUseCase` likewise calls official `testXray(...)` on its injected production path, but still contains a nullable CLI fallback branch.
-- `NativeXrayConfigValidator` remains constructed in the app container and is also passed to both use cases even though production wiring injects the in-process API. Its constructor and fallback use remain migration debt; the AAR packaging guard and geodata installer are separate blockers.
+- In the PR #382 follow-up branch, `NativeXraySessionConfigPreparer` and `NativeProfileConfigValidationUseCase` require the official `NativeLibXrayApi` and `NativeXrayAssetInstaller`; neither contains a nullable CLI fallback.
+- `NexoAppContainer` shares the process-wide libXray binding with both validation paths, pingBatch and the active VPN adapter; it no longer constructs or passes the legacy validator to those use cases.
+- `NativeXrayConfigValidator` remains in source because the deprecated `NativeXrayRuntimeLauncher` still has a validator dependency. That launcher’s reachability and the AAR packaging/geodata dependencies remain separate blockers.
 
 ### Decision / next safe code change (now implemented on the follow-up branch)
 
-Do **not** delete the legacy validator or AAR yet. A focused follow-up should make the production DI contract explicit (non-null official API and asset installer for production-owned use cases), while preserving test-only legacy adapters only where a real deprecated caller is demonstrated. Before changing constructor signatures, audit test fixtures and any secondary container/entry point. Then add regression tests that prove production validation never invokes `CommandRunner` and reports libXray failures with stable typed outcomes. Geodata replacement and packaging guard migration remain separate workstreams.
+PR #382 implements the focused validation-authority migration: production-owned use cases require non-null official API and asset installer dependencies, test fixtures no longer create shell-backed validator instances, and tests cover native rejection plus missing-geodata preflight. Do **not** delete the legacy validator or AAR yet. The deprecated process launcher still references the validator, while geodata replacement and packaging-guard migration remain separate workstreams.
 
 ### Verified source locations
 
