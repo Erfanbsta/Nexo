@@ -19,11 +19,6 @@ import org.json.JSONObject
 internal class NativeGeoDataTransactionJournal(
     private val directorySync: (File) -> Unit = ::syncGeoDataDirectory,
 ) {
-    private const val TRANSACTION_DIR = ".nexo-geodata-transaction"
-    private const val CLEANUP_DIR = ".nexo-geodata-cleanup"
-    private const val MANIFEST = "manifest.json"
-    private const val COMMITTED = "COMMITTED"
-    private const val RESTORE_PREFIX = ".nexo-geodata-restore-"
 
     @Synchronized
     fun recover(directory: File) {
@@ -190,6 +185,12 @@ internal class NativeGeoDataTransactionJournal(
     private fun syncDirectory(directory: File) = directorySync(directory)
 
     companion object {
+        private const val TRANSACTION_DIR = ".nexo-geodata-transaction"
+        private const val CLEANUP_DIR = ".nexo-geodata-cleanup"
+        private const val MANIFEST = "manifest.json"
+        private const val COMMITTED = "COMMITTED"
+        private const val RESTORE_PREFIX = ".nexo-geodata-restore-"
+
         val default = NativeGeoDataTransactionJournal()
     }
 
