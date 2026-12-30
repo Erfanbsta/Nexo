@@ -45,7 +45,7 @@ class NativeGeoDataUpdaterTest {
         val geoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeText("known-good-site") }
         val updater = updater(directory, validDat(), validDat(), corruptGeoSiteDigest = true)
 
-        val failure = runCatching { updater.update() }.exceptionOrNull()
+        val failure = runCatching { updater.update(runtimeStopped = true) }.exceptionOrNull()
 
         assertTrue(failure is java.io.IOException)
         assertEquals("known-good-ip", geoIp.readText())
@@ -59,7 +59,7 @@ class NativeGeoDataUpdaterTest {
         val geoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeText("known-good-site") }
         val updater = updater(directory, byteArrayOf(0x00), validDat())
 
-        val failure = runCatching { updater.update() }.exceptionOrNull()
+        val failure = runCatching { updater.update(runtimeStopped = true) }.exceptionOrNull()
 
         assertTrue(failure is java.io.IOException)
         assertEquals("known-good-ip", geoIp.readText())
