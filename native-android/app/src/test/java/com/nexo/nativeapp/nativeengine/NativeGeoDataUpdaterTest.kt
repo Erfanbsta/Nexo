@@ -73,7 +73,10 @@ class NativeGeoDataUpdaterTest {
         val updater = NativeGeoDataUpdater(
             directory,
             connectionFactory = { error("Network must not be touched") },
-            runtimeIsActive = { true },
+            runtimeGate = object : NativeGeoDataRuntimeGate {
+                override fun <T> whileStopped(block: () -> T): T =
+                    throw IllegalStateException("VPN runtime is active.")
+            },
         )
 
         val failure = runCatching { updater.update() }.exceptionOrNull()
@@ -113,7 +116,9 @@ class NativeGeoDataUpdaterTest {
             }
             TestConnection(url, bytes)
             },
-            runtimeIsActive = { false },
+            runtimeGate = object : NativeGeoDataRuntimeGate {
+                override fun <T> whileStopped(block: () -> T): T = block()
+            },
         )
     }
 
