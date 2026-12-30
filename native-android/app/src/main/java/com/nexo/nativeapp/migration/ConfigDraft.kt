@@ -42,7 +42,7 @@ data class ConfigDraft(
 
     /** Switching protocol keeps the server and drops options that would not apply. */
     fun switchTo(target: ConfigProtocol): ConfigDraft = if (target == protocol) this else {
-        val keep = setOf("type", "host", "path", "security", "sni", "alpn", "fp", "pbk", "sid", "spx", "fm")
+        val keep = setOf("type", "host", "path", "security", "sni", "alpn", "fp", "pbk", "sid", "spx", "pqv", "fm")
         val streamed = target == ConfigProtocol.VLESS || target == ConfigProtocol.VMESS || target == ConfigProtocol.TROJAN
         var next = copy(protocol = target, user = "", secure = false, params = if (streamed) params.filterKeys { it in keep } else emptyMap())
         if (target == ConfigProtocol.TROJAN && next.param("security").isEmpty()) next = next.with("security", "tls")
