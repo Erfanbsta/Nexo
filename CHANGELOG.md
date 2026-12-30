@@ -6,7 +6,7 @@
 - XHTTP, HTTPUpgrade, mKCP and Hysteria2 links are now supported, along with more Shadowsocks ciphers (including 2022), gRPC `gun` mode, URI-style VMess and Reality Trojan.
 - Names with spaces, underscores in host names and unknown link options no longer cause a config to be rejected.
 - JSON array subscriptions and more full Xray JSON configs can be imported; `.json` files can be picked from Open file.
-- Subscriptions that redirect to another HTTPS host, hold up to 2000 configs, or need a known client name are fetched.
+- Subscriptions can follow up to three HTTPS redirects on the original host (including alternate ports), hold up to 2000 configs, or retry with a compatible client name.
 - Importing a pasted list skips configs you already have instead of rejecting the whole list.
 - Links asking to skip certificate verification are imported with verification left on.
 
