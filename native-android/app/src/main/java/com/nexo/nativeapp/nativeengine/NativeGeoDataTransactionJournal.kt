@@ -1,6 +1,5 @@
 package com.nexo.nativeapp.nativeengine
 
-import android.system.Os
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -17,7 +16,9 @@ import org.json.JSONObject
  * installer-created symlinks. A durable commit marker distinguishes rollback from
  * cleanup after a successful pair replacement.
  */
-internal class NativeGeoDataTransactionJournal(\n    private val directorySync: (File) -> Unit = ::syncGeoDataDirectory,\n) {
+internal class NativeGeoDataTransactionJournal(
+    private val directorySync: (File) -> Unit = ::syncGeoDataDirectory,
+) {
     private const val TRANSACTION_DIR = ".nexo-geodata-transaction"
     private const val CLEANUP_DIR = ".nexo-geodata-cleanup"
     private const val MANIFEST = "manifest.json"
