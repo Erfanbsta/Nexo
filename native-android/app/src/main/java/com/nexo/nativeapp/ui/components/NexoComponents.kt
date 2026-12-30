@@ -194,6 +194,7 @@ fun PingTestButton(
         angle
     } else -35f
     val gaugeColor = if (loading) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+    val stopScale by animateFloatAsState(if (loading) 1f else 0f, tween(if (reduceMotion) 0 else 180), label = "ping-cancel-icon-scale")
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -211,8 +212,8 @@ fun PingTestButton(
                 // The animated gauge smoothly gives way to a clear stop control while running.
                 drawRoundRect(
                     color = gaugeColor,
-                    topLeft = Offset(size.width * 0.34f, size.height * 0.34f),
-                    size = Size(size.width * 0.32f, size.height * 0.32f),
+                    topLeft = Offset(size.width * (0.5f - 0.16f * stopScale), size.height * (0.5f - 0.16f * stopScale)),
+                    size = Size(size.width * 0.32f * stopScale, size.height * 0.32f * stopScale),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(stroke, stroke),
                 )
             } else {
