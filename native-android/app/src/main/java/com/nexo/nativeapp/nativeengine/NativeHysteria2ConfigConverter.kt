@@ -80,7 +80,9 @@ object NativeHysteria2ConfigConverter {
             .put("hysteriaSettings", hysteriaSettings)
         val tls = JSONObject().put("serverName", sni)
             .put("alpn", JSONArray(alpn ?: listOf("h3")))
-        if (insecure == "1" || insecure == "true") tls.put("allowInsecure", true)
+        // Pinned Xray-core removed TLS allowInsecure and rejects that JSON field.
+        // Accept the legacy URI flag for import compatibility, but keep certificate
+        // verification enabled; never emit a field that makes Xray fail at startup.
         stream.put("tlsSettings", tls)
         val finalmask = JSONObject()
         if (obfs == "salamander") {
