@@ -31,6 +31,26 @@ class NativeXrayPinnedConfigGoldenTest {
     }
 
     @Test
+    fun acceptsVlessMkcpGoldenProfile() {
+        assertPinnedConfigAccepted(
+            NativeVlessConfigConverter.convert(
+                "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=kcp&headerType=none&mtu=1350&tti=50&uplinkCapacity=5&downlinkCapacity=20"
+            )
+        )
+    }
+
+    @Test
+    fun acceptsVlessMlKemEncryptionGoldenProfile() {
+        val publicKey = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { (it + 1).toByte() })
+        val encryption = "mlkem768x25519plus.native.1rtt.$publicKey"
+        assertPinnedConfigAccepted(
+            NativeVlessConfigConverter.convert(
+                "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&encryption=$encryption"
+            )
+        )
+    }
+
+    @Test
     fun acceptsVmessTcpGoldenProfile() {
         val profile = """{"v":"2","ps":"golden","add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"0","scy":"auto","net":"tcp","type":"none","tls":""}"""
         val link = "vmess://" + Base64.getUrlEncoder().withoutPadding()
