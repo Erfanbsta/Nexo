@@ -5,7 +5,7 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
-EXPECTED_SCHEMES = {"vless", "vmess", "trojan", "ss", "socks", "socks5"}
+EXPECTED_SCHEMES = {"vless", "vmess", "trojan", "ss", "socks", "socks5", "hysteria2", "hy2"}
 BUILD_ROOT = Path("native-android/app/build/intermediates")
 
 

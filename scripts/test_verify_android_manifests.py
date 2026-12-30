@@ -42,10 +42,14 @@ class NativeManifestVerifierTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             verify_deep_links(write_manifest(directory))
 
-    def test_rejects_missing_deep_link_scheme(self):
+    def test_accepts_hysteria2_deep_link_schemes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            verify_deep_links(write_manifest(directory, schemes=EXPECTED_SCHEMES))
+
+    def test_rejects_missing_hysteria2_deep_link_scheme(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(ValueError, "missing schemes"):
-                verify_deep_links(write_manifest(directory, schemes=EXPECTED_SCHEMES - {"socks5"}))
+                verify_deep_links(write_manifest(directory, schemes=EXPECTED_SCHEMES - {"hy2"}))
 
     def test_accepts_launcher_only_visibility_without_camera_permission(self):
         with tempfile.TemporaryDirectory() as directory:

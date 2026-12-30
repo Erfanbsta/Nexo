@@ -1,5 +1,15 @@
 # What's new in Nexo
 
+## 6.1.1-beta.2
+
+### Fixes
+- Fixed subscription refresh when the HTTPS endpoint redirects on the same hostname to a different HTTPS port, while continuing to reject cross-host redirects.
+- Added Android share-link handling for Hysteria2 (`hysteria2://` and `hy2://`) profiles.
+
+### Reliability
+- Added regression coverage for cross-port subscription redirects and Hysteria2 deep-link declarations.
+- Updated release fallback versioning for the second 6.1.1 beta.
+
 ## 6.1.1-beta.1
 
 ### Xray compatibility
