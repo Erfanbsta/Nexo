@@ -199,7 +199,7 @@ jobs:
           cd release-assets
           sha256sum Nexo-"$TAG"*.apk > SHA256SUMS.txt
 
-      - name: Create draft release
+      - name: Create or verify draft release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
@@ -207,13 +207,41 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
+          set +e
+          release_state="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>&1)"
+          release_status=$?
+          set -e
+
+          if [[ "$release_status" -eq 0 ]]; then
+            [[ "$release_state" == "true" ]] || {
+              echo "Refusing to upload to an already-published release: $TAG"
+              exit 1
+            }
+          else
+            if [[ "$release_state" != *"HTTP 404"* && "$release_state" != *"release not found"* ]]; then
+              echo "Could not safely inspect release $TAG:"
+              echo "$release_state"
+              exit 1
+            fi
             args=(--draft --target "$GITHUB_SHA" --title "Nexo $TAG" --generate-notes)
             if [[ "$CHANNEL" == "beta" ]]; then
               args+=(--prerelease)
             fi
             gh release create "$TAG" "${args[@]}"
           fi
+
+      - name: Verify release is still a draft before uploading assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_state="$(gh release view "$TAG" --json isDraft --jq .isDraft)"
+          [[ "$release_state" == "true" ]] || {
+            echo "Refusing to modify a published release: $TAG"
+            exit 1
+          }
 
       - name: Upload APK and checksum to draft Release
         env:
@@ -225,5 +253,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
-        run: gh release edit "$TAG" --draft=false
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_state="$(gh release view "$TAG" --json isDraft --jq .isDraft)"
+          [[ "$release_state" == "true" ]] || {
+            echo "Refusing to publish or alter a release that is no longer a draft: $TAG"
+            exit 1
+          }
+          gh release edit "$TAG" --draft=false
 
