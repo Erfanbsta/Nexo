@@ -101,8 +101,9 @@ object NativeSubscriptionParser {
         }
 
         return decoded.takeIf { decodedText ->
-            decodedText.trimStart().let { it.startsWith("{") || it.startsWith("[") } ||
-                SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) }
+            decodedText.trimStart().let {
+                it.startsWith("{") || it.startsWith("[") || NativeWireGuardConfigConverter.isQuickConfig(it)
+            } || SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) }
         } ?: value
     }
 
