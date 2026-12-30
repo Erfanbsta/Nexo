@@ -24,7 +24,6 @@ class NativeXraySessionConfigPreparerTest {
         }
         val preparer = NativeXraySessionConfigPreparer(
             assembler = NativeXrayConfigAssembler(portAllocator = { 24_321 }),
-            validator = legacyValidator(root, assets),
             libXray = api,
             assetInstaller = assets,
         )
@@ -107,13 +106,4 @@ class NativeXraySessionConfigPreparerTest {
             NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
         )
 
-    private fun legacyValidator(root: File, assets: NativeXrayAssetInstaller) =
-        NativeXrayConfigValidator(
-            nativeLibraryDir = File(root, "native"),
-            privateDirectory = File(root, "private"),
-            assetInstaller = assets,
-            commandRunner = NativeXrayConfigValidator.CommandRunner { _, _, _, _, _ ->
-                throw AssertionError("Active libXray validation must not invoke the legacy CLI.")
-            },
-        )
 }
