@@ -21,6 +21,7 @@ internal class NativeGeoDataUpdater(
     private val assetDirectory: File,
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
     private val runtimeGate: NativeGeoDataRuntimeGate = NativeVpnGeoDataRuntimeGate,
+    private val transactionJournal: NativeGeoDataTransactionJournal = NativeGeoDataTransactionJournal.default,
 ) {
     suspend fun update(): UpdateResult {
         return withContext(Dispatchers.IO) {
@@ -31,7 +32,7 @@ internal class NativeGeoDataUpdater(
     }
 
     private fun updateBlocking(): UpdateResult {
-        NativeGeoDataTransactionJournal.recover(assetDirectory)
+        transactionJournal.recover(assetDirectory)
         if (!assetDirectory.isDirectory && !assetDirectory.mkdirs()) {
             throw IOException("The private Xray asset directory is unavailable.")
         }
@@ -146,7 +147,7 @@ internal class NativeGeoDataUpdater(
     }
 
     private fun publishPair(geoIp: File, geoSite: File) {
-        NativeGeoDataTransactionJournal.publishPair(assetDirectory, geoIp, geoSite)
+        transactionJournal.publishPair(assetDirectory, geoIp, geoSite)
     }
 
     private fun HttpURLConnection.readBounded(maxBytes: Long): ByteArray {
