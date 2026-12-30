@@ -390,11 +390,8 @@ class MainActivity : ComponentActivity() {
                                         profileName = profile.displayName,
                                         groupName = profile.groupName,
                                         initialPayload = plaintext,
-                                        onSavePayload = { payload ->
-                                            withContext(Dispatchers.Default) { editor.updatePayload(profileId, payload) }
-                                        },
-                                        onRename = { name ->
-                                            withContext(Dispatchers.Default) { editor.rename(profileId, name) }
+                                        onSavePayload = { payload, name ->
+                                            withContext(Dispatchers.Default) { editor.updatePayload(profileId, payload, name) }
                                         },
                                         onSetGroup = { group ->
                                             withContext(Dispatchers.Default) { editor.updateGroup(profileId, group) }
