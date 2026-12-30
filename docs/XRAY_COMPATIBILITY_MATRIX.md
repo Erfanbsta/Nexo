@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.22`  
 **Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Last source review:** 2026-12-30  
-**Audited main baseline:** `3183bb1c75fbee1770b1bd833f6070a6601dce10` (after PR #365; subscription redirect regression fix is merged)  
+**Audited main baseline:** `3b93833dd26ee49d3bf5389d184940d5df27b9aa` (main immediately before PR #369)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
 ## How to read this matrix
@@ -34,7 +34,7 @@ A check in one column never implies a check in another. A resolver unit test is 
 | WireGuard outbound in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `wireguard` | Import-supported (raw JSON only); no WireGuard URI/file importer | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
 | MASQUE outbound/transport in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `masque`; stream config passes through | Import-supported (raw JSON only); no MASQUE URI importer | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
 | SOCKS4 / SOCKS4a | no converter; deliberately rejected | Unsupported / intentionally rejected | N/A | N/A |
-| WireGuard URI | no complete Nexo share-link converter | Not audited | Not recorded | Not recorded |
+| WireGuard URI / wg-quick `.conf` | `NativeWireGuardConfigConverter`, `NativeProfilePayloadParser`, `NativeProfileConfigResolver` | Import-supported; URI and wg-quick text are converted to Xray WireGuard outbound JSON. wg-quick DNS, firewall hooks and OS routing directives are not represented by this converter. | Unit fixtures added for URI and `.conf` conversion; packaged pinned-runtime config-test not yet verified | No physical-device evidence |
 | MASQUE URI | no complete Nexo share-link converter | Not audited | Not recorded | Not recorded |
 
 ## Transport inventory
