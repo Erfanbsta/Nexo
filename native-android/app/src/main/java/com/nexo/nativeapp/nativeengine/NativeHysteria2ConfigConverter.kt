@@ -12,7 +12,7 @@ object NativeHysteria2ConfigConverter {
     fun convert(link: String): String {
         val raw = link.trim()
         require(raw.length in 1..MAX_LINK_LENGTH) { "Hysteria2 link is empty or too large." }
-        val uri = try { URI(raw) } catch (failure: Exception) {
+        val uri = try { NativeShareUri.parse(raw) } catch (failure: Exception) {
             throw IllegalArgumentException("Hysteria2 URI is malformed.", failure)
         }
         require(uri.scheme.equals("hysteria2", true) || uri.scheme.equals("hy2", true)) {
