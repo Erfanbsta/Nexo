@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Audit baseline:** `main` at `b509e1ae86c3605dfdd0cf070738ac0847ebc5bc` after PRs #346 and #348–#354; source review refreshed 2026-12-30  
+**Audit baseline:** `main` at `1a8f1a95ab634a4ea3ad336fdef0f3fddad68568` after PR #355; source review refreshed 2026-12-30  
 **Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
