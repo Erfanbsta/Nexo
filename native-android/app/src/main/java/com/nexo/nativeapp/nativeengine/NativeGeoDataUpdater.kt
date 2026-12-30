@@ -118,7 +118,7 @@ internal class NativeGeoDataUpdater(
             var records = 0
             while (true) {
                 val key = readVarint(input, allowEof = true) ?: break
-                if (key > 0xffffffffL) throw IOException("$label GeoData contains an invalid protobuf key.")
+                if (key < 0L || key > 0xffffffffL) throw IOException("$label GeoData contains an invalid protobuf key.")
                 val field = (key ushr 3).toInt()
                 val wire = (key and 7L).toInt()
                 if (field == 0) throw IOException("$label GeoData has an invalid protobuf field.")
@@ -127,7 +127,7 @@ internal class NativeGeoDataUpdater(
                     1 -> skipFully(input, 8)
                     2 -> {
                         val length = readVarint(input) ?: throw IOException("GeoData contains a truncated protobuf length.")
-                        if (length > MAX_EXPANDED_BYTES) throw IOException("$label GeoData has an oversized protobuf record.")
+                        if (length < 0L || length > MAX_EXPANDED_BYTES) throw IOException("$label GeoData has an oversized protobuf record.")
                         skipFully(input, length)
                         if (field == 1) {
                             if (length == 0L) throw IOException("$label GeoData contains an empty record.")
@@ -258,7 +258,7 @@ internal class NativeGeoDataUpdater(
                 throw IOException("GeoData contains a truncated protobuf varint.")
             }
             first = false
-            if (shift == 63 && byte > 1) throw IOException("GeoData contains an overflowing protobuf varint.")
+            if (shift == 63 && byte != 0) throw IOException("GeoData contains an overflowing protobuf varint.")
             result = result or ((byte and 0x7f).toLong() shl shift)
             if (byte and 0x80 == 0) return result
             shift += 7
