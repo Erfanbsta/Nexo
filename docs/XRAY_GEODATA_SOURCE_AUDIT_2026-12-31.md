@@ -1,7 +1,7 @@
 # Xray Geodata Source Audit — 2026-12-31
 
 **Scope:** Identify a trustworthy, versioned replacement for the GeoIP/GeoSite files currently supplied by the transitional Android AAR.
-**Review method:** Official Xray documentation, XTLS/Xray-rules-dat release metadata, Nexo source and routing presets. No archive was downloaded or parsed, no checksum was independently recomputed, and no build/test/device validation was run.
+**Review method:** Official Xray documentation and release metadata, producer source commit/tree and its source-bound input manifest, Nexo source and routing presets. The exact Maven AAR was not downloaded or extracted, so its embedded assets were not independently hashed or parsed. No build/test/device validation was run.
 
 ## Current Nexo consumers
 
@@ -30,7 +30,7 @@ Useful release integrity metadata surfaced during review:
 | `geosite-expand.dat` | 109 MB | `df86ee8b744b1ca89c75fd90e8be3f065977e5e965f1ec79978c9e78507d3905` |
 | `geosite-expand.dat.gz` | 26.6 MB | `bcf43c4faf45fc8b543e5a00f7228c43e384ac7a6de6f055836945d22a16220f` |
 
-The release page exposes 18 assets; the standard `geosite.dat` asset and its exact hash were not independently captured in this review. Do not invent or infer its hash.
+The GitHub Releases API reports the dated release tag `20261229231814` with `immutable: false`. It is therefore a versioned tag, but GitHub does not mark the release immutable; a consumer must pin and verify the exact asset SHA-256 rather than treating the tag alone as immutable. The standard `geosite.dat` is 7,762,284 bytes with SHA-256 `8da4cc014a3b38413fc72739e6a80e28a0812d795c45010a00c72167f5fffb69`; its gzip variant is 2,409,915 bytes with SHA-256 `bbca2572ccee1c13b1fe0237e4dd68e3621451d0045df0ca198fc2cf9ca0c08a`.
 
 ## Compatibility finding — do not swap files blindly
 
@@ -48,16 +48,40 @@ Before replacing the AAR assets:
 1. Independently retrieve the exact existing AAR bytes (using the existing Gradle verification hash) and extract only its two geodata files in a controlled audit; record their SHA-256, byte sizes, file format and category inventory.
 2. Compare the existing category inventory against the chosen pinned XTLS release. At minimum, assert `private`, `ir`, `in-ir`, `category-ads-all`, and any categories present in Nexo's routing fixtures.
 3. Decide explicitly whether the compatibility contract is Lite aliases, Full global geolocation, or a documented hybrid. Do not silently change `geoip:ir` semantics for existing profiles.
-4. Pin an immutable XTLS/Xray-rules-dat release tag and exact per-file SHA-256 values in the build. Avoid floating `releases/latest` URLs in reproducible builds.
+4. Pin a fixed XTLS/Xray-rules-dat release tag and exact per-file SHA-256 values in the build. The reviewed GitHub release is not marked immutable, so the hash check is mandatory; avoid floating `releases/latest` URLs in reproducible builds.
 5. Download into a bounded staging file, verify SHA-256 before decompression/publication, enforce decompressed-size limits, and publish atomically. Never trust an unverified checksum fetched from the same mutable URL at build time.
 6. Keep the runtime's existing create-only asset ownership semantics; do not overwrite caller-managed files.
 7. Update the APK verification task so it checks the app's generated/pinned geodata assets independently of the legacy AAR. Retain legacy native executable checks until the child-process launcher is retired.
 8. Review the upstream data-source licenses/notices and include the appropriate third-party notice. A release checksum proves integrity, not license compliance or semantic correctness.
 9. Only after the above and authorized tests/device validation, remove the AAR's geodata requirement. Do not remove the AAR itself while legacy executable launchers still depend on its native libraries.
 
+
+## Producer-bound legacy asset evidence (new cross-check)
+
+The producer repository commit recorded for the signed AAR is `a56429a73d0229ffd5ac5223bfabdcd6a7c19724`. At that commit, `android_runtime/xray_android/runtime-inputs.sha256.json` pins these source-tree input files:
+
+| Producer input | Size | SHA-256 |
+|---|---:|---|
+| `assets/geoip.dat` | 16,587,403 bytes | `010bfc2e353c5e34e23156004944444ca260bae999e73171bdd7974056557959` |
+| `assets/geosite.dat` | 11,205,406 bytes | `8474140bc89940897ee2b629be8fc92f34a496bd32e45829605d17715f4340d6` |
+
+The producer Git history shows the latest change to either asset path at commit `42c832780def05e9c9006bfa72b5f6e9547bc440` (2026-10-17); the same input hashes are present in the later AAR producer commit. The version-specific producer release record says the AAR retained the pinned HEV and GeoDAT inputs and records the AAR SHA-256 as `bd3aaa2015e4afe4b7e8b4ac0f03cd71a0d6cce2091ef95fee35fac7a5ec6a1d`.
+
+**Important limit:** these are producer source-tree input hashes, not hashes independently extracted from the Maven AAR. The producer record binds the AAR to a build commit and its manifest, but a direct byte-for-byte extraction of the published AAR remains an outstanding independent verification step.
+
+Neither producer geodata input hash matches the corresponding asset in the reviewed XTLS release:
+- Producer GeoIP does not match XTLS GeoIP Lite (`5d79e6d5…`) or Full (`25dd21ff…`).
+- Producer GeoSite does not match XTLS GeoSite Standard (`8da4cc01…`) or Expanded (`df86ee8b…`).
+
+This proves the producer's pinned files are not byte-identical to the selected XTLS release assets. It does **not** prove category-level incompatibility or identify the producer files' original upstream source. Their provenance and category inventory are still unknown from the reviewed manifest.
+
+### Revised decision
+
+Do not choose Lite, Full, Standard or Expanded solely by matching names or approximate file sizes. First obtain the exact Maven AAR and independently compare its embedded bytes to the producer manifest; then inspect the data files' category inventories and resolve the source provenance. Only after that comparison can a compatibility-preserving XTLS replacement be selected.
+
 ## Recommendation
 
-Adopt XTLS/Xray-rules-dat as the candidate upstream source, but **do not implement the file swap yet**. First capture and compare the exact legacy AAR data. That comparison determines whether Lite, Full, or a compatibility-preserving hybrid is safe. Keep the AAR and current assets in place until the migration is proven.
+Adopt XTLS/Xray-rules-dat as the candidate upstream source, but **do not implement the file swap yet**. First obtain and extract the exact legacy AAR, verify its embedded assets against the producer manifest, and inspect category inventory/provenance. The producer hashes already show the current data are not byte-identical to the reviewed XTLS release assets, but do not establish semantic compatibility. Keep the AAR and current assets in place until the migration is proven.
 
 ## References
 
