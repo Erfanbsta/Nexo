@@ -163,7 +163,7 @@ class NativeXrayVpnService : VpnService() {
         val group = NativeVpnSessionResourceGroup()
         if (!resourceOwner.install(group)) return false
         sessionResourceGroup = group
-        runtimeActiveForGeoData.set(true)
+        NativeVpnGeoDataRuntimeGate.markActive()
         NativeDiagnosticsLogStore.info("Native VPN session resource owner installed.")
         return true
     }
@@ -1073,7 +1073,7 @@ class NativeXrayVpnService : VpnService() {
 
         resourceCleanupSucceeded =
             ownerClosed && foregroundStopped && networkTrackingStopped
-        if (resourceCleanupSucceeded) runtimeActiveForGeoData.set(false)
+        if (resourceCleanupSucceeded) NativeVpnGeoDataRuntimeGate.markStopped()
         // The resource owner is terminal after close. A clean coordinator stop may
         // install a fresh owner for the next explicitly requested session while the
         // same bound service remains alive. Revoke/destroy paths never opt into reuse.
@@ -1201,11 +1201,6 @@ class NativeXrayVpnService : VpnService() {
     }
 
     companion object {
-        private val runtimeActiveForGeoData = java.util.concurrent.atomic.AtomicBoolean(false)
-
-        /** Authoritative process-local gate: true from session ownership through successful teardown. */
-        internal fun isRuntimeActive(): Boolean = runtimeActiveForGeoData.get()
-
         private val externalStopEvents = kotlinx.coroutines.flow.MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
         /** Emits cleanup success when the tunnel is stopped from outside the app UI. */
         internal val externalStops: kotlinx.coroutines.flow.SharedFlow<Boolean> = externalStopEvents
