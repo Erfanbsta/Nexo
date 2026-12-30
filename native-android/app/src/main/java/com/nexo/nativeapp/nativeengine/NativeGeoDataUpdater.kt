@@ -119,10 +119,10 @@ internal class NativeGeoDataUpdater(
                 val wire = (key and 7L).toInt()
                 if (field == 0) throw IOException("$label GeoData has an invalid protobuf field.")
                 when (wire) {
-                    0 -> readVarint(input)
+                    0 -> readVarint(input) ?: throw IOException("GeoData contains a truncated protobuf varint.")
                     1 -> skipFully(input, 8)
                     2 -> {
-                        val length = readVarint(input)
+                        val length = readVarint(input) ?: throw IOException("GeoData contains a truncated protobuf length.")
                         if (length > MAX_EXPANDED_BYTES) throw IOException("$label GeoData has an oversized protobuf record.")
                         skipFully(input, length)
                         if (field == 1) {
