@@ -426,6 +426,15 @@ internal fun HomeScreen(
             }
         }
         item { Box(Modifier.size(12.dp)) }
+        if (tab == 1 && sourceList.isNotEmpty()) item(key = "subscription-collapse-all") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = {
+                    collapsedSourceIds = if (collapsedSourceIds.size == sourceList.size) emptySet() else sourceList.map { it.id }.toSet()
+                }) {
+                    Text(if (collapsedSourceIds.size == sourceList.size) "Expand all subscriptions" else "Collapse all subscriptions")
+                }
+            }
+        }
         if (tab == 0) {
             if (local.isEmpty()) item {
                 GlassCard {
