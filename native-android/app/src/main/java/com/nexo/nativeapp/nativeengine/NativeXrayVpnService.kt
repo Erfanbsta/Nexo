@@ -163,6 +163,7 @@ class NativeXrayVpnService : VpnService() {
         val group = NativeVpnSessionResourceGroup()
         if (!resourceOwner.install(group)) return false
         sessionResourceGroup = group
+        NativeVpnGeoDataRuntimeGate.markActive()
         NativeDiagnosticsLogStore.info("Native VPN session resource owner installed.")
         return true
     }
@@ -1072,6 +1073,7 @@ class NativeXrayVpnService : VpnService() {
 
         resourceCleanupSucceeded =
             ownerClosed && foregroundStopped && networkTrackingStopped
+        if (resourceCleanupSucceeded) NativeVpnGeoDataRuntimeGate.markStopped()
         // The resource owner is terminal after close. A clean coordinator stop may
         // install a fresh owner for the next explicitly requested session while the
         // same bound service remains alive. Revoke/destroy paths never opt into reuse.

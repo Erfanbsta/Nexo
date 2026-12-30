@@ -35,6 +35,8 @@ class NativeXrayAssetInstaller(
         if (!privateDirectory.canWrite()) {
             throw IOException("Private Xray asset directory is not writable.")
         }
+        // Recover a process-interrupted updater transaction before Xray assets are read.
+        NativeGeoDataTransactionJournal.default.recover(privateDirectory)
         REQUIRED_ASSETS.forEach(::installIfMissing)
         return privateDirectory
     }
