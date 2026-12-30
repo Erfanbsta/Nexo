@@ -5,8 +5,8 @@ import org.junit.Test
 
 class SignalQualityTest {
     @Test
-    fun timeoutIsRed() {
-        assertEquals(SignalQuality(1, SignalTone.FAILED), signalQuality(-1))
+    fun timeoutIsGrayAndCrossedOut() {
+        assertEquals(SignalQuality(0, SignalTone.TIMEOUT), signalQuality(-1))
     }
 
     @Test
