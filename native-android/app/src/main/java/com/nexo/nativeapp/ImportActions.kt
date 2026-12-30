@@ -32,7 +32,11 @@ import kotlinx.coroutines.withContext
  */
 internal fun isSingleProfileClipboardPayload(text: String): Boolean {
     val normalized = text.trim().removePrefix("\uFEFF")
-    if (normalized.startsWith("{") && runCatching { org.json.JSONObject(normalized) }.isSuccess) {
+    if (normalized.startsWith("{") && runCatching {
+            val tokenizer = org.json.JSONTokener(normalized)
+            tokenizer.nextValue() is org.json.JSONObject && tokenizer.nextClean() == '\u0000'
+        }.getOrDefault(false)
+    ) {
         return true // a complete pretty-printed Xray JSON object is one profile.
     }
     if (normalized.startsWith("[")) return false // an array of configs
