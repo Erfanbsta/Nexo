@@ -111,14 +111,16 @@ class NativeSubscriptionFetcher(
     }
 
     private fun requireSameOrigin(original: URL, destination: URL) {
+        // Keep redirects on the same HTTPS hostname, but allow the endpoint to move
+        // between HTTPS ports (for example, a panel on 2096 redirecting to 443).
+        // URL resolution does not copy the original query token to an absolute Location,
+        // and cross-host redirects remain blocked.
         require(destination.protocol.equals("https", ignoreCase = true) &&
-            original.host.equals(destination.host, ignoreCase = true) &&
-            effectivePort(original) == effectivePort(destination)) {
+            original.host.equals(destination.host, ignoreCase = true)) {
             "Subscription redirects must remain on the original HTTPS host."
         }
     }
 
-    private fun effectivePort(url: URL): Int = if (url.port == -1) 443 else url.port
     private class SafeFetchFailure(message: String, cause: Throwable? = null) :
         IllegalArgumentException(message, cause)
 
