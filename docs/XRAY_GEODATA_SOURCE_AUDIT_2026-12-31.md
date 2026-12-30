@@ -89,3 +89,6 @@ Adopt XTLS/Xray-rules-dat as the candidate upstream source, but **do not impleme
 - XTLS/Xray-rules-dat README: https://github.com/XTLS/Xray-rules-dat/blob/main/README.md
 - Reviewed release: https://github.com/XTLS/Xray-rules-dat/releases/tag/20261229231814
 - XTLS/Xray-install geodata updater (downloads Full + Expanded and verifies SHA-256 sidecars): https://github.com/XTLS/Xray-install/blob/main/install-release.sh
+- Producer source-bound input manifest: https://github.com/XIIIFOX/flutter_vless/blob/a56429a73d0229ffd5ac5223bfabdcd6a7c19724/android_runtime/xray_android/runtime-inputs.sha256.json
+- Producer version-specific signed AAR record: https://github.com/XIIIFOX/flutter_vless/blob/ace2452c3ede2b1d707714eb1d8bbb1686eedb1b/doc/release/xray-android-v26.11.9-protect1.md
+- Producer geodata path history: https://github.com/XIIIFOX/flutter_vless/commits/a56429a73d0229ffd5ac5223bfabdcd6a7c19724/android_runtime/xray_android/src/main/assets/
