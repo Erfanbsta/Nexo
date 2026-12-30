@@ -19,7 +19,7 @@ object NativeVlessConfigConverter {
         val raw = link.trim()
         require(raw.length in 1..MAX_LINK_LENGTH) { "VLESS link is empty or too large." }
         val parsed = ProfileLinkParser.parse(raw)
-        val uri = URI(raw)
+        val uri = NativeShareUri.parse(raw)
         require(uri.scheme.equals("vless", true)) { "Only VLESS share links are supported by this converter." }
         val host = uri.host?.takeIf { it.isNotBlank() } ?: error("VLESS link has no server host.")
         require(uri.port in 1..65535) { "VLESS link has an invalid server port." }
@@ -61,9 +61,11 @@ object NativeVlessConfigConverter {
         }
         require(query["flow"].isNullOrBlank() || query["flow"] in setOf("xtls-rprx-vision", "xtls-rprx-vision-udp443")) { "Unsupported VLESS flow." }
         val allowInsecure = query["allowinsecure"]?.trim()?.lowercase()
-        require(allowInsecure.isNullOrEmpty() || allowInsecure in setOf("0", "false")) {
-            "Insecure TLS bypass or malformed allowInsecure value is unsupported."
+        require(allowInsecure.isNullOrEmpty() || allowInsecure in setOf("0", "false", "1", "true")) {
+            "VLESS allowInsecure must be a boolean (true/false or 1/0)."
         }
+        // Pinned Xray-core removed TLS allowInsecure. Accept legacy values for
+        // import compatibility but retain normal certificate verification.
         val security = query["security"]?.lowercase() ?: "none"
         require(security in setOf("none", "tls", "reality")) { "Unsupported VLESS security '$security'." }
         require(security != "reality" || network in setOf("tcp", "raw", "grpc", "xhttp", "splithttp")) {

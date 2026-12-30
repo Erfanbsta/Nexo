@@ -20,7 +20,7 @@ object NativeShadowsocksConfigConverter {
         val raw = link.trim()
         require(raw.length in 1..MAX_LINK_LENGTH) { "Shadowsocks link is empty or too large." }
         require(raw.startsWith("ss://", true)) { "Only Shadowsocks share links are supported." }
-        val uri = try { URI(raw) } catch (failure: Exception) { throw IllegalArgumentException("Shadowsocks URI is malformed.", failure) }
+        val uri = try { NativeShareUri.parse(raw) } catch (failure: Exception) { throw IllegalArgumentException("Shadowsocks URI is malformed.", failure) }
         val parsed = parseServer(uri)
         val host = parsed.first
         val port = parsed.second

@@ -65,7 +65,7 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
-    fun rejectsUnsupportedTransportAndInsecureTls() {
+    fun rejectsUnsupportedTransport() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         try {
             NativeVlessConfigConverter.convert(base + "type=quic&security=none")
@@ -74,10 +74,16 @@ class NativeVlessConfigConverterTest {
         assertRejected(base + "type=h3&security=none")
         assertRejected(base + "type=http&security=none")
         } catch (_: IllegalArgumentException) { }
-        try {
-            NativeVlessConfigConverter.convert(base + "type=tcp&security=tls&allowInsecure=1")
-            throw AssertionError("Insecure TLS must be rejected")
-        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun acceptsLegacyAllowInsecureFlagWithoutDisablingPinnedTlsVerification() {
+        val config = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=tls&allowInsecure=1"
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertFalse(tls.has("allowInsecure"))
     }
 
     @Test
@@ -96,9 +102,9 @@ class NativeVlessConfigConverterTest {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         assertRejected(base + "type=ws&type=tcp")
         assertRejected(base + "type=tcp&security=reality&pbk=key")
-        assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&allowInsecure=1")
-        assertRejected(base + "type=tcp&security=tls&allowInsecure=True")
-        assertRejected(base + "type=tcp&security=tls&allowInsecure=%20true%20")
+        assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&allowInsecure=maybe")
+        assertRejected(base + "type=tcp&security=tls&allowInsecure=maybe")
+        assertRejected(base + "type=tcp&security=tls&allowInsecure=%20maybe%20")
         assertRejected(base + "type=tcp&security=tls&allowInsecure=maybe")
     }
 

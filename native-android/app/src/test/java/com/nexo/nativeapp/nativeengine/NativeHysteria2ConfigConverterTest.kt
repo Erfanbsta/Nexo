@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -35,12 +36,12 @@ class NativeHysteria2ConfigConverterTest {
     }
 
     @Test
-    fun mapsSalamanderObfuscationAndExplicitInsecureFlag() {
+    fun acceptsLegacyInsecureFlagWithoutEmittingRemovedXrayField() {
         val config = JSONObject(NativeHysteria2ConfigConverter.convert(
             "hysteria2://secret@example.com:8443?sni=front.example&obfs=salamander&obfs-password=cloak&insecure=1&alpn=h3"
         ))
         val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
-        assertEquals(true, stream.getJSONObject("tlsSettings").getBoolean("allowInsecure"))
+        assertFalse(stream.getJSONObject("tlsSettings").has("allowInsecure"))
         val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
         assertEquals("salamander", mask.getString("type"))
         assertEquals("cloak", mask.getJSONObject("settings").getString("password"))

@@ -12,7 +12,7 @@ object NativeTrojanConfigConverter {
     fun convert(link: String): String {
         val raw = link.trim()
         require(raw.length in 1..MAX_LINK_LENGTH) { "Trojan link is empty or too large." }
-        val uri = try { URI(raw) } catch (failure: Exception) { throw IllegalArgumentException("Trojan URI is malformed.", failure) }
+        val uri = try { NativeShareUri.parse(raw) } catch (failure: Exception) { throw IllegalArgumentException("Trojan URI is malformed.", failure) }
         require(uri.scheme.equals("trojan", true)) { "Only Trojan share links are supported." }
         val host = uri.host?.takeIf { it.isNotBlank() } ?: error("Trojan link has no server host.")
         require(uri.port in 1..65535) { "Trojan link has an invalid server port." }
@@ -42,9 +42,11 @@ object NativeTrojanConfigConverter {
         }
         listOf("allowinsecure", "insecure").forEach { key ->
             val value = query[key]?.trim()?.lowercase() ?: return@forEach
-            require(value in setOf("0", "false")) {
-                "Trojan insecure TLS bypass or malformed $key value is unsupported."
+            require(value in setOf("0", "false", "1", "true")) {
+                "Trojan $key must be a boolean (true/false or 1/0)."
             }
+            // Pinned Xray-core removed TLS allowInsecure. Legacy true/1 flags are
+            // accepted for import compatibility but never disable certificate verification.
         }
         val sni = query["sni"]?.takeIf { it.isNotBlank() }
         val peer = query["peer"]?.takeIf { it.isNotBlank() }

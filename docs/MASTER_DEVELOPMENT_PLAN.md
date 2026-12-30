@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Audit baseline:** `main` at `1a8f1a95ab634a4ea3ad336fdef0f3fddad68568` after PR #355; source review refreshed 2026-12-30  
+**Audit baseline:** `main` at `15a1986fa9971759f8279844a2afdf8aec211d63` after PR #358; share-link compatibility regression fixes are under review  
 **Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
@@ -144,6 +144,7 @@ The following status is tied to the pinned engine and the exact repository commi
 - Latest Actions run #52623543500 on that exact commit: APK assembly and Android manifest/runtime verification passed; Native JVM unit tests failed because `NativeProfilePayloadParserTest.rejectsVlessLinkWithUnsupportedTransportDuringImport` still expected `type=kcp` to be rejected after VLESS mKCP support was merged. This is a stale negative test, not a compile/APK assembly failure. This PR updates the negative fixture to an actually unknown transport (`made-up`).
 - The previous green run #52613852114 belongs to older commit `6aee66c0750eaaa78ea863753001363d4950757a`; it is not evidence that the current main commit is green.
 - PR #344 closed Hysteria2/hy2 and HTTPS resolver dispatch gaps. PR #349 is merged and hardens Hysteria2 URI aliases, numeric values, obfuscation and port-hopping validation.
+- This share-link compatibility PR addresses raw spaces in URI display-name fragments, VMess legacy gRPC `mode=gun`, and legacy TLS bypass flags that otherwise generate invalid pinned-Xray JSON. It also changes VMess conversion to emit the pinned flat `settings.address/port/id/security` schema instead of the retired nested `vnext/users` form, and mirrors Xray's `none`/`zero`-to-`auto` cipher default. The pinned source `infra/conf/transport_security.go` explicitly rejects `allowInsecure`; legacy `insecure=1` / `allowInsecure=1` is accepted for import compatibility but certificate verification remains enabled. Do not claim insecure-certificate bypass support.
 - PR #346 added VLESS ML-KEM/X25519 encryption parsing and conversion with case-preserving key material. PR #354 brought VLESS mKCP transport support and the compatibility matrix into `main`. Both remain Import-supported until the packaged pinned-runtime golden tests pass.
 - PR #350 aligned VMess mKCP settings with the pinned schema and rejects non-zero `alterId`; PR #352 hardened Trojan transport aliases and insecure-TLS option handling; PR #351 added XChaCha20-Poly1305 and Shadowsocks 2022 ciphers with key validation. These are merged, but no per-feature runtime/device acceptance is recorded yet.
 - PR #353 added Android instrumentation tests calling the packaged libXray `testXray` API. The suite now receives additional VLESS ML-KEM, VLESS mKCP, Shadowsocks XChaCha and Shadowsocks 2022 fixtures in this PR. Until the emulator/device suite passes on the exact pinned AAR, these remain unverified at the Runtime-supported evidence level.
@@ -182,6 +183,7 @@ Pinned-source evidence for transport mapping is `infra/conf/transport_internet.g
 - [ ] Expand fixtures to every valid protocol × transport × security combination; this is a source/schema cross-product, not a finite checkbox that can be inferred from protocol support.
 - [ ] Run the exact packaged libXray config-test suite and record results by engine checksum.
 - [ ] Add round-trip tests for supported settings and negative tests for unknown, duplicate, malformed and oversized inputs.
+- [ ] Re-run the reported 18 real-link corpus as sanitized regression fixtures; the exact 18 inputs were not included in the report, so only the named cases can be reproduced in this PR.
 - [ ] Add property/fuzz tests for URI parsing, JSON bounds and secret redaction.
 
 **Exit:** no capability is described as complete without a matrix row, source evidence, reproducible runtime-config result and (where relevant) physical-device record.

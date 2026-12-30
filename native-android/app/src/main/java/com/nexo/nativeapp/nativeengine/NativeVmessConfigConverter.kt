@@ -43,9 +43,13 @@ object NativeVmessConfigConverter {
         }
         val alterId = profile.optString("aid", "0").toIntOrNull()
         require(alterId == 0) { "Non-zero VMess alterId is not supported by the pinned Xray runtime." }
-        val cipher = profile.optString("scy", "auto").lowercase()
-        require(cipher in setOf("auto", "aes-128-gcm", "chacha20-poly1305", "none")) {
-            "Unsupported VMess security '$cipher'."
+        val cipherInput = profile.optString("scy", "auto").trim().lowercase().ifBlank { "auto" }
+        val cipher = when (cipherInput) {
+            "auto", "aes-128-gcm", "chacha20-poly1305" -> cipherInput
+            // Pinned Xray's VMessAccount.Build maps unrecognized legacy values to AUTO.
+            // Mirror its explicit legacy defaults instead of passing "none"/"zero" through.
+            "none", "zero" -> "auto"
+            else -> throw IllegalArgumentException("Unsupported VMess security '$cipherInput'.")
         }
         val network = profile.optString("net", "tcp").lowercase()
         require(network in setOf("tcp", "raw", "kcp", "mkcp", "ws", "websocket", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VMess transport '$network'." }
@@ -55,12 +59,12 @@ object NativeVmessConfigConverter {
         val httpUpgradeNetwork = network == "httpupgrade"
         val transportHost = profile.optString("host")
         val transportPath = profile.optString("path")
-        val grpcMode = profile.optString("mode")
+        val grpcMode = profile.optString("mode").trim().lowercase()
         require(websocketNetwork || httpUpgradeNetwork || xhttpNetwork || transportHost.isBlank()) { "VMess transport host requires ws, HTTPUpgrade or XHTTP." }
         require(websocketNetwork || httpUpgradeNetwork || xhttpNetwork || transportPath.isBlank() || network == "grpc") { "VMess transport path requires ws, HTTPUpgrade, XHTTP or grpc." }
         require(network == "grpc" || xhttpNetwork || grpcMode.isBlank()) { "VMess mode requires grpc or XHTTP." }
         require(!xhttpNetwork || grpcMode.isBlank() || grpcMode in setOf("auto", "packet-up", "stream-up")) { "Unsupported VMess XHTTP mode." }
-        require(network != "grpc" || grpcMode.isBlank() || grpcMode.equals("multi", true)) { "Unsupported VMess gRPC mode." }
+        require(network != "grpc" || grpcMode.isBlank() || grpcMode in setOf("multi", "gun")) { "Unsupported VMess gRPC mode." }
         val headerType = profile.optString("type", "none").lowercase()
         require(network != "tcp" || headerType in setOf("", "none")) { "Unsupported VMess TCP header obfuscation." }
         val kcpHeader = when (headerType) {
@@ -78,7 +82,12 @@ object NativeVmessConfigConverter {
         require(tlsMode in setOf("", "tls", "true", "1", "none", "false", "0")) { "Unsupported VMess security mode." }
         val tlsEnabled = tlsMode in setOf("tls", "true", "1")
         val allowInsecure = profile.optString("allowInsecure", "false").trim().lowercase()
-        require(allowInsecure in setOf("false", "0")) { "Insecure TLS bypass or malformed allowInsecure value is unsupported." }
+        require(allowInsecure in setOf("false", "0", "true", "1")) {
+            "VMess allowInsecure must be a boolean (true/false or 1/0)."
+        }
+        // The pinned Xray-core removed TLS allowInsecure and rejects the old JSON field.
+        // Treat legacy true/1 as an import hint only; generated TLS keeps normal certificate
+        // verification enabled rather than weakening trust or emitting an invalid Xray config.
         val stream = JSONObject().put("network", when {
             xhttpNetwork -> "xhttp"
             kcpNetwork -> "mkcp"
@@ -114,7 +123,7 @@ object NativeVmessConfigConverter {
         }
         if (network == "grpc") {
             val grpc = JSONObject().put("serviceName", transportPath)
-                .put("multiMode", grpcMode.equals("multi", true))
+                .put("multiMode", grpcMode == "multi")
             profile.optString("authority").takeIf { it.isNotBlank() }?.let { grpc.put("authority", it) }
             stream.put("grpcSettings", grpc)
         }
@@ -152,11 +161,15 @@ object NativeVmessConfigConverter {
             profile.optString("alpn").takeIf { it.isNotBlank() }?.let { tls.put("alpn", JSONArray(it.split(','))) }
             stream.put("tlsSettings", tls)
         }
-        val user = JSONObject().put("id", id).put("alterId", alterId).put("security", cipher)
+        // The pinned Xray-core removed the legacy settings.vnext/users shape.
+        // Emit its current flat VMessOutboundConfig fields directly.
+        val settings = JSONObject()
+            .put("address", host)
+            .put("port", port)
+            .put("id", id)
+            .put("security", cipher)
         val outbound = JSONObject().put("tag", "proxy").put("protocol", "vmess")
-            .put("settings", JSONObject().put("vnext", JSONArray().put(
-                JSONObject().put("address", host).put("port", port).put("users", JSONArray().put(user))
-            )))
+            .put("settings", settings)
             .put("streamSettings", stream)
         return JSONObject().put("log", JSONObject().put("loglevel", "warning"))
             .put("outbounds", JSONArray().put(outbound).put(JSONObject().put("protocol", "freedom").put("tag", "direct")))

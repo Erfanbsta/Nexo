@@ -12,7 +12,7 @@ object NativeSocksConfigConverter {
     fun convert(link: String): String {
         val raw = link.trim()
         require(raw.length in 1..MAX_LINK_LENGTH) { "SOCKS link is empty or too large." }
-        val uri = try { URI(raw) } catch (failure: Exception) { throw IllegalArgumentException("SOCKS URI is malformed.", failure) }
+        val uri = try { NativeShareUri.parse(raw) } catch (failure: Exception) { throw IllegalArgumentException("SOCKS URI is malformed.", failure) }
         require(uri.scheme.equals("socks", true) || uri.scheme.equals("socks5", true)) {
             "Xray SOCKS outbound supports SOCKS5 servers only; SOCKS4/SOCKS4a links cannot be used."
         }

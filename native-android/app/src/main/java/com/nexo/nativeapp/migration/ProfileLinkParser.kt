@@ -1,6 +1,5 @@
 package com.nexo.nativeapp.migration
 
-import java.net.URI
 import java.net.URLDecoder
 import java.util.Locale
 
@@ -33,7 +32,7 @@ object ProfileLinkParser {
         require(input.isNotEmpty()) { "Profile link is empty." }
         require(input.length <= MAX_LINK_LENGTH) { "Profile link is too large." }
 
-        val uri = try { URI(input) } catch (error: Exception) {
+        val uri = try { com.nexo.nativeapp.nativeengine.NativeShareUri.parse(input) } catch (error: Exception) {
             throw IllegalArgumentException("Profile link is not a valid URI.", error)
         }
         require(uri.scheme.equals("vless", ignoreCase = true)) {

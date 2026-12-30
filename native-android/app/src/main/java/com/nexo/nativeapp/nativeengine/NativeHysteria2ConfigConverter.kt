@@ -12,7 +12,7 @@ object NativeHysteria2ConfigConverter {
     fun convert(link: String): String {
         val raw = link.trim()
         require(raw.length in 1..MAX_LINK_LENGTH) { "Hysteria2 link is empty or too large." }
-        val uri = try { URI(raw) } catch (failure: Exception) {
+        val uri = try { NativeShareUri.parse(raw) } catch (failure: Exception) {
             throw IllegalArgumentException("Hysteria2 URI is malformed.", failure)
         }
         require(uri.scheme.equals("hysteria2", true) || uri.scheme.equals("hy2", true)) {
@@ -80,7 +80,9 @@ object NativeHysteria2ConfigConverter {
             .put("hysteriaSettings", hysteriaSettings)
         val tls = JSONObject().put("serverName", sni)
             .put("alpn", JSONArray(alpn ?: listOf("h3")))
-        if (insecure == "1" || insecure == "true") tls.put("allowInsecure", true)
+        // Pinned Xray-core removed TLS allowInsecure and rejects that JSON field.
+        // Accept the legacy URI flag for import compatibility, but keep certificate
+        // verification enabled; never emit a field that makes Xray fail at startup.
         stream.put("tlsSettings", tls)
         val finalmask = JSONObject()
         if (obfs == "salamander") {
