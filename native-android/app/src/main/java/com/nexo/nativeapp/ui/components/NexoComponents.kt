@@ -207,25 +207,35 @@ fun PingTestButton(
         Canvas(Modifier.padding(11.dp).size(26.dp)) {
             val stroke = 2.dp.toPx()
             val inset = 2.dp.toPx()
-            drawArc(
-                color = gaugeColor,
-                startAngle = 200f,
-                sweepAngle = 140f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = Size(size.width - inset * 2, size.height - inset * 2),
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-            rotateCanvas(needleAngle, pivot = Offset(size.width / 2f, size.height / 2f)) {
-                drawLine(
+            if (loading) {
+                // The animated gauge smoothly gives way to a clear stop control while running.
+                drawRoundRect(
                     color = gaugeColor,
-                    start = Offset(size.width / 2f, size.height / 2f),
-                    end = Offset(size.width / 2f, size.height * 0.20f),
-                    strokeWidth = stroke,
-                    cap = StrokeCap.Round,
+                    topLeft = Offset(size.width * 0.34f, size.height * 0.34f),
+                    size = Size(size.width * 0.32f, size.height * 0.32f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(stroke, stroke),
                 )
+            } else {
+                drawArc(
+                    color = gaugeColor,
+                    startAngle = 200f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - inset * 2, size.height - inset * 2),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+                rotateCanvas(needleAngle, pivot = Offset(size.width / 2f, size.height / 2f)) {
+                    drawLine(
+                        color = gaugeColor,
+                        start = Offset(size.width / 2f, size.height / 2f),
+                        end = Offset(size.width / 2f, size.height * 0.20f),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                }
+                drawCircle(gaugeColor, radius = stroke * 1.25f, center = Offset(size.width / 2f, size.height / 2f))
             }
-            drawCircle(gaugeColor, radius = stroke * 1.25f, center = Offset(size.width / 2f, size.height / 2f))
         }
     }
 }
