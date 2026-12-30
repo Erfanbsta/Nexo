@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,6 +57,7 @@ internal fun NativeSettingsScreen(
     onOpenLogs: () -> Unit,
     onOpenAbout: () -> Unit,
     forceReduceMotion: Boolean = false,
+    onTabBarScrollingChanged: (Boolean) -> Unit = {},
 ) {
     val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
@@ -72,6 +74,8 @@ internal fun NativeSettingsScreen(
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     var sortOpen by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
+    LaunchedEffect(scrollState.isScrollInProgress) { onTabBarScrollingChanged(scrollState.isScrollInProgress) }
 
     fun setTextScale(scale: Float) {
         // Rounded to tenths so repeated steps cannot drift outside the accepted range.
@@ -80,7 +84,7 @@ internal fun NativeSettingsScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenInsetsPadding()
+        Modifier.fillMaxSize().verticalScroll(scrollState).screenInsetsPadding()
             .padding(horizontal = 18.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
