@@ -16,8 +16,8 @@ import java.nio.charset.StandardCharsets
 /**
  * Fetches user-supplied subscription content over HTTPS only.
  *
- * Follows at most three HTTPS redirects on the original origin only; source URL tokens are
- * never forwarded to another host. No credentials are persisted or logged.
+ * Follows at most three HTTPS redirects on the original hostname (port may change); source
+ * URL tokens are never forwarded to another host. No credentials are persisted or logged.
  * This class does not persist subscription URLs, log responses, or mutate profiles.
  */
 class NativeSubscriptionFetcher(
@@ -52,7 +52,7 @@ class NativeSubscriptionFetcher(
                         val destination = try { validateSource(URL(currentUrl, location).toExternalForm()) }
                             catch (_: Exception) { throw SafeFetchFailure("Subscription redirect destination is invalid or not HTTPS.") }
                         // Subscription URLs may contain query tokens. Keep redirects on the
-                        // original HTTPS origin so no source credentials can cross hosts.
+                        // original HTTPS hostname so source credentials cannot cross hosts.
                         requireSameOrigin(initialUrl, destination)
                         currentUrl = destination
                         redirects++
