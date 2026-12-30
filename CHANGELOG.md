@@ -1,6 +1,6 @@
 # What's new in Nexo
 
-## Unreleased
+## 6.1.1-beta.4
 
 ### Ping, subscriptions and UI
 - Added same-button cancellation for a running ping sweep, with a cancel-state animation and light haptic feedback.
@@ -11,7 +11,6 @@
 - Refined top-edge blur and bottom-navigation scroll clearance for more consistent screen framing.
 - Home and Settings bottom tabs fade and slide away during active list/page scrolling, then smoothly return as soon as scrolling settles; reduced-motion and system animation settings are respected.
 - Reviewed the Home, Settings, Network Settings, Profiles, Logs, About and shared navigation/inset layouts for scroll clearance, page framing and consistent spacing.
-
 
 ## 6.1.1-beta.3
 
