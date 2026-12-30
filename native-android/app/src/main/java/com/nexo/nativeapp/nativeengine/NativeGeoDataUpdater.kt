@@ -25,13 +25,13 @@ internal class NativeGeoDataUpdater(
 ) {
     suspend fun update(): UpdateResult {
         return withContext(Dispatchers.IO) {
-            runtimeGate.whileStopped {
-                synchronized(LOCK) { updateBlocking() }
-            }
+            synchronized(LOCK) { updateBlocking() }
         }
     }
 
     private fun updateBlocking(): UpdateResult {
+        // Fail early if connected, but do not hold the VPN gate during network downloads.
+        runtimeGate.whileStopped { Unit }
         transactionJournal.recover(assetDirectory)
         if (!assetDirectory.isDirectory && !assetDirectory.mkdirs()) {
             throw IOException("The private Xray asset directory is unavailable.")
@@ -48,7 +48,9 @@ internal class NativeGeoDataUpdater(
             downloadAndVerify(geoSite, stagedGeoSite)
             validateDatEnvelope(stagedGeoIp, "GeoIP")
             validateDatEnvelope(stagedGeoSite, "GeoSite")
-            publishPair(stagedGeoIp, stagedGeoSite)
+            runtimeGate.whileStopped {
+                publishPair(stagedGeoIp, stagedGeoSite)
+            }
             return UpdateResult(
                 release.tag,
                 File(assetDirectory, NativeXrayAssetInstaller.GEOIP_ASSET).length(),
