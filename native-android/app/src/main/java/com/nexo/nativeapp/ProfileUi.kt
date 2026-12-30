@@ -11,6 +11,8 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -187,6 +189,7 @@ private fun SignalBars(latencyMillis: Long?, reduceMotion: Boolean) {
         SignalTone.GOOD -> SignalGood
         SignalTone.SLOW -> SignalSlow
         SignalTone.FAILED -> SignalFailed
+        SignalTone.TIMEOUT -> Color.Gray
         null -> MaterialTheme.colorScheme.primary
     }
     val lit = when {
@@ -214,7 +217,8 @@ private fun SignalBars(latencyMillis: Long?, reduceMotion: Boolean) {
         verticalAlignment = Alignment.Bottom,
     ) {
         for (bar in 1..4) {
-            val idle = if (quality?.tone == SignalTone.FAILED) SignalFailed.copy(alpha = 0.35f)
+            val idle = if (quality?.tone == SignalTone.TIMEOUT) Color.Gray.copy(alpha = 0.35f)
+            else if (quality?.tone == SignalTone.FAILED) SignalFailed.copy(alpha = 0.35f)
             else MaterialTheme.colorScheme.outlineVariant
             val barColor by animateColorAsState(
                 if (bar <= lit) color else idle,
