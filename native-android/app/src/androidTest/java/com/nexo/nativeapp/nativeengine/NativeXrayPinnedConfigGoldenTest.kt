@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +57,18 @@ class NativeXrayPinnedConfigGoldenTest {
         val link = "vmess://" + Base64.getUrlEncoder().withoutPadding()
             .encodeToString(profile.toByteArray(Charsets.UTF_8))
         assertPinnedConfigAccepted(NativeVmessConfigConverter.convert(link))
+    }
+
+    @Test
+    fun acceptsVmessGrpcGunAndLegacyInsecureFlagWithPinnedTlsVerification() {
+        val profile = """{"v":"2","ps":"grpc-gun","add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"0","scy":"auto","net":"grpc","path":"grpc-edge","mode":"gun","tls":"tls","allowInsecure":"1"}"""
+        val config = JSONObject(NativeVmessConfigConverter.convert(
+            "vmess://" + Base64.getUrlEncoder().withoutPadding().encodeToString(profile.toByteArray(Charsets.UTF_8))
+        ))
+        val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertFalse(stream.getJSONObject("grpcSettings").getBoolean("multiMode"))
+        assertFalse(stream.getJSONObject("tlsSettings").has("allowInsecure"))
+        assertPinnedConfigAccepted(config.toString())
     }
 
     @Test
@@ -131,6 +144,17 @@ class NativeXrayPinnedConfigGoldenTest {
                 "hysteria2://test-password@node.example:443?sni=front.example"
             )
         )
+    }
+
+    @Test
+    fun acceptsHysteria2LegacyInsecureFlagWithPinnedTlsVerification() {
+        val config = JSONObject(NativeHysteria2ConfigConverter.convert(
+            "hysteria2://test-password@node.example:443?sni=front.example&insecure=1"
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertFalse(tls.has("allowInsecure"))
+        assertPinnedConfigAccepted(config.toString())
     }
 
     @Test
