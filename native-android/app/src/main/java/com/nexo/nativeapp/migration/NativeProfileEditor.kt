@@ -171,7 +171,7 @@ class NativeProfileEditor(
                 ) { "Stored legacy profile metadata does not match its Native profile record." }
             }
             // Preserve the complete Flutter ServerModel envelope when editing a migrated
-            // profile; only the connection URI/protocol are user-editable in this screen.
+            // profile; the connection URI/protocol and display name are user-editable here.
             val persistedPayload = if (legacy != null) {
                 val withUpdatedUri = NativeLegacyProfilePayloadCodec.replaceUri(currentPayload, parsed.payload)
                 if (updatedName != existing.displayName) {
