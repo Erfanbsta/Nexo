@@ -437,7 +437,7 @@ internal fun HomeScreen(
                 TextButton(onClick = {
                     collapsedSourceIds = if (collapsedSourceIds.containsAll(sourceList.map { it.id })) emptySet() else sourceList.map { it.id }.toSet()
                 }) {
-                    Text(if (collapsedSourceIds.size == sourceList.size) "Expand all subscriptions" else "Collapse all subscriptions")
+                    Text(if (collapsedSourceIds.containsAll(sourceList.map { it.id })) "Expand all subscriptions" else "Collapse all subscriptions")
                 }
             }
         }
