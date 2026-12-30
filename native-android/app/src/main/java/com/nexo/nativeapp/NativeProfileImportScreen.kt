@@ -47,7 +47,7 @@ internal fun NativeProfileImportScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenInsetsPadding().padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        BackHeader(onBack, "Import manually")
+        BackHeader(onBack, "Import config")
         GlassCard {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Configuration", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -91,7 +91,8 @@ internal fun NativeProfileImportScreen(
             enabled = !importing && link.isNotBlank(),
         )
         Text(
-            "Supported: VLESS, VMess, Trojan, Shadowsocks, SOCKS/HTTP links, Base64 lists and Xray JSON. " +
+            "Supported: VLESS, VMess, Trojan, Shadowsocks, Hysteria2, WireGuard, SOCKS and HTTP links, " +
+                "Base64 lists, WireGuard .conf and Xray JSON. " +
                 "Only import from sources you trust; links can contain private credentials.",
             Modifier.padding(horizontal = 6.dp),
             style = MaterialTheme.typography.bodySmall,

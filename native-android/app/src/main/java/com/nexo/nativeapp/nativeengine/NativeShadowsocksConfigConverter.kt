@@ -30,7 +30,7 @@ object NativeShadowsocksConfigConverter {
         ))
         // Some panels export Shadowsocks with a transport such as WebSocket + TLS.
         val plain = NativeStreamSettings.network(parsed.params, "Shadowsocks") == "tcp" &&
-            NativeStreamSettings.security(parsed.params, "none") == "none" && parsed.params["headertype"] != "http"
+            NativeStreamSettings.security(parsed.params, "none") == "none" && parsed.params["headertype"] != "http" && parsed.params["fm"].isNullOrBlank()
         val stream = if (plain) null else NativeStreamSettings.build(parsed.params, parsed.host, "Shadowsocks")
         return NativeStreamSettings.config("shadowsocks", settings, stream)
     }

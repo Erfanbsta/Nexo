@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,12 +33,10 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.domain.QrCode
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
-import com.nexo.nativeapp.migration.ShareLinkFields
-import com.nexo.nativeapp.migration.ShareLinkValues
+import com.nexo.nativeapp.migration.ConfigDraft
 import com.nexo.nativeapp.ui.components.ActionBar
 import com.nexo.nativeapp.ui.components.BackHeader
 import com.nexo.nativeapp.ui.components.BarAction
@@ -76,8 +75,7 @@ internal fun NativeProfileEditScreen(
     var name by remember(profileName) { mutableStateOf(profileName) }
     // [base] is the raw text; [fields] holds what the user typed on top of it.
     var base by remember(initialPayload) { mutableStateOf(initialPayload) }
-    var fields by remember(initialPayload) { mutableStateOf(ShareLinkFields.read(initialPayload)) }
-    var secretVisible by remember { mutableStateOf(false) }
+    var fields by remember(initialPayload) { mutableStateOf(ConfigDraft.fromLink(initialPayload)?.copy(name = profileName)) }
     var advancedOpen by remember { mutableStateOf(fields == null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -90,15 +88,12 @@ internal fun NativeProfileEditScreen(
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
 
-    fun payload(): String = fields?.let { ShareLinkFields.write(base, it) } ?: base
+    // An untouched form keeps the stored link byte for byte.
+    fun parsed(): ConfigDraft? = ConfigDraft.fromLink(base)?.copy(name = fields?.name.orEmpty())
+    fun payload(): String = fields?.takeIf { it != parsed() }?.toLink() ?: base
     val rawText = runCatching { payload() }.getOrDefault(base)
     val dirty = name != profileName || rawText != initialPayload ||
-        fields?.let { it != ShareLinkFields.read(base) } == true
-
-    fun edit(change: (ShareLinkValues) -> ShareLinkValues) {
-        fields = fields?.let(change)
-        error = null
-    }
+        fields?.let { it != parsed() } == true
 
     fun attempt(failureTitle: String, block: suspend CoroutineScope.() -> Unit) {
         if (busy) return
@@ -129,34 +124,21 @@ internal fun NativeProfileEditScreen(
     BackHandler(enabled = dirty || busy) { requestBack() }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).screenInsetsPadding().padding(horizontal = 18.dp, vertical = 16.dp),
+        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).screenInsetsPadding().padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         BackHeader({ requestBack() }, "Edit config")
-        GlassCard {
-            LabeledField("Name", name, { name = it.take(120); error = null }, enabled = !busy)
-            fields?.let { values ->
-                InsetDivider(16.dp)
-                LabeledField("Address", values.address, { text -> edit { it.copy(address = text.take(253)) } }, enabled = !busy, keyboardType = KeyboardType.Uri)
-                InsetDivider(16.dp)
-                LabeledField("Port", values.port, { text -> edit { it.copy(port = text.filter(Char::isDigit).take(5)) } }, enabled = !busy, keyboardType = KeyboardType.Number)
-                values.secret?.let { secret ->
-                    InsetDivider(16.dp)
-                    LabeledField(
-                        ShareLinkFields.secretLabel(base),
-                        secret,
-                        { text -> edit { it.copy(secret = text.take(1024)) } },
-                        enabled = !busy,
-                        masked = !secretVisible,
-                        trailing = {
-                            TextButton(onClick = { secretVisible = !secretVisible }) { Text(if (secretVisible) "Hide" else "Show") }
-                        },
-                    )
-                }
-                values.sni?.let { sni ->
-                    InsetDivider(16.dp)
-                    LabeledField("SNI", sni, { text -> edit { it.copy(sni = text.take(253)) } }, enabled = !busy, keyboardType = KeyboardType.Uri)
-                }
+        val form = fields
+        if (form != null) {
+            ConfigForm(form, enabled = !busy) { next ->
+                // The form's name is the config's name.
+                if (next.name != form.name) name = next.name
+                fields = next
+                error = null
+            }
+        } else {
+            GlassCard {
+                LabeledField("Name", name, { name = it.take(120); error = null }, enabled = !busy)
             }
         }
         GlassCard {
@@ -190,7 +172,7 @@ internal fun NativeProfileEditScreen(
                     value = rawText,
                     onValueChange = {
                         base = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES)
-                        fields = ShareLinkFields.read(base)
+                        fields = ConfigDraft.fromLink(base)?.copy(name = name)
                         error = null
                     },
                     placeholder = "Share link or Xray JSON",

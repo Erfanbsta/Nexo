@@ -305,7 +305,7 @@ class MainActivity : ComponentActivity() {
                                 subscriptionUserAgent = container.preferencesRepository.migratedSubscriptionUserAgent,
                                 migrationRecoveryMessage = migrationRecoveryMessage,
                                 onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
-                                onImportManually = { navController.navigate("import-profile") },
+                                onImportManually = { navController.navigate("new-config") },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
                                 onExportProfiles = exportProfiles,
                                 onDeleteProfiles = deleteProfiles,
@@ -329,6 +329,12 @@ class MainActivity : ComponentActivity() {
                                 onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
                                 onDeleteProfiles = deleteProfiles,
                                 onExportProfiles = exportProfiles,
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        screen("new-config") {
+                            NativeNewConfigScreen(
+                                importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
                                 onBack = { navController.popBackStack() },
                             )
                         }

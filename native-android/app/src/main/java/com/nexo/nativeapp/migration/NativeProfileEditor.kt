@@ -175,7 +175,12 @@ class NativeProfileEditor(
             } finally {
                 plaintext.fill(0)
             }
-            val updated = existing.copy(secretKey = encrypted)
+            val protocol = when (parsed) {
+                is ParsedNativeProfilePayload.ShareLink -> "VLESS"
+                is ParsedNativeProfilePayload.GenericShareLink -> parsed.protocol.uppercase()
+                is ParsedNativeProfilePayload.XrayJson -> "Xray JSON"
+            }
+            val updated = existing.copy(secretKey = encrypted, protocol = protocol)
             repository.save(updated)
             updated
         }
