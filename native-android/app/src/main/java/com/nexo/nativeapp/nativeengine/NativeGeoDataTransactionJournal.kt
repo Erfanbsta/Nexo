@@ -143,7 +143,7 @@ internal class NativeGeoDataTransactionJournal(\n    private val directorySync: 
                     target == NativeXrayAssetInstaller.GEOSITE_ASSET)
                 require(backup.matches(Regex("backup-[01]")))
                 val backing = item.optString("backing").takeIf {
-                    it.matches(Regex("""\\.nexo-xray-geodata-[A-Za-z0-9]+\\.dat"""))
+                    it.matches(Regex("""\.nexo-xray-geodata-[A-Za-z0-9]+\.dat"""))
                 }
                 Entry(target, backup, item.getBoolean("existed"), backing)
             }
