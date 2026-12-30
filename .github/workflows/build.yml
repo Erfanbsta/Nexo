@@ -3,12 +3,19 @@ name: Nexo Android Validation
 on:
   workflow_dispatch:
   workflow_call:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+      - 'native-android/**'
+      - 'scripts/**'
+      - 'gradle/**'
+      - 'CHANGELOG.md'
 
 permissions:
   contents: read
 
 concurrency:
-  group: nexo-android-${{ github.ref }}
+  group: nexo-android-validation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -52,6 +59,10 @@ jobs:
 
       - name: Run packaged libXray config tests on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # The action's emulator process inherits the step environment.
+          # This is NOT an action input under "with".
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
           target: google_apis
@@ -63,20 +74,26 @@ jobs:
           ram-size: 2048M
           heap-size: 512M
           emulator-boot-timeout: 600
+          disable-linux-hw-accel: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          env:
-            ANDROID_I_WANT_MY_TCG: yes
           pre-emulator-launch-script: |
-            # The action executes this hook with /usr/bin/sh, not Bash.
+            # android-emulator-runner executes this with /usr/bin/sh.
             set -eu
+            android_home="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+            if [ -z "$android_home" ]; then
+              echo "ANDROID_HOME/ANDROID_SDK_ROOT is not configured on the runner."
+              exit 1
+            fi
+
             echo "Runner storage before emulator launch:"
-            df -h / /home/runner /tmp "$ANDROID_HOME" 2>/dev/null || true
+            df -h / /home/runner /tmp "$android_home" 2>/dev/null || true
             df -i / /home/runner /tmp 2>/dev/null || true
-            qemu="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
-            if [[ -x "$qemu" ]]; then
-              missing="$(ldd "$qemu" | grep 'not found' || true)"
-              if [[ -n "$missing" ]]; then
+
+            qemu="$android_home/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+            if [ -x "$qemu" ]; then
+              missing="$(ldd "$qemu" 2>&1 | grep 'not found' || true)"
+              if [ -n "$missing" ]; then
                 echo "Android emulator is missing host shared libraries:"
                 echo "$missing"
                 exit 1
@@ -86,27 +103,39 @@ jobs:
               exit 1
             fi
           script: |
-            set -euo pipefail
+            # android-emulator-runner also executes this with /usr/bin/sh.
+            set -eu
+            serial="${ANDROID_SERIAL:-emulator-5554}"
+
             echo "Connected Android devices:"
             adb devices -l
-            adb wait-for-device
+            if ! timeout 120s adb -s "$serial" wait-for-device; then
+              echo "Emulator did not become available to ADB."
+              adb devices -l || true
+              adb logcat -d -t 300 || true
+              exit 1
+            fi
+
             booted=false
             for attempt in $(seq 1 60); do
-              if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; then
+              boot_state="$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              if [ "$boot_state" = "1" ]; then
                 booted=true
                 break
               fi
               sleep 2
             done
-            if [[ "$booted" != true ]]; then
+
+            if [ "$booted" != true ]; then
               echo "Emulator did not report sys.boot_completed=1."
               adb devices -l || true
               adb logcat -d -t 300 || true
               exit 1
             fi
-            adb shell settings put global window_animation_scale 0
-            adb shell settings put global transition_animation_scale 0
-            adb shell settings put global animator_duration_scale 0
+
+            adb -s "$serial" shell settings put global window_animation_scale 0
+            adb -s "$serial" shell settings put global transition_animation_scale 0
+            adb -s "$serial" shell settings put global animator_duration_scale 0
             cd native-android
             ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
 
