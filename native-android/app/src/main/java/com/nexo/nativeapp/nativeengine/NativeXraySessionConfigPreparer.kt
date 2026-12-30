@@ -6,17 +6,15 @@ import kotlinx.coroutines.withContext
 
 /**
  * Owns Xray session assembly and validates the canonical native-TUN config
- * with the same pinned libXray Core used by live sessions. The legacy packaged
- * CLI validator is used only when no in-process binding is supplied.
+ * with the same pinned libXray Core used by live sessions.
  *
- * Profile lookup and user policy remain in the application use case. This class
- * does not start a process, create a service, or claim packet-path readiness.
+ * The official in-process API is mandatory: this production path must never
+ * silently fall back to the legacy child-process validator.
  */
 class NativeXraySessionConfigPreparer internal constructor(
     private val assembler: NativeXrayConfigAssembler,
-    private val validator: NativeXrayConfigValidator,
-    private val libXray: NativeLibXrayApi? = null,
-    private val assetInstaller: NativeXrayAssetInstaller? = null,
+    private val libXray: NativeLibXrayApi,
+    private val assetInstaller: NativeXrayAssetInstaller,
 ) {
     suspend fun prepare(
         rawConfig: String,
@@ -39,67 +37,35 @@ class NativeXraySessionConfigPreparer internal constructor(
         }
 
         NativeDiagnosticsLogStore.info("Xray session config assembly completed (durationMs=${(System.nanoTime() - assemblyStartedNanos) / 1_000_000L}, configBytes=${sessionConfig.json.toByteArray(Charsets.UTF_8).size}).")
-
-        // The in-process libXray engine is authoritative for the active VPN path.
-        // The legacy packaged CLI is retained only for deprecated child-process flows;
-        // its older core version must not veto a config that the active runtime accepts.
-        if (libXray != null) {
-            NativeDiagnosticsLogStore.info("Nexo Xray compatibility policy check started.")
-            if (!NativeXrayConfigCompatibilityValidator.isSupported(sessionConfig.xrayTestJson())) {
-                NativeDiagnosticsLogStore.warn("Xray config rejected by Nexo compatibility policy.")
-                return Result.InvalidProfileConfig
-            }
-            NativeDiagnosticsLogStore.info("Nexo Xray compatibility policy accepted the config.")
-            NativeDiagnosticsLogStore.info("Xray runtime asset preparation started.")
-            val assetDirectory = try {
-                withContext(Dispatchers.IO) {
-                    requireNotNull(assetInstaller) {
-                        "libXray validation requires the app-private Xray asset installer."
-                    }.ensureInstalled().absolutePath
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                NativeDiagnosticsLogStore.warnFailure("Xray asset preparation", failure)
-                return Result.RuntimeAssetsUnavailable
-            }
-            NativeDiagnosticsLogStore.info("Xray runtime assets are ready.")
-            NativeDiagnosticsLogStore.info("libXray config test started (testConfigBytes=${sessionConfig.libXrayTestJson(assetDirectory).toByteArray(Charsets.UTF_8).size}).")
-            try {
-                withContext(Dispatchers.IO) {
-                    libXray.testXray(sessionConfig.libXrayTestJson(assetDirectory))
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                NativeDiagnosticsLogStore.warnFailure("libXray config test", failure)
-                return Result.EngineRejectedConfig
-            }
-            NativeDiagnosticsLogStore.info("libXray config test accepted; prepared session is ready.")
-            return Result.Ready(sessionConfig)
+        NativeDiagnosticsLogStore.info("Nexo Xray compatibility policy check started.")
+        if (!NativeXrayConfigCompatibilityValidator.isSupported(sessionConfig.xrayTestJson())) {
+            NativeDiagnosticsLogStore.warn("Xray config rejected by Nexo compatibility policy.")
+            return Result.InvalidProfileConfig
         }
+        NativeDiagnosticsLogStore.info("Nexo Xray compatibility policy accepted the config.")
 
-        // Compatibility fallback for isolated legacy callers/tests that have no
-        // in-process libXray binding. Production Nexo wiring always supplies libXray.
-        val validation = try {
-            withContext(Dispatchers.IO) { validator.validate(sessionConfig.xrayTestJson()) }
+        NativeDiagnosticsLogStore.info("Xray runtime asset preparation started.")
+        val assetDirectory = try {
+            withContext(Dispatchers.IO) { assetInstaller.ensureInstalled().absolutePath }
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            return Result.EngineValidationFailed
+        } catch (failure: Exception) {
+            NativeDiagnosticsLogStore.warnFailure("Xray asset preparation", failure)
+            return Result.RuntimeAssetsUnavailable
         }
-
-        return when (validation) {
-            NativeXrayConfigValidator.ValidationResult.Valid -> Result.Ready(sessionConfig)
-            NativeXrayConfigValidator.ValidationResult.InvalidInput,
-            NativeXrayConfigValidator.ValidationResult.ConfigTooLarge,
-            NativeXrayConfigValidator.ValidationResult.UnsupportedFeature -> Result.InvalidProfileConfig
-            NativeXrayConfigValidator.ValidationResult.AssetsUnavailable -> Result.RuntimeAssetsUnavailable
-            NativeXrayConfigValidator.ValidationResult.RuntimeUnavailable -> Result.RuntimeUnavailable
-            NativeXrayConfigValidator.ValidationResult.StorageFailure -> Result.PrivateStorageFailure
-            NativeXrayConfigValidator.ValidationResult.TimedOut -> Result.EngineValidationTimedOut
-            NativeXrayConfigValidator.ValidationResult.Rejected -> Result.EngineRejectedConfig
+        NativeDiagnosticsLogStore.info("Xray runtime assets are ready.")
+        val testConfig = sessionConfig.libXrayTestJson(assetDirectory)
+        NativeDiagnosticsLogStore.info("libXray config test started (testConfigBytes=${testConfig.toByteArray(Charsets.UTF_8).size}).")
+        try {
+            withContext(Dispatchers.IO) { libXray.testXray(testConfig) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            NativeDiagnosticsLogStore.warnFailure("libXray config test", failure)
+            return Result.EngineRejectedConfig
         }
+        NativeDiagnosticsLogStore.info("libXray config test accepted; prepared session is ready.")
+        return Result.Ready(sessionConfig)
     }
 
     sealed interface Result {
