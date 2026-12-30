@@ -76,7 +76,7 @@ class NativeGeoDataUpdaterTest {
             runtimeIsActive = { true },
         )
 
-        val failure = runCatching { updater.update(runtimeStopped = false) }.exceptionOrNull()
+        val failure = runCatching { updater.update() }.exceptionOrNull()
 
         assertTrue(failure is IllegalArgumentException)
         assertEquals(0, requireNotNull(directory.listFiles()).size)
