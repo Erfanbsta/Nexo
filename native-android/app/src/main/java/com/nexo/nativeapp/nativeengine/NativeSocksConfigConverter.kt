@@ -21,8 +21,22 @@ object NativeSocksConfigConverter {
         parsed.userInfo.takeIf { it.isNotBlank() }?.let { rawCredentials ->
             var credentials = URLDecoder.decode(rawCredentials.replace("+", "%2B"), Charsets.UTF_8.name())
             if (':' !in credentials) {
-                credentials = runCatching { String(java.util.Base64.getDecoder().decode(credentials), Charsets.UTF_8) }
-                    .getOrDefault(credentials)
+                val decoded = runCatching { java.util.Base64.getDecoder().decode(credentials) }
+                    .recoverCatching { java.util.Base64.getUrlDecoder().decode(credentials) }
+                    .getOrNull()
+                if (decoded != null) {
+                    credentials = try {
+                        Charsets.UTF_8.newDecoder()
+                            .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                            .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                            .decode(java.nio.ByteBuffer.wrap(decoded))
+                            .toString()
+                    } catch (failure: Exception) {
+                        throw IllegalArgumentException("SOCKS credentials are not valid UTF-8.", failure)
+                    } finally {
+                        decoded.fill(0)
+                    }
+                }
             }
             val username = credentials.substringBefore(':')
             val password = credentials.substringAfter(':', "")
