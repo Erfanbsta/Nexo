@@ -1,31 +1,8 @@
-name: Nexo Android
+name: Nexo Android Validation
 
 on:
   workflow_dispatch:
-    inputs:
-      publish_release:
-        description: Build a signed APK and publish a GitHub Release (otherwise validation only)
-        required: true
-        type: boolean
-        default: false
-      release_channel:
-        description: Choose Stable for the final release or Beta for an explicitly requested pre-release
-        required: true
-        type: choice
-        options:
-          - stable
-          - beta
-        default: beta
-      release_tag:
-        description: Stable vX.Y.Z or beta vX.Y.Z-beta.N (used only when publishing)
-        required: true
-        type: string
-        default: "v6.1.0-beta.3"
-      stable_device_acceptance_confirmed:
-        description: Confirm physical-device VPN, DNS, network-handover and no-leak acceptance before publishing Stable
-        required: true
-        type: boolean
-        default: false
+  workflow_call:
 
 permissions:
   contents: read
@@ -38,7 +15,7 @@ jobs:
   validate:
     name: Build, verify and test Native Android
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 50
     permissions:
       contents: read
     steps:
@@ -79,202 +56,50 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          profile: pixel_6
+          profile: Nexus 6
+          avd-name: nexo-api35-x86_64
+          force-avd-creation: true
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          disk-size: 6G
+          sdcard-path-or-size: 512M
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: cd native-android && ./gradlew :app:connectedDebugAndroidTest --no-daemon
-
-      # Keep useful failure diagnostics in the job log; do not upload artifacts.
-      - name: Print Native unit-test failure details
-        if: always()
-        run: |
-          python3 - <<'PY'
-          import glob
-          import xml.etree.ElementTree as ET
-
-          reports = sorted(glob.glob(
-              "native-android/app/build/test-results/testDebugUnitTest/**/*.xml",
-              recursive=True,
-          ))
-          failures = []
-          malformed = []
-          for report in reports:
-              try:
-                  root = ET.parse(report).getroot()
-              except (ET.ParseError, OSError) as exc:
-                  malformed.append((report, str(exc)))
-                  continue
-              for case in root.iter("testcase"):
-                  for failure in list(case.findall("failure")) + list(case.findall("error")):
-                      failures.append((
-                          case.attrib.get("classname", "unknown"),
-                          case.attrib.get("name", "unknown"),
-                          failure.attrib.get("message", ""),
-                          (failure.text or "").strip(),
-                      ))
-
-          print(f"JUnit XML reports found: {len(reports)}")
-          if malformed:
-              print(f"Unreadable JUnit reports: {len(malformed)}")
-              for path, error in malformed:
-                  print(f"  {path}: {error}")
-          if not reports:
-              print("No JUnit XML reports were produced; inspect the Gradle task output above.")
-          elif not failures:
-              print("No failing test cases found in the available JUnit reports.")
-          else:
-              print(f"JUnit failure details: {len(failures)} failing test cases")
-              for classname, name, message, detail in failures:
-                  print(f"\nFAIL: {classname} > {name}")
-                  if message:
-                      print(f"Message: {message}")
-                  if detail:
-                      print(detail[:12000])
-          PY
-
-      # Debug APK and test reports stay on the ephemeral runner. No artifact quota usage.
-
-  release:
-    name: Sign and publish GitHub Release
-    if: ${{ inputs.publish_release }}
-    needs: validate
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Validate release tag and changelog
-        id: release
-        env:
-          TAG: ${{ inputs.release_tag }}
-          STABLE_DEVICE_ACCEPTANCE: ${{ inputs.stable_device_acceptance_confirmed }}
-        run: |
-          set -euo pipefail
-          CHANNEL="${{ inputs.release_channel }}"
-          if [[ "$CHANNEL" == "stable" && "$STABLE_DEVICE_ACCEPTANCE" != "true" ]]; then
-            echo "Stable publishing requires explicit confirmation of physical-device VPN and no-leak acceptance."
-            exit 1
-          fi
-          if [[ "$CHANNEL" == "stable" ]]; then
-            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Stable tags must use vX.Y.Z'; exit 1; }
-          elif [[ "$CHANNEL" == "beta" ]]; then
-            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]] || { echo 'Beta tags must use vX.Y.Z-beta.N'; exit 1; }
-          else
-            echo 'Unsupported release channel'
-            exit 1
-          fi
-          VERSION="${TAG#v}"
-          grep -Eq "^## (\\[$VERSION\\]|$VERSION)$" CHANGELOG.md || { echo "Version $VERSION is missing from CHANGELOG.md"; exit 1; }
-          echo "version_name=$VERSION" >> "$GITHUB_OUTPUT"
-          VERSION_CODE=$((GITHUB_RUN_NUMBER + 35))
-          [[ "$VERSION_CODE" -gt 59 ]] || { echo "Release versionCode must exceed the 6.1.0-beta.1 fallback baseline (59)."; exit 1; }
-          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
-
-          if git ls-remote --exit-code origin "refs/tags/$TAG" >/dev/null 2>&1; then
-            git fetch --quiet origin "refs/tags/$TAG"
-            [[ "$(git rev-parse "$TAG^{commit}")" == "$GITHUB_SHA" ]] || {
-              echo "Existing tag $TAG does not point to this workflow commit."
+          pre-emulator-launch-script: |
+            echo "Runner storage before emulator launch:"
+            df -h / /home/runner /tmp "$ANDROID_HOME" 2>/dev/null || true
+            df -i / /home/runner /tmp 2>/dev/null || true
+          script: |
+            set -euo pipefail
+            echo "Connected Android devices:"
+            adb devices -l
+            adb wait-for-device
+            booted=false
+            for attempt in $(seq 1 60); do
+              if [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]]; then
+                booted=true
+                break
+              fi
+              sleep 2
+            done
+            if [[ "$booted" != true ]]; then
+              echo "Emulator did not report sys.boot_completed=1."
+              adb devices -l || true
+              adb logcat -d -t 300 || true
               exit 1
-            }
-          fi
-
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]] || {
-              echo "Release $TAG already exists and is not a draft."
-              exit 1
-            }
-          fi
-
-      - name: Configure permanent release signing
-        env:
-          KEYSTORE_B64: ${{ secrets.NEXO_UPLOAD_KEYSTORE_BASE64 }}
-          STORE_PASS: ${{ secrets.NEXO_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.NEXO_KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.NEXO_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          for name in KEYSTORE_B64 STORE_PASS KEY_ALIAS KEY_PASS; do
-            [[ -n "${!name}" ]] || { echo "Missing signing secret $name"; exit 1; }
-          done
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > native-android/nexo-upload-keystore.jks
-          keytool -list -keystore native-android/nexo-upload-keystore.jks -storepass "$STORE_PASS" -alias "$KEY_ALIAS" >/dev/null
-          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=nexo-upload-keystore.jks\n' "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > native-android/key.properties
-
-      - name: Assemble signed release APK
-        working-directory: native-android
-        env:
-          VERSION_NAME: ${{ steps.release.outputs.version_name }}
-          VERSION_CODE: ${{ steps.release.outputs.version_code }}
-        run: ./gradlew :app:assembleRelease --no-daemon -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
-
-      - name: Verify signed ABI and universal APKs
-        run: |
-          set -euo pipefail
-          APK_DIR="native-android/app/build/outputs/apk/release"
-          verify_split() {
-            local abi="$1"
-            local apk="$APK_DIR/app-$abi-release.apk"
-            [[ -s "$apk" ]] || { echo "Missing expected release APK: $apk"; exit 1; }
-            python3 scripts/verify_native_android_runtime.py --apk "$apk" --expected-abis "$abi"
-          }
-          verify_split arm64-v8a
-          verify_split armeabi-v7a
-          verify_split x86
-          verify_split x86_64
-          UNIVERSAL="$APK_DIR/app-universal-release.apk"
-          [[ -s "$UNIVERSAL" ]] || { echo "Missing universal APK: $UNIVERSAL"; exit 1; }
-          python3 scripts/verify_native_android_runtime.py --apk "$UNIVERSAL"
-
-      - name: Prepare release assets
-        env:
-          TAG: ${{ inputs.release_tag }}
-        run: |
-          set -euo pipefail
-          APK_DIR="native-android/app/build/outputs/apk/release"
-          mkdir -p release-assets
-          # Keep the historical generic download as the ARM64 build.
-          cp "$APK_DIR/app-arm64-v8a-release.apk" "release-assets/Nexo-$TAG.apk"
-          cp "$APK_DIR/app-arm64-v8a-release.apk" "release-assets/Nexo-$TAG-arm64-v8a.apk"
-          cp "$APK_DIR/app-armeabi-v7a-release.apk" "release-assets/Nexo-$TAG-armeabi-v7a.apk"
-          cp "$APK_DIR/app-x86-release.apk" "release-assets/Nexo-$TAG-x86.apk"
-          cp "$APK_DIR/app-x86_64-release.apk" "release-assets/Nexo-$TAG-x86_64.apk"
-          cp "$APK_DIR/app-universal-release.apk" "release-assets/Nexo-$TAG-universal.apk"
-          cd release-assets
-          sha256sum Nexo-"$TAG"*.apk > SHA256SUMS.txt
-
-      - name: Create draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.release_tag }}
-        run: |
-          set -euo pipefail
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            args=(--draft --target "$GITHUB_SHA" --title "Nexo $TAG" --generate-notes)
-            if [[ "${{ inputs.release_channel }}" == "beta" ]]; then
-              args+=(--prerelease)
             fi
-            gh release create "$TAG" "${args[@]}"
-          fi
+            adb shell settings put global window_animation_scale 0
+            adb shell settings put global transition_animation_scale 0
+            adb shell settings put global animator_duration_scale 0
+            cd native-android
+            ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
 
-      - name: Upload APK and checksum to draft Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.release_tag }}
-        run: gh release upload "$TAG" release-assets/Nexo-"$TAG"*.apk release-assets/SHA256SUMS.txt --clobber
-
-      - name: Publish Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.release_tag }}
-        run: gh release edit "$TAG" --draft=false
+      - name: Print Android test diagnostics
+        if: failure()
+        run: |
+          echo "Generated test reports and failure files:"
+          find native-android/app/build -type f \( -name '*.xml' -o -name '*failure*' \) -print 2>/dev/null | head -100 || true
+          echo "Connected instrumentation output directory:"
+          find native-android/app/build/outputs/androidTest-results -maxdepth 5 -type f -print 2>/dev/null | head -100 || true
