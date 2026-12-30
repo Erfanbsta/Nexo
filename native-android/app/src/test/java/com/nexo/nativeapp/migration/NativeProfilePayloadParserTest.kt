@@ -19,8 +19,8 @@ class NativeProfilePayloadParserTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun rejectsVlessLinkWithUnsupportedTransportDuringImport() {
-        NativeProfilePayloadParser.parse("vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=kcp#bad")
+    fun rejectsVlessLinkWithUnknownTransportDuringImport() {
+        NativeProfilePayloadParser.parse("vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?type=made-up#bad")
     }
 
     @Test fun acceptsValidatedTrojanShareLink() {
