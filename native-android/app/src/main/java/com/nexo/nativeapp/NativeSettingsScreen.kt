@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.nexo.nativeapp.nativeengine.NativeGeoDataUpdater
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
 import com.nexo.nativeapp.domain.RoutingPreset
@@ -53,6 +54,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun NativeSettingsScreen(
     preferences: AppPreferencesRepository,
+    geoDataUpdater: NativeGeoDataUpdater,
     onOpenNetworkSection: (String) -> Unit,
     onOpenLogs: () -> Unit,
     onOpenAbout: () -> Unit,
@@ -222,6 +224,8 @@ internal fun NativeSettingsScreen(
                 icon = R.drawable.ic_download,
             )
         }
+
+        NativeGeoDataManagementCard(geoDataUpdater)
 
         SectionCaption("Diagnostics")
         GlassCard {

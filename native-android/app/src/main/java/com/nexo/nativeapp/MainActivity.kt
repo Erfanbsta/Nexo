@@ -452,6 +452,7 @@ class MainActivity : ComponentActivity() {
                         screen("settings") {
                             NativeSettingsScreen(
                                 preferences = container.preferencesRepository,
+                                geoDataUpdater = container.nativeGeoDataUpdater,
                                 forceReduceMotion = systemAnimationsDisabled,
                                 onTabBarScrollingChanged = { tabBarScrolling = it },
                                 onOpenNetworkSection = { navController.navigate("network-settings?section=$it") },
