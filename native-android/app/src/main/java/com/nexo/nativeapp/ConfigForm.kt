@@ -127,6 +127,7 @@ internal fun ConfigForm(draft: ConfigDraft, enabled: Boolean, onChange: (ConfigD
                     field("Peer public key", "publickey")
                     field("Pre-shared key (optional)", "presharedkey", KeyboardType.Password)
                     field("Local addresses, e.g. 10.0.0.2/32", "address")
+                    field("Allowed IPs, e.g. 0.0.0.0/0, ::/0", "allowedips")
                     field("Reserved, e.g. 1,2,3", "reserved")
                     field("MTU", "mtu", KeyboardType.Number, 5)
                     field("Keep-alive seconds", "keepalive", KeyboardType.Number, 5)
@@ -196,6 +197,7 @@ internal fun ConfigForm(draft: ConfigDraft, enabled: Boolean, onChange: (ConfigD
                     field("Public key", "pbk")
                     field("Short ID", "sid", limit = 16)
                     field("SpiderX", "spx")
+                    field("Post-quantum verification (ML-DSA-65)", "pqv", KeyboardType.Text, 8192)
                 }
             }
         }
