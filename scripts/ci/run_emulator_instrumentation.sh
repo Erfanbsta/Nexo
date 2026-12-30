@@ -15,29 +15,16 @@ if ! timeout 180s adb -s "$serial" wait-for-device; then
   exit 1
 fi
 
-booted=false
-attempt=0
-while [ "$attempt" -lt 120 ]; do
-  attempt=$((attempt + 1))
-  boot_state="$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-  if [ "$boot_state" = "1" ]; then
-    booted=true
-    break
-  fi
-  sleep 2
-done
-
-if [ "$booted" != true ]; then
-  echo "Emulator did not report sys.boot_completed=1 within 240 seconds."
+# android-emulator-runner only invokes this script after sys.boot_completed=1.
+# Keep a single defensive check rather than polling for boot a second time.
+boot_state="$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+if [ "$boot_state" != "1" ]; then
+  echo "Emulator runner started the test script before Android boot completed."
   adb devices -l || true
   adb logcat -d -t 500 || true
   exit 1
 fi
 
 echo "Emulator boot completed; running packaged libXray instrumentation tests."
-adb -s "$serial" shell settings put global window_animation_scale 0
-adb -s "$serial" shell settings put global transition_animation_scale 0
-adb -s "$serial" shell settings put global animator_duration_scale 0
-
 cd native-android
 ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
