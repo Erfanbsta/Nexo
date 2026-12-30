@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.ExitTransition
@@ -199,7 +201,9 @@ class MainActivity : ComponentActivity() {
                 val density = LocalDensity.current
                 val statusBar by rememberUpdatedState(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
                 val navigationBar by rememberUpdatedState(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
-                var bottomBarHeight by remember { mutableStateOf(navigationBar + 76.dp) }
+                var bottomBarHeight by remember { mutableStateOf(navigationBar + 84.dp) }
+                var tabBarScrolling by remember { mutableStateOf(false) }
+                LaunchedEffect(route) { if (route !in TAB_ROUTES) tabBarScrolling = false }
                 // Each destination gets an opaque background (so sliding screens do not show
                 // through each other) and the insets that apply to it.
                 fun NavGraphBuilder.screen(
@@ -297,6 +301,7 @@ class MainActivity : ComponentActivity() {
                                 hapticsEnabled = container.preferencesRepository.hapticsEnabled,
                                 reduceMotionEnabled = container.preferencesRepository.reduceMotionEnabled,
                                 forceReduceMotion = systemAnimationsDisabled,
+                                onTabBarScrollingChanged = { tabBarScrolling = it },
                                 connection = connection,
                                 requestNotificationPermission = requestNotificationPermission,
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
@@ -448,6 +453,7 @@ class MainActivity : ComponentActivity() {
                             NativeSettingsScreen(
                                 preferences = container.preferencesRepository,
                                 forceReduceMotion = systemAnimationsDisabled,
+                                onTabBarScrollingChanged = { tabBarScrolling = it },
                                 onOpenNetworkSection = { navController.navigate("network-settings?section=$it") },
                                 onOpenLogs = { navController.navigate("logs") },
                                 onOpenAbout = { navController.navigate("about") },
@@ -470,14 +476,14 @@ class MainActivity : ComponentActivity() {
                             NativeAboutScreen(onBack = { navController.popBackStack() }, reduceMotion = motionReduced)
                         }
                     }
-                    BackdropBlur(backdrop, atTop = true, Modifier.fillMaxWidth().height(statusBar + 10.dp))
+                    BackdropBlur(backdrop, atTop = true, Modifier.fillMaxWidth().height(statusBar + 18.dp))
                     AnimatedVisibility(
-                        visible = route in TAB_ROUTES,
+                        visible = route in TAB_ROUTES && !tabBarScrolling,
                         modifier = Modifier.align(Alignment.BottomCenter),
                         enter = if (motionReduced) EnterTransition.None
-                        else slideInVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) { it },
+                        else fadeIn(tween(170, easing = NexoMotion.Easing)) + slideInVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) { it },
                         exit = if (motionReduced) ExitTransition.None
-                        else slideOutVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) { it },
+                        else fadeOut(tween(130, easing = NexoMotion.Easing)) + slideOutVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) { it },
                     ) {
                         Box(Modifier.onSizeChanged { bottomBarHeight = with(density) { it.height.toDp() } }) {
                             BackdropBlur(backdrop, atTop = false, Modifier.matchParentSize())

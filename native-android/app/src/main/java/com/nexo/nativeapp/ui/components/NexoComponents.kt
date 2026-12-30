@@ -194,6 +194,7 @@ fun PingTestButton(
         angle
     } else -35f
     val gaugeColor = if (loading) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+    val stopScale by animateFloatAsState(if (loading) 1f else 0f, tween(if (reduceMotion) 0 else 180), label = "ping-cancel-icon-scale")
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -202,30 +203,40 @@ fun PingTestButton(
         shadowElevation = 2.dp,
         modifier = modifier.size(48.dp)
             .alpha(if (enabled || loading) 1f else 0.4f)
-            .semantics { contentDescription = if (loading) "Testing ping" else "Test ping" },
+            .semantics { contentDescription = if (loading) "Cancel ping test" else "Test ping" },
     ) {
         Canvas(Modifier.padding(11.dp).size(26.dp)) {
             val stroke = 2.dp.toPx()
             val inset = 2.dp.toPx()
-            drawArc(
-                color = gaugeColor,
-                startAngle = 200f,
-                sweepAngle = 140f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = Size(size.width - inset * 2, size.height - inset * 2),
-                style = Stroke(width = stroke, cap = StrokeCap.Round),
-            )
-            rotateCanvas(needleAngle, pivot = Offset(size.width / 2f, size.height / 2f)) {
-                drawLine(
+            if (loading) {
+                // The animated gauge smoothly gives way to a clear stop control while running.
+                drawRoundRect(
                     color = gaugeColor,
-                    start = Offset(size.width / 2f, size.height / 2f),
-                    end = Offset(size.width / 2f, size.height * 0.20f),
-                    strokeWidth = stroke,
-                    cap = StrokeCap.Round,
+                    topLeft = Offset(size.width * (0.5f - 0.16f * stopScale), size.height * (0.5f - 0.16f * stopScale)),
+                    size = Size(size.width * 0.32f * stopScale, size.height * 0.32f * stopScale),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(stroke, stroke),
                 )
+            } else {
+                drawArc(
+                    color = gaugeColor,
+                    startAngle = 200f,
+                    sweepAngle = 140f,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - inset * 2, size.height - inset * 2),
+                    style = Stroke(width = stroke, cap = StrokeCap.Round),
+                )
+                rotateCanvas(needleAngle, pivot = Offset(size.width / 2f, size.height / 2f)) {
+                    drawLine(
+                        color = gaugeColor,
+                        start = Offset(size.width / 2f, size.height / 2f),
+                        end = Offset(size.width / 2f, size.height * 0.20f),
+                        strokeWidth = stroke,
+                        cap = StrokeCap.Round,
+                    )
+                }
+                drawCircle(gaugeColor, radius = stroke * 1.25f, center = Offset(size.width / 2f, size.height / 2f))
             }
-            drawCircle(gaugeColor, radius = stroke * 1.25f, center = Offset(size.width / 2f, size.height / 2f))
         }
     }
 }

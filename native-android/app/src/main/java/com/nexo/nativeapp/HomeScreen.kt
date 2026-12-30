@@ -18,6 +18,9 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.Animatable
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -114,6 +117,7 @@ internal fun HomeScreen(
     onExportProfiles: suspend (List<String>) -> List<String>,
     onDeleteProfiles: suspend (List<String>) -> Unit,
     forceReduceMotion: Boolean = false,
+    onTabBarScrollingChanged: (Boolean) -> Unit = {},
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
     val selectedId by selectedProfileId.collectAsState(initial = null)
@@ -149,27 +153,32 @@ internal fun HomeScreen(
         connectionWasConnected = connectedNow
     }
     var pingBatchWasRunning by remember { mutableStateOf(false) }
+    var pingCancelledByUser by remember { mutableStateOf(false) }
     LaunchedEffect(testing) {
         if (testing) {
             pingBatchWasRunning = true
         } else if (pingBatchWasRunning) {
             // Give one subtle confirmation only after the entire ping batch has finished.
-            if (latestHaptics.value) NexoHaptics.tick(hapticContext)
+            if (latestHaptics.value && !pingCancelledByUser) NexoHaptics.tick(hapticContext)
+            pingCancelledByUser = false
             pingBatchWasRunning = false
         }
     }
 
-    var subscriptionRefreshVersion by remember { mutableStateOf(0) }
-    fun runPingTest() = pingSession.test(profileList)
-    var pingedRefreshVersion by remember { mutableStateOf(0) }
-    LaunchedEffect(subscriptionRefreshVersion, summaries, state) {
-        if (subscriptionRefreshVersion > pingedRefreshVersion && state == State.Disconnected &&
-            profileList.isNotEmpty() && profileList.all { it.id in summaries } && !testing
-        ) {
-            pingedRefreshVersion = subscriptionRefreshVersion
-            runPingTest()
+    var refreshedSubscriptionId by remember { mutableStateOf<String?>(null) }
+    fun runPingTest(targets: List<ProfileReference> = profileList) = pingSession.toggleTest(targets)
+    LaunchedEffect(refreshedSubscriptionId, links, state, testing, profileList, summaries) {
+        val sourceId = refreshedSubscriptionId ?: return@LaunchedEffect
+        if (state != State.Disconnected) {
+            refreshedSubscriptionId = null
+        } else if (!testing) {
+            val ids = links[sourceId].orEmpty()
+            val sourceProfiles = profileList.filter { it.id in ids && it.id in summaries }
+            refreshedSubscriptionId = null
+            if (sourceProfiles.isNotEmpty()) runPingTest(sourceProfiles)
         }
     }
+    var collapsedSourceIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
     val userAgent by subscriptionUserAgent.collectAsState(initial = null)
     var menuOpen by remember { mutableStateOf(false) }
     var importMessage by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
@@ -179,7 +188,7 @@ internal fun HomeScreen(
         remember { NativeSubscriptionFetcher() },
         subscriptionImporter,
         userAgent,
-        onRefreshed = { subscriptionRefreshVersion++ },
+        onRefreshed = { sourceId -> refreshedSubscriptionId = sourceId },
     )
     val imports = rememberImportActions(
         importer,
@@ -290,6 +299,7 @@ internal fun HomeScreen(
         alpha = 1f - abs(tabSlide.value)
     }
     val listState = rememberLazyListState()
+    LaunchedEffect(listState.isScrollInProgress) { onTabBarScrollingChanged(listState.isScrollInProgress) }
     val life = rememberListLife(listState, reduceMotion)
     // The gesture block is created once, so it must reach the latest tab state through this.
     val swipeTo by rememberUpdatedState<(Int) -> Unit>({ switchTab(it) })
@@ -313,10 +323,18 @@ internal fun HomeScreen(
                 Box(Modifier.align(Alignment.CenterStart)) {
                     PingTestButton(
                         onClick = {
-                            if (!testing && state == State.Disconnected && summaries.isNotEmpty()) runPingTest()
+                            if (testing) {
+                                if (!ping.cancelling) {
+                                    pingCancelledByUser = true
+                                    if (haptics) NexoHaptics.tick(hapticContext)
+                                    runPingTest()
+                                }
+                            } else if (state == State.Disconnected && summaries.isNotEmpty()) {
+                                runPingTest()
+                            }
                         },
-                        enabled = !testing && state == State.Disconnected && summaries.isNotEmpty(),
-                        loading = testing,
+                        enabled = (!ping.cancelling && (testing || state == State.Disconnected)) && summaries.isNotEmpty(),
+                        loading = testing && !ping.cancelling,
                         reduceMotion = reduceMotion,
                     )
                 }
@@ -416,6 +434,15 @@ internal fun HomeScreen(
             }
         }
         item { Box(Modifier.size(12.dp)) }
+        if (tab == 1 && sourceList.isNotEmpty()) item(key = "subscription-collapse-all") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = {
+                    collapsedSourceIds = if (collapsedSourceIds.containsAll(sourceList.map { it.id })) emptySet() else sourceList.map { it.id }.toSet()
+                }) {
+                    Text(if (collapsedSourceIds.containsAll(sourceList.map { it.id })) "Expand all subscriptions" else "Collapse all subscriptions")
+                }
+            }
+        }
         if (tab == 0) {
             if (local.isEmpty()) item {
                 GlassCard {
@@ -435,11 +462,22 @@ internal fun HomeScreen(
             if (sourceList.isEmpty()) item { EmptyHint("No subscriptions yet. Tap Add subscription.") }
             sourceList.forEach { source ->
                 val members = membersBySource[source.id].orEmpty()
+                val expanded = source.id !in collapsedSourceIds
                 item(key = "source-${source.id}") {
-                    GroupedRow(0, members.size + 1, Modifier.alive(life, "source-${source.id}").then(slideIn)) { SourceHeader(source, members.size, subscriptions, reduceMotion) }
+                    GroupedRow(0, members.size + 1, Modifier.alive(life, "source-${source.id}").then(slideIn)) {
+                        SourceHeader(source, members.size, subscriptions, reduceMotion, expanded) {
+                            collapsedSourceIds = if (expanded) collapsedSourceIds + source.id else collapsedSourceIds - source.id
+                        }
+                    }
                 }
                 itemsIndexed(members, key = { _, it -> "${source.id}-${it.id}" }) { index, profile ->
-                    row(profile, index + 1, members.size + 1, Modifier.animateItem().alive(life, "${source.id}-${profile.id}"))
+                    AnimatedVisibility(
+                        visible = expanded,
+                        enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else expandVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
+                        exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else shrinkVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
+                    ) {
+                        row(profile, index + 1, members.size + 1, Modifier.animateItem().alive(life, "${source.id}-${profile.id}"))
+                    }
                 }
             }
         }
@@ -469,10 +507,11 @@ private fun SourceHeader(
     serverCount: Int,
     actions: SubscriptionActions,
     reduceMotion: Boolean,
+    expanded: Boolean,
+    onToggleExpanded: () -> Unit,
 ) {
     val updated = source.lastFetchAtMillis?.let {
-        java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
-            .format(java.util.Date(it))
+        java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it))
     }
     val failed = source.lastFetchStatus?.startsWith("ERROR:") == true
     var moreOpen by remember { mutableStateOf(false) }
@@ -488,12 +527,19 @@ private fun SourceHeader(
             val state = when {
                 updated == null -> "Never updated"
                 failed -> "Update failed $updated"
-                else -> "Updated $updated"
+                else -> "Updated at $updated"
             }
             Text(
                 "$serverCount ${if (serverCount == 1) "config" else "configs"} • $state",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        IconButton(onClick = onToggleExpanded, modifier = Modifier.size(42.dp)) {
+            Icon(
+                painterResource(R.drawable.ic_chevron),
+                if (expanded) "Collapse ${source.displayName}" else "Expand ${source.displayName}",
+                Modifier.size(20.dp).graphicsLayer { rotationZ = if (expanded) 90f else 0f },
             )
         }
         SyncButton(

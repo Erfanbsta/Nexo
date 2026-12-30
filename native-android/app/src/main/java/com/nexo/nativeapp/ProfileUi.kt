@@ -11,6 +11,8 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -178,7 +180,7 @@ private val SignalFailed = Color(0xFFE5484D)
 
 /**
  * Four ascending bars without a number. While [latencyMillis] is null the bars light up
- * one after another; a result fills them green or yellow by delay, and red means timeout.
+ * one after another; a result fills them green or yellow by delay, and gray crossed-out bars mean timeout.
  */
 @Composable
 private fun SignalBars(latencyMillis: Long?, reduceMotion: Boolean) {
@@ -186,7 +188,9 @@ private fun SignalBars(latencyMillis: Long?, reduceMotion: Boolean) {
     val color = when (quality?.tone) {
         SignalTone.GOOD -> SignalGood
         SignalTone.SLOW -> SignalSlow
+        SignalTone.WEAK -> SignalFailed
         SignalTone.FAILED -> SignalFailed
+        SignalTone.TIMEOUT -> Color.Gray
         null -> MaterialTheme.colorScheme.primary
     }
     val lit = when {
@@ -208,20 +212,28 @@ private fun SignalBars(latencyMillis: Long?, reduceMotion: Boolean) {
         latencyMillis < 0 -> "Ping timed out"
         else -> "Ping $latencyMillis milliseconds"
     }
-    Row(
-        Modifier.height(16.dp).semantics { contentDescription = description },
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        for (bar in 1..4) {
-            val idle = if (quality?.tone == SignalTone.FAILED) SignalFailed.copy(alpha = 0.35f)
-            else MaterialTheme.colorScheme.outlineVariant
-            val barColor by animateColorAsState(
-                if (bar <= lit) color else idle,
-                tween(if (reduceMotion) 0 else 180, delayMillis = if (reduceMotion || quality == null) 0 else (bar - 1) * 90),
-                label = "signal-bar-$bar",
-            )
-            Box(Modifier.width(4.dp).height((4 + bar * 3).dp).clip(CircleShape).background(barColor))
+    Box(Modifier.height(16.dp).semantics { contentDescription = description }) {
+        Row(
+            Modifier.height(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            for (bar in 1..4) {
+                val idle = if (quality?.tone == SignalTone.TIMEOUT) Color.Gray.copy(alpha = 0.35f)
+                else if (quality?.tone == SignalTone.FAILED) SignalFailed.copy(alpha = 0.35f)
+                else MaterialTheme.colorScheme.outlineVariant
+                val barColor by animateColorAsState(
+                    if (bar <= lit) color else idle,
+                    tween(if (reduceMotion) 0 else 180, delayMillis = if (reduceMotion || quality == null) 0 else (bar - 1) * 90),
+                    label = "signal-bar-$bar",
+                )
+                Box(Modifier.width(4.dp).height((4 + bar * 3).dp).clip(CircleShape).background(barColor))
+            }
+        }
+        if (quality?.tone == SignalTone.TIMEOUT) {
+            Canvas(Modifier.width(22.dp).height(16.dp)) {
+                drawLine(Color.Gray, Offset(0f, size.height * 0.82f), Offset(size.width, size.height * 0.18f), strokeWidth = 1.5.dp.toPx())
+            }
         }
     }
 }
