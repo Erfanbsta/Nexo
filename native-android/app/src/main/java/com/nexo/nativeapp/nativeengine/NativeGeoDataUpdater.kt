@@ -21,8 +21,11 @@ internal class NativeGeoDataUpdater(
     private val assetDirectory: File,
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) {
-    suspend fun update(): UpdateResult = withContext(Dispatchers.IO) {
-        synchronized(LOCK) { updateBlocking() }
+    suspend fun update(runtimeStopped: Boolean): UpdateResult {
+        require(runtimeStopped) { "GeoData can only be replaced while the VPN runtime is stopped." }
+        return withContext(Dispatchers.IO) {
+            synchronized(LOCK) { updateBlocking() }
+        }
     }
 
     private fun updateBlocking(): UpdateResult {
@@ -115,6 +118,7 @@ internal class NativeGeoDataUpdater(
             var records = 0
             while (true) {
                 val key = readVarint(input, allowEof = true) ?: break
+                if (key > 0xffffffffL) throw IOException("$label GeoData contains an invalid protobuf key.")
                 val field = (key ushr 3).toInt()
                 val wire = (key and 7L).toInt()
                 if (field == 0) throw IOException("$label GeoData has an invalid protobuf field.")
@@ -254,6 +258,7 @@ internal class NativeGeoDataUpdater(
                 throw IOException("GeoData contains a truncated protobuf varint.")
             }
             first = false
+            if (shift == 63 && byte > 1) throw IOException("GeoData contains an overflowing protobuf varint.")
             result = result or ((byte and 0x7f).toLong() shl shift)
             if (byte and 0x80 == 0) return result
             shift += 7
