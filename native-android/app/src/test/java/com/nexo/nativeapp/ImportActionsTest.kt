@@ -31,6 +31,15 @@ class ImportActionsTest {
     }
 
     @Test
+    fun routesJsonLinesAsSubscriptionInsteadOfImportingOnlyTheFirstObject() {
+        val one = """{"remarks":"one","outbounds":[{"protocol":"vless"}]}"""
+        val two = """{"remarks":"two","outbounds":[{"protocol":"trojan"}]}"""
+
+        assertFalse(isSingleProfileClipboardPayload("$one\n$two"))
+        assertTrue(isSingleProfileClipboardPayload(one))
+    }
+
+    @Test
     fun detectsSeveralLinksEvenWhenTheyShareOneLine() {
         assertFalse(isSingleProfileClipboardPayload("$first $second"))
     }
