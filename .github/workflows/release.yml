@@ -15,7 +15,7 @@ on:
         description: Stable vX.Y.Z or beta vX.Y.Z-beta.N
         required: true
         type: string
-        default: "v6.1.0-beta.3"
+        default: "v6.1.1-beta.1"
       stable_device_acceptance_confirmed:
         description: Confirm physical-device VPN, DNS, network-handover and no-leak acceptance before publishing Stable
         required: true
@@ -87,10 +87,9 @@ jobs:
           }
           echo "version_name=$VERSION" >> "$GITHUB_OUTPUT"
 
-          # Keep generated version codes above the app's checked-in fallback (62)
-          # and above codes produced by the previous run_number + 35 scheme.
+          # Keep generated version codes above the checked-in 6.1.1-beta.1 fallback (63).
           VERSION_CODE=$((GITHUB_RUN_NUMBER + 62))
-          [[ "$VERSION_CODE" -gt 62 ]] || {
+          [[ "$VERSION_CODE" -gt 63 ]] || {
             echo "Release versionCode must exceed the checked-in baseline (62)."
             exit 1
           }
