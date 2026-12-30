@@ -1,5 +1,6 @@
 package com.nexo.nativeapp.migration
 
+import com.nexo.nativeapp.nativeengine.NativeWireGuardConfigConverter
 import org.json.JSONArray
 import java.util.Base64
 import java.nio.ByteBuffer
@@ -23,7 +24,9 @@ object NativeSubscriptionParser {
         }
 
         val decoded = decodeIfBase64(content.trim().removePrefix("\uFEFF"))
-        val entries = jsonEntries(decoded.trim().removePrefix("\uFEFF")) ?: decoded.lineSequence()
+        val text = decoded.trim().removePrefix("\uFEFF")
+        val wireGuard = text.takeIf(NativeWireGuardConfigConverter::isQuickConfig)?.let(::listOf)
+        val entries = wireGuard ?: jsonEntries(text) ?: decoded.lineSequence()
             .map { it.trim().removePrefix("\uFEFF").replace("&amp;", "&") }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .toList()
@@ -35,7 +38,8 @@ object NativeSubscriptionParser {
         var firstProblem: String? = null
         entries.take(MAX_PROFILE_COUNT).forEach { entry ->
             val candidate = try {
-                require(SUPPORTED_SCHEMES.any { entry.startsWith("$it://", ignoreCase = true) } || entry.startsWith("{")) {
+                require(SUPPORTED_SCHEMES.any { entry.startsWith("$it://", ignoreCase = true) } || entry.startsWith("{") ||
+                    NativeWireGuardConfigConverter.isQuickConfig(entry)) {
                     "Unsupported link type."
                 }
                 NativeProfilePayloadParser.parse(entry)
@@ -97,14 +101,15 @@ object NativeSubscriptionParser {
         }
 
         return decoded.takeIf { decodedText ->
-            decodedText.trimStart().let { it.startsWith("{") || it.startsWith("[") } ||
-                SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) }
+            decodedText.trimStart().let {
+                it.startsWith("{") || it.startsWith("[") || NativeWireGuardConfigConverter.isQuickConfig(it)
+            } || SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) }
         } ?: value
     }
 
     // socks5 is accepted by NativeProfilePayloadParser and must not be dropped here.
     // Hysteria 1 is recognized for decoding/list splitting, then skipped by the profile parser.
-    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "http", "https", "hysteria", "hysteria2", "hy2")
+    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "http", "https", "hysteria", "hysteria2", "hy2", "wireguard", "wg")
     private const val MAX_CONTENT_BYTES = NativeSubscriptionContentParser.MAX_CONTENT_BYTES
     private const val MAX_PROFILE_COUNT = 2000
     private const val BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-"

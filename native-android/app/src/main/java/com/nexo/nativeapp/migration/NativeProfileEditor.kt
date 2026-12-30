@@ -95,11 +95,19 @@ class NativeProfileEditor(
         return updated
     }
 
-    suspend fun updatePayload(profileId: String, editedPayload: String): ProfileReference =
+    suspend fun updatePayload(
+        profileId: String,
+        editedPayload: String,
+        displayName: String? = null,
+    ): ProfileReference =
         NativeProfileMutationLock.mutex.withLock {
             require(profileId.isNotBlank()) { "Profile ID is required." }
             val existing = repository.findById(profileId) ?: error("Profile was not found.")
-            val parsed = NativeProfilePayloadParser.parse(editedPayload, existing.displayName)
+            val updatedName = displayName?.trim() ?: existing.displayName
+            require(updatedName.isNotEmpty() && updatedName.length <= 120) {
+                "Profile name must contain 1–120 characters."
+            }
+            val parsed = NativeProfilePayloadParser.parse(editedPayload, updatedName)
             val profiles = repository.observeProfiles().first()
             val duplicate = profiles.filterNot { it.id == profileId }.any { other ->
                 if (other.secretKey.length > NativeProfilePayloadParser.MAX_ENCRYPTED_PAYLOAD_CHARS) {
@@ -163,9 +171,12 @@ class NativeProfileEditor(
                 ) { "Stored legacy profile metadata does not match its Native profile record." }
             }
             // Preserve the complete Flutter ServerModel envelope when editing a migrated
-            // profile; only the connection URI/protocol are user-editable in this screen.
+            // profile; the connection URI/protocol and display name are user-editable here.
             val persistedPayload = if (legacy != null) {
-                NativeLegacyProfilePayloadCodec.replaceUri(currentPayload, parsed.payload)
+                val withUpdatedUri = NativeLegacyProfilePayloadCodec.replaceUri(currentPayload, parsed.payload)
+                if (updatedName != existing.displayName) {
+                    NativeLegacyProfilePayloadCodec.replaceMetadata(withUpdatedUri, updatedName, existing.groupName)
+                } else withUpdatedUri
             } else {
                 parsed.payload
             }
@@ -175,7 +186,12 @@ class NativeProfileEditor(
             } finally {
                 plaintext.fill(0)
             }
-            val updated = existing.copy(secretKey = encrypted)
+            val protocol = when (parsed) {
+                is ParsedNativeProfilePayload.ShareLink -> "VLESS"
+                is ParsedNativeProfilePayload.GenericShareLink -> parsed.protocol.uppercase()
+                is ParsedNativeProfilePayload.XrayJson -> "Xray JSON"
+            }
+            val updated = existing.copy(secretKey = encrypted, protocol = protocol, displayName = updatedName)
             repository.save(updated)
             updated
         }
