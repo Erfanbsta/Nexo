@@ -142,6 +142,33 @@ class NativeSubscriptionFetcherTest {
     }
 
     @Test
+    fun followsSameHostHttpsRedirectWhenDestinationUsesAnotherPort() = runBlocking {
+        val requested = mutableListOf<String>()
+        val fetcher = NativeSubscriptionFetcher { url ->
+            requested += url.toExternalForm()
+            object : HttpURLConnection(url) {
+                override fun connect() = Unit
+                override fun disconnect() = Unit
+                override fun usingProxy(): Boolean = false
+                override fun getResponseCode(): Int =
+                    if (url.port == 2096) HTTP_MOVED_TEMP else HTTP_OK
+                override fun getHeaderField(name: String?): String? =
+                    if (name.equals("Location", true)) "https://${url.host}/next.txt" else null
+                override fun getInputStream(): InputStream = ByteArrayInputStream(
+                    "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443#Test".toByteArray()
+                )
+            }
+        }
+
+        val content = fetcher.fetch("https://example.com:2096/sub.txt?token=secret")
+
+        assertEquals(2, requested.size)
+        assertEquals("https://example.com:2096/sub.txt?token=secret", requested.first())
+        assertEquals("https://example.com/next.txt", requested.last())
+        assertTrue(content.startsWith("vless://"))
+    }
+
+    @Test
     fun rejectsCrossOriginRedirectsWithoutForwardingSourceTokens() = runBlocking {
         val requested = mutableListOf<String>()
         val fetcher = NativeSubscriptionFetcher { url ->
