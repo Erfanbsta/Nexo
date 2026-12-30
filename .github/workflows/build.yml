@@ -3,13 +3,6 @@ name: Nexo Android Validation
 on:
   workflow_dispatch:
   workflow_call:
-  pull_request:
-    paths:
-      - '.github/workflows/**'
-      - 'native-android/**'
-      - 'scripts/**'
-      - 'gradle/**'
-      - 'CHANGELOG.md'
 
 permissions:
   contents: read
