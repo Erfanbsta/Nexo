@@ -17,22 +17,12 @@ import kotlin.io.path.createTempDirectory
 
 class NativeProfileConfigValidationUseCaseTest {
     @Test
-    fun activeLibXrayIsAuthoritativeForProfileConfigValidation() = runTest {
+    fun activeLibXrayAcceptsCanonicalTunConfigWithoutClaimingVpnConnected() = runTest {
         val root = createTempDirectory(prefix = "nexo-active-libxray-validation").toFile()
-        val assets = NativeXrayAssetInstaller(
-            File(root, "assets"),
-            NativeXrayAssetInstaller.AssetSource { name ->
-                ByteArrayInputStream(
-                    when (name) {
-                        NativeXrayAssetInstaller.GEOIP_ASSET -> "geoip".toByteArray()
-                        NativeXrayAssetInstaller.GEOSITE_ASSET -> "geosite".toByteArray()
-                        else -> throw IOException("Unexpected asset name")
-                    },
-                )
-            },
-            NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
-        )
+        val assets = assetInstaller(root)
+        var invoked = false
         val api = NativeLibXrayApi { request ->
+            invoked = true
             val envelope = org.json.JSONObject(request)
             assertEquals("testXray", envelope.getString("method"))
             val xrayJson = envelope.getJSONObject("payload").getString("xrayJson")
@@ -42,56 +32,30 @@ class NativeProfileConfigValidationUseCaseTest {
             )
             """{"success":true,"data":{},"error":""}"""
         }
-        val useCase = NativeProfileConfigValidationUseCase(
-            NativeProfileConfigResolver(
-                Repo("vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp"),
-                Cipher,
-            ),
-            NativeXrayConfigAssembler(portAllocator = { 24_325 }),
-            validator(root) { _, _, _, _, _ ->
-                throw AssertionError("The legacy CLI must not gate active libXray validation.")
+        val useCase = useCase(
+            api = api,
+            assets = assets,
+            profilePayload = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp",
+        )
+
+        assertEquals(
+            NativeProfileConfigValidationUseCase.Outcome.ConfigAcceptedByEngine,
+            useCase.validate("p"),
+        )
+        assertTrue(invoked)
+    }
+
+    @Test
+    fun mapsLibXrayRejectedConfigToTypedOutcome() = runTest {
+        val root = createTempDirectory(prefix = "nexo-libxray-rejected").toFile()
+        val useCase = useCase(
+            api = NativeLibXrayApi {
+                """{"success":false,"data":null,"error":"engine rejected config"}"""
             },
-            libXray = api,
-            assetInstaller = assets,
+            assets = assetInstaller(root),
+            profilePayload = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp",
         )
 
-        assertEquals(
-            NativeProfileConfigValidationUseCase.Outcome.ConfigAcceptedByEngine,
-            useCase.validate("p"),
-        )
-    }
-
-    @Test
-    fun mapsEngineAcceptedConfigWithoutClaimingVpnConnected() = runTest {
-        val root = createTempDirectory(prefix = "nexo-config-pipeline").toFile()
-        val validator = validator(root) { command, _, _, _, _ ->
-            assertTrue(command.contains("-test"))
-            NativeXrayConfigValidator.CommandResult(0, false)
-        }
-        val link = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp"
-        val useCase = NativeProfileConfigValidationUseCase(
-            NativeProfileConfigResolver(Repo(link), Cipher),
-            NativeXrayConfigAssembler(),
-            validator,
-        )
-        assertEquals(
-            NativeProfileConfigValidationUseCase.Outcome.ConfigAcceptedByEngine,
-            useCase.validate("p"),
-        )
-    }
-
-    @Test
-    fun mapsEngineRejectedConfigToTypedOutcome() = runTest {
-        val root = createTempDirectory(prefix = "nexo-config-pipeline").toFile()
-        val validator = validator(root) { _, _, _, _, _ ->
-            NativeXrayConfigValidator.CommandResult(1, false)
-        }
-        val link = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp"
-        val useCase = NativeProfileConfigValidationUseCase(
-            NativeProfileConfigResolver(Repo(link), Cipher),
-            NativeXrayConfigAssembler(),
-            validator,
-        )
         assertEquals(
             NativeProfileConfigValidationUseCase.Outcome.EngineRejectedConfig,
             useCase.validate("p"),
@@ -99,59 +63,49 @@ class NativeProfileConfigValidationUseCaseTest {
     }
 
     @Test
-    fun unsupportedProtocolReturnsSafeResolutionFailure() = runTest {
-        val root = createTempDirectory(prefix = "nexo-config-pipeline").toFile()
-        val validator = validator(root) { _, _, _, _, _ ->
-            error("Engine must not run when profile conversion fails")
-        }
-        val useCase = NativeProfileConfigValidationUseCase(
-            NativeProfileConfigResolver(Repo("socks4://user:secret@server.example:1080"), Cipher),
-            NativeXrayConfigAssembler(),
-            validator,
+    fun unsupportedProtocolReturnsSafeResolutionFailureWithoutCallingEngine() = runTest {
+        val root = createTempDirectory(prefix = "nexo-unsupported-profile").toFile()
+        var invoked = false
+        val useCase = useCase(
+            api = NativeLibXrayApi {
+                invoked = true
+                """{"success":true,"data":{}}"""
+            },
+            assets = assetInstaller(root),
+            profilePayload = "socks4://user:secret@server.example:1080",
         )
+
         assertEquals(
             NativeProfileConfigValidationUseCase.Outcome.UnsupportedProfileProtocol,
             useCase.validate("p"),
         )
+        assertTrue(!invoked)
     }
 
-    private fun validator(
-        root: File,
-        runner: (List<String>, File, Long, Int, Map<String, String>) -> NativeXrayConfigValidator.CommandResult,
-    ): NativeXrayConfigValidator {
-        val nativeDir = File(root, "native").apply { mkdirs() }
-        File(nativeDir, "libxray.so").apply {
-            writeText("#!/bin/sh\nif [ \"\$1\" = \"version\" ]; then echo \"Xray 26.11.9\"; fi\nexit 0\n")
-            check(setExecutable(true))
-        }
-        File(nativeDir, "libtun2socks.so").apply {
-            writeText("#!/bin/sh\nexit 0\n")
-            check(setExecutable(true))
-        }
-        val privateDir = File(root, "private").apply { mkdirs() }
-        val assetDir = File(root, "assets").apply { mkdirs() }
-        val assets = NativeXrayAssetInstaller(
-            assetDir,
-            NativeXrayAssetInstaller.AssetSource { name ->
-                ByteArrayInputStream(
-                    when (name) {
-                        NativeXrayAssetInstaller.GEOIP_ASSET -> "geoip".toByteArray()
-                        NativeXrayAssetInstaller.GEOSITE_ASSET -> "geosite".toByteArray()
-                        else -> throw IOException("Unexpected asset name")
-                    },
-                )
-            },
-            NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
-        )
-        return NativeXrayConfigValidator(
-            nativeDir,
-            privateDir,
-            assets,
-            commandRunner = NativeXrayConfigValidator.CommandRunner { command, directory, timeout, maxOutput, environment ->
-                runner(command, directory, timeout, maxOutput, environment)
-            },
-        )
-    }
+    private fun useCase(
+        api: NativeLibXrayApi,
+        assets: NativeXrayAssetInstaller,
+        profilePayload: String,
+    ) = NativeProfileConfigValidationUseCase(
+        NativeProfileConfigResolver(Repo(profilePayload), Cipher),
+        NativeXrayConfigAssembler(),
+        api,
+        assets,
+    )
+
+    private fun assetInstaller(root: File) = NativeXrayAssetInstaller(
+        File(root, "assets"),
+        NativeXrayAssetInstaller.AssetSource { name ->
+            ByteArrayInputStream(
+                when (name) {
+                    NativeXrayAssetInstaller.GEOIP_ASSET -> "geoip".toByteArray()
+                    NativeXrayAssetInstaller.GEOSITE_ASSET -> "geosite".toByteArray()
+                    else -> throw IOException("Unexpected asset name")
+                },
+            )
+        },
+        NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
+    )
 
     private class Repo(payload: String) : ProfileRepository {
         private val profile = ProfileReference("p", "Test", payload, 0)
