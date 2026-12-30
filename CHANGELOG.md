@@ -1,5 +1,17 @@
 # What's new in Nexo
 
+## 6.1.1-beta.1
+
+### Xray compatibility
+- Expanded share-link and JSON import compatibility for Xray-based profiles, including Hysteria2, XHTTP, HTTPUpgrade and additional mKCP configurations.
+- Added support for VLESS ML-KEM encryption options and additional Shadowsocks cipher families, including XChaCha20 and Shadowsocks 2022.
+- Improved compatibility with common legacy VMess, VLESS and Trojan link parameters while preserving strict validation against the pinned Xray schema.
+- Improved handling of gRPC authority, Hysteria2 options and profile display names containing spaces.
+
+### Reliability
+- Added regression coverage for protocol conversion, profile resolution and pinned libXray configuration validation.
+- Improved rejection and error handling for malformed or unsupported profile options.
+
 ## 6.1.0
 
 ### Improvements
