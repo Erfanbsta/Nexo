@@ -2,10 +2,13 @@
 
 ## Unreleased
 
-### Ping and latency UI
+### Ping, subscriptions and UI
 - Added same-button cancellation for a running ping sweep, with a cancel-state animation and light haptic feedback.
 - Runs up to ten profile pings concurrently using two native batches of five, respecting libXray's five-config per-call limit.
 - Displays timed-out configs with gray, crossed-out signal bars; weak and moderate results remain red and yellow.
+- Subscription groups can be independently collapsed or expanded with Nexo motion, and a collapse-all/expand-all control keeps large lists manageable.
+- Subscription headers show the last update time without a redundant date; refreshing a subscription queues ping checks only for that source's configs.
+- Refined top-edge blur and bottom-navigation scroll clearance for more consistent screen framing.
 
 
 ## 6.1.1-beta.3
