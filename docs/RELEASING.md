@@ -29,7 +29,7 @@ The workflow first runs the reusable Android validation workflow (Native-only gu
 
 The release workflow derives the version name from the tag and generates a versionCode above the checked-in beta fallback. The first beta release (`v6.1.1-beta.1`) was published successfully. For this second beta, choose `v6.1.1-beta.2` explicitly. The workflow run number generates a versionCode above the fallback of 64. Confirm the installed production app's actual versionCode before distributing the update.
 
-The generic `Nexo-v6.1.1-beta.1.apk` is the ARM64 APK. Use `Nexo-v6.1.1-beta.1-universal.apk` when a universal package is needed. The release also includes all ABI-specific APKs and `SHA256SUMS.txt`.
+The generic `Nexo-v6.1.1-beta.2.apk` is the ARM64 APK. Use `Nexo-v6.1.1-beta.2-universal.apk` when a universal package is needed. The release also includes all ABI-specific APKs and `SHA256SUMS.txt`.
 
 ## Physical-device beta acceptance
 
