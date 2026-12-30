@@ -68,6 +68,36 @@ class NativeGeoDataUpdaterTest {
 
 
     @Test
+    fun refusesPublicationIfVpnStartsDuringDownload() = runBlocking {
+        val directory = temporaryFolder.newFolder("runtime-starts-during-download")
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeText("old-ip") }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeText("old-site") }
+        var active = false
+        val fixture = fixture(validDat(), validDat())
+        val updater = NativeGeoDataUpdater(
+            directory,
+            connectionFactory = { url ->
+                val connection = TestConnection(url, fixture.response(url))
+                if (url.path.endsWith("geosite.dat.gz")) active = true
+                connection
+            },
+            runtimeGate = object : NativeGeoDataRuntimeGate {
+                override fun <T> whileStopped(block: () -> T): T {
+                    check(!active) { "VPN runtime became active during download." }
+                    return block()
+                }
+            },
+            transactionJournal = NativeGeoDataTransactionJournal(directorySync = {}),
+        )
+
+        val failure = runCatching { updater.update() }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertEquals("old-ip", oldGeoIp.readText())
+        assertEquals("old-site", oldGeoSite.readText())
+    }
+
+    @Test
     fun refusesToReplaceGeoDataWhileRuntimeIsActive() = runBlocking {
         val directory = temporaryFolder.newFolder("runtime-active")
         val updater = NativeGeoDataUpdater(
