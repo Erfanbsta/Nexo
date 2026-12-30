@@ -38,7 +38,7 @@ jobs:
   validate:
     name: Build, verify and test Native Android
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 55
     permissions:
       contents: read
     steps:
@@ -72,6 +72,16 @@ jobs:
       - name: Run Native unit tests
         working-directory: native-android
         run: ./gradlew :app:testDebugUnitTest --no-daemon
+
+      - name: Run packaged libXray config tests on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: cd native-android && ./gradlew :app:connectedDebugAndroidTest --no-daemon
 
       # Keep useful failure diagnostics in the job log; do not upload artifacts.
       - name: Print Native unit-test failure details
