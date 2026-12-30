@@ -4,6 +4,8 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /** Records the last successfully published official GeoData pair. */
 internal class NativeGeoDataMetadataStore(private val directory: File) {
@@ -36,8 +38,16 @@ internal class NativeGeoDataMetadataStore(private val directory: File) {
                 )
                 output.fd.sync()
             }
-            if (target.exists() && !target.delete()) throw IOException("Could not replace installed GeoData metadata.")
-            if (!staged.renameTo(target)) throw IOException("Could not publish installed GeoData metadata.")
+            try {
+                Files.move(
+                    staged.toPath(),
+                    target.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (failure: Exception) {
+                throw IOException("Could not publish installed GeoData metadata atomically.", failure)
+            }
         } finally {
             if (staged.exists()) staged.delete()
         }
