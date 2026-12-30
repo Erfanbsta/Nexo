@@ -25,11 +25,9 @@ internal object NativeStreamSettings {
     private val XHTTP_MODES = setOf("auto", "packet-up", "stream-up", "stream-one")
 
     fun network(params: Map<String, String>, label: String): String {
-        val type = params["type"].orEmpty().lowercase()
-        val network = params["network"].orEmpty().lowercase()
-        require(type.isEmpty() || network.isEmpty() || type == network) { "Conflicting $label network options." }
-        return when (val value = type.ifEmpty { network }) {
-            "", "tcp", "raw" -> "tcp"
+        fun normalize(raw: String): String? = when (val value = raw.trim().lowercase()) {
+            "" -> null
+            "tcp", "raw" -> "tcp"
             "ws", "websocket" -> "ws"
             "grpc", "gun" -> "grpc"
             "httpupgrade" -> "httpupgrade"
@@ -37,6 +35,12 @@ internal object NativeStreamSettings {
             "kcp", "mkcp" -> "kcp"
             else -> throw IllegalArgumentException("Unsupported $label transport '${safe(value)}'.")
         }
+        val type = normalize(params["type"].orEmpty())
+        val network = normalize(params["network"].orEmpty())
+        require(type == null || network == null || type == network) {
+            "Conflicting $label network options."
+        }
+        return type ?: network ?: "tcp"
     }
 
     fun security(params: Map<String, String>, default: String): String =
