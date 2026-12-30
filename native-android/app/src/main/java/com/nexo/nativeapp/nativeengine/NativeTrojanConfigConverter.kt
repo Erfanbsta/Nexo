@@ -42,9 +42,11 @@ object NativeTrojanConfigConverter {
         }
         listOf("allowinsecure", "insecure").forEach { key ->
             val value = query[key]?.trim()?.lowercase() ?: return@forEach
-            require(value in setOf("0", "false")) {
-                "Trojan insecure TLS bypass or malformed $key value is unsupported."
+            require(value in setOf("0", "false", "1", "true")) {
+                "Trojan $key must be a boolean (true/false or 1/0)."
             }
+            // Pinned Xray-core removed TLS allowInsecure. Legacy true/1 flags are
+            // accepted for import compatibility but never disable certificate verification.
         }
         val sni = query["sni"]?.takeIf { it.isNotBlank() }
         val peer = query["peer"]?.takeIf { it.isNotBlank() }
