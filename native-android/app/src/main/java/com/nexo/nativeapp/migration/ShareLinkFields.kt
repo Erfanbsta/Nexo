@@ -133,8 +133,20 @@ object ShareLinkFields {
     private fun encode(value: String): String =
         URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
-    private fun base64Text(value: String): String =
-        String(NativeStrictBase64Decoder.decode(value), Charsets.UTF_8)
+    private fun base64Text(value: String): String {
+        val bytes = NativeStrictBase64Decoder.decode(value)
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes))
+                .toString()
+        } catch (failure: Exception) {
+            throw IllegalArgumentException("Encoded profile is not valid UTF-8.", failure)
+        } finally {
+            bytes.fill(0)
+        }
+    }
 
     private fun ssCredential(userInfo: String): Pair<String, String>? {
         if (userInfo.isEmpty()) return null
