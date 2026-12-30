@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Audit baseline:** `main` at `15a1986fa9971759f8279844a2afdf8aec211d63` after PR #358; share-link compatibility regression fixes are under review  
+**Audit baseline:** `main` at `3b93833dd26ee49d3bf5389d184940d5df27b9aa` immediately before PR #369; PR #369 adds guided config editing and WireGuard import, pending merge and runtime/device evidence  
 **Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
