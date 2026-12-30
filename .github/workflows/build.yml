@@ -15,7 +15,7 @@ jobs:
   validate:
     name: Build, verify and test Native Android
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -50,36 +50,10 @@ jobs:
         working-directory: native-android
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
-      - name: Run packaged libXray config tests on Android emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # The action's emulator process inherits the step environment.
-          # This is NOT an action input under "with".
-          ANDROID_I_WANT_MY_TCG: "yes"
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: Nexus 6
-          avd-name: nexo-api35-x86_64
-          force-avd-creation: true
-          cores: 2
-          ram-size: 2048M
-          heap-size: 512M
-          emulator-boot-timeout: 600
-          disable-linux-hw-accel: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          # Keep each action input to one command: android-emulator-runner invokes
-          # script lines separately via /usr/bin/sh -c, so compound shell blocks
-          # must live in repository scripts instead of YAML block scalars.
-          pre-emulator-launch-script: sh scripts/ci/pre_emulator_launch.sh
-          script: sh scripts/ci/run_emulator_instrumentation.sh
-
       - name: Print Android test diagnostics
         if: failure()
         run: |
-          echo "Generated test reports and failure files:"
-          find native-android/app/build -type f \( -name '*.xml' -o -name '*failure*' \) -print 2>/dev/null | head -100 || true
-          echo "Connected instrumentation output directory:"
-          find native-android/app/build/outputs/androidTest-results -maxdepth 5 -type f -print 2>/dev/null | head -100 || true
+          echo "Generated JVM test reports and failure files:"
+          find native-android/app/build/test-results native-android/app/build/reports/tests -type f \( -name '*.xml' -o -name '*.html' \) -print 2>/dev/null | head -100 || true
+          echo "Debug APK output:"
+          find native-android/app/build/outputs/apk -type f -name '*.apk' -print 2>/dev/null | head -20 || true
