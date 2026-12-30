@@ -111,7 +111,7 @@ internal fun NativeGeoDataManagementCard(updater: NativeGeoDataUpdater) {
                             }
                         }
                     },
-                ) { Text(if (loading) "Updating…" else "Check for updates") }
+                ) { Text(if (loading) "Updating…" else "Check & install") }
                 if (loading) CircularProgressIndicator(Modifier.padding(start = 8.dp), strokeWidth = 2.dp)
             }
         }
