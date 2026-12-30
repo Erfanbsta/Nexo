@@ -258,7 +258,7 @@ internal class NativeGeoDataUpdater(
                 throw IOException("GeoData contains a truncated protobuf varint.")
             }
             first = false
-            if (shift == 63 && byte != 0) throw IOException("GeoData contains an overflowing protobuf varint.")
+            if (shift == 63 && byte > 1) throw IOException("GeoData contains an overflowing protobuf varint.")
             result = result or ((byte and 0x7f).toLong() shl shift)
             if (byte and 0x80 == 0) return result
             shift += 7
