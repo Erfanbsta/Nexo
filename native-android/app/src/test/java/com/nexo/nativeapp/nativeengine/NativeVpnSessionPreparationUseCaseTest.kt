@@ -194,22 +194,7 @@ class NativeVpnSessionPreparationUseCaseTest {
         networkPreferences: Flow<NativeNetworkPreferences> = flowOf(NativeNetworkPreferences(null, null, null, null)),
     ): NativeVpnSessionPreparationUseCase {
         val root = createTempDirectory(prefix = "nexo-native-session-preparation").toFile()
-        val nativeDir = File(root, "native").apply { mkdirs() }
-        File(nativeDir, "libxray.so").apply {
-            writeText("""#!/bin/sh
-echo "Xray 26.11.9"
-exit 0
-""")
-            check(setExecutable(true))
-        }
-        File(nativeDir, "libtun2socks.so").apply {
-            writeText("""#!/bin/sh
-exit 0
-""")
-            check(setExecutable(true))
-        }
-        val privateDir = File(root, "private").apply { mkdirs() }
-        val assetDir = File(root, "assets").apply { mkdirs() }
+        val assetDir = File(root, "assets")
         val assets = NativeXrayAssetInstaller(
             assetDir,
             NativeXrayAssetInstaller.AssetSource { name ->
@@ -222,14 +207,6 @@ exit 0
                 )
             },
             NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
-        )
-        val validator = NativeXrayConfigValidator(
-            nativeLibraryDir = nativeDir,
-            privateDirectory = privateDir,
-            assetInstaller = assets,
-            commandRunner = NativeXrayConfigValidator.CommandRunner { _, _, _, _, _ ->
-                NativeXrayConfigValidator.CommandResult(0, false)
-            },
         )
         val repository = object : ProfileRepository {
             private val profile = profilePayload?.let { ProfileReference("profile-1", "Test", it, 0) }
@@ -254,7 +231,10 @@ exit 0
             resolver = NativeProfileConfigResolver(repository, cipher),
             xrayConfigPreparer = NativeXraySessionConfigPreparer(
                 assembler = NativeXrayConfigAssembler(),
-                validator = validator,
+                libXray = NativeLibXrayApi {
+                    """{"success":true,"data":{},"error":""}"""
+                },
+                assetInstaller = assets,
             ),
             networkPreferences = networkPreferences,
         )
