@@ -91,11 +91,16 @@ internal fun NativeGeoDataManagementCard(updater: NativeGeoDataUpdater) {
                             try {
                                 val result = updater.update()
                                 val timestamp = System.currentTimeMillis()
-                                withContext(Dispatchers.IO) { metadataStore.record(result.releaseTag, timestamp) }
                                 installedTag = result.releaseTag
                                 installedAt = timestamp
                                 message = "GeoData updated successfully. The new files will be used on the next connection."
                                 messageIsError = false
+                                runCatching {
+                                    withContext(Dispatchers.IO) { metadataStore.record(result.releaseTag, timestamp) }
+                                }.onFailure {
+                                    message = "GeoData was updated, but its version details could not be saved."
+                                    messageIsError = true
+                                }
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (failure: Exception) {
