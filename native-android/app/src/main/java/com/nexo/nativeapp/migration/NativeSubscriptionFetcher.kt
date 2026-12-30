@@ -72,8 +72,14 @@ class NativeSubscriptionFetcher(
                             ?: throw SafeFetchFailure("Subscription redirect did not include a destination.")
                         val destination = try { validateSource(URL(currentUrl, location).toExternalForm()) }
                             catch (_: Exception) { throw SafeFetchFailure("Subscription redirect destination is invalid or not HTTPS.") }
-                        // Only the Location chosen by the server is requested; no source
-                        // path, query token or header is copied to another host.
+                        // Keep redirects on the original host (ports may change, e.g. 2096 -> 443).
+                        // This prevents a subscription endpoint from turning the fetcher into an
+                        // arbitrary HTTPS client for another host or an internal service.
+                        if (!destination.host.equals(currentUrl.host, ignoreCase = true)) {
+                            throw SafeFetchFailure("Subscription redirect must stay on the same host.")
+                        }
+                        // The destination's own Location is followed; source query tokens and
+                        // headers are never copied to the redirected request.
                         currentUrl = destination
                         redirects++
                         continue
