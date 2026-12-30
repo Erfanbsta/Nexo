@@ -66,6 +66,18 @@ class NativeGeoDataUpdaterTest {
         assertEquals("known-good-site", geoSite.readText())
     }
 
+
+    @Test
+    fun refusesToReplaceGeoDataWhileRuntimeIsActive() = runBlocking {
+        val directory = temporaryFolder.newFolder("runtime-active")
+        val updater = NativeGeoDataUpdater(directory) { error("Network must not be touched") }
+
+        val failure = runCatching { updater.update(runtimeStopped = false) }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals(0, requireNotNull(directory.listFiles()).size)
+    }
+
     private fun updater(
         directory: File,
         geoIp: ByteArray,
