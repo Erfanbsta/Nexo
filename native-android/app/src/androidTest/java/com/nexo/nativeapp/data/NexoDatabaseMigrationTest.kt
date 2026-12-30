@@ -31,7 +31,7 @@ class NexoDatabaseMigrationTest {
             )
             legacy.execSQL(
                 "INSERT INTO profile_references (id, displayName, secretKey, sortOrder, groupName) VALUES (?, ?, ?, ?, ?)",
-                arrayOf("legacy-1", "Legacy profile", "encrypted-payload", 7, "Favorites"),
+                arrayOf<Any>("legacy-1", "Legacy profile", "encrypted-payload", 7, "Favorites"),
             )
             legacy.version = 1
         } finally {
