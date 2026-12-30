@@ -21,6 +21,7 @@ internal class PingSession(
         /** Results of the last finished test; used for sorting so rows do not jump mid-test. */
         val completed: Map<String, Long> = emptyMap(),
         val testing: Boolean = false,
+        val cancelling: Boolean = false,
         val total: Int = 0,
     )
 
@@ -31,9 +32,10 @@ internal class PingSession(
     /** One tap starts a test; a second tap requests cancellation. */
     fun toggleTest(targets: List<ProfileReference>) {
         if (mutableState.value.testing) {
-            testJob?.cancel(CancellationException("Ping test cancelled by user."))
-            mutableState.value = mutableState.value.copy(testing = false)
-            testJob = null
+            if (!mutableState.value.cancelling) {
+                mutableState.value = mutableState.value.copy(cancelling = true)
+                testJob?.cancel(CancellationException("Ping test cancelled by user."))
+            }
             return
         }
         if (targets.isEmpty()) return
@@ -49,7 +51,7 @@ internal class PingSession(
             } catch (_: Exception) {
                 // Keep the partial results; the tester already marks failed servers.
             } finally {
-                mutableState.value = mutableState.value.copy(testing = false)
+                mutableState.value = mutableState.value.copy(testing = false, cancelling = false)
                 testJob = null
             }
         }
