@@ -1,5 +1,13 @@
 # What's new in Nexo
 
+## 6.2.0-beta.2
+
+### GeoData
+- Added manual updates for the official GeoIP Lite and GeoSite Standard data.
+- Shows the installed release and update time, with clear progress and failure feedback.
+- Updates are applied only while the VPN is disconnected and take effect on the next connection.
+- Failed updates preserve the previously installed GeoData.
+
 ## 6.2.0-beta.1
 
 ### Routing
