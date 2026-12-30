@@ -9,6 +9,8 @@
 - Subscription groups can be independently collapsed or expanded with Nexo motion, and a collapse-all/expand-all control keeps large lists manageable.
 - Subscription headers show the last update time without a redundant date; refreshing a subscription queues ping checks only for that source's configs.
 - Refined top-edge blur and bottom-navigation scroll clearance for more consistent screen framing.
+- Home and Settings bottom tabs fade and slide away during active list/page scrolling, then smoothly return as soon as scrolling settles; reduced-motion and system animation settings are respected.
+- Reviewed the Home, Settings, Network Settings, Profiles, Logs, About and shared navigation/inset layouts for scroll clearance, page framing and consistent spacing.
 
 
 ## 6.1.1-beta.3
