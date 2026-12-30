@@ -188,6 +188,7 @@ private fun SignalBars(latencyMillis: Long?, reduceMotion: Boolean) {
     val color = when (quality?.tone) {
         SignalTone.GOOD -> SignalGood
         SignalTone.SLOW -> SignalSlow
+        SignalTone.WEAK -> SignalFailed
         SignalTone.FAILED -> SignalFailed
         SignalTone.TIMEOUT -> Color.Gray
         null -> MaterialTheme.colorScheme.primary
@@ -234,4 +235,5 @@ private fun SignalBars(latencyMillis: Long?, reduceMotion: Boolean) {
                 drawLine(Color.Gray, Offset(0f, size.height * 0.82f), Offset(size.width, size.height * 0.18f), strokeWidth = 1.5.dp.toPx())
             }
         }
-    }}
+    }
+}
