@@ -72,14 +72,30 @@ class NativeGeoDataUpdaterTest {
         val directory = temporaryFolder.newFolder("runtime-starts-during-download")
         val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeText("old-ip") }
         val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeText("old-site") }
+        val compressedIp = gzip(validDat())
+        val compressedSite = gzip(validDat())
+        val metadata = JSONObject()
+            .put("tag_name", "20261229231814")
+            .put(
+                "assets",
+                JSONArray()
+                    .put(asset("geoip-lite.dat.gz", sha256(compressedIp)))
+                    .put(asset("geosite.dat.gz", sha256(compressedSite))),
+            )
+            .toString()
+            .toByteArray()
         var active = false
-        val fixture = fixture(validDat(), validDat())
         val updater = NativeGeoDataUpdater(
             directory,
             connectionFactory = { url ->
-                val connection = TestConnection(url, fixture.response(url))
+                val bytes = when {
+                    url.path.endsWith("/releases/latest") -> metadata
+                    url.path.endsWith("geoip-lite.dat.gz") -> compressedIp
+                    url.path.endsWith("geosite.dat.gz") -> compressedSite
+                    else -> error("Unexpected URL: $url")
+                }
                 if (url.path.endsWith("geosite.dat.gz")) active = true
-                connection
+                TestConnection(url, bytes)
             },
             runtimeGate = object : NativeGeoDataRuntimeGate {
                 override fun <T> whileStopped(block: () -> T): T {
