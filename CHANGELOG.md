@@ -1,5 +1,10 @@
 # What's new in Nexo
 
+## 6.2.0-beta.1
+
+### Routing
+- Improved the Iran bypass preset to cover `.ir` domains, the maintained `geosite:category-ir` domain list, and Iranian IP ranges.
+
 ## 6.1.1
 
 ### Configuration and imports
