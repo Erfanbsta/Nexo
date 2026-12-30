@@ -32,8 +32,8 @@ android {
         applicationId = "com.nexo.nexo_vpn"
         minSdk = 31
         targetSdk = 35
-        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 65
-        versionName = project.findProperty("versionName") as String? ?: "6.1.1-beta.3"
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 66
+        versionName = project.findProperty("versionName") as String? ?: "6.1.1-beta.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     val signingFile = rootProject.file("key.properties")
