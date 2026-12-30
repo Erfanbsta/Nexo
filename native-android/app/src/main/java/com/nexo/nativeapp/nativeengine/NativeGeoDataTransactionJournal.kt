@@ -131,7 +131,7 @@ internal class NativeGeoDataTransactionJournal(
         return try {
             val array = JSONObject(manifestFile.readText(Charsets.UTF_8)).getJSONArray("entries")
             require(array.length() == 2)
-            (0 until array.length()).map { index ->
+            val entries = (0 until array.length()).map { index ->
                 val item = array.getJSONObject(index)
                 val target = item.getString("target")
                 val backup = item.getString("backup")
@@ -143,6 +143,12 @@ internal class NativeGeoDataTransactionJournal(
                 }
                 Entry(target, backup, item.getBoolean("existed"), backing)
             }
+            require(entries.map { it.target }.toSet() == setOf(
+                NativeXrayAssetInstaller.GEOIP_ASSET,
+                NativeXrayAssetInstaller.GEOSITE_ASSET,
+            ))
+            require(entries.map { it.backup }.toSet().size == 2)
+            entries
         } catch (failure: Exception) {
             throw IOException("GeoData recovery journal is invalid; active files were left untouched.", failure)
         }
