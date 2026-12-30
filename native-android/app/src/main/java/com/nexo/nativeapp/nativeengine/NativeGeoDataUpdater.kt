@@ -15,7 +15,7 @@ import java.util.zip.GZIPInputStream
 
 /**
  * Inert updater for the official XTLS GeoIP Lite + GeoSite Standard pair.
- * Call only while the VPN runtime is stopped; the files are shared with libXray.
+ * It rejects active sessions and serializes the final replacement with VPN startup.
  */
 internal class NativeGeoDataUpdater(
     private val assetDirectory: File,
