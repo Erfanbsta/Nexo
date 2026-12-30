@@ -117,6 +117,7 @@ internal fun HomeScreen(
     onExportProfiles: suspend (List<String>) -> List<String>,
     onDeleteProfiles: suspend (List<String>) -> Unit,
     forceReduceMotion: Boolean = false,
+    onTabBarScrollingChanged: (Boolean) -> Unit = {},
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
     val selectedId by selectedProfileId.collectAsState(initial = null)
@@ -298,6 +299,7 @@ internal fun HomeScreen(
         alpha = 1f - abs(tabSlide.value)
     }
     val listState = rememberLazyListState()
+    LaunchedEffect(listState.isScrollInProgress) { onTabBarScrollingChanged(listState.isScrollInProgress) }
     val life = rememberListLife(listState, reduceMotion)
     // The gesture block is created once, so it must reach the latest tab state through this.
     val swipeTo by rememberUpdatedState<(Int) -> Unit>({ switchTab(it) })
