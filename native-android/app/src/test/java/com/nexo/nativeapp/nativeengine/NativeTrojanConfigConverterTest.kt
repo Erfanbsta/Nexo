@@ -75,11 +75,9 @@ class NativeTrojanConfigConverterTest {
     }
 
     @Test
-    fun rejectsTransportOptionsThatWouldOtherwiseBeIgnored() {
-        assertRejected("trojan://secret@example.com:443?type=tcp&path=%2Fedge")
-        assertRejected("trojan://secret@example.com:443?type=ws&serviceName=grpc-edge")
-        assertRejected("trojan://secret@example.com:443?type=tcp&mode=multi")
-        assertRejected("trojan://secret@example.com:443?type=grpc&mode=unexpected")
+    fun ignoresFieldsTheTransportDoesNotUse() {
+        listOf("type=tcp&path=%2Fedge", "type=ws&serviceName=grpc-edge", "type=tcp&mode=multi", "type=grpc&mode=gun")
+            .forEach { NativeTrojanConfigConverter.convert("trojan://secret@example.com:443?$it") }
     }
 
     @Test
@@ -93,17 +91,15 @@ class NativeTrojanConfigConverterTest {
     }
 
     @Test
-    fun rejectsUnsupportedTransportAndMalformedInsecureFlag() {
-        assertRejected("trojan://secret@example.com:443?type=kcp")
-        assertRejected("trojan://secret@example.com:443?allowInsecure=maybe")
-        assertRejected("trojan://secret@example.com:443?security=none")
+    fun rejectsRemovedTransports() {
+        assertRejected("trojan://secret@example.com:443?type=quic")
     }
 
     @Test
-    fun rejectsDuplicateConflictingAndUnknownOptions() {
+    fun rejectsConflictsAndIgnoresUnknownOptions() {
         assertRejected("trojan://secret@example.com:443?type=ws&type=grpc")
         assertRejected("trojan://secret@example.com:443?type=ws&network=grpc")
-        assertRejected("trojan://secret@example.com:443?unknown=1")
+        NativeTrojanConfigConverter.convert("trojan://secret@example.com:443?unknown=1")
     }
 
     @Test
@@ -150,22 +146,16 @@ class NativeTrojanConfigConverterTest {
         val websocket = JSONObject(NativeTrojanConfigConverter.convert(
             "trojan://secret@example.com:443?type=websocket&path=%2Fedge&host=cdn.example"
         )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
-        assertEquals("websocket", websocket.getString("network"))
+        assertEquals("ws", websocket.getString("network"))
         assertEquals("/edge", websocket.getJSONObject("wsSettings").getString("path"))
     }
 
     @Test
-    fun rejectsMalformedInsecureFlagsAndAcceptsWhitespacePaddedTrue() {
-        assertRejected("trojan://secret@example.com:443?allowInsecure=maybe")
-        assertRejected("trojan://secret@example.com:443?insecure=maybe")
-        assertRejected("trojan://secret@example.com:443?insecure=")
-
-        val config = JSONObject(NativeTrojanConfigConverter.convert(
-            "trojan://secret@example.com:443?allowInsecure=%20true%20"
-        ))
-        val tls = config.getJSONArray("outbounds").getJSONObject(0)
-            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
-        assertFalse(tls.has("allowInsecure"))
+    fun neverDisablesTlsVerification() {
+        listOf("allowInsecure=maybe", "allowInsecure=%20true%20", "insecure=").forEach {
+            val config = NativeTrojanConfigConverter.convert("trojan://secret@example.com:443?$it")
+            assertFalse(config.contains("nsecure"))
+        }
     }
 
     private fun assertRejected(link: String) {

@@ -1,7 +1,6 @@
 package com.nexo.nativeapp.migration
 
-import java.net.URLDecoder
-import java.util.Locale
+import com.nexo.nativeapp.nativeengine.NativeShareLink
 
 /**
  * Validated VLESS link metadata for the Native profile pipeline.
@@ -32,21 +31,17 @@ object ProfileLinkParser {
         require(input.isNotEmpty()) { "Profile link is empty." }
         require(input.length <= MAX_LINK_LENGTH) { "Profile link is too large." }
 
-        val uri = try { com.nexo.nativeapp.nativeengine.NativeShareUri.parse(input) } catch (error: Exception) {
-            throw IllegalArgumentException("Profile link is not a valid URI.", error)
-        }
-        require(uri.scheme.equals("vless", ignoreCase = true)) {
+        require(input.startsWith("vless://", ignoreCase = true)) {
             "Only VLESS links are supported by this Native import parser."
         }
-        require(!uri.host.isNullOrBlank()) { "Profile link must include a server host." }
-        require(uri.port in 1..65535) { "Profile link must include a valid server port." }
-        require(!uri.rawUserInfo.isNullOrBlank()) { "Profile link must include an ID in its authority." }
-        require(uri.rawUserInfo.length <= 256) { "Profile ID field is too large." }
-        val userId = decode(uri.rawUserInfo)
-        require(userId.isNotBlank() && userId.length <= 256) { "Profile ID field is invalid." }
+        val link = NativeShareLink.parse(input, "VLESS")
+        require(link.userInfo.isNotBlank()) { "Profile link must include an ID in its authority." }
+        require(link.userInfo.length <= 256) { "Profile ID field is too large." }
+        val userId = NativeShareLink.decode(link.userInfo)
+        require(userId.isNotBlank()) { "Profile ID field is invalid." }
 
-        val parameters = parseQuery(uri.rawQuery)
-        val encryption = parameters["encryption"] ?: "none"
+        val parameters = link.params
+        val encryption = parameters["encryption"]?.takeIf { it.isNotBlank() } ?: "none"
         VlessEncryptionValidator.validate(encryption)
         val network = parameters["type"] ?: parameters["network"] ?: "tcp"
         val security = parameters["security"] ?: "none"
@@ -63,38 +58,18 @@ object ProfileLinkParser {
         require(network.length <= 32 && security.length <= 32) { "VLESS transport/security value is invalid." }
 
         val name = displayName?.trim()?.takeIf { it.isNotEmpty() }
-            ?: uri.fragment?.let { decode(it) }?.takeIf { it.isNotBlank() }
-            ?: "${uri.host}:${uri.port}"
-        require(name.length <= MAX_NAME_LENGTH) { "Profile name is too long." }
+            ?: link.fragment.takeIf { it.isNotBlank() }
+            ?: "${link.host}:${link.port}"
 
         return ParsedProfileLink(
-            displayName = name, payload = input, serverHost = uri.host, serverPort = uri.port,
+            displayName = name.take(MAX_NAME_LENGTH), payload = input, serverHost = link.host, serverPort = link.port,
             userId = userId, encryption = encryption, network = network, security = security,
             flow = flow, serverName = serverName, fingerprint = fingerprint, alpn = alpn,
             transportPath = transportPath, transportHost = transportHost, serviceName = serviceName,
         )
     }
 
-    private fun parseQuery(rawQuery: String?): Map<String, String> {
-        if (rawQuery.isNullOrBlank()) return emptyMap()
-        val result = linkedMapOf<String, String>()
-        rawQuery.split('&').filter { it.isNotBlank() }.forEach { pair ->
-            val parts = pair.split('=', limit = 2)
-            val key = decode(parts[0]).trim().lowercase(Locale.ROOT)
-            val value = decode(parts.getOrElse(1) { "" })
-            require(key.isNotBlank() && key.length <= 64) { "VLESS parameter name is invalid." }
-            require(key !in result) { "VLESS link contains duplicate parameter '$key'." }
-            require(value.length <= MAX_PARAMETER_LENGTH) { "VLESS parameter is too long." }
-            result[key] = value
-        }
-        return result
-    }
-
-    private fun decode(value: String): String =
-        runCatching { URLDecoder.decode(value.replace("+", "%2B"), Charsets.UTF_8.name()) }
-            .getOrDefault(value)
-
     private const val MAX_LINK_LENGTH = 16 * 1024
     private const val MAX_NAME_LENGTH = 120
-    private const val MAX_PARAMETER_LENGTH = 4096
+    private const val MAX_PARAMETER_LENGTH = 8192
 }

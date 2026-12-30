@@ -169,7 +169,7 @@ class NativeSubscriptionFetcherTest {
     }
 
     @Test
-    fun rejectsCrossOriginRedirectsWithoutForwardingSourceTokens() = runBlocking {
+    fun rejectsCrossHostHttpsRedirectsBeforeRequestingTheDestination() = runBlocking {
         val requested = mutableListOf<String>()
         val fetcher = NativeSubscriptionFetcher { url ->
             requested += url.toExternalForm()
@@ -180,14 +180,18 @@ class NativeSubscriptionFetcherTest {
                 override fun getResponseCode(): Int = HTTP_MOVED_TEMP
                 override fun getHeaderField(name: String?): String? =
                     if (name.equals("Location", true)) "https://other.example/sub.txt" else null
+                override fun getInputStream() = ByteArrayInputStream(byteArrayOf())
             }
         }
-        val failure = assertThrows(IOException::class.java) {
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
             runBlocking { fetcher.fetch("https://example.com/sub.txt?token=private") }
         }
-        assertEquals(1, requested.size)
-        assertEquals("Subscription fetch failed. Check the source URL and network connection.", failure.message)
+
+        assertEquals("Subscription redirect must stay on the same host.", failure.message)
+        assertEquals(listOf("https://example.com/sub.txt?token=private"), requested)
     }
+
     @Test
     fun rejectsOversizedDeclaredSubscriptionResponseBeforeReadingBody() = runBlocking {
         var bodyOpened = false
@@ -211,7 +215,7 @@ class NativeSubscriptionFetcherTest {
         }
 
         assertEquals(false, bodyOpened)
-        assertEquals("Subscription response is too large (maximum 1 MB).", failure.message)
+        assertEquals("Subscription response is too large (maximum 5 MB).", failure.message)
     }
 
     @Test

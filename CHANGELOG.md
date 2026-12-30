@@ -1,26 +1,19 @@
 # What's new in Nexo
 
-## 6.1.1-beta.2
+## Unreleased
 
-### Fixes
-- Fixed subscription refresh when the HTTPS endpoint redirects on the same hostname to a different HTTPS port, while continuing to reject cross-host redirects.
-- Added Android share-link handling for Hysteria2 (`hysteria2://` and `hy2://`) profiles.
+### Subscriptions and imports
+- XHTTP, HTTPUpgrade, mKCP and Hysteria2 links are now supported, along with more Shadowsocks ciphers (including 2022), gRPC `gun` mode, URI-style VMess and Reality Trojan.
+- Names with spaces, underscores in host names and unknown link options no longer cause a config to be rejected.
+- JSON array subscriptions and more full Xray JSON configs can be imported; `.json` files can be picked from Open file.
+- Subscriptions can follow up to three HTTPS redirects on the original host (including alternate ports), hold up to 2000 configs, or retry with a compatible client name.
+- Importing a pasted list skips configs you already have instead of rejecting the whole list.
+- Links asking to skip certificate verification are imported with verification left on.
 
-### Reliability
-- Added regression coverage for cross-port subscription redirects and Hysteria2 deep-link declarations.
-- Updated release fallback versioning for the second 6.1.1 beta.
-
-## 6.1.1-beta.1
-
-### Xray compatibility
-- Expanded share-link and JSON import compatibility for Xray-based profiles, including Hysteria2, XHTTP, HTTPUpgrade and additional mKCP configurations.
-- Added support for VLESS ML-KEM encryption options and additional Shadowsocks cipher families, including XChaCha20 and Shadowsocks 2022.
-- Improved compatibility with common legacy VMess, VLESS and Trojan link parameters while preserving strict validation against the pinned Xray schema.
-- Improved handling of gRPC authority, Hysteria2 options and profile display names containing spaces.
-
-### Reliability
-- Added regression coverage for protocol conversion, profile resolution and pinned libXray configuration validation.
-- Improved rejection and error handling for malformed or unsupported profile options.
+### Improvements
+- Haptic feedback now drives the vibrator directly, so it works when the phone's touch vibration is off.
+- Phones with about 4 GB of memory or less use a solid bar tint instead of live blur.
+- Large config lists redo less work while ping results arrive.
 
 ## 6.1.0
 

@@ -1,7 +1,6 @@
 package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONObject
-import java.net.URI
 import java.net.URLDecoder
 
 /** Converts basic HTTP/HTTPS proxy share URIs into Xray HTTP outbounds. */
@@ -11,18 +10,14 @@ object NativeHttpConfigConverter {
     fun convert(link: String): String {
         val raw = link.trim()
         require(raw.length in 1..MAX_LINK_LENGTH) { "HTTP proxy link is empty or too large." }
-        val uri = try { NativeShareUri.parse(raw) } catch (failure: Exception) {
-            throw IllegalArgumentException("HTTP proxy URI is malformed.", failure)
-        }
-        require(uri.scheme.equals("http", true) || uri.scheme.equals("https", true)) { "Only HTTP/HTTPS proxy share links are supported." }
-        val https = uri.scheme.equals("https", true)
-        val host = uri.host?.takeIf { it.isNotBlank() }
-            ?: throw IllegalArgumentException("HTTP proxy link has no server host.")
-        require(uri.port in 1..65535) { "HTTP proxy link has an invalid server port." }
-        require(uri.rawQuery.isNullOrBlank()) { "HTTP proxy query options are unsupported." }
+        val link = NativeShareLink.parse(raw, "HTTP proxy")
+        require(link.scheme == "http" || link.scheme == "https") { "Only HTTP/HTTPS proxy share links are supported." }
+        val https = link.scheme == "https"
+        val host = link.host
+        require(link.params.isEmpty()) { "HTTP proxy query options are unsupported." }
 
-        val settings = JSONObject().put("address", host).put("port", uri.port)
-        uri.rawUserInfo?.takeIf { it.isNotBlank() }?.let { rawInfo ->
+        val settings = JSONObject().put("address", host).put("port", link.port)
+        link.userInfo.takeIf { it.isNotBlank() }?.let { rawInfo ->
             val separator = rawInfo.indexOf(':')
             require(separator > 0 && separator < rawInfo.lastIndex) {
                 "HTTP proxy credentials must contain a username and password."

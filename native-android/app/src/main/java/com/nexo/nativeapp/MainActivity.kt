@@ -7,6 +7,8 @@ import com.nexo.nativeapp.ui.components.backdropSource
 import com.nexo.nativeapp.ui.components.ScreenInsets
 import com.nexo.nativeapp.ui.components.LocalScreenInsets
 import com.nexo.nativeapp.ui.components.BackdropBlur
+import com.nexo.nativeapp.ui.components.LocalLiteEffects
+import com.nexo.nativeapp.ui.components.prefersLiteEffects
 import androidx.activity.BackEventCompat
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavBackStackEntry
@@ -121,7 +123,11 @@ class MainActivity : ComponentActivity() {
             }
             val motionReduced = reduceMotion || systemAnimationsDisabled
             NexoNativeTheme(theme, textScale) {
-              CompositionLocalProvider(LocalReduceMotion provides motionReduced) {
+              val liteEffects = remember { prefersLiteEffects(this@MainActivity) }
+              CompositionLocalProvider(
+                  LocalReduceMotion provides motionReduced,
+                  LocalLiteEffects provides liteEffects,
+              ) {
                 val navController = rememberNavController()
                 nativeNavController = navController
                 var migrationRecoveryMessage by remember { mutableStateOf<String?>(null) }
@@ -241,7 +247,8 @@ class MainActivity : ComponentActivity() {
                         navController,
                         // A shared profile link must still have Home underneath for Back.
                         startDestination = "home",
-                        modifier = Modifier.fillMaxSize().backdropSource(backdrop),
+                        // Recording the screen is only needed when something blurs it.
+                        modifier = Modifier.fillMaxSize().then(if (liteEffects) Modifier else Modifier.backdropSource(backdrop)),
                         // Push: the new page enters from the right while the previous page
                         // shifts just enough to remain visible underneath. Pop reverses the motion.
                         enterTransition = {

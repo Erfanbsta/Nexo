@@ -29,10 +29,10 @@ object ShareLinkFields {
 
     /** Null when the payload cannot be edited field by field (raw JSON, legacy forms). */
     fun read(link: String): ShareLinkValues? = runCatching {
-        if (scheme(link) == "vmess") return@runCatching readVmess(link)
+        if (scheme(link) == "vmess" && '@' !in link.substringBefore('#')) return@runCatching readVmess(link)
         val parts = split(link) ?: return@runCatching null
         when (scheme(link)) {
-            "vless", "trojan" -> ShareLinkValues(
+            "vless", "trojan", "hysteria2", "hy2" -> ShareLinkValues(
                 parts.host, parts.port, decode(parts.userInfo), query(parts.query, "sni"),
             )
             "ss" -> ssCredential(parts.userInfo)?.let { (_, password) ->
@@ -54,7 +54,7 @@ object ShareLinkFields {
         }
         require(port.toIntOrNull() in 1..65535) { "Port must be a number from 1 to 65535." }
         require(edited.secret == null || edited.secret.isNotEmpty()) { "${secretLabel(link)} cannot be empty." }
-        if (scheme(link) == "vmess") return writeVmess(link, current, edited.copy(address = address, port = port))
+        if (scheme(link) == "vmess" && '@' !in link.substringBefore('#')) return writeVmess(link, current, edited.copy(address = address, port = port))
 
         val parts = requireNotNull(split(link))
         val host = if (address == current.address) parts.rawHost
@@ -133,8 +133,20 @@ object ShareLinkFields {
     private fun encode(value: String): String =
         URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
-    private fun base64Text(value: String): String =
-        String(NativeStrictBase64Decoder.decode(value), Charsets.UTF_8)
+    private fun base64Text(value: String): String {
+        val bytes = NativeStrictBase64Decoder.decode(value)
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes))
+                .toString()
+        } catch (failure: Exception) {
+            throw IllegalArgumentException("Encoded profile is not valid UTF-8.", failure)
+        } finally {
+            bytes.fill(0)
+        }
+    }
 
     private fun ssCredential(userInfo: String): Pair<String, String>? {
         if (userInfo.isEmpty()) return null

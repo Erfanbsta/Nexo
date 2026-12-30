@@ -67,13 +67,10 @@ class NativeVlessConfigConverterTest {
     @Test
     fun rejectsUnsupportedTransport() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
-        try {
-            NativeVlessConfigConverter.convert(base + "type=quic&security=none")
-            throw AssertionError("Removed QUIC transport must be rejected")
+        assertRejected(base + "type=quic&security=none")
         assertRejected(base + "type=h2&security=none")
         assertRejected(base + "type=h3&security=none")
         assertRejected(base + "type=http&security=none")
-        } catch (_: IllegalArgumentException) { }
     }
 
     @Test
@@ -102,28 +99,27 @@ class NativeVlessConfigConverterTest {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         assertRejected(base + "type=ws&type=tcp")
         assertRejected(base + "type=tcp&security=reality&pbk=key")
-        assertRejected(base + "type=tcp&security=reality&pbk=key&sni=host&fp=chrome&allowInsecure=maybe")
-        assertRejected(base + "type=tcp&security=tls&allowInsecure=maybe")
-        assertRejected(base + "type=tcp&security=tls&allowInsecure=%20maybe%20")
-        assertRejected(base + "type=tcp&security=tls&allowInsecure=maybe")
     }
 
     @Test
-    fun rejectsOptionsThatDoNotMatchTransportOrSecurity() {
+    fun ignoresFieldsTheTransportDoesNotUse() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
-        assertRejected(base + "type=tcp&security=none&path=%2Fedge")
-        assertRejected(base + "type=ws&security=tls&serviceName=grpc-edge")
-        assertRejected(base + "type=tcp&security=none&sni=front.example")
+        // Real share links carry leftover fields; they are ignored like other clients do.
+        listOf(
+            "type=tcp&security=none&path=%2Fedge",
+            "type=ws&security=tls&serviceName=grpc-edge",
+            "type=tcp&security=none&sni=front.example",
+            "type=tcp&security=tls&pbk=unused",
+            "type=grpc&security=tls&mode=gun",
+        ).forEach { NativeVlessConfigConverter.convert(base + it) }
         assertRejected(base + "type=tcp&network=ws&security=tls")
-        assertRejected(base + "type=tcp&security=tls&pbk=unexpected")
-        assertRejected(base + "type=grpc&security=tls&mode=unexpected")
     }
 
     @Test
-    fun rejectsVisionFlowWithoutTlsOrRealityAndHeaderObfuscation() {
+    fun rejectsVisionFlowWithoutTcpAndTls() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         assertRejected(base + "type=tcp&security=none&flow=xtls-rprx-vision")
-        assertRejected(base + "type=tcp&security=tls&headerType=http")
+        assertRejected(base + "type=ws&security=tls&flow=xtls-rprx-vision")
     }
 
     @Test
@@ -191,9 +187,9 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
-    fun rejectsUnknownOptionsInsteadOfSilentlyDroppingThem() {
+    fun ignoresUnknownOptions() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
-        assertRejected(base + "type=tcp&security=none&unsupportedFeature=enabled")
+        NativeVlessConfigConverter.convert(base + "type=tcp&security=none&packetEncoding=xudp")
     }
 
     @Test
@@ -211,7 +207,7 @@ class NativeVlessConfigConverterTest {
         val stream = JSONObject(NativeVlessConfigConverter.convert(
             "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=websocket&path=%2Fedge&host=cdn.example"
         )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
-        assertEquals("websocket", stream.getString("network"))
+        assertEquals("ws", stream.getString("network"))
         assertEquals("/edge", stream.getJSONObject("wsSettings").getString("path"))
         assertEquals("cdn.example", stream.getJSONObject("wsSettings").getJSONObject("headers").getString("Host"))
     }
@@ -232,6 +228,20 @@ class NativeVlessConfigConverterTest {
         )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
         assertEquals("tcp", stream.getString("network"))
         assertRejected("vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=ws&network=tcp")
+    }
+
+    @Test
+    fun acceptsEquivalentTransportAliasesWhenBothTypeAndNetworkArePresent() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?"
+        val websocket = JSONObject(NativeVlessConfigConverter.convert(base + "type=websocket&network=ws"))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("ws", websocket.getString("network"))
+
+        val mkcp = JSONObject(NativeVlessConfigConverter.convert(base + "type=mkcp&network=kcp"))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("mkcp", mkcp.getString("network"))
+
+        assertRejected(base + "type=websocket&network=grpc")
     }
 
     @Test
@@ -271,10 +281,9 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
-    fun rejectsUnknownMkcpHeaderAndSeedOnOtherTransports() {
+    fun rejectsUnknownMkcpHeader() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?"
         assertRejected(base + "type=kcp&headerType=unknown")
-        assertRejected(base + "type=tcp&seed=secret-seed")
     }
 
     @Test
@@ -315,8 +324,7 @@ class NativeVlessConfigConverterTest {
         assertRejected(base + "type=kcp&cwndMultiplier=0")
         assertRejected(base + "type=kcp&maxSendingWindow=0")
         assertRejected(base + "type=kcp&mtu=not-a-number")
-        assertRejected(base + "type=tcp&mtu=1350")
-    }
+            }
 
     @Test
     fun preservesMlkemEncryptionThroughNativeSessionAssembly() {

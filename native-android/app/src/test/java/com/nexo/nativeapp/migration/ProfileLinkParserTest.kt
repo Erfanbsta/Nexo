@@ -87,10 +87,8 @@ class ProfileLinkParserTest {
     }
 
     @Test
-    fun rejectsOversizedNameFragment() {
-        assertThrows(IllegalArgumentException::class.java) {
-            ProfileLinkParser.parse("vless://id@example.com:443#" + "n".repeat(400))
-        }
+    fun truncatesOversizedNameFragment() {
+        assertEquals(120, ProfileLinkParser.parse("vless://id@example.com:443#" + "n".repeat(400)).displayName.length)
     }
 
     @Test

@@ -59,6 +59,7 @@ internal fun NativeSettingsScreen(
 ) {
     val theme by preferences.theme.collectAsState(initial = ThemePreference.SYSTEM)
     val hapticsEnabled by preferences.hapticsEnabled.collectAsState(initial = true)
+    val hapticContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val dnsMode by preferences.migratedDnsMode.collectAsState(initial = null)
     val routingRules by preferences.migratedRoutingRules.collectAsState(initial = null)
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
@@ -190,7 +191,10 @@ internal fun NativeSettingsScreen(
             SwitchRow(
                 "Haptic feedback",
                 checked = hapticsEnabled,
-                onCheckedChange = { scope.launch { preferences.setHapticsEnabled(it) } },
+                onCheckedChange = {
+                    if (it) NexoHaptics.tick(hapticContext) // Lets the user feel it right away.
+                    scope.launch { preferences.setHapticsEnabled(it) }
+                },
                 icon = R.drawable.ic_vibrate,
                 supporting = "Vibrate on connect and when ping tests finish",
             )

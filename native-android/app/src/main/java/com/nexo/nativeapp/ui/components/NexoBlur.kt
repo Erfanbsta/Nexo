@@ -50,14 +50,14 @@ fun Modifier.backdropSource(layer: GraphicsLayer): Modifier = drawWithContent {
 
 /**
  * Frosted strip over the content recorded in [source], fading out towards the content.
- * Real blur needs Android 12; older versions get an almost opaque tint instead.
+ * Weaker phones (see [LocalLiteEffects]) get an almost opaque tint instead of a live blur.
  * The strip and the source must share the same root origin.
  */
 @Composable
 fun BackdropBlur(source: GraphicsLayer, atTop: Boolean, modifier: Modifier = Modifier) {
     val blurred = rememberGraphicsLayer()
     var originY by remember { mutableFloatStateOf(0f) }
-    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !LocalLiteEffects.current
     val tint = MaterialTheme.colorScheme.background.copy(alpha = if (canBlur) 0.62f else 0.94f)
     Box(
         modifier

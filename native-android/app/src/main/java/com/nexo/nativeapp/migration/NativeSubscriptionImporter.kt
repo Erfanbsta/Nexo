@@ -11,7 +11,7 @@ import java.util.UUID
 
 /**
  * Validates and encrypts subscription entries before writing them in one repository transaction.
- * Strict import rejects existing entries; safe refresh is additive and never deletes existing data.
+ * Import and refresh are additive: existing entries are skipped and nothing is deleted.
  * No URL fetching, runtime config generation, or VPN activation is performed here.
  */
 class NativeSubscriptionImporter(
@@ -22,7 +22,9 @@ class NativeSubscriptionImporter(
         importContentDetailed(content).profiles
 
     suspend fun importContentDetailed(content: String): SubscriptionImportResult {
-        val outcome = importValidatedContent(content, skipExisting = false)
+        val outcome = importValidatedContent(content)
+        // Already imported entries are left alone; it is only an error when nothing is new.
+        require(outcome.profiles.isNotEmpty()) { "Subscription contains a profile that is already imported." }
         return SubscriptionImportResult(outcome.profiles, outcome.skippedCount)
     }
 
@@ -32,7 +34,7 @@ class NativeSubscriptionImporter(
      * entries are never deleted automatically.
      */
     suspend fun refreshContent(content: String, sourceId: String? = null): SubscriptionRefreshResult {
-        val outcome = importValidatedContent(content, skipExisting = true, sourceId = sourceId)
+        val outcome = importValidatedContent(content, sourceId = sourceId)
         return SubscriptionRefreshResult(
             addedProfiles = outcome.profiles,
             alreadyPresentCount = outcome.alreadyPresentCount,
@@ -43,7 +45,6 @@ class NativeSubscriptionImporter(
 
     private suspend fun importValidatedContent(
         content: String,
-        skipExisting: Boolean,
         sourceId: String? = null,
     ): ImportOutcome = NativeProfileMutationLock.mutex.withLock {
         val parsedSubscription = NativeSubscriptionParser.parse(content)
@@ -83,14 +84,8 @@ class NativeSubscriptionImporter(
         }.toMap()
         val existingPayloads = existingByPayload.keys
         val incomingPayloads = parsed.map { it.payload }
-        require(incomingPayloads.distinct().size == incomingPayloads.size) {
-            "Subscription contains duplicate profiles."
-        }
         val alreadyPresentCount = incomingPayloads.count { it in existingPayloads }
-        require(skipExisting || alreadyPresentCount == 0) {
-            "Subscription contains a profile that is already imported."
-        }
-        val profilesToAdd = if (skipExisting) parsed.filterNot { it.payload in existingPayloads } else parsed
+        val profilesToAdd = parsed.filterNot { it.payload in existingPayloads }
 
         val startOrder = if (profilesToAdd.isEmpty()) 0 else (existing.maxOfOrNull { it.sortOrder } ?: -1) + 1
         require(startOrder >= 0 && profilesToAdd.size <= Int.MAX_VALUE - startOrder) {
