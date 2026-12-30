@@ -1,6 +1,6 @@
 # Contributing to Nexo
 
-Thanks for helping improve Nexo. The repository is Native Android-only: Kotlin, Jetpack Compose and Gradle. Flutter/Dart application sources, manifests and build tooling are not part of the current project.
+Thanks for helping improve Nexo. The project is a native Android application built with Kotlin, Jetpack Compose and Gradle.
 
 ## Before opening a pull request
 
@@ -16,7 +16,6 @@ Thanks for helping improve Nexo. The repository is Native Android-only: Kotlin, 
 - Native debug builds use the `.native` application ID suffix so they can coexist with production installs.
 - Do not change the permanent signing identity or release-signing workflow without maintainer approval.
 - Keep durable Android source under `native-android/`; do not add a second root-level generated `android/` project.
-- Do not reintroduce Dart files, Flutter manifests, Flutter-generated project metadata, or Flutter/Dart build commands.
 - Keep user-facing app strings in English.
 - Do not claim a connection, route, latency, speed, or traffic statistic unless it comes from the actual runtime.
 - Do not copy code from v2rayNG or other projects with incompatible licenses.
