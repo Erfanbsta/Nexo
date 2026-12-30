@@ -155,11 +155,17 @@ class NativeTrojanConfigConverterTest {
     }
 
     @Test
-    fun rejectsMalformedAndWhitespacePaddedInsecureFlags() {
+    fun rejectsMalformedInsecureFlagsAndAcceptsWhitespacePaddedTrue() {
         assertRejected("trojan://secret@example.com:443?allowInsecure=maybe")
-        assertRejected("trojan://secret@example.com:443?allowInsecure=%20true%20")
         assertRejected("trojan://secret@example.com:443?insecure=maybe")
         assertRejected("trojan://secret@example.com:443?insecure=")
+
+        val config = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://secret@example.com:443?allowInsecure=%20true%20"
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertFalse(tls.has("allowInsecure"))
     }
 
     private fun assertRejected(link: String) {
