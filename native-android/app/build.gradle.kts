@@ -249,8 +249,9 @@ val nativeRuntimeClasspathNames = listOf(
  * Fail every Android variant build if either the transitional legacy runtime AAR
  * or the pinned upstream libXray AAR is missing required ABI libraries/assets.
  *
- * The legacy Maven AAR remains temporarily for its geodata assets and the legacy
- * config validator. The upstream libXray release archive is SHA-256 pinned above.
+ * The legacy Maven AAR remains temporarily for its geodata assets and deprecated
+ * child-process launcher binaries. User-facing config validation uses in-process
+ * libXray. The upstream libXray release archive is SHA-256 pinned above.
  * This task validates archive contents; it does not prove a working VPN tunnel.
  */
 tasks.register("verifyNativeXrayRuntimeArtifact") {
