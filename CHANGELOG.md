@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Ping and latency UI
+- Added same-button cancellation for a running ping sweep, with a cancel-state animation and light haptic feedback.
+- Runs up to ten profile pings concurrently using two native batches of five, respecting libXray's five-config per-call limit.
+- Displays timed-out configs with gray, crossed-out signal bars; weak and moderate results remain red and yellow.
+
+
 ## 6.1.1-beta.3
 
 ### Configuration management
