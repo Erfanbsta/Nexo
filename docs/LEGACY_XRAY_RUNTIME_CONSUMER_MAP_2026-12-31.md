@@ -64,3 +64,9 @@ Do **not** delete the legacy validator or AAR yet. A focused follow-up should ma
 - `native-android/app/src/main/java/com/nexo/nativeapp/nativeengine/NativeProfileConfigValidationUseCase.kt`
 - `native-android/app/src/main/java/com/nexo/nativeapp/nativeengine/NativeXrayConfigValidator.kt`
 
+
+## Follow-up implementation candidate — authoritative validation boundary
+
+The current follow-up branch makes both user-facing config-validation use cases require non-null `NativeLibXrayApi` and `NativeXrayAssetInstaller`. Their nullable CLI fallback branches and the legacy validator parameter have been removed, and the app container no longer constructs/passes `NativeXrayConfigValidator` to those use cases. Their tests now exercise the pinned in-process API and typed asset/native failures rather than shell-backed validator fixtures.
+
+This does **not** retire `NativeXrayConfigValidator`, `NativeXrayRuntimeLauncher`, the legacy AAR, or geodata extraction. The validator remains referenced by the deprecated process launcher; the remaining launcher reachability and build/package dependencies still require a separate complete audit. This candidate has not been compiled or tested; no build/CI/device execution was run.
