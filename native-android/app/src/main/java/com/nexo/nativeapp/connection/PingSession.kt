@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 
 /** Process-scoped ping results, so they survive moving between screens. */
 internal class PingSession(
@@ -24,13 +25,20 @@ internal class PingSession(
     )
 
     private val mutableState = MutableStateFlow(State())
+    private var testJob: Job? = null
     val state: StateFlow<State> = mutableState.asStateFlow()
 
-    /** Call from the main thread. A second call while testing is ignored. */
-    fun test(targets: List<ProfileReference>) {
-        if (mutableState.value.testing || targets.isEmpty()) return
+    /** One tap starts a test; a second tap requests cancellation. */
+    fun toggleTest(targets: List<ProfileReference>) {
+        if (mutableState.value.testing) {
+            testJob?.cancel(CancellationException("Ping test cancelled by user."))
+            mutableState.value = mutableState.value.copy(testing = false)
+            testJob = null
+            return
+        }
+        if (targets.isEmpty()) return
         mutableState.value = State(completed = mutableState.value.completed, testing = true, total = targets.size)
-        scope.launch {
+        testJob = scope.launch {
             try {
                 val results = tester.measure(targets) { partial ->
                     mutableState.value = mutableState.value.copy(latencies = partial)
@@ -42,6 +50,7 @@ internal class PingSession(
                 // Keep the partial results; the tester already marks failed servers.
             } finally {
                 mutableState.value = mutableState.value.copy(testing = false)
+                testJob = null
             }
         }
     }
