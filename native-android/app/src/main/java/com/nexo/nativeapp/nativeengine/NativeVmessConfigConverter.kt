@@ -43,9 +43,13 @@ object NativeVmessConfigConverter {
         }
         val alterId = profile.optString("aid", "0").toIntOrNull()
         require(alterId == 0) { "Non-zero VMess alterId is not supported by the pinned Xray runtime." }
-        val cipher = profile.optString("scy", "auto").lowercase()
-        require(cipher in setOf("auto", "aes-128-gcm", "chacha20-poly1305", "none")) {
-            "Unsupported VMess security '$cipher'."
+        val cipherInput = profile.optString("scy", "auto").trim().lowercase().ifBlank { "auto" }
+        val cipher = when (cipherInput) {
+            "auto", "aes-128-gcm", "chacha20-poly1305" -> cipherInput
+            // Pinned Xray's VMessAccount.Build maps unrecognized legacy values to AUTO.
+            // Mirror its explicit legacy defaults instead of passing "none"/"zero" through.
+            "none", "zero" -> "auto"
+            else -> throw IllegalArgumentException("Unsupported VMess security '$cipherInput'.")
         }
         val network = profile.optString("net", "tcp").lowercase()
         require(network in setOf("tcp", "raw", "kcp", "mkcp", "ws", "websocket", "grpc", "httpupgrade", "xhttp", "splithttp")) { "Unsupported VMess transport '$network'." }
@@ -157,11 +161,15 @@ object NativeVmessConfigConverter {
             profile.optString("alpn").takeIf { it.isNotBlank() }?.let { tls.put("alpn", JSONArray(it.split(','))) }
             stream.put("tlsSettings", tls)
         }
-        val user = JSONObject().put("id", id).put("alterId", alterId).put("security", cipher)
+        // The pinned Xray-core removed the legacy settings.vnext/users shape.
+        // Emit its current flat VMessOutboundConfig fields directly.
+        val settings = JSONObject()
+            .put("address", host)
+            .put("port", port)
+            .put("id", id)
+            .put("security", cipher)
         val outbound = JSONObject().put("tag", "proxy").put("protocol", "vmess")
-            .put("settings", JSONObject().put("vnext", JSONArray().put(
-                JSONObject().put("address", host).put("port", port).put("users", JSONArray().put(user))
-            )))
+            .put("settings", settings)
             .put("streamSettings", stream)
         return JSONObject().put("log", JSONObject().put("loglevel", "warning"))
             .put("outbounds", JSONArray().put(outbound).put(JSONObject().put("protocol", "freedom").put("tag", "direct")))
