@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class NativeTrojanConfigConverterTest {
@@ -82,10 +83,19 @@ class NativeTrojanConfigConverterTest {
     }
 
     @Test
-    fun rejectsUnsupportedTransportAndInsecureTls() {
+    fun acceptsLegacyInsecureFlagWithoutDisablingPinnedTlsVerification() {
+        val config = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://secret@example.com:443?allowInsecure=1"
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertFalse(tls.has("allowInsecure"))
+    }
+
+    @Test
+    fun rejectsUnsupportedTransportAndMalformedInsecureFlag() {
         assertRejected("trojan://secret@example.com:443?type=kcp")
-        assertRejected("trojan://secret@example.com:443?allowInsecure=1")
-        assertRejected("trojan://secret@example.com:443?allowInsecure=TrUe")
+        assertRejected("trojan://secret@example.com:443?allowInsecure=maybe")
         assertRejected("trojan://secret@example.com:443?security=none")
     }
 
