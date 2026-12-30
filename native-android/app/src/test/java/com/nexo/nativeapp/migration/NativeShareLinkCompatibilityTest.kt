@@ -28,6 +28,16 @@ class NativeShareLinkCompatibilityTest {
     }
 
     @Test
+    fun readsJsonArrayOfShareLinkStringsAsMultipleProfiles() {
+        val content = """["vless://$id@one.example.com:443#one","trojan://secret@two.example.com:443#two"]"""
+
+        val parsed = NativeSubscriptionParser.parse(content)
+
+        assertEquals(2, parsed.profiles.size)
+        assertEquals(listOf("one", "two"), parsed.profiles.map { it.displayName })
+    }
+
+    @Test
     fun neverSwitchesCertificateVerificationOff() {
         val config = com.nexo.nativeapp.nativeengine.NativeVlessConfigConverter.convert(
             "vless://$id@a.example.com:443?security=tls&allowInsecure=1",
