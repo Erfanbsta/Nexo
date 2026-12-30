@@ -65,8 +65,11 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
+          env:
+            ANDROID_I_WANT_MY_TCG: yes
           pre-emulator-launch-script: |
-            set -euo pipefail
+            # The action executes this hook with /usr/bin/sh, not Bash.
+            set -eu
             echo "Runner storage before emulator launch:"
             df -h / /home/runner /tmp "$ANDROID_HOME" 2>/dev/null || true
             df -i / /home/runner /tmp 2>/dev/null || true
