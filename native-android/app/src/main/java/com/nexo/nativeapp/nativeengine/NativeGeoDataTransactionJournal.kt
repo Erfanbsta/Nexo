@@ -17,7 +17,7 @@ import org.json.JSONObject
  * installer-created symlinks. A durable commit marker distinguishes rollback from
  * cleanup after a successful pair replacement.
  */
-internal object NativeGeoDataTransactionJournal {
+internal class NativeGeoDataTransactionJournal(\n    private val directorySync: (File) -> Unit = ::syncGeoDataDirectory,\n) {
     private const val TRANSACTION_DIR = ".nexo-geodata-transaction"
     private const val CLEANUP_DIR = ".nexo-geodata-cleanup"
     private const val MANIFEST = "manifest.json"
@@ -89,7 +89,7 @@ internal object NativeGeoDataTransactionJournal {
                 if (existed) copyAndSync(target, File(transaction, backupName))
                 val backing = if (Files.isSymbolicLink(target.toPath())) {
                     Files.readSymbolicLink(target.toPath()).toString()
-                        .takeIf { it.matches(Regex("\\\\.nexo-xray-geodata-[A-Za-z0-9]+\\\\.dat")) }
+                        .takeIf { it.matches(Regex("\\.nexo-xray-geodata-[A-Za-z0-9]+\\.dat")) }
                 } else null
                 val entry = JSONObject()
                     .put("target", targetName)
@@ -186,13 +186,10 @@ internal object NativeGeoDataTransactionJournal {
         }
     }
 
-    private fun syncDirectory(directory: File) {
-        val descriptor = Os.open(directory.absolutePath, android.system.OsConstants.O_RDONLY, 0)
-        try {
-            Os.fsync(descriptor)
-        } finally {
-            Os.close(descriptor)
-        }
+    private fun syncDirectory(directory: File) = directorySync(directory)
+
+    companion object {
+        val default = NativeGeoDataTransactionJournal()
     }
 
     private fun deleteTree(file: File) {
@@ -205,4 +202,13 @@ internal object NativeGeoDataTransactionJournal {
     }
 
     private data class Entry(val target: String, val backup: String, val existed: Boolean, val backing: String?)
+}
+
+private fun syncGeoDataDirectory(directory: File) {
+    val descriptor = android.system.Os.open(directory.absolutePath, android.system.OsConstants.O_RDONLY, 0)
+    try {
+        android.system.Os.fsync(descriptor)
+    } finally {
+        android.system.Os.close(descriptor)
+    }
 }
