@@ -27,6 +27,7 @@ class NativeGeoDataTransactionJournalTest {
         val transaction = File(directory, ".nexo-geodata-transaction").apply { mkdir() }
         File(transaction, "backup-0").writeText("previous-ip")
         File(transaction, "backup-1").writeText("previous-site")
+        Files.delete(File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).toPath())
         File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).writeText("partially-published-ip")
         File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).writeText("previous-site")
         writeManifest(transaction, includeBacking = true)
