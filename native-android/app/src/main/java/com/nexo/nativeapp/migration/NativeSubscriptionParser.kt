@@ -59,7 +59,10 @@ object NativeSubscriptionParser {
     private fun jsonEntries(content: String): List<String>? = when {
         content.startsWith("[") -> runCatching {
             val array = JSONArray(content)
-            (0 until array.length()).map { array.get(it).toString() }
+            (0 until array.length()).map { index ->
+                val item = array.get(index)
+                if (item is String) item else item.toString()
+            }
         }.getOrNull()
         // One config pretty-printed over many lines. One config per line is read line by line.
         content.startsWith("{") && content.lineSequence().first().trim().let { !it.endsWith("}") } -> listOf(content)
