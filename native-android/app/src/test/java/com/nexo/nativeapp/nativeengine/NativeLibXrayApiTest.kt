@@ -116,7 +116,7 @@ class NativeLibXrayApiTest {
             """{"success":true,"data":{"version":"26.12.22"}}"""
         }
 
-        val oversizedConfig = "é".repeat(NativeLibXrayApi.MAX_INVOKE_ENVELOPE_BYTES / 2 + 32)
+        val oversizedConfig = "é".repeat(NativeLibXrayApi.MAX_XRAY_CONFIG_BYTES / 2 + 1)
         val failure = runCatching { api.testXray(oversizedConfig) }.exceptionOrNull()
 
         assertTrue(failure is IllegalArgumentException)
