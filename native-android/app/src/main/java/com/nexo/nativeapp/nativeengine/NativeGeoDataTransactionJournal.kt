@@ -106,7 +106,14 @@ internal object NativeGeoDataTransactionJournal {
                         .put("existed", existed),
                 )
             }
-            writeSynced(File(transaction, MANIFEST), JSONObject().put("entries", entries).toString())
+            val manifestTemp = File(transaction, "$MANIFEST.tmp")
+            writeSynced(manifestTemp, JSONObject().put("entries", entries).toString())
+            Files.move(
+                manifestTemp.toPath(),
+                File(transaction, MANIFEST).toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
             syncDirectory(transaction)
             syncDirectory(directory)
 
