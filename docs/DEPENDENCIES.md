@@ -36,7 +36,7 @@ Versions below are the direct declarations in `native-android/app/build.gradle.k
 | androidx.datastore:datastore-preferences | 1.3.0 | App preferences. |
 | androidx.room:room-runtime / room-ktx / room-compiler | 2.8.5 | Local database and KSP generation. |
 | kotlinx-coroutines-android | 1.11.0 | Android coroutine dispatching. |
-| `dev.tfox.fluttervless:xray-android` | 26.11.9-protect1 | Legacy native Xray/tun2socks AAR retained for GeoIP/GeoSite assets and deprecated child-process runtime classes; user-facing profile validation now requires the official in-process libXray API. Its historical Maven group name does not mean Flutter is part of the app. |
+| `dev.tfox.fluttervless:xray-android` | 26.11.9-protect1 | Transitional native Xray/tun2socks AAR retained for deprecated child-process runtime classes and GeoIP/GeoSite assets; user-facing profile validation now requires the official in-process libXray API. Its historical Maven group name does not mean Flutter is part of the app. Geodata replacement is a separate compatibility-gated migration; see `docs/XRAY_GEODATA_SOURCE_AUDIT_2026-12-31.md`. |
 | Official XTLS/libXray Android AAR | libXray `v26.12.22` / Xray `26.12.22` | Official release archive SHA-256 pinned in `app/build.gradle.kts` (`7625550e…ac300c00`); embedded Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`. The extracted AAR is checked for required gomobile classes and `libgojni.so` across four ABIs. Active in-process Xray VPN runtime, socket-protection API and pingBatch. See `NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md`. |
 
 ### Runtime architecture note
