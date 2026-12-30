@@ -1,0 +1,34 @@
+# Nexo GeoData updater — implementation boundary
+
+## First supported profile
+
+The first updater profile intentionally follows the official XTLS/Xray-rules-dat defaults:
+
+- `geoip-lite.dat.gz` is installed as `geoip.dat`.
+- `geosite.dat.gz` is installed as `geosite.dat`.
+- The release is discovered through the GitHub `releases/latest` API.
+- Each compressed asset must carry a SHA-256 digest in the release API metadata. Nexo verifies the downloaded bytes against that digest before decompression.
+- Compressed downloads are limited to 40 MiB each; expanded files are limited to the existing 128 MiB asset bound.
+- Both files are downloaded and checked before either active file is replaced.
+- A failed second publication attempts to restore the previous pair.
+
+The XTLS README identifies GeoIP Lite as including regional routing data for Iran, Russia and mainland China, and GeoSite Standard as including regional domain lists. This makes the Lite + Standard pair the conservative first choice for Nexo. Full GeoIP and Expanded GeoSite remain future selectable profiles because they are substantially larger and need device/storage and category-compatibility review.
+
+## Runtime safety
+
+`NativeXrayAssetInstaller` remains the bootstrap path for first install and continues to preserve existing files. The updater is a separate, inert component; it does not start itself, schedule background work, or change VPN lifecycle. The UI integration must only invoke it while the VPN runtime is stopped, because the active libXray process shares these files. Updates apply to the next session.
+
+The updater uses same-directory staging files and only publishes after both compressed files pass their release digests, gzip decoding and basic protobuf envelope checks. These checks detect truncated/corrupt downloads; they do not prove every category is supported by the pinned Xray runtime. The pinned `libXray` version and the transitional producer AAR remain unchanged.
+
+## Deliberate non-goals in this foundation PR
+
+- No automatic periodic worker or boot receiver.
+- No Xray scheduled `geodata` config; the existing runtime compatibility gate rejects that managed lifetime.
+- No Full/Expanded selector or arbitrary third-party URLs.
+- No removal of the legacy AAR or bundled fallback assets.
+- No claim that Iran-specific category semantics are identical to older third-party rule databases.
+- No build, test, CI, emulator or device validation was run as part of this PR.
+
+## Follow-up integration
+
+The next UI change should expose a manual “Check for updates” action, current installed metadata, progress and failure state. It must check that the VPN is disconnected before calling the updater and make clear that changes apply on the next connection. Automatic updates should be considered only after manual update and rollback behavior have been verified on-device.
