@@ -32,6 +32,7 @@ internal object NativeGeoDataTransactionJournal {
         if (!transaction.exists()) return
 
         if (File(transaction, COMMITTED).isFile) {
+            readEntries(transaction).forEach { removeInstallerBacking(directory, it.backing) }
             finishCleanup(transaction, cleanup)
             return
         }
@@ -42,21 +43,7 @@ internal object NativeGeoDataTransactionJournal {
             deleteTree(transaction)
             return
         }
-        val entries = try {
-            val json = JSONObject(manifestFile.readText(Charsets.UTF_8))
-            val array = json.getJSONArray("entries")
-            (0 until array.length()).map { index ->
-                val item = array.getJSONObject(index)
-                val target = item.getString("target")
-                val backup = item.getString("backup")
-                require(target == NativeXrayAssetInstaller.GEOIP_ASSET ||
-                    target == NativeXrayAssetInstaller.GEOSITE_ASSET)
-                require(backup.matches(Regex("backup-[01]")))
-                Entry(target, backup, item.getBoolean("existed"))
-            }
-        } catch (failure: Exception) {
-            throw IOException("GeoData recovery journal is invalid; active files were left untouched.", failure)
-        }
+        val entries = readEntries(transaction)
 
         entries.forEach { entry ->
             val target = File(directory, entry.target)
@@ -78,6 +65,7 @@ internal object NativeGeoDataTransactionJournal {
             } else if (target.exists() || Files.isSymbolicLink(target.toPath())) {
                 Files.delete(target.toPath())
             }
+            removeInstallerBacking(directory, entry.backing)
             syncDirectory(directory)
         }
         finishCleanup(transaction, cleanup)
@@ -99,12 +87,16 @@ internal object NativeGeoDataTransactionJournal {
                 val existed = target.exists() || Files.isSymbolicLink(target.toPath())
                 val backupName = "backup-$index"
                 if (existed) copyAndSync(target, File(transaction, backupName))
-                entries.put(
-                    JSONObject()
-                        .put("target", targetName)
-                        .put("backup", backupName)
-                        .put("existed", existed),
-                )
+                val backing = if (Files.isSymbolicLink(target.toPath())) {
+                    Files.readSymbolicLink(target.toPath()).toString()
+                        .takeIf { it.matches(Regex("\\\\.nexo-xray-geodata-[A-Za-z0-9]+\\\\.dat")) }
+                } else null
+                val entry = JSONObject()
+                    .put("target", targetName)
+                    .put("backup", backupName)
+                    .put("existed", existed)
+                if (backing != null) entry.put("backing", backing)
+                entries.put(entry)
             }
             val manifestTemp = File(transaction, "$MANIFEST.tmp")
             writeSynced(manifestTemp, JSONObject().put("entries", entries).toString())
@@ -130,10 +122,41 @@ internal object NativeGeoDataTransactionJournal {
             writeSynced(File(transaction, COMMITTED), "committed")
             syncDirectory(transaction)
             syncDirectory(directory)
+            readEntries(transaction).forEach { removeInstallerBacking(directory, it.backing) }
             finishCleanup(transaction, File(directory, CLEANUP_DIR))
         } catch (failure: Throwable) {
             runCatching { recover(directory) }.onFailure(failure::addSuppressed)
             throw failure
+        }
+    }
+
+    private fun readEntries(transaction: File): List<Entry> {
+        val manifestFile = File(transaction, MANIFEST)
+        return try {
+            val array = JSONObject(manifestFile.readText(Charsets.UTF_8)).getJSONArray("entries")
+            require(array.length() == 2)
+            (0 until array.length()).map { index ->
+                val item = array.getJSONObject(index)
+                val target = item.getString("target")
+                val backup = item.getString("backup")
+                require(target == NativeXrayAssetInstaller.GEOIP_ASSET ||
+                    target == NativeXrayAssetInstaller.GEOSITE_ASSET)
+                require(backup.matches(Regex("backup-[01]")))
+                val backing = item.optString("backing").takeIf {
+                    it.matches(Regex("\\\\.nexo-xray-geodata-[A-Za-z0-9]+\\\\.dat"))
+                }
+                Entry(target, backup, item.getBoolean("existed"), backing)
+            }
+        } catch (failure: Exception) {
+            throw IOException("GeoData recovery journal is invalid; active files were left untouched.", failure)
+        }
+    }
+
+    private fun removeInstallerBacking(directory: File, name: String?) {
+        if (name == null) return
+        val backing = File(directory, name)
+        if (backing.parentFile == directory && backing.exists() && !backing.delete()) {
+            throw IOException("Could not clean an obsolete installer GeoData backing file.")
         }
     }
 
@@ -181,5 +204,5 @@ internal object NativeGeoDataTransactionJournal {
         if (!file.delete()) throw IOException("Could not clean GeoData transaction files.")
     }
 
-    private data class Entry(val target: String, val backup: String, val existed: Boolean)
+    private data class Entry(val target: String, val backup: String, val existed: Boolean, val backing: String?)
 }
