@@ -28,6 +28,16 @@ class NativeVmessConfigConverterTest {
     }
 
     @Test
+    fun mapsLegacyNoneAndZeroSecurityNamesToPinnedXrayAuto() {
+        listOf("none", "zero").forEach { legacyCipher ->
+            val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","scy":"$legacyCipher"}"""
+            val settings = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
+                .getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings")
+            assertEquals("auto", settings.getString("security"))
+        }
+    }
+
+    @Test
     fun rejectsMalformedBase64AndOversizedEncodedProfiles() {
         assertRejected("vmess://%%%")
         assertRejected("vmess://" + "A".repeat(NativeVmessConfigConverter.MAX_LINK_LENGTH))
