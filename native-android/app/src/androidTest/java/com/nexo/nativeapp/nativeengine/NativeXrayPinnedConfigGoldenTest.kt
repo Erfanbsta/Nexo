@@ -32,6 +32,17 @@ class NativeXrayPinnedConfigGoldenTest {
     }
 
     @Test
+    fun acceptsVlessLegacyInsecureFlagWithPinnedTlsVerification() {
+        val config = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=tls&allowInsecure=1"
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertFalse(tls.has("allowInsecure"))
+        assertPinnedConfigAccepted(config.toString())
+    }
+
+    @Test
     fun acceptsVlessMkcpGoldenProfile() {
         assertPinnedConfigAccepted(
             NativeVlessConfigConverter.convert(
@@ -86,6 +97,17 @@ class NativeXrayPinnedConfigGoldenTest {
                 "trojan://test-password@node.example:443?security=tls&sni=front.example"
             )
         )
+    }
+
+    @Test
+    fun acceptsTrojanLegacyInsecureFlagWithPinnedTlsVerification() {
+        val config = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://test-password@node.example:443?allowInsecure=1"
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertFalse(tls.has("allowInsecure"))
+        assertPinnedConfigAccepted(config.toString())
     }
 
     @Test
