@@ -234,6 +234,20 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
+    fun acceptsEquivalentTransportAliasesWhenBothTypeAndNetworkArePresent() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?"
+        val websocket = JSONObject(NativeVlessConfigConverter.convert(base + "type=websocket&network=ws"))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("ws", websocket.getString("network"))
+
+        val mkcp = JSONObject(NativeVlessConfigConverter.convert(base + "type=mkcp&network=kcp"))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("mkcp", mkcp.getString("network"))
+
+        assertRejected(base + "type=websocket&network=grpc")
+    }
+
+    @Test
     fun convertsHttpUpgradeAndXhttpShareLinks() {
         val httpUpgrade = JSONObject(NativeVlessConfigConverter.convert(
             "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=httpupgrade&security=tls&path=%2Fupgrade&host=cdn.example"
