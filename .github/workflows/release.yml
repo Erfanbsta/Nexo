@@ -1,0 +1,182 @@
+name: Nexo Android Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_channel:
+        description: Choose Stable for the final release or Beta for a pre-release
+        required: true
+        type: choice
+        options:
+          - stable
+          - beta
+        default: beta
+      release_tag:
+        description: Stable vX.Y.Z or beta vX.Y.Z-beta.N
+        required: true
+        type: string
+        default: "v6.1.0-beta.3"
+      stable_device_acceptance_confirmed:
+        description: Confirm physical-device VPN, DNS, network-handover and no-leak acceptance before publishing Stable
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nexo-android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+
+  release:
+    name: Sign and publish GitHub Release
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Validate release tag and changelog
+        id: release
+        env:
+          TAG: ${{ inputs.release_tag }}
+          STABLE_DEVICE_ACCEPTANCE: ${{ inputs.stable_device_acceptance_confirmed }}
+        run: |
+          set -euo pipefail
+          CHANNEL="${{ inputs.release_channel }}"
+          if [[ "$CHANNEL" == "stable" && "$STABLE_DEVICE_ACCEPTANCE" != "true" ]]; then
+            echo "Stable publishing requires explicit confirmation of physical-device VPN and no-leak acceptance."
+            exit 1
+          fi
+          if [[ "$CHANNEL" == "stable" ]]; then
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Stable tags must use vX.Y.Z'; exit 1; }
+          elif [[ "$CHANNEL" == "beta" ]]; then
+            [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$ ]] || { echo 'Beta tags must use vX.Y.Z-beta.N'; exit 1; }
+          else
+            echo 'Unsupported release channel'
+            exit 1
+          fi
+          VERSION="${TAG#v}"
+          grep -Eq "^## (\\[$VERSION\\]|$VERSION)$" CHANGELOG.md || { echo "Version $VERSION is missing from CHANGELOG.md"; exit 1; }
+          echo "version_name=$VERSION" >> "$GITHUB_OUTPUT"
+          VERSION_CODE=$((GITHUB_RUN_NUMBER + 35))
+          [[ "$VERSION_CODE" -gt 59 ]] || { echo "Release versionCode must exceed the 6.1.0-beta.1 fallback baseline (59)."; exit 1; }
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
+          if git ls-remote --exit-code origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            git fetch --quiet origin "refs/tags/$TAG"
+            [[ "$(git rev-parse "$TAG^{commit}")" == "$GITHUB_SHA" ]] || {
+              echo "Existing tag $TAG does not point to this workflow commit."
+              exit 1
+            }
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]] || {
+              echo "Release $TAG already exists and is not a draft."
+              exit 1
+            }
+          fi
+
+      - name: Configure permanent release signing
+        env:
+          KEYSTORE_B64: ${{ secrets.NEXO_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.NEXO_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NEXO_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.NEXO_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_B64 STORE_PASS KEY_ALIAS KEY_PASS; do
+            [[ -n "${!name}" ]] || { echo "Missing signing secret $name"; exit 1; }
+          done
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > native-android/nexo-upload-keystore.jks
+          keytool -list -keystore native-android/nexo-upload-keystore.jks -storepass "$STORE_PASS" -alias "$KEY_ALIAS" >/dev/null
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=nexo-upload-keystore.jks\n' "$STORE_PASS" "$KEY_PASS" "$KEY_ALIAS" > native-android/key.properties
+
+      - name: Assemble signed release APK
+        working-directory: native-android
+        env:
+          VERSION_NAME: ${{ steps.release.outputs.version_name }}
+          VERSION_CODE: ${{ steps.release.outputs.version_code }}
+        run: ./gradlew :app:assembleRelease --no-daemon -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
+
+      - name: Verify signed ABI and universal APKs
+        run: |
+          set -euo pipefail
+          APK_DIR="native-android/app/build/outputs/apk/release"
+          verify_split() {
+            local abi="$1"
+            local apk="$APK_DIR/app-$abi-release.apk"
+            [[ -s "$apk" ]] || { echo "Missing expected release APK: $apk"; exit 1; }
+            python3 scripts/verify_native_android_runtime.py --apk "$apk" --expected-abis "$abi"
+          }
+          verify_split arm64-v8a
+          verify_split armeabi-v7a
+          verify_split x86
+          verify_split x86_64
+          UNIVERSAL="$APK_DIR/app-universal-release.apk"
+          [[ -s "$UNIVERSAL" ]] || { echo "Missing universal APK: $UNIVERSAL"; exit 1; }
+          python3 scripts/verify_native_android_runtime.py --apk "$UNIVERSAL"
+
+      - name: Prepare release assets
+        env:
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          APK_DIR="native-android/app/build/outputs/apk/release"
+          mkdir -p release-assets
+          # Keep the historical generic download as the ARM64 build.
+          cp "$APK_DIR/app-arm64-v8a-release.apk" "release-assets/Nexo-$TAG.apk"
+          cp "$APK_DIR/app-arm64-v8a-release.apk" "release-assets/Nexo-$TAG-arm64-v8a.apk"
+          cp "$APK_DIR/app-armeabi-v7a-release.apk" "release-assets/Nexo-$TAG-armeabi-v7a.apk"
+          cp "$APK_DIR/app-x86-release.apk" "release-assets/Nexo-$TAG-x86.apk"
+          cp "$APK_DIR/app-x86_64-release.apk" "release-assets/Nexo-$TAG-x86_64.apk"
+          cp "$APK_DIR/app-universal-release.apk" "release-assets/Nexo-$TAG-universal.apk"
+          cd release-assets
+          sha256sum Nexo-"$TAG"*.apk > SHA256SUMS.txt
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            args=(--draft --target "$GITHUB_SHA" --title "Nexo $TAG" --generate-notes)
+            if [[ "${{ inputs.release_channel }}" == "beta" ]]; then
+              args+=(--prerelease)
+            fi
+            gh release create "$TAG" "${args[@]}"
+          fi
+
+      - name: Upload APK and checksum to draft Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: gh release upload "$TAG" release-assets/Nexo-"$TAG"*.apk release-assets/SHA256SUMS.txt --clobber
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: gh release edit "$TAG" --draft=false
+
