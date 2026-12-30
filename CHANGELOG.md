@@ -1,5 +1,19 @@
 # What's new in Nexo
 
+## 6.1.1
+
+### Configuration and imports
+- Added guided manual configuration creation and editing for supported protocols, with advanced raw Xray JSON editing.
+- Added WireGuard share-link and wg-quick configuration import.
+- Expanded supported Xray share-link formats, subscription parsing, redirects and JSON imports; improved handling of duplicate entries and unusual names/options.
+
+### Reliability and usability
+- Improved ping responsiveness, cancellation and result presentation, including concurrent batches and subscription-specific pinging.
+- Added independently collapsible subscription groups, update timestamps and collapse-all controls.
+- Refined screen spacing, scroll clearance, blur and bottom-tab behavior while preserving existing motion and respecting system animation settings.
+- Improved haptic confirmation, profile-list responsiveness and settings persistence.
+- Android 12 (API 31) or newer is required.
+
 ## 6.1.1-beta.4
 
 ### Ping, subscriptions and UI
