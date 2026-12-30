@@ -29,7 +29,7 @@ class NativeGeoDataUpdaterTest {
         val geoSiteBytes = validDat()
         val updater = updater(directory, geoIpBytes, geoSiteBytes)
 
-        val result = updater.update(runtimeStopped = true)
+        val result = updater.update()
 
         assertEquals("20261229231814", result.releaseTag)
         assertArrayEquals(geoIpBytes, oldGeoIp.readBytes())
@@ -45,7 +45,7 @@ class NativeGeoDataUpdaterTest {
         val geoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeText("known-good-site") }
         val updater = updater(directory, validDat(), validDat(), corruptGeoSiteDigest = true)
 
-        val failure = runCatching { updater.update(runtimeStopped = true) }.exceptionOrNull()
+        val failure = runCatching { updater.update() }.exceptionOrNull()
 
         assertTrue(failure is java.io.IOException)
         assertEquals("known-good-ip", geoIp.readText())
@@ -59,7 +59,7 @@ class NativeGeoDataUpdaterTest {
         val geoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeText("known-good-site") }
         val updater = updater(directory, byteArrayOf(0x00), validDat())
 
-        val failure = runCatching { updater.update(runtimeStopped = true) }.exceptionOrNull()
+        val failure = runCatching { updater.update() }.exceptionOrNull()
 
         assertTrue(failure is java.io.IOException)
         assertEquals("known-good-ip", geoIp.readText())
@@ -70,7 +70,11 @@ class NativeGeoDataUpdaterTest {
     @Test
     fun refusesToReplaceGeoDataWhileRuntimeIsActive() = runBlocking {
         val directory = temporaryFolder.newFolder("runtime-active")
-        val updater = NativeGeoDataUpdater(directory) { error("Network must not be touched") }
+        val updater = NativeGeoDataUpdater(
+            directory,
+            connectionFactory = { error("Network must not be touched") },
+            runtimeIsActive = { true },
+        )
 
         val failure = runCatching { updater.update(runtimeStopped = false) }.exceptionOrNull()
 
@@ -98,7 +102,9 @@ class NativeGeoDataUpdaterTest {
             )
             .toString()
             .toByteArray()
-        return NativeGeoDataUpdater(directory) { url ->
+        return NativeGeoDataUpdater(
+            directory,
+            connectionFactory = { url ->
             val bytes = when {
                 url.path.endsWith("/releases/latest") -> metadata
                 url.path.endsWith("geoip-lite.dat.gz") -> compressedIp
@@ -106,7 +112,9 @@ class NativeGeoDataUpdaterTest {
                 else -> error("Unexpected URL: $url")
             }
             TestConnection(url, bytes)
-        }
+            },
+            runtimeIsActive = { false },
+        )
     }
 
     private fun asset(name: String, digest: String) = JSONObject()
