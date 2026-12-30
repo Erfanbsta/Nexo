@@ -19,6 +19,7 @@ This directory contains maintained technical references, compatibility evidence,
 ## Architecture and implementation references
 
 - [Architecture audit](ARCHITECTURE_AUDIT_PHASE_0_2026-12-27.md)
+- [Legacy runtime consumer map](LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md) — exact static reference inventory and staged safe-retirement plan
 - [Native Xray runtime provenance audit](NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md)
 - [Native libXray runtime provenance](NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md)
 - [Runtime integration blockers](NATIVE_XRAY_RUNTIME_INTEGRATION_BLOCKERS.md)
