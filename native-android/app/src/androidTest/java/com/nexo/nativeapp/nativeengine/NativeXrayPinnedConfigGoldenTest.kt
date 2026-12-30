@@ -85,6 +85,25 @@ class NativeXrayPinnedConfigGoldenTest {
     }
 
     @Test
+    fun acceptsShadowsocksXChaChaGoldenProfile() {
+        val credentials = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("xchacha20-poly1305:test-password".toByteArray(Charsets.UTF_8))
+        assertPinnedConfigAccepted(
+            NativeShadowsocksConfigConverter.convert("ss://$credentials@node.example:8388")
+        )
+    }
+
+    @Test
+    fun acceptsShadowsocks2022Aes128GoldenProfile() {
+        val psk = Base64.getEncoder().encodeToString(ByteArray(16) { (it + 1).toByte() })
+        val credentials = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("2022-blake3-aes-128-gcm:$psk".toByteArray(Charsets.UTF_8))
+        assertPinnedConfigAccepted(
+            NativeShadowsocksConfigConverter.convert("ss://$credentials@node.example:8388")
+        )
+    }
+
+    @Test
     fun acceptsSocks5GoldenProfile() {
         assertPinnedConfigAccepted(
             NativeSocksConfigConverter.convert("socks5://user:password@node.example:1080")
