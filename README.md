@@ -23,7 +23,7 @@
 
 Nexo is a native Android application for importing, organizing and connecting to VPN/proxy profiles through Xray. It combines a focused profile manager with a native Android VPN service, configurable DNS and routing, and subscription support.
 
-The project is built with **Kotlin, Jetpack Compose and Material 3**. It is Android-native; Flutter and Dart application sources are not part of the current codebase.
+The project is built with **Kotlin, Jetpack Compose and Material 3**, following a layered Android VPN architecture.
 
 > **Project status:** Nexo 6.1.1 beta. Beta builds are for evaluation and real-device testing; a successful build alone is not a guarantee of VPN reliability, privacy or leak prevention.
 
@@ -91,16 +91,7 @@ Xray/libXray is the active VPN engine. Import acceptance, config conversion, run
 
 ## Documentation
 
-| Document | Description |
-| --- | --- |
-| [Release guide](docs/RELEASING.md) | Beta/stable release process, signing and device acceptance |
-| [Master development plan](docs/MASTER_DEVELOPMENT_PLAN.md) | Current architecture direction and development priorities |
-| [Dependency inventory](docs/DEPENDENCIES.md) | Third-party libraries and dependency notes |
-| [Native runtime provenance audit](docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md) | Runtime sources, integrity checks and migration notes |
-| [Native custom routing policy](NATIVE_CUSTOM_ROUTING_POLICY.md) | Routing syntax, precedence and matching behavior |
-| [Android deep-link import](docs/ANDROID_DEEP_LINK_IMPORT.md) | Supported import entry points and handling |
-| [Third-party notices](docs/THIRD_PARTY_NOTICES.md) | License and attribution notices |
-| [Security policy](SECURITY.md) | Reporting security issues |
+The documentation library is organized by purpose. Start with the [Documentation Index](docs/README.md) for current architecture, compatibility status, development workflow, release procedures and historical review records.
 
 ## Contributing and support
 
