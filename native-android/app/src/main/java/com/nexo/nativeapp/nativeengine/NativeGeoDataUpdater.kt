@@ -20,15 +20,20 @@ import java.util.zip.GZIPInputStream
 internal class NativeGeoDataUpdater(
     private val assetDirectory: File,
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+    private val runtimeIsActive: () -> Boolean = NativeXrayVpnService::isRuntimeActive,
 ) {
-    suspend fun update(runtimeStopped: Boolean): UpdateResult {
-        require(runtimeStopped) { "GeoData can only be replaced while the VPN runtime is stopped." }
+    suspend fun update(): UpdateResult {
+        require(!runtimeIsActive()) { "GeoData can only be replaced while the VPN runtime is stopped." }
         return withContext(Dispatchers.IO) {
-            synchronized(LOCK) { updateBlocking() }
+            synchronized(LOCK) {
+                require(!runtimeIsActive()) { "VPN runtime became active before GeoData replacement." }
+                updateBlocking()
+            }
         }
     }
 
     private fun updateBlocking(): UpdateResult {
+        NativeGeoDataTransactionJournal.recover(assetDirectory)
         if (!assetDirectory.isDirectory && !assetDirectory.mkdirs()) {
             throw IOException("The private Xray asset directory is unavailable.")
         }
@@ -143,50 +148,7 @@ internal class NativeGeoDataUpdater(
     }
 
     private fun publishPair(geoIp: File, geoSite: File) {
-        val pairs = listOf(
-            geoIp to File(assetDirectory, NativeXrayAssetInstaller.GEOIP_ASSET),
-            geoSite to File(assetDirectory, NativeXrayAssetInstaller.GEOSITE_ASSET),
-        )
-        val backups = mutableListOf<File?>()
-        try {
-            pairs.forEach { (_, target) ->
-                val exists = target.exists() || java.nio.file.Files.isSymbolicLink(target.toPath())
-                val backup = if (exists) File.createTempFile(STAGING_PREFIX, ".backup", assetDirectory).also {
-                    if (!it.delete() || !target.renameTo(it)) throw IOException("Could not stage existing GeoData for replacement.")
-                } else null
-                backups += backup
-            }
-            var published = 0
-            try {
-                pairs.forEach { (staged, target) ->
-                    if (!staged.renameTo(target)) throw IOException("Could not publish verified GeoData.")
-                    published++
-                }
-            } catch (failure: Exception) {
-                pairs.forEachIndexed { index, (_, target) ->
-                    if (index < published && target.exists() && !target.delete()) {
-                        failure.addSuppressed(IOException("Could not remove partially published GeoData."))
-                    }
-                    backups[index]?.let { backup ->
-                        if (backup.exists() && !backup.renameTo(target)) {
-                            failure.addSuppressed(IOException("Could not restore previous GeoData."))
-                        }
-                    }
-                }
-                throw failure
-            }
-        } catch (failure: Exception) {
-            // Restore any old target moved aside before a later backup failed.
-            pairs.forEachIndexed { index, (_, target) ->
-                backups.getOrNull(index)?.let { backup ->
-                    if (backup.exists() && !target.exists() && !backup.renameTo(target)) {
-                        failure.addSuppressed(IOException("Could not restore previous GeoData."))
-                    }
-                }
-            }
-            throw failure
-        }
-        backups.filterNotNull().forEach { it.delete() }
+        NativeGeoDataTransactionJournal.publishPair(assetDirectory, geoIp, geoSite)
     }
 
     private fun HttpURLConnection.readBounded(maxBytes: Long): ByteArray {
