@@ -29,7 +29,7 @@ class NativeGeoDataUpdaterTest {
         val geoSiteBytes = validDat()
         val updater = updater(directory, geoIpBytes, geoSiteBytes)
 
-        val result = updater.update()
+        val result = updater.update(runtimeStopped = true)
 
         assertEquals("20261229231814", result.releaseTag)
         assertArrayEquals(geoIpBytes, oldGeoIp.readBytes())
