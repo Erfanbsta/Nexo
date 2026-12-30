@@ -1,8 +1,8 @@
 package com.nexo.nativeapp.nativeengine
 
 /**
- * Serializes GeoData publication against VPN session ownership. The gate lock is held
- * for the complete update, so a connect request cannot begin halfway through a pair swap.
+ * Serializes the brief GeoData pair-publication window against VPN session ownership.
+ * Downloads run outside the gate; a connect request cannot begin halfway through a swap.
  */
 internal interface NativeGeoDataRuntimeGate {
     fun <T> whileStopped(block: () -> T): T
