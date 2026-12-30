@@ -53,7 +53,7 @@ Targeted source search and inspection was performed after the original map, agai
 - `NativeProfileConfigValidationUseCase` likewise calls official `testXray(...)` on its injected production path, but still contains a nullable CLI fallback branch.
 - `NativeXrayConfigValidator` remains constructed in the app container and is also passed to both use cases even though production wiring injects the in-process API. Its constructor and fallback use remain migration debt; the AAR packaging guard and geodata installer are separate blockers.
 
-### Decision / next safe code change
+### Decision / next safe code change (now implemented on the follow-up branch)
 
 Do **not** delete the legacy validator or AAR yet. A focused follow-up should make the production DI contract explicit (non-null official API and asset installer for production-owned use cases), while preserving test-only legacy adapters only where a real deprecated caller is demonstrated. Before changing constructor signatures, audit test fixtures and any secondary container/entry point. Then add regression tests that prove production validation never invokes `CommandRunner` and reports libXray failures with stable typed outcomes. Geodata replacement and packaging guard migration remain separate workstreams.
 
