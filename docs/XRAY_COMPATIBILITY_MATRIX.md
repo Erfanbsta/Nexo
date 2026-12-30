@@ -23,7 +23,7 @@ A check in one column never implies a check in another. A resolver unit test is 
 | Protocol / input | Import and resolver implementation | Current evidence status | Runtime config-test evidence | Physical-device evidence |
 |---|---|---|---|---|
 | VLESS | `ProfileLinkParser`, `NativeVlessConfigConverter`, `NativeProfileConfigResolver` | Import-supported: ML-KEM (PR #346) and mKCP/transport fixes (PR #354) are merged; legacy `allowInsecure=1` is accepted without disabling TLS verification | PR #353 covers baseline TCP/TLS; this PR adds ML-KEM/mKCP and legacy-flag fixtures, pending emulator execution | No physical-device evidence |
-| VMess | `NativeVmessConfigConverter`, resolver dispatch | Import-supported; PR #350 extends Xray mKCP ranges/aliases and rejects removed non-zero `alterId`; this PR accepts legacy gRPC `mode=gun` and `allowInsecure=1` without emitting removed TLS bypass fields | New gRPC-gun + strict-TLS golden fixture pending emulator execution | No physical-device evidence |
+| VMess | `NativeVmessConfigConverter`, resolver dispatch | Import-supported; emits pinned Xray's flat `settings.address/port/id/security` schema (not removed `vnext/users`); PR #350 extends Xray mKCP ranges/aliases and rejects non-zero `alterId`; this PR accepts gRPC `mode=gun`, maps legacy `none/zero` cipher aliases to Xray `auto`, and handles `allowInsecure=1` without disabling TLS verification | New gRPC-gun + strict-TLS golden fixture pending emulator execution | No physical-device evidence |
 | Trojan | `NativeTrojanConfigConverter`, resolver dispatch | Import-supported; PR #352 hardens query aliases and WebSocket alias; legacy `allowInsecure=1/true` is accepted without disabling TLS verification | PR #353 covers TLS baseline; this PR adds a legacy-flag fixture, emulator execution pending | No physical-device evidence |
 | Shadowsocks | `NativeShadowsocksConfigConverter`, resolver dispatch | Import-supported; PR #351 adds XChaCha20 and Shadowsocks 2022 cipher/key validation | PR #353 covers AEAD; this PR adds XChaCha and 2022 AES-128 fixtures, pending emulator execution | No physical-device evidence |
 | SOCKS5 | `NativeSocksConfigConverter`, resolver dispatch | Import-supported | PR #353 baseline fixture; emulator execution pending | No physical-device evidence |
@@ -106,6 +106,9 @@ The following areas are in the master-plan backlog. Do not advertise them as ful
 ## Source paths reviewed
 
 - `infra/conf/transport_internet.go`: `TransportProtocol.Build` and `StreamConfig`.
+- `infra/conf/vmess.go`: current flat `VMessOutboundConfig`, removed legacy `settings.vnext`, and `VMessAccount.Build` cipher defaults.
+- `infra/conf/transport_security.go`: removed TLS `allowInsecure` handling.
+- `infra/conf/transport_method.go`: `GRPCConfig` (`authority`, `serviceName`, `multiMode`) and `HysteriaConfig`.
 - `infra/conf/transport_method.go`: `KCPConfig.Build` and transport settings builders.
 - `infra/conf/vless.go`: `VLessOutboundConfig.Build` and `parseVLESSEncryption`.
 - `infra/conf/wireguard.go`: WireGuard outbound schema and key parsing.
