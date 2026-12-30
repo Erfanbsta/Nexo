@@ -5,13 +5,14 @@ Nexo is an Android VPN client for managing proxy/VPN profiles. The repository is
 ## Current scope
 
 - Xray is the only supported VPN engine; the active runtime is the managed in-process libXray Android binding.
-- Native Compose UI, profile and subscription import, encrypted profile persistence, and Room-backed profile management.
+- Native Compose UI, guided manual config creation/editing, profile and subscription import, encrypted profile persistence, and Room-backed profile management.
+- WireGuard share-link and wg-quick `.conf` import, alongside raw Xray JSON.
 - Android `VpnService` integration with native TUN file-descriptor handoff and protected Xray sockets.
 - Native DNS presets, Custom DoH, typed Proxy/Direct/Block routing rules, and Android app-exclusion policy.
 - Profile conversion and runtime validation are limited to protocols/configurations supported by the current Xray engine. Unsupported protocols are reported explicitly.
 - Custom routing syntax, precedence and matcher/action semantics are documented in [Native Custom Routing Policy](NATIVE_CUSTOM_ROUTING_POLICY.md).
 
-**A successful build or startup does not prove that the VPN is production-ready.** Real-device traffic, DNS, IPv4/IPv6, routing, network handover, reconnect, process-death recovery and leak-prevention acceptance still require testing. The current implementation and cleanup/development direction are tracked in the [Master Development Plan](MASTER_DEVELOPMENT_PLAN.md).
+**A successful build or startup does not prove that the VPN is production-ready.** Real-device traffic, DNS, IPv4/IPv6, routing, network handover, reconnect, process-death recovery and leak-prevention acceptance still require testing. The current implementation and cleanup/development direction are tracked in the [Master Development Plan](docs/MASTER_DEVELOPMENT_PLAN.md).
 
 ## GitHub Actions build
 
