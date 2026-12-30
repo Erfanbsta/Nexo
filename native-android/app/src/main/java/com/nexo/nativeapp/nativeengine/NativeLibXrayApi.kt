@@ -79,8 +79,19 @@ internal class NativeLibXrayApi(
         }
         return List(results.length()) { index ->
             val item = results.getJSONObject(index)
-            if (item.optBoolean("success")) item.optLong("delay", UNREACHABLE)
-            else UNREACHABLE
+            val success = item.opt("success") as? Boolean
+                ?: error("libXray returned a pingBatch result without a boolean success field.")
+            if (!success) {
+                UNREACHABLE
+            } else {
+                val delay = item.opt("delay") as? Number
+                    ?: error("libXray returned a successful pingBatch result without a numeric delay.")
+                val delayMs = delay.toLong()
+                check(delay.toDouble().isFinite() && delayMs >= 0L && delay.toDouble() == delayMs.toDouble()) {
+                    "libXray returned an invalid successful pingBatch delay."
+                }
+                delayMs
+            }
         }
     }
 
