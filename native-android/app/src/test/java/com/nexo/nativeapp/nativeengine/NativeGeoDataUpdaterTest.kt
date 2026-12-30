@@ -154,13 +154,13 @@ class NativeGeoDataUpdaterTest {
         return NativeGeoDataUpdater(
             directory,
             connectionFactory = { url ->
-            val bytes = when {
-                url.path.endsWith("/releases/latest") -> metadata
-                url.path.endsWith("geoip-lite.dat.gz") -> compressedIp
-                url.path.endsWith("geosite.dat.gz") -> compressedSite
-                else -> error("Unexpected URL: $url")
-            }
-            TestConnection(url, bytes)
+                val bytes = when {
+                    url.path.endsWith("/releases/latest") -> metadata
+                    url.path.endsWith("geoip-lite.dat.gz") -> compressedIp
+                    url.path.endsWith("geosite.dat.gz") -> compressedSite
+                    else -> error("Unexpected URL: $url")
+                }
+                TestConnection(url, bytes)
             },
             runtimeGate = object : NativeGeoDataRuntimeGate {
                 override fun <T> whileStopped(block: () -> T): T = block()
