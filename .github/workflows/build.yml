@@ -3,13 +3,6 @@ name: Nexo Android Validation
 on:
   workflow_dispatch:
   workflow_call:
-  pull_request:
-    paths:
-      - '.github/workflows/**'
-      - 'native-android/**'
-      - 'scripts/**'
-      - 'gradle/**'
-      - 'CHANGELOG.md'
 
 permissions:
   contents: read
@@ -77,67 +70,11 @@ jobs:
           disable-linux-hw-accel: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          pre-emulator-launch-script: |
-            # android-emulator-runner executes this with /usr/bin/sh.
-            set -eu
-            android_home="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-            if [ -z "$android_home" ]; then
-              echo "ANDROID_HOME/ANDROID_SDK_ROOT is not configured on the runner."
-              exit 1
-            fi
-
-            echo "Runner storage before emulator launch:"
-            df -h / /home/runner /tmp "$android_home" 2>/dev/null || true
-            df -i / /home/runner /tmp 2>/dev/null || true
-
-            qemu="$android_home/emulator/qemu/linux-x86_64/qemu-system-x86_64"
-            if [ -x "$qemu" ]; then
-              missing="$(ldd "$qemu" 2>&1 | grep 'not found' || true)"
-              if [ -n "$missing" ]; then
-                echo "Android emulator is missing host shared libraries:"
-                echo "$missing"
-                exit 1
-              fi
-            else
-              echo "Expected x86_64 QEMU binary was not found at $qemu"
-              exit 1
-            fi
-          script: |
-            # android-emulator-runner also executes this with /usr/bin/sh.
-            set -eu
-            serial="${ANDROID_SERIAL:-emulator-5554}"
-
-            echo "Connected Android devices:"
-            adb devices -l
-            if ! timeout 120s adb -s "$serial" wait-for-device; then
-              echo "Emulator did not become available to ADB."
-              adb devices -l || true
-              adb logcat -d -t 300 || true
-              exit 1
-            fi
-
-            booted=false
-            for attempt in $(seq 1 60); do
-              boot_state="$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-              if [ "$boot_state" = "1" ]; then
-                booted=true
-                break
-              fi
-              sleep 2
-            done
-
-            if [ "$booted" != true ]; then
-              echo "Emulator did not report sys.boot_completed=1."
-              adb devices -l || true
-              adb logcat -d -t 300 || true
-              exit 1
-            fi
-
-            adb -s "$serial" shell settings put global window_animation_scale 0
-            adb -s "$serial" shell settings put global transition_animation_scale 0
-            adb -s "$serial" shell settings put global animator_duration_scale 0
-            cd native-android
-            ./gradlew :app:connectedDebugAndroidTest --no-daemon --stacktrace
+          # Keep each action input to one command: android-emulator-runner invokes
+          # script lines separately via /usr/bin/sh -c, so compound shell blocks
+          # must live in repository scripts instead of YAML block scalars.
+          pre-emulator-launch-script: sh scripts/ci/pre_emulator_launch.sh
+          script: sh scripts/ci/run_emulator_instrumentation.sh
 
       - name: Print Android test diagnostics
         if: failure()
