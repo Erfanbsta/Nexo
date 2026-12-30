@@ -33,6 +33,56 @@ class NativeLibXrayApiTest {
     }
 
     @Test
+    fun rejectsSuccessfulPingResultWithoutNumericDelay() {
+        val api = NativeLibXrayApi {
+            """{"success":true,"data":{"results":[{"success":true}]}}"""
+        }
+
+        val failure = runCatching {
+            api.pingBatch(
+                listOf(NativeXrayPingTarget("""{"outbounds":[{"tag":"p","protocol":"vless"}]}""", "p")),
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("numeric delay"))
+    }
+
+    @Test
+    fun rejectsMalformedSuccessFieldInsteadOfCoercingIt() {
+        val api = NativeLibXrayApi {
+            """{"success":true,"data":{"results":[{"success":"true","delay":0}]}}"""
+        }
+
+        val failure = runCatching {
+            api.pingBatch(
+                listOf(NativeXrayPingTarget("""{"outbounds":[{"tag":"p","protocol":"vless"}]}""", "p")),
+            )
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("boolean success"))
+    }
+
+    @Test
+    fun rejectsNegativeOrFractionalSuccessfulPingDelay() {
+        listOf(-1, 12.5).forEach { invalidDelay ->
+            val api = NativeLibXrayApi {
+                """{"success":true,"data":{"results":[{"success":true,"delay":$invalidDelay}]}}"""
+            }
+
+            val failure = runCatching {
+                api.pingBatch(
+                    listOf(NativeXrayPingTarget("""{"outbounds":[{"tag":"p","protocol":"vless"}]}""", "p")),
+                )
+            }.exceptionOrNull()
+
+            assertTrue(failure is IllegalStateException)
+            assertTrue(failure?.message.orEmpty().contains("invalid successful pingBatch delay"))
+        }
+    }
+
+    @Test
     fun validatesConfigsThroughTheOfficialTestXrayMethod() {
         var captured: JSONObject? = null
         val api = NativeLibXrayApi { raw ->
