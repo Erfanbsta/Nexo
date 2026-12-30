@@ -60,6 +60,15 @@ object ProfileSummaryReader {
 
     private fun decode(encoded: String): String {
         val normalized = encoded.trim().replace('-', '+').replace('_', '/')
-        return String(Base64.getDecoder().decode(normalized), Charsets.UTF_8)
+        val bytes = Base64.getDecoder().decode(normalized)
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes))
+                .toString()
+        } finally {
+            bytes.fill(0)
+        }
     }
 }
