@@ -17,6 +17,11 @@ class ConfigDraftTest {
             server.copy(protocol = ConfigProtocol.TROJAN, secret = "p@ss").with("security", "tls"),
             server.copy(protocol = ConfigProtocol.SHADOWSOCKS, secret = "secret").with("method", "aes-256-gcm"),
             server.copy(protocol = ConfigProtocol.HYSTERIA2, secret = "auth").with("sni", "a.example.com"),
+            server.copy(protocol = ConfigProtocol.WIREGUARD, secret = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+                .with("publickey", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=")
+                .with("address", "10.0.0.2/32")
+                .with("allowedips", "0.0.0.0/0,::/0")
+                .with("reserved", "1,2,3"),
             server.copy(protocol = ConfigProtocol.SOCKS, user = "u", secret = "p"),
             server.copy(protocol = ConfigProtocol.HTTP, secure = true),
         ).forEach { draft ->
