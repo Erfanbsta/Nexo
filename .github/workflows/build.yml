@@ -80,11 +80,17 @@ jobs:
           pre-emulator-launch-script: |
             # android-emulator-runner executes this with /usr/bin/sh.
             set -eu
+            android_home="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+            if [ -z "$android_home" ]; then
+              echo "ANDROID_HOME/ANDROID_SDK_ROOT is not configured on the runner."
+              exit 1
+            fi
+
             echo "Runner storage before emulator launch:"
-            df -h / /home/runner /tmp "$ANDROID_HOME" 2>/dev/null || true
+            df -h / /home/runner /tmp "$android_home" 2>/dev/null || true
             df -i / /home/runner /tmp 2>/dev/null || true
 
-            qemu="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+            qemu="$android_home/emulator/qemu/linux-x86_64/qemu-system-x86_64"
             if [ -x "$qemu" ]; then
               missing="$(ldd "$qemu" 2>&1 | grep 'not found' || true)"
               if [ -n "$missing" ]; then
