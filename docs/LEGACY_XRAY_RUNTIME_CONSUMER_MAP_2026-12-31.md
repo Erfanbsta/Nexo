@@ -40,3 +40,27 @@ The production connection path is the pinned official libXray in-process API wit
 ## Review limitation
 
 This map is based on repository tree, Gradle declarations, documented contracts and targeted code search. It is not a complete call graph, Gradle-resolved dependency report or proof of runtime reachability. Exact remaining call sites and generated packaging contents must be checked before a removal PR.
+
+
+## Follow-up production call-site verification (2026-12-31)
+
+Targeted source search and inspection was performed after the original map, against `main` and the merged ping-response hardening baseline. This is still static evidence; no compiler-backed reachability or execution was performed.
+
+### Confirmed production wiring
+
+- `NexoAppContainer` creates one process-wide `NativeLibXrayApi` instance and shares it with config preparation, manual profile validation, outbound latency/ping, and the active VPN engine adapter.
+- `NativeXraySessionConfigPreparer` uses the official `libXray.testXray(...)` when that API is injected; the packaged CLI validator is only reached through its nullable legacy fallback branch.
+- `NativeProfileConfigValidationUseCase` likewise calls official `testXray(...)` on its injected production path, but still contains a nullable CLI fallback branch.
+- `NativeXrayConfigValidator` remains constructed in the app container and is also passed to both use cases even though production wiring injects the in-process API. Its constructor and fallback use remain migration debt; the AAR packaging guard and geodata installer are separate blockers.
+
+### Decision / next safe code change
+
+Do **not** delete the legacy validator or AAR yet. A focused follow-up should make the production DI contract explicit (non-null official API and asset installer for production-owned use cases), while preserving test-only legacy adapters only where a real deprecated caller is demonstrated. Before changing constructor signatures, audit test fixtures and any secondary container/entry point. Then add regression tests that prove production validation never invokes `CommandRunner` and reports libXray failures with stable typed outcomes. Geodata replacement and packaging guard migration remain separate workstreams.
+
+### Verified source locations
+
+- `native-android/app/src/main/java/com/nexo/nativeapp/NexoAppContainer.kt`
+- `native-android/app/src/main/java/com/nexo/nativeapp/nativeengine/NativeXraySessionConfigPreparer.kt`
+- `native-android/app/src/main/java/com/nexo/nativeapp/nativeengine/NativeProfileConfigValidationUseCase.kt`
+- `native-android/app/src/main/java/com/nexo/nativeapp/nativeengine/NativeXrayConfigValidator.kt`
+
