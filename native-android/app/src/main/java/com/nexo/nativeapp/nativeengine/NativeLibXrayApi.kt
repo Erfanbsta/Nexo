@@ -35,11 +35,20 @@ internal class NativeLibXrayApi(
     }
 
     fun testXray(xrayJson: String) {
+        validateConfigInput(xrayJson)
         invokeEnvelope("testXray", JSONObject().put("xrayJson", xrayJson))
     }
 
     fun runXray(xrayJson: String) {
+        validateConfigInput(xrayJson)
         invokeEnvelope("runXray", JSONObject().put("xrayJson", xrayJson))
+    }
+
+    private fun validateConfigInput(xrayJson: String) {
+        require(xrayJson.isNotBlank()) { "libXray config input must not be blank." }
+        require(xrayJson.toByteArray(Charsets.UTF_8).size <= MAX_XRAY_CONFIG_BYTES) {
+            "libXray config input exceeds the 2 MiB config limit."
+        }
     }
 
     fun stopXray() {
@@ -148,6 +157,7 @@ internal class NativeLibXrayApi(
 
     internal companion object {
         const val EXPECTED_XRAY_VERSION = "26.12.22"
+        const val MAX_XRAY_CONFIG_BYTES = 2 * 1024 * 1024
         const val MAX_INVOKE_ENVELOPE_BYTES = 16 * 1024 * 1024
         const val API_VERSION = 3
         const val MAX_BATCH_SIZE = 5

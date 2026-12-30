@@ -146,4 +146,32 @@ class NativeLibXrayApiTest {
         assertTrue(failure?.message.orEmpty().contains("invalid success envelope"))
     }
 
+
+    @Test
+    fun rejectsBlankConfigBeforeCallingNativeBinding() {
+        var invoked = false
+        val api = NativeLibXrayApi {
+            invoked = true
+            """{"success":true,"data":{}}"""
+        }
+        val failure = runCatching { api.testXray("  ") }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("must not be blank"))
+        assertTrue(!invoked)
+    }
+
+    @Test
+    fun rejectsConfigOverTwoMiBBeforeCallingNativeBinding() {
+        var invoked = false
+        val api = NativeLibXrayApi {
+            invoked = true
+            """{"success":true,"data":{}}"""
+        }
+        val oversized = "é".repeat(NativeLibXrayApi.MAX_XRAY_CONFIG_BYTES / 2 + 1)
+        val failure = runCatching { api.testXray(oversized) }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("2 MiB"))
+        assertTrue(!invoked)
+    }
+
 }
