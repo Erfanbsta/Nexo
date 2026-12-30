@@ -27,7 +27,7 @@ Use the same permanent signing key as previous production Nexo releases. Back up
 
 The workflow first runs the reusable Android validation workflow (Native-only guard, debug APK assembly, packaged runtime and manifest verification, and JVM unit tests). It then signs release APKs for `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` and a universal package, verifies signatures and packaged runtime assets, creates SHA-256 checksums, and publishes the GitHub pre-release. **This workflow publishes the beta automatically after validation succeeds; it is not a dry run.**
 
-The release workflow derives the version name from the tag and generates a versionCode above the checked-in beta fallback. The first beta release (`v6.1.1-beta.1`) was published successfully. For this third beta, choose `v6.1.1-beta.4` explicitly. The workflow run number generates a versionCode above the fallback of 66. Confirm the installed production app's actual versionCode before distributing the update.
+The release workflow derives the version name from the tag and generates a versionCode above the checked-in beta fallback. The first beta release (`v6.1.1-beta.1`) was published successfully. For this fourth beta, choose `v6.1.1-beta.4` explicitly. The workflow run number generates a versionCode above the fallback of 66. Confirm the installed production app's actual versionCode before distributing the update.
 
 The generic `Nexo-v6.1.1-beta.4.apk` is the ARM64 APK. Use `Nexo-v6.1.1-beta.4-universal.apk` when a universal package is needed. The release also includes all ABI-specific APKs and `SHA256SUMS.txt`.
 
