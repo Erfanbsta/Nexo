@@ -63,8 +63,7 @@ internal fun NativeProfileEditScreen(
     profileName: String,
     groupName: String?,
     initialPayload: String,
-    onSavePayload: suspend (String) -> Unit,
-    onRename: suspend (String) -> Unit,
+    onSavePayload: suspend (String, String) -> Unit,
     onSetGroup: suspend (String) -> Unit,
     onTest: suspend () -> String,
     onExport: suspend () -> String,
@@ -230,11 +229,10 @@ internal fun NativeProfileEditScreen(
                 scope.launch {
                     try {
                         // Payload first: a rejected config must not leave a half-saved edit.
-                        if (newPayload != initialPayload) {
+                        if (newPayload != initialPayload || newName != profileName) {
                             withContext(Dispatchers.Default) { NativeProfilePayloadParser.parse(newPayload) }
-                            onSavePayload(newPayload)
+                            onSavePayload(newPayload, newName)
                         }
-                        if (newName != profileName) onRename(newName)
                         onBack()
                     } catch (cancelled: CancellationException) {
                         throw cancelled
