@@ -52,6 +52,8 @@ class NativeWireGuardConfigConverterTest {
         assertEquals(2, settings.getJSONArray("address").length())
         assertEquals(25, settings.getJSONArray("peers").getJSONObject(0).getInt("keepAlive"))
         assertEquals(1, NativeSubscriptionParser.parse(conf).profiles.size)
+        val base64Conf = Base64.getEncoder().encodeToString(conf.toByteArray(Charsets.UTF_8))
+        assertEquals(1, NativeSubscriptionParser.parse(base64Conf).profiles.size)
     }
 
     @Test
