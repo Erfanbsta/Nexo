@@ -12,7 +12,6 @@ import com.nexo.nativeapp.nativeengine.NativeProfileConfigResolver
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
 import com.nexo.nativeapp.nativeengine.NativeXrayAssetInstaller
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigAssembler
-import com.nexo.nativeapp.nativeengine.NativeXrayConfigValidator
 import com.nexo.nativeapp.nativeengine.NativeXraySessionConfigPreparer
 import com.nexo.nativeapp.nativeengine.NativeLibXrayApi
 import com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase
@@ -47,23 +46,16 @@ class NexoAppContainer(context: Context) {
     val nativeXrayAssetInstaller = NativeXrayAssetInstaller(appContext)
     // One process-wide libXray binding is shared by config validation, pingBatch and VPN runtime.
     internal val nativeLibXrayApi = NativeLibXrayApi()
-    val nativeXrayConfigValidator = NativeXrayConfigValidator(
-        nativeLibraryDir = File(appContext.applicationInfo.nativeLibraryDir),
-        privateDirectory = appContext.noBackupFilesDir,
-        assetInstaller = nativeXrayAssetInstaller,
-    )
     val nativeProfileConfigResolver = NativeProfileConfigResolver(profileRepository, profileSecretStore)
     val nativeXrayConfigAssembler = NativeXrayConfigAssembler()
     val nativeXraySessionConfigPreparer = NativeXraySessionConfigPreparer(
         assembler = nativeXrayConfigAssembler,
-        validator = nativeXrayConfigValidator,
         libXray = nativeLibXrayApi,
         assetInstaller = nativeXrayAssetInstaller,
     )
     val nativeProfileConfigValidation = NativeProfileConfigValidationUseCase(
         resolver = nativeProfileConfigResolver,
         configAssembler = nativeXrayConfigAssembler,
-        validator = nativeXrayConfigValidator,
         libXray = nativeLibXrayApi,
         assetInstaller = nativeXrayAssetInstaller,
     )
