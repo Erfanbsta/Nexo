@@ -102,7 +102,8 @@ fun Modifier.popupBlur(): Modifier {
         tween(if (LocalReduceMotion.current) 0 else 260),
         label = "popup-blur",
     )
-    return if (radius > 0.5.dp) blur(radius) else this
+    // The dialog dim still separates the popup where blur is skipped.
+    return if (radius > 0.5.dp && !LocalLiteEffects.current) blur(radius) else this
 }
 
 @Composable

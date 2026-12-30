@@ -39,14 +39,13 @@ class NativeSubscriptionImporterTest {
     }
 
     @Test
-    fun rejectsAnyExistingDuplicateBeforeBatchWrite() = runBlocking {
+    fun pastedListSkipsExistingEntriesAndAddsTheRest() = runBlocking {
         val existing = "vless://123e4567-e89b-12d3-a456-426614174000@one.example:443?type=tcp#One"
         NativeProfileImporter(repository, cipher).importVlessLink(existing)
         val second = "vless://123e4567-e89b-12d3-a456-426614174001@two.example:443?type=tcp#Two"
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { NativeSubscriptionImporter(repository, cipher).importContent("$existing\n$second") }
-        }
-        assertEquals(1, repository.observeProfiles().first().size)
+        val added = NativeSubscriptionImporter(repository, cipher).importContent("$existing\n$second")
+        assertEquals(listOf("Two"), added.map { it.displayName })
+        assertEquals(2, repository.observeProfiles().first().size)
     }
 
     @Test

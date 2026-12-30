@@ -40,6 +40,7 @@ class NativeXrayConfigAssembler(
         // Never trust profile-supplied process environment overrides. libXray runtime
         // variables are injected later from app-owned paths and the service-owned TUN FD.
         config.remove("env")
+        removeInsecureTlsFlags(config)
         canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns"))
         config.optJSONObject("dns")?.let { canonicalize(it, setOf("servers", "hosts")) }
         NativeXrayAddressPoolPolicy.validate(config)
@@ -122,10 +123,9 @@ class NativeXrayConfigAssembler(
         val explicitlyNamedProxy = proxyCandidates.singleOrNull {
             (it.opt("tag") as? String) == DEFAULT_PROXY_OUTBOUND_TAG
         }
-        val defaultOutbound = explicitlyNamedProxy ?: proxyCandidates.singleOrNull()
-            ?: throw IllegalArgumentException(
-                "Native VPN ingress requires exactly one proxy-capable outbound or an explicit '$DEFAULT_PROXY_OUTBOUND_TAG' tag."
-            )
+        // Like Xray itself, fall back to the first proxy outbound when none is tagged "proxy".
+        val defaultOutbound = explicitlyNamedProxy ?: proxyCandidates.firstOrNull()
+            ?: throw IllegalArgumentException("Native VPN ingress requires a proxy-capable outbound.")
         val outboundTag = (defaultOutbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
             ?: generateOutboundTag(outbounds).also { defaultOutbound.put("tag", it) }
 
@@ -276,6 +276,18 @@ class NativeXrayConfigAssembler(
             }
         } else {
             hosts.put(bootstrapHost, bootstrapIp)
+        }
+    }
+
+    /**
+     * Xray no longer accepts allowInsecure and rejects the whole config because of it.
+     * Dropping it keeps certificate verification on.
+     */
+    private fun removeInsecureTlsFlags(config: JSONObject) {
+        val outbounds = config.optJSONArray("outbounds") ?: return
+        for (index in 0 until outbounds.length()) {
+            outbounds.optJSONObject(index)?.optJSONObject("streamSettings")
+                ?.optJSONObject("tlsSettings")?.remove("allowInsecure")
         }
     }
 

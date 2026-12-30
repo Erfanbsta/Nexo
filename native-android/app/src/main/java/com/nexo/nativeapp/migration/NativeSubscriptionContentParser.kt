@@ -5,11 +5,11 @@ package com.nexo.nativeapp.migration
  * Delegates actual validation and Base64/plain-text handling to NativeSubscriptionParser.
  */
 object NativeSubscriptionContentParser {
-    const val MAX_CONTENT_BYTES = 1024 * 1024
+    const val MAX_CONTENT_BYTES = 5 * 1024 * 1024
 
     fun parse(content: String): ParsedSubscription {
         require(content.toByteArray(Charsets.UTF_8).size <= MAX_CONTENT_BYTES) {
-            "Subscription content is too large (maximum 1 MB)."
+            "Subscription content is too large (maximum 5 MB)."
         }
         return NativeSubscriptionParser.parse(content)
     }

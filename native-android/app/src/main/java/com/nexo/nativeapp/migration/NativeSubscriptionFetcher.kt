@@ -16,17 +16,38 @@ import java.nio.charset.StandardCharsets
 /**
  * Fetches user-supplied subscription content over HTTPS only.
  *
- * Follows at most three HTTPS redirects on the original origin only; source URL tokens are
- * never forwarded to another host. No credentials are persisted or logged.
+ * Follows at most three redirects, HTTPS only. No credentials are persisted or logged.
  * This class does not persist subscription URLs, log responses, or mutate profiles.
  */
 class NativeSubscriptionFetcher(
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
 ) {
     suspend fun fetch(source: String, userAgent: String? = null): String {
-        val content = withContext(Dispatchers.IO) {
+        val content = download(source, userAgent)
+        val problem = parseProblem(content) ?: return content
+        // Many panels choose the format by client name and send unknown apps something unusable.
+        if (userAgent.isNullOrBlank()) {
+            val retried = try { download(source, COMPATIBLE_USER_AGENT) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { null }
+            if (retried != null && parseProblem(retried) == null) return retried
+        }
+        throw problem
+    }
+
+    private suspend fun parseProblem(content: String): IllegalArgumentException? =
+        withContext(Dispatchers.Default) {
+            try {
+                NativeSubscriptionContentParser.parse(content)
+                null
+            } catch (failure: IllegalArgumentException) {
+                failure
+            }
+        }
+
+    private suspend fun download(source: String, userAgent: String?): String {
+        return withContext(Dispatchers.IO) {
             var currentUrl = validateSource(source)
-            val initialUrl = currentUrl
             val requestUserAgent = validateUserAgent(userAgent)
             var redirects = 0
             while (true) {
@@ -42,7 +63,7 @@ class NativeSubscriptionFetcher(
                     active.readTimeout = READ_TIMEOUT_MS
                     active.instanceFollowRedirects = false
                     active.useCaches = false
-                    active.setRequestProperty("Accept", "text/plain, application/octet-stream")
+                    active.setRequestProperty("Accept", "*/*")
                     active.setRequestProperty("User-Agent", requestUserAgent)
                     val status = active.responseCode
                     if (status in REDIRECT_STATUS_CODES) {
@@ -51,9 +72,8 @@ class NativeSubscriptionFetcher(
                             ?: throw SafeFetchFailure("Subscription redirect did not include a destination.")
                         val destination = try { validateSource(URL(currentUrl, location).toExternalForm()) }
                             catch (_: Exception) { throw SafeFetchFailure("Subscription redirect destination is invalid or not HTTPS.") }
-                        // Subscription URLs may contain query tokens. Keep redirects on the
-                        // original HTTPS origin so no source credentials can cross hosts.
-                        requireSameOrigin(initialUrl, destination)
+                        // Only the Location chosen by the server is requested; no source
+                        // path, query token or header is copied to another host.
                         currentUrl = destination
                         redirects++
                         continue
@@ -63,7 +83,7 @@ class NativeSubscriptionFetcher(
                     }
                     val declaredLength = active.contentLengthLong
                     if (declaredLength > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                        throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
+                        throw SafeFetchFailure("Subscription response is too large (maximum 5 MB).")
                     }
                     val output = WipingByteArrayOutputStream()
                     try {
@@ -77,7 +97,7 @@ class NativeSubscriptionFetcher(
                                     if (count < 0) break
                                     total += count
                                     if (total > NativeSubscriptionContentParser.MAX_CONTENT_BYTES) {
-                                        throw SafeFetchFailure("Subscription response is too large (maximum 1 MB).")
+                                        throw SafeFetchFailure("Subscription response is too large (maximum 5 MB).")
                                     }
                                     output.write(buffer, 0, count)
                                 }
@@ -106,19 +126,8 @@ class NativeSubscriptionFetcher(
             }
             error("Unreachable subscription redirect loop.")
         }
-        withContext(Dispatchers.Default) { NativeSubscriptionContentParser.parse(content) }
-        return content
     }
 
-    private fun requireSameOrigin(original: URL, destination: URL) {
-        require(destination.protocol.equals("https", ignoreCase = true) &&
-            original.host.equals(destination.host, ignoreCase = true) &&
-            effectivePort(original) == effectivePort(destination)) {
-            "Subscription redirects must remain on the original HTTPS host."
-        }
-    }
-
-    private fun effectivePort(url: URL): Int = if (url.port == -1) 443 else url.port
     private class SafeFetchFailure(message: String, cause: Throwable? = null) :
         IllegalArgumentException(message, cause)
 
@@ -168,5 +177,6 @@ class NativeSubscriptionFetcher(
         private const val MAX_URL_LENGTH = 2048
         private const val MAX_USER_AGENT_LENGTH = 512
         private const val DEFAULT_USER_AGENT = "Nexo-Native-Subscription"
+        private const val COMPATIBLE_USER_AGENT = "v2rayNG/1.10.0"
     }
 }

@@ -35,12 +35,13 @@ class NativeHysteria2ConfigConverterTest {
     }
 
     @Test
-    fun mapsSalamanderObfuscationAndExplicitInsecureFlag() {
+    fun mapsSalamanderObfuscationAndDropsInsecureFlag() {
         val config = JSONObject(NativeHysteria2ConfigConverter.convert(
             "hysteria2://secret@example.com:8443?sni=front.example&obfs=salamander&obfs-password=cloak&insecure=1&alpn=h3"
         ))
         val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
-        assertEquals(true, stream.getJSONObject("tlsSettings").getBoolean("allowInsecure"))
+        // Xray refuses to start with allowInsecure.
+        org.junit.Assert.assertFalse(stream.getJSONObject("tlsSettings").has("allowInsecure"))
         val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
         assertEquals("salamander", mask.getString("type"))
         assertEquals("cloak", mask.getJSONObject("settings").getString("password"))

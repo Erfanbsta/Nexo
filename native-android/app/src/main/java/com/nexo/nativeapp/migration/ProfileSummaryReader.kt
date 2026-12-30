@@ -1,8 +1,9 @@
 package com.nexo.nativeapp.migration
 
 import com.nexo.nativeapp.domain.ProfileSummary
+import com.nexo.nativeapp.nativeengine.NativeShadowsocksConfigConverter
+import com.nexo.nativeapp.nativeengine.NativeShareLink
 import org.json.JSONObject
-import java.net.URI
 import java.util.Base64
 
 /** Extracts protocol and endpoint from a payload. Credentials are never returned. */
@@ -22,20 +23,19 @@ object ProfileSummaryReader {
             "trojan" -> "Trojan"
             "ss" -> "Shadowsocks"
             "socks", "socks5" -> "SOCKS"
+            "hysteria2", "hy2" -> "Hysteria2"
+            "http" -> "HTTP"
             else -> return ProfileSummary("Unknown")
         }
-        if (scheme == "vmess") {
+        if (scheme == "vmess" && '@' !in value.substringBefore('#')) {
             val json = JSONObject(decode(value.substringAfter("://").substringBefore('#')))
             return endpoint(label, json.optString("add"), json.optInt("port"))
         }
-        val uri = runCatching { URI(value.substringBefore('#')) }.getOrNull()
-        if (uri?.host != null && uri.port > 0) return endpoint(label, uri.host, uri.port)
-        if (scheme == "ss") {
-            val decoded = decode(value.substringAfter("://").substringBefore('#').substringBefore('?'))
-            val address = decoded.substringAfterLast('@')
-            return endpoint(label, address.substringBeforeLast(':'), address.substringAfterLast(':').toIntOrNull() ?: 0)
-        }
-        return ProfileSummary(label)
+        return runCatching {
+            val link = if (scheme == "ss") NativeShadowsocksConfigConverter.parse(value)
+            else NativeShareLink.parse(value, label, defaultPort = if (label == "Hysteria2") 443 else null)
+            endpoint(label, link.host, link.port)
+        }.getOrDefault(ProfileSummary(label))
     }
 
     private fun readJson(value: String): ProfileSummary {
@@ -46,6 +46,7 @@ object ProfileSummaryReader {
             if (protocol in setOf("freedom", "blackhole", "dns", "loopback")) continue
             val settings = outbound.optJSONObject("settings")
             val server = (settings?.optJSONArray("vnext") ?: settings?.optJSONArray("servers"))?.optJSONObject(0)
+                ?: settings // Current Xray configs keep the address directly in settings.
             return endpoint("Xray JSON", server?.optString("address").orEmpty(), server?.optInt("port") ?: 0)
         }
         return ProfileSummary("Xray JSON")

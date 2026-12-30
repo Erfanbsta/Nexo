@@ -252,15 +252,15 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
-    fun rejectsAmbiguousProxyOutboundsUnlessTheProfileNamesItsDefaultProxy() {
-        val ambiguous = """{"outbounds":[
+    fun prefersTheOutboundTaggedProxyAndOtherwiseTheFirstProxyOutbound() {
+        val untagged = """{"outbounds":[
+            {"tag":"direct","protocol":"freedom"},
             {"tag":"edge-a","protocol":"vless"},
-            {"tag":"edge-b","protocol":"vmess"},
-            {"tag":"direct","protocol":"freedom"}
+            {"tag":"edge-b","protocol":"vmess"}
         ]}"""
-        assertTrue(runCatching {
-            NativeXrayConfigAssembler(portAllocator = { 31_007 }).assemble(ambiguous)
-        }.isFailure)
+        val first = NativeXrayConfigAssembler(portAllocator = { 31_007 }).assemble(untagged)
+        assertEquals("edge-a", JSONObject(first.json).getJSONObject("routing").getJSONArray("rules")
+            .getJSONObject(1).getString("outboundTag"))
 
         val explicit = """{"outbounds":[
             {"tag":"edge-a","protocol":"vless"},

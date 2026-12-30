@@ -74,26 +74,20 @@ class NativeTrojanConfigConverterTest {
     }
 
     @Test
-    fun rejectsTransportOptionsThatWouldOtherwiseBeIgnored() {
-        assertRejected("trojan://secret@example.com:443?type=tcp&path=%2Fedge")
-        assertRejected("trojan://secret@example.com:443?type=ws&serviceName=grpc-edge")
-        assertRejected("trojan://secret@example.com:443?type=tcp&mode=multi")
-        assertRejected("trojan://secret@example.com:443?type=grpc&mode=unexpected")
+    fun ignoresOptionsTheTransportDoesNotUseAndUnknownOptions() {
+        NativeTrojanConfigConverter.convert("trojan://secret@example.com:443?type=tcp&path=%2Fedge&mode=gun&unknown=1&allowInsecure=1")
     }
 
     @Test
-    fun rejectsUnsupportedTransportAndInsecureTls() {
-        assertRejected("trojan://secret@example.com:443?type=kcp")
-        assertRejected("trojan://secret@example.com:443?allowInsecure=1")
-        assertRejected("trojan://secret@example.com:443?allowInsecure=TrUe")
+    fun rejectsUnsupportedTransportAndPlaintext() {
+        assertRejected("trojan://secret@example.com:443?type=quic")
         assertRejected("trojan://secret@example.com:443?security=none")
     }
 
     @Test
-    fun rejectsDuplicateConflictingAndUnknownOptions() {
+    fun rejectsConflictingOptions() {
         assertRejected("trojan://secret@example.com:443?type=ws&type=grpc")
         assertRejected("trojan://secret@example.com:443?type=ws&network=grpc")
-        assertRejected("trojan://secret@example.com:443?unknown=1")
     }
 
     @Test
@@ -140,16 +134,16 @@ class NativeTrojanConfigConverterTest {
         val websocket = JSONObject(NativeTrojanConfigConverter.convert(
             "trojan://secret@example.com:443?type=websocket&path=%2Fedge&host=cdn.example"
         )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
-        assertEquals("websocket", websocket.getString("network"))
+        assertEquals("ws", websocket.getString("network"))
         assertEquals("/edge", websocket.getJSONObject("wsSettings").getString("path"))
     }
 
     @Test
-    fun rejectsMalformedAndWhitespacePaddedInsecureFlags() {
-        assertRejected("trojan://secret@example.com:443?allowInsecure=maybe")
-        assertRejected("trojan://secret@example.com:443?allowInsecure=%20true%20")
-        assertRejected("trojan://secret@example.com:443?insecure=maybe")
-        assertRejected("trojan://secret@example.com:443?insecure=")
+    fun neverDisablesTlsVerification() {
+        listOf("allowInsecure=maybe", "allowInsecure=1", "insecure=").forEach {
+            val config = NativeTrojanConfigConverter.convert("trojan://secret@example.com:443?$it")
+            org.junit.Assert.assertFalse(config.contains("nsecure"))
+        }
     }
 
     private fun assertRejected(link: String) {

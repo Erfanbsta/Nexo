@@ -33,12 +33,8 @@ class NativeVmessConfigConverterTest {
     @Test
     fun rejectsUnsupportedNetworkMalformedUuidAndInsecureTls() {
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"bad","net":"quic"}"""))
-        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":true}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"reality"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"1"}"""))
-        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":"1"}"""))
-        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":"maybe"}"""))
-        assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","allowInsecure":" true "}"""))
     }
 
     @Test
@@ -51,11 +47,10 @@ class NativeVmessConfigConverterTest {
     }
 
     @Test
-    fun rejectsTransportOptionsThatWouldOtherwiseBeIgnored() {
+    fun ignoresFieldsTheTransportDoesNotUse() {
         val base = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000"}"""
-        assertRejected("vmess://" + encoded(base.dropLast(1) + ""","net":"tcp","host":"cdn.example"}"""))
-        assertRejected("vmess://" + encoded(base.dropLast(1) + ""","net":"ws","mode":"multi"}"""))
-        assertRejected("vmess://" + encoded(base.dropLast(1) + ""","net":"grpc","mode":"unexpected"}"""))
+        listOf(""","net":"tcp","host":"cdn.example"}""", ""","net":"ws","mode":"multi"}""", ""","net":"grpc","type":"gun"}""")
+            .forEach { NativeVmessConfigConverter.convert("vmess://" + encoded(base.dropLast(1) + it)) }
     }
 
     @Test
@@ -68,7 +63,7 @@ class NativeVmessConfigConverterTest {
 
     @Test
     fun rejectsUnsupportedTcpHeaderType() {
-        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"tcp","type":"http"}"""
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"tcp","type":"srtp"}"""
         assertRejected("vmess://" + encoded(profile))
     }
 
@@ -100,8 +95,7 @@ class NativeVmessConfigConverterTest {
         val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","type":"wechat-video","seed":"secret-seed","mtu":"1350","tti":"50","uplinkCapacity":"5","downlinkCapacity":"20"}"""
         val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
             .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
-        assertEquals("mkcp", stream.getString("method"))
-        org.junit.Assert.assertFalse(stream.has("network"))
+        assertEquals("mkcp", stream.getString("network"))
         val kcp = stream.getJSONObject("kcpSettings")
         assertEquals(1350, kcp.getInt("mtu"))
         assertEquals(50, kcp.getInt("tti"))
@@ -132,7 +126,7 @@ class NativeVmessConfigConverterTest {
         val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"mkcp","mtu":"1500","tti":"500","uplinkCapacity":"1500","downlinkCapacity":"2000","cwndMultiplier":"2","maxSendingWindow":"1500"}"""
         val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
             .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
-        assertEquals("mkcp", stream.getString("method"))
+        assertEquals("mkcp", stream.getString("network"))
         val kcp = stream.getJSONObject("kcpSettings")
         assertEquals(1500, kcp.getInt("mtu"))
         assertEquals(500, kcp.getInt("tti"))
@@ -147,7 +141,7 @@ class NativeVmessConfigConverterTest {
         val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"websocket","host":"cdn.example","path":"/edge"}"""
         val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
             .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
-        assertEquals("websocket", stream.getString("network"))
+        assertEquals("ws", stream.getString("network"))
         assertEquals("/edge", stream.getJSONObject("wsSettings").getString("path"))
     }
 
@@ -160,7 +154,7 @@ class NativeVmessConfigConverterTest {
         val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
             .single { it.optString("tag") == "proxy" }
         val stream = proxy.getJSONObject("streamSettings")
-        assertEquals("mkcp", stream.getString("method"))
+        assertEquals("mkcp", stream.getString("network"))
         assertEquals(1500, stream.getJSONObject("kcpSettings").getInt("mtu"))
         val mask = stream.getJSONObject("finalmask").getJSONArray("udp").getJSONObject(0)
         assertEquals("srtp", mask.getJSONObject("settings").getString("header"))
@@ -177,7 +171,7 @@ class NativeVmessConfigConverterTest {
         val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
             .single { it.optString("tag") == "proxy" }
         val stream = proxy.getJSONObject("streamSettings")
-        assertEquals("mkcp", stream.getString("method"))
+        assertEquals("mkcp", stream.getString("network"))
         val kcp = stream.getJSONObject("kcpSettings")
         assertEquals(1500, kcp.getInt("mtu"))
         assertEquals(500, kcp.getInt("tti"))

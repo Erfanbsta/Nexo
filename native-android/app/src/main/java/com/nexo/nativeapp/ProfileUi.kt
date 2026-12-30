@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,18 +58,22 @@ internal fun rememberProfileSummaries(
     profiles: List<ProfileReference>,
     cipher: ProfilePayloadCipher,
 ): Map<String, ProfileSummary> {
+    // Decrypting is slow on weak phones, so each stored payload is read only once.
+    val cache = remember(cipher) { java.util.concurrent.ConcurrentHashMap<String, ProfileSummary>() }
     val summaries by produceState(emptyMap<String, ProfileSummary>(), profiles) {
         value = withContext(Dispatchers.Default) {
             profiles.associate { profile ->
-                profile.id to runCatching {
-                    val bytes = cipher.decrypt(profile.secretKey)
-                    val stored = try {
-                        String(bytes, Charsets.UTF_8)
-                    } finally {
-                        bytes.fill(0)
-                    }
-                    ProfileSummaryReader.read(NativeLegacyProfilePayloadCodec.decodeOrNull(stored)?.uri ?: stored)
-                }.getOrDefault(ProfileSummary("Unknown"))
+                profile.id to cache.getOrPut(profile.secretKey) {
+                    runCatching {
+                        val bytes = cipher.decrypt(profile.secretKey)
+                        val stored = try {
+                            String(bytes, Charsets.UTF_8)
+                        } finally {
+                            bytes.fill(0)
+                        }
+                        ProfileSummaryReader.read(NativeLegacyProfilePayloadCodec.decodeOrNull(stored)?.uri ?: stored)
+                    }.getOrDefault(ProfileSummary("Unknown"))
+                }
             }
         }
     }

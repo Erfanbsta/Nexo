@@ -1,5 +1,20 @@
 # What's new in Nexo
 
+## Unreleased
+
+### Subscriptions and imports
+- XHTTP, HTTPUpgrade, mKCP and Hysteria2 links are now supported, along with more Shadowsocks ciphers (including 2022), gRPC `gun` mode, URI-style VMess and Reality Trojan.
+- Names with spaces, underscores in host names and unknown link options no longer cause a config to be rejected.
+- JSON array subscriptions and more full Xray JSON configs can be imported; `.json` files can be picked from Open file.
+- Subscriptions that redirect to another HTTPS host, hold up to 2000 configs, or need a known client name are fetched.
+- Importing a pasted list skips configs you already have instead of rejecting the whole list.
+- Links asking to skip certificate verification are imported with verification left on.
+
+### Improvements
+- Haptic feedback now drives the vibrator directly, so it works when the phone's touch vibration is off.
+- Phones with about 4 GB of memory or less use a solid bar tint instead of live blur.
+- Large config lists redo less work while ping results arrive.
+
 ## 6.1.0
 
 ### Improvements

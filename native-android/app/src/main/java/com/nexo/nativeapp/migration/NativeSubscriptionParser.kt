@@ -1,5 +1,6 @@
 package com.nexo.nativeapp.migration
 
+import org.json.JSONArray
 import java.util.Base64
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
@@ -21,39 +22,25 @@ object NativeSubscriptionParser {
             "Subscription content is too large."
         }
 
-        val normalized = content.trim().removePrefix("\uFEFF")
-        if (normalized.startsWith("{")) {
-            val jsonProfile = NativeProfilePayloadParser.parse(normalized)
-            require(jsonProfile is ParsedNativeProfilePayload.XrayJson) {
-                "Subscription JSON must be a raw Xray config."
-            }
-            return ParsedSubscription(listOf(jsonProfile))
-        }
-
-        val decoded = decodeIfBase64(normalized)
-        val decodedNormalized = decoded.trim().removePrefix("\uFEFF")
-        if (decodedNormalized.startsWith("{")) {
-            val jsonProfile = NativeProfilePayloadParser.parse(decodedNormalized)
-            require(jsonProfile is ParsedNativeProfilePayload.XrayJson) {
-                "Subscription JSON must be a raw Xray config."
-            }
-            return ParsedSubscription(listOf(jsonProfile))
-        }
-        val entries = decodedNormalized.lineSequence()
-            .map { it.trim().removePrefix("\uFEFF") }
+        val decoded = decodeIfBase64(content.trim().removePrefix("\uFEFF"))
+        val entries = jsonEntries(decoded.trim().removePrefix("\uFEFF")) ?: decoded.lineSequence()
+            .map { it.trim().removePrefix("\uFEFF").replace("&amp;", "&") }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .toList()
         require(entries.isNotEmpty()) { "Subscription contains no profile links." }
-        require(entries.size <= MAX_PROFILE_COUNT) { "Subscription contains too many profiles." }
 
         val parsed = mutableListOf<ParsedNativeProfilePayload>()
         val seenPayloads = mutableSetOf<String>()
-        var skippedCount = 0
-        entries.forEach { entry ->
+        var skippedCount = (entries.size - MAX_PROFILE_COUNT).coerceAtLeast(0)
+        var firstProblem: String? = null
+        entries.take(MAX_PROFILE_COUNT).forEach { entry ->
             val candidate = try {
-                require(SUPPORTED_SCHEMES.any { entry.startsWith("$it://", ignoreCase = true) } || entry.startsWith("{"))
+                require(SUPPORTED_SCHEMES.any { entry.startsWith("$it://", ignoreCase = true) } || entry.startsWith("{")) {
+                    "Unsupported link type."
+                }
                 NativeProfilePayloadParser.parse(entry)
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                if (firstProblem == null && "://" in entry) firstProblem = failure.message
                 null
             }
             if (candidate == null || !seenPayloads.add(candidate.payload)) {
@@ -62,8 +49,21 @@ object NativeSubscriptionParser {
                 parsed += candidate
             }
         }
-        require(parsed.isNotEmpty()) { "Subscription contains no valid supported profile entries." }
+        require(parsed.isNotEmpty()) {
+            "Subscription contains no valid supported profile entries." + firstProblem?.let { " First problem: $it" }.orEmpty()
+        }
         return ParsedSubscription(parsed, skippedCount)
+    }
+
+    /** A JSON config, or an array of them; null when the content is a list of lines. */
+    private fun jsonEntries(content: String): List<String>? = when {
+        content.startsWith("[") -> runCatching {
+            val array = JSONArray(content)
+            (0 until array.length()).map { array.get(it).toString() }
+        }.getOrNull()
+        // One config pretty-printed over many lines. One config per line is read line by line.
+        content.startsWith("{") && content.lineSequence().first().trim().let { !it.endsWith("}") } -> listOf(content)
+        else -> null
     }
 
     private fun decodeIfBase64(value: String): String {
@@ -94,16 +94,15 @@ object NativeSubscriptionParser {
         }
 
         return decoded.takeIf { decodedText ->
-            decodedText.trimStart().startsWith("{") ||
+            decodedText.trimStart().let { it.startsWith("{") || it.startsWith("[") } ||
                 SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) }
         } ?: value
     }
 
     // socks5 is accepted by NativeProfilePayloadParser and must not be dropped here.
-    // Legacy hysteria:// links remain unsupported by the current converter; standard
-    // hysteria2:// and hy2:// links are routed through the Xray Hysteria v2 converter.
+    // Hysteria 1 is recognized for decoding/list splitting, then skipped by the profile parser.
     private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "http", "https", "hysteria", "hysteria2", "hy2")
-    private const val MAX_CONTENT_BYTES = 1024 * 1024
-    private const val MAX_PROFILE_COUNT = 500
+    private const val MAX_CONTENT_BYTES = NativeSubscriptionContentParser.MAX_CONTENT_BYTES
+    private const val MAX_PROFILE_COUNT = 2000
     private const val BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-"
 }

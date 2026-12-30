@@ -2,8 +2,6 @@ package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URI
-import java.net.URLDecoder
 
 /** Converts standard Hysteria 2 / hy2 share URIs into Xray's Hysteria v2 outbound config. */
 object NativeHysteria2ConfigConverter {
@@ -12,22 +10,16 @@ object NativeHysteria2ConfigConverter {
     fun convert(link: String): String {
         val raw = link.trim()
         require(raw.length in 1..MAX_LINK_LENGTH) { "Hysteria2 link is empty or too large." }
-        val uri = try { URI(raw) } catch (failure: Exception) {
-            throw IllegalArgumentException("Hysteria2 URI is malformed.", failure)
-        }
-        require(uri.scheme.equals("hysteria2", true) || uri.scheme.equals("hy2", true)) {
-            "Only Hysteria2 share links are supported."
-        }
-        val host = uri.host?.takeIf { it.isNotBlank() }
-        require(host != null) { "Hysteria2 link has no server host." }
-        val port = if (uri.port == -1) 443 else uri.port
-        require(port in 1..65535) { "Hysteria2 link has an invalid server port." }
-        val auth = uri.rawUserInfo?.takeIf { it.isNotBlank() }?.let(::decode)
+        val link = NativeShareLink.parse(raw, "Hysteria2", defaultPort = 443)
+        require(link.scheme == "hysteria2" || link.scheme == "hy2") { "Only Hysteria2 share links are supported." }
+        val host = link.host
+        val port = link.port
+        val auth = link.userInfo.takeIf { it.isNotBlank() }?.let(NativeShareLink::decode)
         require(auth != null) { "Hysteria2 link has no authentication password." }
         require(auth.length <= 1024) { "Hysteria2 authentication is too large." }
 
-        val query = parseQuery(uri.rawQuery.orEmpty())
-        val allowed = setOf("sni", "obfs", "obfs-password", "alpn", "insecure", "mport", "hop-interval", "mporthopint", "upmbps", "downmbps", "up", "down")
+        val query = link.params
+        val allowed = setOf("sni", "peer", "security", "fastopen", "pinsha256", "pcs", "obfs", "obfs-password", "alpn", "insecure", "mport", "hop-interval", "mporthopint", "upmbps", "downmbps", "up", "down")
         require(query.keys.all { it in allowed }) {
             "Unsupported Hysteria2 options cannot be represented safely in this Xray conversion."
         }
@@ -59,6 +51,7 @@ object NativeHysteria2ConfigConverter {
             "Specify only one Hysteria2 download bandwidth option."
         }
         val hopPorts = query["mport"]?.also { require(it.isNotBlank()) { "Hysteria2 mport must not be blank." } }
+            ?: link.portList
         hopPorts?.let { validatePortRanges(it) }
         val hopInterval = parseOptionalInt(query, "hop-interval", "mporthopint", "hop interval")
         require(hopInterval == null || hopInterval in 5..3600) { "Hysteria2 hop interval must be 5..3600 seconds." }
@@ -67,7 +60,7 @@ object NativeHysteria2ConfigConverter {
         val downMbps = parseOptionalInt(query, "downmbps", "down", "download bandwidth")
         require(upMbps == null || upMbps in 0..100_000) { "Hysteria2 upload bandwidth is invalid." }
         require(downMbps == null || downMbps in 0..100_000) { "Hysteria2 download bandwidth is invalid." }
-        val sni = query["sni"]?.takeIf { it.isNotBlank() } ?: host
+        val sni = query["sni"]?.takeIf { it.isNotBlank() } ?: query["peer"]?.takeIf { it.isNotBlank() } ?: host
         val alpn = query["alpn"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
         require(alpn == null || (alpn.isNotEmpty() && alpn.all { it.length <= 255 })) {
             "Hysteria2 ALPN list is malformed."
@@ -80,7 +73,13 @@ object NativeHysteria2ConfigConverter {
             .put("hysteriaSettings", hysteriaSettings)
         val tls = JSONObject().put("serverName", sni)
             .put("alpn", JSONArray(alpn ?: listOf("h3")))
-        if (insecure == "1" || insecure == "true") tls.put("allowInsecure", true)
+        // Xray removed allowInsecure and refuses to start with it, so certificates are always
+        // verified; a self-signed server needs its pinned hash instead.
+        (query["pcs"]?.takeIf { it.isNotBlank() } ?: query["pinsha256"]?.takeIf { it.isNotBlank() })
+            ?.replace(":", "")?.let {
+                require(it.matches(Regex("[0-9a-fA-F]{64}"))) { "Hysteria2 certificate pin must be a SHA-256 hash." }
+                tls.put("pinnedPeerCertSha256", it)
+            }
         stream.put("tlsSettings", tls)
         val finalmask = JSONObject()
         if (obfs == "salamander") {
@@ -127,20 +126,4 @@ object NativeHysteria2ConfigConverter {
             if (parts.size == 2) require(parts[0].toInt() <= parts[1].toInt()) { "Hysteria2 port range start exceeds end." }
         }
     }
-
-    private fun parseQuery(raw: String): Map<String, String> {
-        if (raw.isBlank()) return emptyMap()
-        val result = linkedMapOf<String, String>()
-        raw.split('&').filter { it.isNotBlank() }.forEach { pair ->
-            val key = decode(pair.substringBefore("=")).lowercase()
-            val value = decode(pair.substringAfter("=", ""))
-            require(key !in result) { "Duplicate Hysteria2 query parameter '$key'." }
-            require(key.length <= 128 && value.length <= 4096) { "Hysteria2 query parameter is too large." }
-            result[key] = value
-        }
-        return result
-    }
-
-    private fun decode(value: String): String =
-        URLDecoder.decode(value.replace("+", "%2B"), Charsets.UTF_8.name())
 }

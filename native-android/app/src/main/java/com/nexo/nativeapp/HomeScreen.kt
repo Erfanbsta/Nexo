@@ -71,7 +71,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -136,8 +135,7 @@ internal fun HomeScreen(
     var requestingNotificationPermission by remember { mutableStateOf(false) }
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
-    val hapticView = LocalView.current
-    val hapticContext = LocalContext.current
+    val hapticContext = LocalContext.current.applicationContext
     val latestHaptics = rememberUpdatedState(haptics)
 
     // Emit one light confirmation when a ping batch finishes or the VPN becomes connected.
@@ -146,7 +144,7 @@ internal fun HomeScreen(
     LaunchedEffect(state) {
         val connectedNow = state == State.Connected
         if (connectedNow && !connectionWasConnected && latestHaptics.value) {
-            NexoHaptics.tick(hapticContext, hapticView)
+            NexoHaptics.tick(hapticContext)
         }
         connectionWasConnected = connectedNow
     }
@@ -156,7 +154,7 @@ internal fun HomeScreen(
             pingBatchWasRunning = true
         } else if (pingBatchWasRunning) {
             // Give one subtle confirmation only after the entire ping batch has finished.
-            if (latestHaptics.value) NexoHaptics.tick(hapticContext, hapticView)
+            if (latestHaptics.value) NexoHaptics.tick(hapticContext)
             pingBatchWasRunning = false
         }
     }
@@ -197,7 +195,13 @@ internal fun HomeScreen(
 
     val linkedIds = links.values.flatten().toSet()
     val tab = chosenTab ?: if (selectedId != null && selectedId in linkedIds) 1 else 0
-    val local = sortServers(profileList.filterNot { it.id in linkedIds }, sort, ping.completed)
+    // Sorting is redone only when the list or the order changes, not on every ping reply.
+    val local = remember(profileList, links, sort, ping.completed) {
+        sortServers(profileList.filterNot { it.id in linkedIds }, sort, ping.completed)
+    }
+    val membersBySource = remember(profileList, links, sort, ping.completed) {
+        links.mapValues { (_, ids) -> sortServers(profileList.filter { it.id in ids }, sort, ping.completed) }
+    }
 
     // Long-press selection; it is active while at least one server is checked.
     var checkedIds by rememberSaveable { mutableStateOf(listOf<String>()) }
@@ -430,7 +434,7 @@ internal fun HomeScreen(
         } else {
             if (sourceList.isEmpty()) item { EmptyHint("No subscriptions yet. Tap Add subscription.") }
             sourceList.forEach { source ->
-                val members = sortServers(profileList.filter { it.id in links[source.id].orEmpty() }, sort, ping.completed)
+                val members = membersBySource[source.id].orEmpty()
                 item(key = "source-${source.id}") {
                     GroupedRow(0, members.size + 1, Modifier.alive(life, "source-${source.id}").then(slideIn)) { SourceHeader(source, members.size, subscriptions, reduceMotion) }
                 }

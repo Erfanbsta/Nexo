@@ -33,6 +33,7 @@ import kotlinx.coroutines.withContext
 internal fun isSingleProfileClipboardPayload(text: String): Boolean {
     val normalized = text.trim().removePrefix("\uFEFF")
     if (normalized.startsWith("{")) return true // pretty-printed Xray JSON is one profile.
+    if (normalized.startsWith("[")) return false // an array of configs
     val entries = normalized.lineSequence()
         .map { it.trim().removePrefix("\uFEFF") }
         .filter { it.isNotEmpty() && !it.startsWith("#") }
@@ -48,7 +49,8 @@ internal suspend fun importConfiguration(
     importer: NativeProfileImporter,
     subscriptionImporter: NativeSubscriptionImporter,
 ): String = withContext(Dispatchers.Default) {
-    if (isSingleProfileClipboardPayload(text) && runCatching { NativeProfilePayloadParser.parse(text) }.isSuccess) {
+    // A single link or config goes straight to the importer, so a failure says what is wrong.
+    if (isSingleProfileClipboardPayload(text) && ("://" in text || text.trimStart().startsWith("{"))) {
         importer.importPayload(text, name)
         "Config imported."
     } else {
@@ -155,6 +157,6 @@ internal fun rememberImportActions(
                 else -> startImport { text }
             }
         },
-        openFile = { document.launch(arrayOf("text/*", "application/octet-stream")) },
+        openFile = { document.launch(arrayOf("text/*", "application/json", "application/octet-stream")) },
     )
 }

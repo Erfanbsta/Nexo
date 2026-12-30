@@ -142,24 +142,27 @@ class NativeSubscriptionFetcherTest {
     }
 
     @Test
-    fun rejectsCrossOriginRedirectsWithoutForwardingSourceTokens() = runBlocking {
+    fun followsHttpsRedirectsWithoutForwardingSourceTokensAndRefusesPlainHttp() = runBlocking {
         val requested = mutableListOf<String>()
-        val fetcher = NativeSubscriptionFetcher { url ->
+        fun redirecting(target: String) = NativeSubscriptionFetcher { url ->
             requested += url.toExternalForm()
             object : HttpURLConnection(url) {
                 override fun connect() = Unit
                 override fun disconnect() = Unit
                 override fun usingProxy(): Boolean = false
-                override fun getResponseCode(): Int = HTTP_MOVED_TEMP
+                override fun getResponseCode(): Int = if (url.host == "example.com") HTTP_MOVED_TEMP else HTTP_OK
                 override fun getHeaderField(name: String?): String? =
-                    if (name.equals("Location", true)) "https://other.example/sub.txt" else null
+                    if (name.equals("Location", true)) target else null
+                override fun getInputStream() = "trojan://secret@example.org:443".byteInputStream()
             }
         }
-        val failure = assertThrows(IOException::class.java) {
-            runBlocking { fetcher.fetch("https://example.com/sub.txt?token=private") }
+        redirecting("https://other.example/sub.txt").fetch("https://example.com/sub.txt?token=private")
+        assertEquals("https://other.example/sub.txt", requested.last())
+        requested.clear()
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { redirecting("http://other.example/sub.txt").fetch("https://example.com/sub.txt?token=private") }
         }
         assertEquals(1, requested.size)
-        assertEquals("Subscription fetch failed. Check the source URL and network connection.", failure.message)
     }
     @Test
     fun rejectsOversizedDeclaredSubscriptionResponseBeforeReadingBody() = runBlocking {
@@ -184,7 +187,7 @@ class NativeSubscriptionFetcherTest {
         }
 
         assertEquals(false, bodyOpened)
-        assertEquals("Subscription response is too large (maximum 1 MB).", failure.message)
+        assertEquals("Subscription response is too large (maximum 5 MB).", failure.message)
     }
 
     @Test
