@@ -13,9 +13,23 @@ class RoutingPresetTest {
         RoutingPreset.entries.forEach { rules = it.apply(rules, true) }
         RoutingPreset.entries.forEach { assertTrue(it.isEnabled(rules)) }
         assertEquals("geosite:category-ads-all => block", rules.lineSequence().first())
-        assertEquals(5, NativeXrayRoutingPolicy.parse(rules).size)
+        assertEquals(6, NativeXrayRoutingPolicy.parse(rules).size)
         RoutingPreset.entries.forEach { rules = it.apply(rules, false) }
         assertEquals(user, rules)
+    }
+
+    @Test fun iranPresetMatchesIranDomainsAndIpRangesLikeV2rayNg() {
+        assertEquals(
+            listOf(
+                "domain:ir => direct",
+                "geosite:category-ir => direct",
+                "geoip:ir => direct",
+            ),
+            RoutingPreset.IRAN.rules,
+        )
+        val rules = RoutingPreset.IRAN.apply(null, true)
+        assertTrue(RoutingPreset.IRAN.isEnabled(rules))
+        assertEquals(3, NativeXrayRoutingPolicy.parse(rules).size)
     }
 
     @Test fun enablingReplacesConflictingActionWithoutDuplicates() {

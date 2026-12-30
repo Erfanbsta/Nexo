@@ -6,7 +6,12 @@ package com.nexo.nativeapp.domain
  */
 internal enum class RoutingPreset(val label: String, val rules: List<String>, val first: Boolean = false) {
     LOCAL_NETWORK("Bypass local network", listOf("geoip:private => direct")),
-    IRAN("Bypass Iran sites", listOf("domain:ir => direct", "geoip:ir => direct")),
+    // Match both the .ir namespace and the maintained Iran domain category, plus Iranian IP ranges.
+    // This follows v2rayNG's custom_routing_white_iran rule composition.
+    IRAN(
+        "Bypass Iran sites",
+        listOf("domain:ir => direct", "geosite:category-ir => direct", "geoip:ir => direct"),
+    ),
     // Blocking must win over the bypass rules, so it goes to the top.
     ADS("Block ads", listOf("geosite:category-ads-all => block"), first = true);
 
