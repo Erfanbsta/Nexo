@@ -102,7 +102,7 @@ jobs:
           tag_status=$?
           set -e
           if [[ "$tag_status" -eq 0 ]]; then
-            git fetch --quiet origin "refs/tags/$TAG"
+            git fetch --quiet origin "refs/tags/$TAG:refs/tags/$TAG"
             [[ "$(git rev-parse "$TAG^{commit}")" == "$GITHUB_SHA" ]] || {
               echo "Existing tag $TAG does not point to this workflow commit."
               exit 1
