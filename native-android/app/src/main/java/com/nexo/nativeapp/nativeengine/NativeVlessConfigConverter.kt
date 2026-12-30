@@ -61,9 +61,11 @@ object NativeVlessConfigConverter {
         }
         require(query["flow"].isNullOrBlank() || query["flow"] in setOf("xtls-rprx-vision", "xtls-rprx-vision-udp443")) { "Unsupported VLESS flow." }
         val allowInsecure = query["allowinsecure"]?.trim()?.lowercase()
-        require(allowInsecure.isNullOrEmpty() || allowInsecure in setOf("0", "false")) {
-            "Insecure TLS bypass or malformed allowInsecure value is unsupported."
+        require(allowInsecure.isNullOrEmpty() || allowInsecure in setOf("0", "false", "1", "true")) {
+            "VLESS allowInsecure must be a boolean (true/false or 1/0)."
         }
+        // Pinned Xray-core removed TLS allowInsecure. Accept legacy values for
+        // import compatibility but retain normal certificate verification.
         val security = query["security"]?.lowercase() ?: "none"
         require(security in setOf("none", "tls", "reality")) { "Unsupported VLESS security '$security'." }
         require(security != "reality" || network in setOf("tcp", "raw", "grpc", "xhttp", "splithttp")) {
