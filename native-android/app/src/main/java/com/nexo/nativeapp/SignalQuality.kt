@@ -1,6 +1,6 @@
 package com.nexo.nativeapp
 
-internal enum class SignalTone { GOOD, SLOW, FAILED, TIMEOUT }
+internal enum class SignalTone { GOOD, SLOW, WEAK, FAILED, TIMEOUT }
 
 internal data class SignalQuality(val bars: Int, val tone: SignalTone)
 
@@ -11,7 +11,7 @@ internal data class SignalQuality(val bars: Int, val tone: SignalTone)
 internal fun signalQuality(latencyMillis: Long): SignalQuality = when {
     latencyMillis < 0 -> SignalQuality(0, SignalTone.TIMEOUT)
     latencyMillis < 1_000 -> SignalQuality(4, SignalTone.GOOD)
-    latencyMillis < 1_800 -> SignalQuality(3, SignalTone.GOOD)
-    latencyMillis < 3_000 -> SignalQuality(2, SignalTone.SLOW)
-    else -> SignalQuality(1, SignalTone.SLOW)
+    latencyMillis < 1_800 -> SignalQuality(3, SignalTone.SLOW)
+    latencyMillis < 3_000 -> SignalQuality(2, SignalTone.WEAK)
+    else -> SignalQuality(1, SignalTone.WEAK)
 }
