@@ -11,6 +11,7 @@ import com.nexo.nativeapp.nativeengine.NativeXrayOutboundLatencyTester
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigResolver
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
 import com.nexo.nativeapp.nativeengine.NativeXrayAssetInstaller
+import com.nexo.nativeapp.nativeengine.NativeGeoDataUpdater
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigAssembler
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigValidator
 import com.nexo.nativeapp.nativeengine.NativeXraySessionConfigPreparer
@@ -45,6 +46,8 @@ class NexoAppContainer(context: Context) {
     // These are preparation/validation components only. They do not create a VpnService
     // or start Xray traffic; the bound Native session coordinator owns runtime startup.
     val nativeXrayAssetInstaller = NativeXrayAssetInstaller(appContext)
+    // Inert until explicitly invoked from the GeoData settings UI; never schedules work itself.
+    internal val nativeGeoDataUpdater = NativeGeoDataUpdater(appContext.filesDir)
     // One process-wide libXray binding is shared by config validation, pingBatch and VPN runtime.
     internal val nativeLibXrayApi = NativeLibXrayApi()
     val nativeXrayConfigValidator = NativeXrayConfigValidator(
