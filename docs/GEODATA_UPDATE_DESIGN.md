@@ -25,6 +25,10 @@ The updater uses same-directory staging files and only publishes after both comp
 
 The old caller-supplied `runtimeStopped: Boolean` assertion has been removed. `NativeVpnGeoDataRuntimeGate` is marked active as soon as the VPN service installs its session resource group and remains active until teardown succeeds. Downloads do not hold this gate (so connecting is not blocked during network I/O); the updater rechecks and holds the same gate only for the short atomic publication window. A connection request therefore cannot start during pair replacement, and a connection that starts during download causes publication to be refused.
 
+## Manual management UI
+
+The Settings screen exposes the official GeoIP Lite + GeoSite Standard updater. It shows the last successfully recorded release tag and install time (older bundled files are reported as version not recorded), progress and a user-facing failure/success state. The UI refuses to start while the shared VPN runtime gate is active, and the updater independently enforces the same requirement at publication time. A successful update is applied to the next VPN session. No automatic scheduling, arbitrary sources, Full/Expanded profiles, or engine changes are introduced.
+
 ## Deliberate non-goals in this foundation PR
 
 - No automatic periodic worker or boot receiver.
