@@ -12,7 +12,7 @@ import kotlin.io.path.createTempDirectory
 class NativeXraySessionConfigPreparerTest {
 
     @Test
-    fun activeLibXrayValidatesTheCanonicalTunConfigWithoutInvokingLegacyCli() {
+    fun validatesTheCanonicalTunConfigThroughPinnedLibXray() {
         val root = createTempDirectory(prefix = "nexo-libxray-preparer").toFile()
         val assets = assetInstaller(root)
         var testedJson: String? = null
@@ -68,7 +68,7 @@ class NativeXraySessionConfigPreparerTest {
     }
 
     @Test
-    fun activeLibXrayRejectionIsNotMaskedByLegacyCliSuccess() {
+    fun mapsPinnedLibXrayRejectionToEngineRejectedOutcome() {
         val root = createTempDirectory(prefix = "nexo-libxray-rejected").toFile()
         val assets = assetInstaller(root)
         val api = NativeLibXrayApi {
@@ -87,6 +87,32 @@ class NativeXraySessionConfigPreparerTest {
         }
 
         assertEquals(NativeXraySessionConfigPreparer.Result.EngineRejectedConfig, result)
+    }
+
+    @Test
+    fun missingGeodataStopsBeforeCallingPinnedRuntime() {
+        val root = createTempDirectory(prefix = "nexo-missing-geodata").toFile()
+        val assets = NativeXrayAssetInstaller(
+            File(root, "assets"),
+            NativeXrayAssetInstaller.AssetSource { throw IOException("Bundled geodata unavailable") },
+            NativeXrayAssetInstaller.AtomicPublisher { staged, target -> staged.renameTo(target) },
+        )
+        var runtimeCalled = false
+        val preparer = NativeXraySessionConfigPreparer(
+            assembler = NativeXrayConfigAssembler(portAllocator = { 24_326 }),
+            libXray = NativeLibXrayApi {
+                runtimeCalled = true
+                """{"success":true,"data":{},"error":""}"""
+            },
+            assetInstaller = assets,
+        )
+
+        val result = kotlinx.coroutines.runBlocking {
+            preparer.prepare("""{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""")
+        }
+
+        assertEquals(NativeXraySessionConfigPreparer.Result.RuntimeAssetsUnavailable, result)
+        assertEquals(false, runtimeCalled)
     }
 
     private fun assetInstaller(root: File): NativeXrayAssetInstaller =
