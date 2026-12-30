@@ -66,9 +66,22 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           pre-emulator-launch-script: |
+            set -euo pipefail
             echo "Runner storage before emulator launch:"
             df -h / /home/runner /tmp "$ANDROID_HOME" 2>/dev/null || true
             df -i / /home/runner /tmp 2>/dev/null || true
+            qemu="$ANDROID_HOME/emulator/qemu/linux-x86_64/qemu-system-x86_64"
+            if [[ -x "$qemu" ]]; then
+              missing="$(ldd "$qemu" | grep 'not found' || true)"
+              if [[ -n "$missing" ]]; then
+                echo "Android emulator is missing host shared libraries:"
+                echo "$missing"
+                exit 1
+              fi
+            else
+              echo "Expected x86_64 QEMU binary was not found at $qemu"
+              exit 1
+            fi
           script: |
             set -euo pipefail
             echo "Connected Android devices:"
