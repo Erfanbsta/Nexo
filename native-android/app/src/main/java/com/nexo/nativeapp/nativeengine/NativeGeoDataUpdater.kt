@@ -20,14 +20,12 @@ import java.util.zip.GZIPInputStream
 internal class NativeGeoDataUpdater(
     private val assetDirectory: File,
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
-    private val runtimeIsActive: () -> Boolean = NativeXrayVpnService::isRuntimeActive,
+    private val runtimeGate: NativeGeoDataRuntimeGate = NativeVpnGeoDataRuntimeGate,
 ) {
     suspend fun update(): UpdateResult {
-        require(!runtimeIsActive()) { "GeoData can only be replaced while the VPN runtime is stopped." }
         return withContext(Dispatchers.IO) {
-            synchronized(LOCK) {
-                require(!runtimeIsActive()) { "VPN runtime became active before GeoData replacement." }
-                updateBlocking()
+            runtimeGate.whileStopped {
+                synchronized(LOCK) { updateBlocking() }
             }
         }
     }
