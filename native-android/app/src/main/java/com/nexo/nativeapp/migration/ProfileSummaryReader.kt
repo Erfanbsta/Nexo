@@ -25,7 +25,7 @@ object ProfileSummaryReader {
             "socks", "socks5" -> "SOCKS"
             "hysteria2", "hy2" -> "Hysteria2"
             "wireguard", "wg" -> "WireGuard"
-            "http" -> "HTTP"
+            "http", "https" -> "HTTP"
             else -> return ProfileSummary("Unknown")
         }
         if (scheme == "vmess" && '@' !in value.substringBefore('#')) {
