@@ -46,7 +46,7 @@ internal fun rememberSubscriptionActions(
     fetcher: NativeSubscriptionFetcher,
     importer: NativeSubscriptionImporter,
     userAgent: String?,
-    onRefreshed: () -> Unit,
+    onRefreshed: (String) -> Unit,
 ): SubscriptionActions {
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
@@ -87,7 +87,7 @@ internal fun rememberSubscriptionActions(
                     sources.recordFetchResult(source.id, true, "OK")
                 }
             }
-            onRefreshed()
+            onRefreshed(source.id)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
