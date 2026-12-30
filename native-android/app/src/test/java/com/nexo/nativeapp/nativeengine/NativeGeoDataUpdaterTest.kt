@@ -81,7 +81,7 @@ class NativeGeoDataUpdaterTest {
 
         val failure = runCatching { updater.update() }.exceptionOrNull()
 
-        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure is IllegalStateException)
         assertEquals(0, requireNotNull(directory.listFiles()).size)
     }
 
@@ -119,6 +119,7 @@ class NativeGeoDataUpdaterTest {
             runtimeGate = object : NativeGeoDataRuntimeGate {
                 override fun <T> whileStopped(block: () -> T): T = block()
             },
+            transactionJournal = NativeGeoDataTransactionJournal(directorySync = {}),
         )
     }
 
