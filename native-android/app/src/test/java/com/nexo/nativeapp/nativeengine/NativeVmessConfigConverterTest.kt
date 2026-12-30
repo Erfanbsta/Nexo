@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.util.Base64
 
@@ -13,14 +14,27 @@ class NativeVmessConfigConverterTest {
         val config = JSONObject(NativeVmessConfigConverter.convert(link))
         val outbound = config.getJSONArray("outbounds").getJSONObject(0)
         assertEquals("vmess", outbound.getString("protocol"))
-        val user = outbound.getJSONObject("settings").getJSONArray("vnext").getJSONObject(0)
-            .getJSONArray("users").getJSONObject(0)
-        assertEquals("123e4567-e89b-12d3-a456-426614174000", user.getString("id"))
-        assertEquals(0, user.getInt("alterId"))
+        val settings = outbound.getJSONObject("settings")
+        assertEquals("node.example", settings.getString("address"))
+        assertEquals(443, settings.getInt("port"))
+        assertEquals("123e4567-e89b-12d3-a456-426614174000", settings.getString("id"))
+        assertEquals("auto", settings.getString("security"))
+        assertFalse(settings.has("vnext"))
+        assertFalse(settings.has("alterId"))
         val stream = outbound.getJSONObject("streamSettings")
         assertEquals("ws", stream.getString("network"))
         assertEquals("/edge", stream.getJSONObject("wsSettings").getString("path"))
         assertEquals("cdn.example", stream.getJSONObject("tlsSettings").getString("serverName"))
+    }
+
+    @Test
+    fun mapsLegacyNoneAndZeroSecurityNamesToPinnedXrayAuto() {
+        listOf("none", "zero").forEach { legacyCipher ->
+            val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","scy":"$legacyCipher"}"""
+            val settings = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
+                .getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings")
+            assertEquals("auto", settings.getString("security"))
+        }
     }
 
     @Test
@@ -31,10 +45,20 @@ class NativeVmessConfigConverterTest {
     }
 
     @Test
-    fun rejectsUnsupportedNetworkMalformedUuidAndInsecureTls() {
+    fun rejectsUnsupportedNetworkMalformedUuidAndMalformedInsecureFlag() {
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"bad","net":"quic"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"reality"}"""))
         assertRejected("vmess://" + encoded("""{"add":"host","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"1"}"""))
+    }
+
+    @Test
+    fun acceptsLegacyAllowInsecureFlagsWithoutEmittingRemovedXrayField() {
+        listOf("true", "1", " true ").forEach { flag ->
+            val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","tls":"tls","allowInsecure":"$flag"}"""
+            val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
+                .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+            assertFalse(stream.getJSONObject("tlsSettings").has("allowInsecure"))
+        }
     }
 
     @Test
@@ -55,10 +79,11 @@ class NativeVmessConfigConverterTest {
 
     @Test
     fun preservesGrpcAuthorityFromVmessJsonProfile() {
-        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"grpc","path":"grpc-edge","authority":"front.example"}"""
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"grpc","path":"grpc-edge","authority":"front.example","mode":"gun"}"""
         val grpc = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
             .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings").getJSONObject("grpcSettings")
         assertEquals("front.example", grpc.getString("authority"))
+        assertFalse(grpc.getBoolean("multiMode"))
     }
 
     @Test
@@ -96,6 +121,7 @@ class NativeVmessConfigConverterTest {
         val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
             .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
         assertEquals("mkcp", stream.getString("network"))
+        
         val kcp = stream.getJSONObject("kcpSettings")
         assertEquals(1350, kcp.getInt("mtu"))
         assertEquals(50, kcp.getInt("tti"))

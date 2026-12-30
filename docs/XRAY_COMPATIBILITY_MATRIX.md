@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.22`  
 **Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Last source review:** 2026-12-30  
-**Audited main commit:** `1a8f1a95ab634a4ea3ad336fdef0f3fddad68568` (after PR #355; emulator test attempt cancelled)  
+**Audited main baseline:** `3183bb1c75fbee1770b1bd833f6070a6601dce10` (after PR #365; subscription redirect regression fix is merged)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
 ## How to read this matrix
@@ -16,20 +16,20 @@ The project uses the status definitions in `MASTER_DEVELOPMENT_PLAN.md`:
 - **Unsupported / intentionally rejected:** Nexo deliberately rejects the capability.
 - **Not audited:** source/schema/runtime behavior has not been established sufficiently.
 
-A check in one column never implies a check in another. A resolver unit test is not a runtime config test. A runtime config test is not a live connection test. The manual validation workflow executes the Android golden-config suite on an API 35 emulator. The first post-#355 run passed APK assembly, manifest checks and JVM tests, but the emulator was unavailable (`adb: device 'emulator-5554' not found`) and the run was cancelled; no emulator runtime result is claimed. The emulator workflow is being hardened; no newly added fixture is Runtime-supported until that suite passes.
+A check in one column never implies a check in another. A resolver unit test is not a runtime config test. A runtime config test is not a live connection test. The manual validation workflow validates APK assembly, merged manifest/runtime checks and Native JVM unit tests only. Android instrumentation golden-config tests remain in the source tree for optional execution on a developer-provided physical device; CI does not provision an emulator. No newly added fixture is Runtime-supported until the packaged pinned-libXray config-test suite is executed successfully on a real Android device.
 
 ## Share-link protocol inventory
 
 | Protocol / input | Import and resolver implementation | Current evidence status | Runtime config-test evidence | Physical-device evidence |
 |---|---|---|---|---|
-| VLESS | `ProfileLinkParser`, `NativeVlessConfigConverter`, `NativeProfileConfigResolver` | Import-supported: ML-KEM (PR #346) and mKCP/transport fixes (PR #354) are merged | PR #353 covers baseline TCP/TLS; this PR adds ML-KEM and mKCP fixtures, pending emulator execution | No physical-device evidence |
-| VMess | `NativeVmessConfigConverter`, resolver dispatch | Import-supported; PR #350 extends Xray mKCP ranges/aliases and rejects removed non-zero `alterId` | PR #353 covers TCP/mKCP baseline fixtures; emulator execution pending | No physical-device evidence |
-| Trojan | `NativeTrojanConfigConverter`, resolver dispatch | Import-supported; PR #352 hardens query aliases, WebSocket alias and insecure-TLS flags | PR #353 covers TLS baseline; emulator execution pending | No physical-device evidence |
-| Shadowsocks | `NativeShadowsocksConfigConverter`, resolver dispatch | Import-supported; PR #351 adds XChaCha20 and Shadowsocks 2022 cipher/key validation | PR #353 covers AEAD; this PR adds XChaCha and 2022 AES-128 fixtures, pending emulator execution | No physical-device evidence |
-| SOCKS5 | `NativeSocksConfigConverter`, resolver dispatch | Import-supported | PR #353 baseline fixture; emulator execution pending | No physical-device evidence |
-| HTTP proxy | `NativeHttpConfigConverter`, resolver dispatch | Import-supported | PR #353 baseline fixture; emulator execution pending | No physical-device evidence |
-| HTTPS proxy | TLS-capable HTTP converter and resolver dispatch (PR #344) | Import-supported | PR #353 baseline fixture; emulator execution pending | No physical-device evidence |
-| Hysteria2 / hy2 | `NativeHysteria2ConfigConverter`, resolver dispatch (PR #344); URI hardening in PR #349 | Import-supported | PR #353 baseline and port-hopping fixtures; emulator execution pending | No physical-device evidence |
+| VLESS | `ProfileLinkParser`, `NativeVlessConfigConverter`, `NativeProfileConfigResolver` | Import-supported: ML-KEM (PR #346) and mKCP/transport fixes (PR #354) are merged; legacy `allowInsecure=1` is accepted without disabling TLS verification | PR #353 covers baseline TCP/TLS; this PR adds ML-KEM/mKCP and legacy-flag fixtures, golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
+| VMess | `NativeVmessConfigConverter`, resolver dispatch | Import-supported; emits pinned Xray's flat `settings.address/port/id/security` schema (not removed `vnext/users`); PR #350 extends Xray mKCP ranges/aliases and rejects non-zero `alterId`; this PR accepts gRPC `mode=gun`, maps legacy `none/zero` cipher aliases to Xray `auto`, and handles `allowInsecure=1` without disabling TLS verification | New gRPC-gun + strict-TLS golden fixture golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
+| Trojan | `NativeTrojanConfigConverter`, resolver dispatch | Import-supported; PR #352 hardens query aliases and WebSocket alias; legacy `allowInsecure=1/true` is accepted without disabling TLS verification | PR #353 covers TLS baseline; this PR adds a legacy-flag fixture, golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
+| Shadowsocks | `NativeShadowsocksConfigConverter`, resolver dispatch | Import-supported; PR #351 adds XChaCha20 and Shadowsocks 2022 cipher/key validation | PR #353 covers AEAD; this PR adds XChaCha and 2022 AES-128 fixtures, golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
+| SOCKS5 | `NativeSocksConfigConverter`, resolver dispatch | Import-supported | PR #353 baseline fixture; golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
+| HTTP proxy | `NativeHttpConfigConverter`, resolver dispatch | Import-supported | PR #353 baseline fixture; golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
+| HTTPS proxy | TLS-capable HTTP converter and resolver dispatch (PR #344) | Import-supported | PR #353 baseline fixture; golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
+| Hysteria2 / hy2 | `NativeHysteria2ConfigConverter`, resolver dispatch (PR #344); URI hardening in PR #349; this PR accepts legacy `insecure=1` without emitting removed `allowInsecure` | Import-supported; TLS certificate verification remains enabled even when the legacy bypass flag is present | New `insecure=1` pinned-runtime golden fixture golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
 | Raw Xray JSON | bounded payload parser and resolver pass-through | Import-supported only; pass-through is not schema validation | Runtime validator exists in app path; per-feature results not recorded | Not recorded |
 | WireGuard outbound in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `wireguard` | Import-supported (raw JSON only); no WireGuard URI/file importer | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
 | MASQUE outbound/transport in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `masque`; stream config passes through | Import-supported (raw JSON only); no MASQUE URI importer | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
@@ -45,7 +45,7 @@ This table is scoped to the URI converters and the pinned Xray schema. It does n
 |---|---|---|---|
 | RAW / TCP | VLESS and VMess converters emit pinned-core RAW stream settings | Import-supported | Xray maps `tcp` and `raw` to protocol name `raw`. Validate each protocol/security combination independently. |
 | WebSocket | VLESS/VMess converter settings (PR #347/#350); Trojan alias (PR #352) | Import-supported | Host/path mapping is converter-specific; runtime config fixture still required. |
-| gRPC | VLESS and VMess converters; authority/serviceName/multiMode mapping | Import-supported | Pinned schema supports authority, serviceName and multiMode; not every field is exposed by every importer. |
+| gRPC | VLESS and VMess converters; authority/serviceName/multiMode mapping | Import-supported | Pinned schema supports authority, serviceName and multiMode; VMess legacy `mode=gun` maps to `multiMode=false`, while `mode=multi` maps to `true`. Runtime fixture pending. |
 | HTTPUpgrade | VLESS and VMess converters | Import-supported | Path/host mapping is implemented; runtime fixture required. |
 | XHTTP / SplitHTTP | VLESS and VMess converters | Import-supported | Modes and `extra` JSON are accepted with local bounds; complete upstream field coverage is not established. |
 | mKCP | VMess converter (PR #350) and VLESS converter (PR #354) | Import-supported for VLESS and VMess | Pinned Xray maps `kcp`/`mkcp` to `mkcp`. Schema fields include `mtu`, `tti`, `uplinkCapacity`, `downlinkCapacity`, `cwndMultiplier` and `maxSendingWindow`. Legacy `headerType`/`seed` are mapped through the pinned `finalmask.udp` `mkcp-legacy` schema, not the KCP transport settings object. Unsupported legacy congestion/read/write buffer options must not be silently mapped. |
@@ -61,14 +61,14 @@ This table is scoped to the URI converters and the pinned Xray schema. It does n
 | TLS | VLESS/VMess/Hysteria2 converter fields | Import-supported | Exact config fixtures, certificate/SNI/ALPN behavior and device traffic |
 | REALITY | VLESS converter fields and unit tests | Import-supported | Exact pinned config test and live REALITY connection |
 | VLESS Vision flow | VLESS converter validates flow and transport/security constraints | Import-supported | Valid-combination matrix and device test |
-| VLESS ML-KEM encryption | PR #346 merged; pinned outbound grammar validation and case-preserving conversion are on `main` | Import-supported; Android golden fixture added in this PR, emulator result pending | Verify emitted config against pinned libXray and physical server |
-| VLESS mKCP | PR #354 merged into `main`; converter emits pinned `mkcp` schema and legacy FinalMask mapping | Import-supported; Android golden fixture added in this PR, emulator result pending | Verify emitted config against pinned libXray and physical server |
+| VLESS ML-KEM encryption | PR #346 merged; pinned outbound grammar validation and case-preserving conversion are on `main` | Import-supported; Android golden fixture added in this PR, golden fixture authored; packaged-runtime execution not yet verified | Verify emitted config against pinned libXray and physical server |
+| VLESS mKCP | PR #354 merged into `main`; converter emits pinned `mkcp` schema and legacy FinalMask mapping | Import-supported; Android golden fixture added in this PR, golden fixture authored; packaged-runtime execution not yet verified | Verify emitted config against pinned libXray and physical server |
 | VMess mKCP and legacy options | PR #350 merged; adds pinned KCP uint32 settings and `mkcp-legacy` FinalMask mapping | Import-supported | Verify emitted config against pinned libXray; device UDP test |
 | VMess non-zero alterId | Pinned outbound schema has no `alterId`; PR #350 rejects it in imports and raw JSON | Unsupported / intentionally rejected | Preserve zero only as legacy compatibility; non-zero values are rejected |
-| Shadowsocks XChaCha20 and 2022 | PR #351 merged; maps Xray cipher aliases and 2022 PSK rules | Import-supported; XChaCha and AES-128 2022 Android golden fixtures added in this PR, emulator result pending | Test exact key lengths, AES multi-key and ChaCha single-key with pinned config-test |
+| Shadowsocks XChaCha20 and 2022 | PR #351 merged; maps Xray cipher aliases and 2022 PSK rules | Import-supported; XChaCha and AES-128 2022 Android golden fixtures added in this PR, golden fixture authored; packaged-runtime execution not yet verified | Test exact key lengths, AES multi-key and ChaCha single-key with pinned config-test |
 | Trojan TLS bypass/query aliases | PR #352 merged; rejects malformed/truthy insecure flags and normalizes transport aliases | Import-supported | Runtime fixture and TLS/device verification |
 | Hysteria2 URI aliases | PR #349 merged; rejects conflicting aliases and malformed/blank numeric options | Import-supported | Runtime fixture for UDP hopping and bandwidth options |
-| TLS insecure bypass | rejected by VLESS converter | Unsupported / intentionally rejected | This is a deliberate security policy, not a missing feature |
+| TLS insecure bypass | Pinned `infra/conf/transport_security.go` explicitly removes/rejects `allowInsecure`; this PR accepts legacy Hysteria2/VMess flags for import compatibility but never emits the removed field | Unsupported / intentionally rejected (bypass itself) | Generated config keeps normal certificate-chain and hostname verification enabled; self-signed/invalid certificates will still fail. Runtime golden fixtures pending. |
 | XDRIVE | compatibility validator explicitly rejects managed transport | Unsupported / intentionally rejected | Requires separate architecture/security review |
 
 ## Advanced Xray capabilities — not yet audited to completion
@@ -86,6 +86,14 @@ The following areas are in the master-plan backlog. Do not advertise them as ful
 - WireGuard outbound schema and device-level UDP/TUN behavior.
 - Hysteria/MASQUE as VLESS stream transports, including settings mapping and device-level UDP behavior.
 
+## Share-link compatibility regression audit (PR under review)
+
+- Raw spaces in URI display-name fragments are percent-encoded only for URI parsing; the original share link remains the stored payload. Applied across the native URI converters and import metadata parser.
+- VMess `mode=gun` is accepted as the legacy single-mode spelling and emits `grpcSettings.multiMode=false`; `mode=multi` remains `true`.
+- Legacy Hysteria2 `insecure=1` and VMess `allowInsecure=1/true` no longer cause Xray startup failure because the removed `tlsSettings.allowInsecure` field is not emitted. This intentionally does **not** disable certificate verification. The user must still use a certificate trusted by Android/Xray.
+- The user-reported 18-link corpus was not supplied as fixtures in this repository. The new tests cover the named regressions, not a claim that all 18 external links have been reproduced.
+- The same safe legacy TLS-flag handling is applied to VLESS and Trojan `allowInsecure=1/true`; the bypass remains unavailable in the pinned Xray runtime.
+
 ## Required evidence before changing a row to Runtime-supported
 
 1. Identify the exact source/schema path in the pinned Xray-core commit.
@@ -98,6 +106,9 @@ The following areas are in the master-plan backlog. Do not advertise them as ful
 ## Source paths reviewed
 
 - `infra/conf/transport_internet.go`: `TransportProtocol.Build` and `StreamConfig`.
+- `infra/conf/vmess.go`: current flat `VMessOutboundConfig`, removed legacy `settings.vnext`, and `VMessAccount.Build` cipher defaults.
+- `infra/conf/transport_security.go`: removed TLS `allowInsecure` handling.
+- `infra/conf/transport_method.go`: `GRPCConfig` (`authority`, `serviceName`, `multiMode`) and `HysteriaConfig`.
 - `infra/conf/transport_method.go`: `KCPConfig.Build` and transport settings builders.
 - `infra/conf/vless.go`: `VLessOutboundConfig.Build` and `parseVLESSEncryption`.
 - `infra/conf/wireguard.go`: WireGuard outbound schema and key parsing.

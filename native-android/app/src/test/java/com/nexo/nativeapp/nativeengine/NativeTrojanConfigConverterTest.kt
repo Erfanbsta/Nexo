@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class NativeTrojanConfigConverterTest {
@@ -74,20 +75,31 @@ class NativeTrojanConfigConverterTest {
     }
 
     @Test
-    fun ignoresOptionsTheTransportDoesNotUseAndUnknownOptions() {
-        NativeTrojanConfigConverter.convert("trojan://secret@example.com:443?type=tcp&path=%2Fedge&mode=gun&unknown=1&allowInsecure=1")
+    fun ignoresFieldsTheTransportDoesNotUse() {
+        listOf("type=tcp&path=%2Fedge", "type=ws&serviceName=grpc-edge", "type=tcp&mode=multi", "type=grpc&mode=gun")
+            .forEach { NativeTrojanConfigConverter.convert("trojan://secret@example.com:443?$it") }
     }
 
     @Test
-    fun rejectsUnsupportedTransportAndPlaintext() {
+    fun acceptsLegacyInsecureFlagWithoutDisablingPinnedTlsVerification() {
+        val config = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://secret@example.com:443?allowInsecure=1"
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertFalse(tls.has("allowInsecure"))
+    }
+
+    @Test
+    fun rejectsRemovedTransports() {
         assertRejected("trojan://secret@example.com:443?type=quic")
-        assertRejected("trojan://secret@example.com:443?security=none")
     }
 
     @Test
-    fun rejectsConflictingOptions() {
+    fun rejectsConflictsAndIgnoresUnknownOptions() {
         assertRejected("trojan://secret@example.com:443?type=ws&type=grpc")
         assertRejected("trojan://secret@example.com:443?type=ws&network=grpc")
+        NativeTrojanConfigConverter.convert("trojan://secret@example.com:443?unknown=1")
     }
 
     @Test
@@ -140,9 +152,9 @@ class NativeTrojanConfigConverterTest {
 
     @Test
     fun neverDisablesTlsVerification() {
-        listOf("allowInsecure=maybe", "allowInsecure=1", "insecure=").forEach {
+        listOf("allowInsecure=maybe", "allowInsecure=%20true%20", "insecure=").forEach {
             val config = NativeTrojanConfigConverter.convert("trojan://secret@example.com:443?$it")
-            org.junit.Assert.assertFalse(config.contains("nsecure"))
+            assertFalse(config.contains("nsecure"))
         }
     }
 

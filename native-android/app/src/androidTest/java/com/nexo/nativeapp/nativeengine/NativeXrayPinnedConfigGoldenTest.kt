@@ -1,7 +1,9 @@
 package com.nexo.nativeapp.nativeengine
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +30,17 @@ class NativeXrayPinnedConfigGoldenTest {
                 "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=tls&sni=front.example&fp=chrome&alpn=h2"
             )
         )
+    }
+
+    @Test
+    fun acceptsVlessLegacyInsecureFlagWithPinnedTlsVerification() {
+        val config = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=tls&allowInsecure=1"
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertFalse(tls.has("allowInsecure"))
+        assertPinnedConfigAccepted(config.toString())
     }
 
     @Test
@@ -59,6 +72,18 @@ class NativeXrayPinnedConfigGoldenTest {
     }
 
     @Test
+    fun acceptsVmessGrpcGunAndLegacyInsecureFlagWithPinnedTlsVerification() {
+        val profile = """{"v":"2","ps":"grpc-gun","add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"0","scy":"auto","net":"grpc","path":"grpc-edge","mode":"gun","tls":"tls","allowInsecure":"1"}"""
+        val config = JSONObject(NativeVmessConfigConverter.convert(
+            "vmess://" + Base64.getUrlEncoder().withoutPadding().encodeToString(profile.toByteArray(Charsets.UTF_8))
+        ))
+        val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertFalse(stream.getJSONObject("grpcSettings").getBoolean("multiMode"))
+        assertFalse(stream.getJSONObject("tlsSettings").has("allowInsecure"))
+        assertPinnedConfigAccepted(config.toString())
+    }
+
+    @Test
     fun acceptsVmessMkcpGoldenProfile() {
         val profile = """{"v":"2","ps":"golden-kcp","add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"0","scy":"auto","net":"kcp","type":"none","mtu":"1350","tti":"50"}"""
         val link = "vmess://" + Base64.getUrlEncoder().withoutPadding()
@@ -73,6 +98,17 @@ class NativeXrayPinnedConfigGoldenTest {
                 "trojan://test-password@node.example:443?security=tls&sni=front.example"
             )
         )
+    }
+
+    @Test
+    fun acceptsTrojanLegacyInsecureFlagWithPinnedTlsVerification() {
+        val config = JSONObject(NativeTrojanConfigConverter.convert(
+            "trojan://test-password@node.example:443?allowInsecure=1"
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertFalse(tls.has("allowInsecure"))
+        assertPinnedConfigAccepted(config.toString())
     }
 
     @Test
@@ -131,6 +167,17 @@ class NativeXrayPinnedConfigGoldenTest {
                 "hysteria2://test-password@node.example:443?sni=front.example"
             )
         )
+    }
+
+    @Test
+    fun acceptsHysteria2LegacyInsecureFlagWithPinnedTlsVerification() {
+        val config = JSONObject(NativeHysteria2ConfigConverter.convert(
+            "hysteria2://test-password@node.example:443?sni=front.example&insecure=1"
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertFalse(tls.has("allowInsecure"))
+        assertPinnedConfigAccepted(config.toString())
     }
 
     @Test

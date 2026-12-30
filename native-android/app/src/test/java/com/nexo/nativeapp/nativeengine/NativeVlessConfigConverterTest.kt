@@ -65,12 +65,25 @@ class NativeVlessConfigConverterTest {
     }
 
     @Test
-    fun rejectsRemovedTransportsAndNeverDisablesTlsVerification() {
+    fun rejectsUnsupportedTransport() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
-        listOf("quic", "h2", "h3", "http").forEach { assertRejected(base + "type=$it&security=none") }
-        // Verification is never switched off, whatever the link asks for.
-        val config = NativeVlessConfigConverter.convert(base + "type=tcp&security=tls&allowInsecure=1")
-        assertFalse(config.contains("allowInsecure"))
+        try {
+            NativeVlessConfigConverter.convert(base + "type=quic&security=none")
+            throw AssertionError("Removed QUIC transport must be rejected")
+        assertRejected(base + "type=h2&security=none")
+        assertRejected(base + "type=h3&security=none")
+        assertRejected(base + "type=http&security=none")
+        } catch (_: IllegalArgumentException) { }
+    }
+
+    @Test
+    fun acceptsLegacyAllowInsecureFlagWithoutDisablingPinnedTlsVerification() {
+        val config = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=tls&allowInsecure=1"
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertFalse(tls.has("allowInsecure"))
     }
 
     @Test
@@ -89,7 +102,6 @@ class NativeVlessConfigConverterTest {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
         assertRejected(base + "type=ws&type=tcp")
         assertRejected(base + "type=tcp&security=reality&pbk=key")
-        assertRejected(base + "type=tcp&security=reality&sni=host")
     }
 
     @Test

@@ -1,6 +1,5 @@
 package com.nexo.nativeapp.nativeengine
 
-import org.json.JSONArray
 import org.json.JSONObject
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
@@ -87,10 +86,9 @@ object NativeVmessConfigConverter {
         val cipher = cipherText.lowercase().ifBlank { "auto" }
         require(cipher in CIPHERS) { "Unsupported VMess security '${NativeStreamSettings.safe(cipher)}'." }
         val stream = NativeStreamSettings.build(params, host, "VMess")
-        val user = JSONObject().put("id", id).put("alterId", alterId).put("security", cipher)
-        val settings = JSONObject().put("vnext", JSONArray().put(
-            JSONObject().put("address", host).put("port", port).put("users", JSONArray().put(user))
-        ))
+        val settings = JSONObject().put("address", host).put("port", port).put("id", id)
+            // Xray treats the legacy "none"/"zero" names as automatic selection.
+            .put("security", if (cipher == "none" || cipher == "zero") "auto" else cipher)
         return NativeStreamSettings.config("vmess", settings, stream)
     }
 

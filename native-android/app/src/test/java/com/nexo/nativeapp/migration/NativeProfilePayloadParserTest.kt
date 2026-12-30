@@ -31,6 +31,13 @@ class NativeProfilePayloadParserTest {
         assert(parsed is ParsedNativeProfilePayload.GenericShareLink)
     }
 
+    @Test fun acceptsCommonLinksWithRawSpacesInDisplayName() {
+        val trojan = NativeProfilePayloadParser.parse("trojan://secret@example.com:443?security=tls#Fast Node")
+        assertEquals("Fast Node", trojan.displayName)
+        val hysteria = NativeProfilePayloadParser.parse("hy2://secret@example.com:443?insecure=1#Game Server")
+        assertEquals("Game Server", hysteria.displayName)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsSocks4BecauseXrayOutboundOnlySupportsSocks5() {
         NativeProfilePayloadParser.parse("socks4://alice@proxy.example:1080")

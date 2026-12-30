@@ -72,6 +72,14 @@ class ProfileLinkParserTest {
     }
 
     @Test
+    fun acceptsRawSpacesInDisplayNameFragmentAndPreservesOriginalLink() {
+        val link = "vless://id@example.com:443#Office Node 2"
+        val parsed = ProfileLinkParser.parse(link)
+        assertEquals("Office Node 2", parsed.displayName)
+        assertEquals(link, parsed.payload)
+    }
+
+    @Test
     fun rejectsOversizedAuthorityId() {
         assertThrows(IllegalArgumentException::class.java) {
             ProfileLinkParser.parse("vless://" + "x".repeat(300) + "@example.com:443")

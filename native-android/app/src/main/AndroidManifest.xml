@@ -54,6 +54,8 @@
                 <data android:scheme="ss" />
                 <data android:scheme="socks" />
                 <data android:scheme="socks5" />
+                <data android:scheme="hysteria2" />
+                <data android:scheme="hy2" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

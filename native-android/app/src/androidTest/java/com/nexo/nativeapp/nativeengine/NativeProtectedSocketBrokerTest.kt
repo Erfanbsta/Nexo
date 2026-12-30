@@ -21,8 +21,8 @@ class NativeProtectedSocketBrokerTest {
         val protectedDescriptors = AtomicInteger()
         val resolver = NativePhysicalNetworkDnsResolver { query -> successfulResponse(query) }
         val broker = NativeProtectedSocketBroker(
-            protectFd = { fd: FileDescriptor ->
-                assertTrue(fd.valid())
+            protectFd = { fd: Int ->
+                assertTrue(fd >= 0)
                 protectedDescriptors.incrementAndGet()
                 true
             },
