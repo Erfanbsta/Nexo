@@ -1,6 +1,6 @@
 package com.nexo.nativeapp
 
-internal enum class SignalTone { GOOD, SLOW, FAILED }
+internal enum class SignalTone { GOOD, SLOW, FAILED, TIMEOUT }
 
 internal data class SignalQuality(val bars: Int, val tone: SignalTone)
 
@@ -9,7 +9,7 @@ internal data class SignalQuality(val bars: Int, val tone: SignalTone)
  * normal. A negative value means the request failed or timed out.
  */
 internal fun signalQuality(latencyMillis: Long): SignalQuality = when {
-    latencyMillis < 0 -> SignalQuality(1, SignalTone.FAILED)
+    latencyMillis < 0 -> SignalQuality(0, SignalTone.TIMEOUT)
     latencyMillis < 1_000 -> SignalQuality(4, SignalTone.GOOD)
     latencyMillis < 1_800 -> SignalQuality(3, SignalTone.GOOD)
     latencyMillis < 3_000 -> SignalQuality(2, SignalTone.SLOW)
