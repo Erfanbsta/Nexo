@@ -2,8 +2,8 @@
 
 **Engine pin:** official libXray `v26.12.22`  
 **Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
-**Last source review:** 2026-12-30  
-**Audited main baseline:** `3b93833dd26ee49d3bf5389d184940d5df27b9aa` (main immediately before PR #369)  
+**Last source review:** 2026-12-31  
+**Audited repository baseline:** `bea9ce5dcc720ab32df22a0bec64af343609df82` (main after PRs #369, #371 and #372; 6.1.1-beta.4 preparation)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
 ## How to read this matrix
@@ -16,7 +16,7 @@ The project uses the status definitions in `MASTER_DEVELOPMENT_PLAN.md`:
 - **Unsupported / intentionally rejected:** Nexo deliberately rejects the capability.
 - **Not audited:** source/schema/runtime behavior has not been established sufficiently.
 
-A check in one column never implies a check in another. A resolver unit test is not a runtime config test. A runtime config test is not a live connection test. The manual validation workflow validates APK assembly, merged manifest/runtime checks and Native JVM unit tests only. Android instrumentation golden-config tests remain in the source tree for optional execution on a developer-provided physical device; CI does not provision an emulator. No newly added fixture is Runtime-supported until the packaged pinned-libXray config-test suite is executed successfully on a real Android device.
+A check in one column never implies a check in another. A resolver unit test is not a runtime config test. A runtime config test is not a live connection test. The manual validation workflow validates APK assembly, merged manifest/runtime checks and Native JVM unit tests only. Android instrumentation golden-config tests remain in the source tree for optional execution on a developer-provided physical device; CI does not provision an emulator. PR #369 added guided config editing and WireGuard import; PR #371 added ping cancellation/batching and subscription/scroll UX refinements. These additions do not upgrade their compatibility evidence status by themselves. No newly added fixture is Runtime-supported until the packaged pinned-libXray config-test suite is executed successfully on a real Android device.
 
 ## Share-link protocol inventory
 

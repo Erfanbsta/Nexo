@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Audit baseline:** `main` at `3b93833dd26ee49d3bf5389d184940d5df27b9aa` immediately before PR #369; PR #369 adds guided config editing and WireGuard import, pending merge and runtime/device evidence  
+**Current roadmap baseline:** `main` at `bea9ce5dcc720ab32df22a0bec64af343609df82` after PRs #369, #371 and #372 merged; beta 6.1.1 includes guided config editing, WireGuard import, ping/subscription UI improvements and refreshed release docs. Source/runtime/device evidence is still tracked separately  
 **Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
@@ -284,3 +284,32 @@ Remain out of scope unless separately approved: sing-box, v2fly, SSH, MasterDNS,
 ---
 
 **Plan maintenance:** update this file and the compatibility matrix from source and test evidence after each audit/feature PR. This document is a roadmap, not a statement that the listed features are already implemented or verified.
+
+
+## 12. Post-6.1.1 maintenance and project maturity phase
+
+After the 6.1.1 stable release is accepted, development proceeds through a separate audit-led maintenance PR series. This is not a license for broad speculative refactoring or mass deletion.
+
+### Phase A — repository-wide source audit and safe cleanup
+- Review the complete current source tree, build scripts, Android manifests, Gradle dependencies, native assets, workflows, docs and test fixtures against the merged baseline.
+- Build a reference/consumer map before removing any legacy runtime, assets, validator, generated files or migration paths.
+- Identify duplicate abstractions, dead code, stale comments, unused dependencies and outdated documentation; classify each finding as confirmed, suspected or historical.
+- Preserve user data, encrypted profile/subscription storage, Room schema/migrations, application ID, signing identity, VPN lifecycle contracts and existing animations.
+- Make only narrowly scoped, evidence-backed cleanup changes in each PR; document removed paths and the replacement/test evidence.
+
+### Phase B — error handling, security and reliability
+- Trace errors end-to-end from import/profile storage through config resolution, runtime startup, VPN service and UI; ensure typed categories, safe user messages and redacted diagnostics.
+- Audit secrets, subscription URL/token handling, import size/depth bounds, redirect and parser behavior, local safety policy and Android socket protection.
+- Review cancellation, lifecycle ownership, reconnect/recovery, concurrent operations, resource disposal and state persistence; add regression tests only for demonstrated gaps.
+
+### Phase C — validation and release maturity
+- Review existing test coverage and test naming/claims; separate JVM unit, packaged-runtime config-test, manifest/build verification and physical-device acceptance.
+- Generate and review Room schema snapshots from the real KSP/Room build before any schema changes.
+- Complete resolved dependency inventory, SBOM, license and vulnerability review; keep pinned libXray checksum/provenance authoritative.
+- Simplify workflows only where a concrete failure or maintenance cost is shown. No emulator dependency or Actions artifact uploads are to be reintroduced.
+- Update the living compatibility matrix and docs index with exact commit/evidence and honest unsupported/not-tested statuses.
+
+### Phase D — legacy runtime retirement gate
+The transitional legacy Xray/tun2socks AAR and executable/geodata consumers are not safe to delete until every remaining consumer is identified and replaced, equivalent pinned-libXray config validation and GeoIP/GeoSite behavior are verified, supported ABI packaging is proven, and device acceptance confirms the active native-TUN path. Until then, retain and label the legacy components accurately.
+
+**Execution policy:** PR-based, reviewable, incremental; no CI/build/tests/device validation or release publishing unless explicitly requested by the user.
