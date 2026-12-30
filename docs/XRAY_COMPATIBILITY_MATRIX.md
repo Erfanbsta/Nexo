@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.22`  
 **Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Last source review:** 2026-12-30  
-**Audited main baseline:** `15a1986fa9971759f8279844a2afdf8aec211d63` (after PR #358; share-link compatibility fixes are proposed separately)  
+**Audited main baseline:** `bdf2ac20c49ffc13b277e2f72b705e38f813843b` (after PR #361; emulator-free validation workflow changes are proposed separately)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
 ## How to read this matrix
