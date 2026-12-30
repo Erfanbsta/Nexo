@@ -160,7 +160,7 @@ internal fun HomeScreen(
     }
 
     var subscriptionRefreshVersion by remember { mutableStateOf(0) }
-    fun runPingTest() = pingSession.test(profileList)
+    fun runPingTest() = pingSession.toggleTest(profileList)
     var pingedRefreshVersion by remember { mutableStateOf(0) }
     LaunchedEffect(subscriptionRefreshVersion, summaries, state) {
         if (subscriptionRefreshVersion > pingedRefreshVersion && state == State.Disconnected &&
@@ -313,9 +313,14 @@ internal fun HomeScreen(
                 Box(Modifier.align(Alignment.CenterStart)) {
                     PingTestButton(
                         onClick = {
-                            if (!testing && state == State.Disconnected && summaries.isNotEmpty()) runPingTest()
+                            if (testing) {
+                                if (haptics) NexoHaptics.tick(hapticContext)
+                                runPingTest()
+                            } else if (state == State.Disconnected && summaries.isNotEmpty()) {
+                                runPingTest()
+                            }
                         },
-                        enabled = !testing && state == State.Disconnected && summaries.isNotEmpty(),
+                        enabled = (testing || state == State.Disconnected) && summaries.isNotEmpty(),
                         loading = testing,
                         reduceMotion = reduceMotion,
                     )
