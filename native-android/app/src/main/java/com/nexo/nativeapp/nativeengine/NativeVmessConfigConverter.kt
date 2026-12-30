@@ -55,12 +55,12 @@ object NativeVmessConfigConverter {
         val httpUpgradeNetwork = network == "httpupgrade"
         val transportHost = profile.optString("host")
         val transportPath = profile.optString("path")
-        val grpcMode = profile.optString("mode")
+        val grpcMode = profile.optString("mode").trim().lowercase()
         require(websocketNetwork || httpUpgradeNetwork || xhttpNetwork || transportHost.isBlank()) { "VMess transport host requires ws, HTTPUpgrade or XHTTP." }
         require(websocketNetwork || httpUpgradeNetwork || xhttpNetwork || transportPath.isBlank() || network == "grpc") { "VMess transport path requires ws, HTTPUpgrade, XHTTP or grpc." }
         require(network == "grpc" || xhttpNetwork || grpcMode.isBlank()) { "VMess mode requires grpc or XHTTP." }
         require(!xhttpNetwork || grpcMode.isBlank() || grpcMode in setOf("auto", "packet-up", "stream-up")) { "Unsupported VMess XHTTP mode." }
-        require(network != "grpc" || grpcMode.isBlank() || grpcMode.equals("multi", true)) { "Unsupported VMess gRPC mode." }
+        require(network != "grpc" || grpcMode.isBlank() || grpcMode in setOf("multi", "gun")) { "Unsupported VMess gRPC mode." }
         val headerType = profile.optString("type", "none").lowercase()
         require(network != "tcp" || headerType in setOf("", "none")) { "Unsupported VMess TCP header obfuscation." }
         val kcpHeader = when (headerType) {
@@ -78,7 +78,12 @@ object NativeVmessConfigConverter {
         require(tlsMode in setOf("", "tls", "true", "1", "none", "false", "0")) { "Unsupported VMess security mode." }
         val tlsEnabled = tlsMode in setOf("tls", "true", "1")
         val allowInsecure = profile.optString("allowInsecure", "false").trim().lowercase()
-        require(allowInsecure in setOf("false", "0")) { "Insecure TLS bypass or malformed allowInsecure value is unsupported." }
+        require(allowInsecure in setOf("false", "0", "true", "1")) {
+            "VMess allowInsecure must be a boolean (true/false or 1/0)."
+        }
+        // The pinned Xray-core removed TLS allowInsecure and rejects the old JSON field.
+        // Treat legacy true/1 as an import hint only; generated TLS keeps normal certificate
+        // verification enabled rather than weakening trust or emitting an invalid Xray config.
         val stream = JSONObject().put("network", when {
             xhttpNetwork -> "xhttp"
             kcpNetwork -> "mkcp"
@@ -114,7 +119,7 @@ object NativeVmessConfigConverter {
         }
         if (network == "grpc") {
             val grpc = JSONObject().put("serviceName", transportPath)
-                .put("multiMode", grpcMode.equals("multi", true))
+                .put("multiMode", grpcMode == "multi")
             profile.optString("authority").takeIf { it.isNotBlank() }?.let { grpc.put("authority", it) }
             stream.put("grpcSettings", grpc)
         }
