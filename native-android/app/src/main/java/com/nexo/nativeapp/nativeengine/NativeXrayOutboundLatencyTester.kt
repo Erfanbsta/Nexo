@@ -4,13 +4,17 @@ import com.nexo.nativeapp.domain.ProfileReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 
 /**
  * Measures outbound latency with the upstream libXray pingBatch API.
  *
  * libXray explicitly forbids pingBatch while its managed VPN instance is running.
  * The Home screen therefore exposes this tester only in the disconnected state.
- * Configs are submitted in batches of at most five, as required by libXray.
+ * libXray accepts up to five configs per native call; two such calls run concurrently,
+ * allowing up to ten configs to be measured at once without violating its batch limit.
  */
 internal class NativeXrayOutboundLatencyTester(
     private val resolver: NativeProfileConfigResolver,
@@ -43,27 +47,39 @@ internal class NativeXrayOutboundLatencyTester(
                 if (target == null) measured[profileId] = UNREACHABLE
             }
             onUpdate(LinkedHashMap(measured))
-            prepared.filter { it.second != null }
+            val batches = prepared.filter { it.second != null }
                 .map { it.first to requireNotNull(it.second) }
                 .chunked(MAX_BATCH_SIZE)
-                .forEach { batch ->
-                    try {
-                        val delays = libXray.pingBatch(batch.map { it.second })
-                        batch.forEachIndexed { index, (profileId, _) ->
-                            measured[profileId] = delays[index]
+            coroutineScope {
+                batches.chunked(MAX_CONCURRENT_BATCHES).forEach { wave ->
+                    wave.map { batch ->
+                        async {
+                            try {
+                                val delays = libXray.pingBatch(batch.map { it.second })
+                                synchronized(measured) {
+                                    batch.forEachIndexed { index, (profileId, _) ->
+                                        measured[profileId] = delays[index]
+                                    }
+                                    onUpdate(LinkedHashMap(measured))
+                                }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                synchronized(measured) {
+                                    batch.forEach { (profileId, _) -> measured[profileId] = UNREACHABLE }
+                                    onUpdate(LinkedHashMap(measured))
+                                }
+                            }
                         }
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        batch.forEach { (profileId, _) -> measured[profileId] = UNREACHABLE }
-                    }
-                    onUpdate(LinkedHashMap(measured))
+                    }.awaitAll()
                 }
-            measured
+            }
+            LinkedHashMap(measured)
         }
 
     private companion object {
         const val MAX_BATCH_SIZE = 5
+        const val MAX_CONCURRENT_BATCHES = 2
         const val UNREACHABLE = -1L
     }
 }
