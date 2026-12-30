@@ -202,7 +202,7 @@ fun PingTestButton(
         shadowElevation = 2.dp,
         modifier = modifier.size(48.dp)
             .alpha(if (enabled || loading) 1f else 0.4f)
-            .semantics { contentDescription = if (loading) "Testing ping" else "Test ping" },
+            .semantics { contentDescription = if (loading) "Cancel ping test" else "Test ping" },
     ) {
         Canvas(Modifier.padding(11.dp).size(26.dp)) {
             val stroke = 2.dp.toPx()
