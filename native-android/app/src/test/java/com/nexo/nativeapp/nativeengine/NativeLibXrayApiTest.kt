@@ -109,18 +109,18 @@ class NativeLibXrayApiTest {
     }
 
     @Test
-    fun rejectsOversizedUtf8RequestBeforeCallingTheNativeBinding() {
+    fun rejectsConfigOverTwoMiBUtf8BeforeCallingTheNativeBinding() {
         var invoked = false
         val api = NativeLibXrayApi {
             invoked = true
             """{"success":true,"data":{"version":"26.12.22"}}"""
         }
 
-        val oversizedConfig = "é".repeat(NativeLibXrayApi.MAX_INVOKE_ENVELOPE_BYTES / 2 + 32)
+        val oversizedConfig = "é".repeat(NativeLibXrayApi.MAX_XRAY_CONFIG_BYTES / 2 + 1)
         val failure = runCatching { api.testXray(oversizedConfig) }.exceptionOrNull()
 
-        assertTrue(failure is IllegalStateException)
-        assertTrue(failure?.message.orEmpty().contains("16 MiB"))
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("2 MiB"))
         assertTrue(!invoked)
     }
 
