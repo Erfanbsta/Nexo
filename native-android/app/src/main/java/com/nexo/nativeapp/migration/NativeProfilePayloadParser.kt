@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.migration
 
 import com.nexo.nativeapp.domain.ProfileReference
+import com.nexo.nativeapp.nativeengine.NativeShareUri
 import org.json.JSONObject
 
 sealed interface ParsedNativeProfilePayload {
@@ -114,7 +115,7 @@ object NativeProfilePayloadParser {
         if (scheme == "ss") {
             validateShadowsocks(value)
         } else if (scheme != "vmess") {
-            val uri = try { java.net.URI(value) } catch (failure: Exception) {
+            val uri = try { NativeShareUri.parse(value) } catch (failure: Exception) {
                 throw IllegalArgumentException("Share link is not a valid URI.", failure)
             }
             require(!uri.host.isNullOrBlank() && (uri.port in 1..65535 || (scheme in setOf("hysteria2", "hy2") && uri.port == -1))) { "Share link must include a host and valid port." }
