@@ -12,7 +12,7 @@ object NativeTrojanConfigConverter {
     fun convert(link: String): String {
         val raw = link.trim()
         require(raw.length in 1..MAX_LINK_LENGTH) { "Trojan link is empty or too large." }
-        val uri = try { URI(raw) } catch (failure: Exception) { throw IllegalArgumentException("Trojan URI is malformed.", failure) }
+        val uri = try { NativeShareUri.parse(raw) } catch (failure: Exception) { throw IllegalArgumentException("Trojan URI is malformed.", failure) }
         require(uri.scheme.equals("trojan", true)) { "Only Trojan share links are supported." }
         val host = uri.host?.takeIf { it.isNotBlank() } ?: error("Trojan link has no server host.")
         require(uri.port in 1..65535) { "Trojan link has an invalid server port." }
