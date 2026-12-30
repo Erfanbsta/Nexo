@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Configuration management
+- Added a guided manual configuration form for VLESS, VMess, Trojan, Shadowsocks, Hysteria2, WireGuard, SOCKS and HTTP, shared by new configs and supported share-link editing.
+- Added WireGuard share-link and wg-quick `.conf` import; raw Xray JSON remains available in the advanced editor.
+
 ### Subscriptions and imports
 - XHTTP, HTTPUpgrade, mKCP and Hysteria2 links are now supported, along with more Shadowsocks ciphers (including 2022), gRPC `gun` mode, URI-style VMess and Reality Trojan.
 - Names with spaces, underscores in host names and unknown link options no longer cause a config to be rejected.
