@@ -89,7 +89,7 @@ jobs:
 
           # Keep generated version codes above the checked-in 6.1.1-beta.2 fallback (64).
           VERSION_CODE=$((GITHUB_RUN_NUMBER + 63))
-          [[ "$VERSION_CODE" -gt 63 ]] || {
+          [[ "$VERSION_CODE" -gt 64 ]] || {
             echo "Release versionCode must exceed the checked-in baseline (64)."
             exit 1
           }
