@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 6.1.1-beta.3
+
 ### Configuration management
 - Added a guided manual configuration form for VLESS, VMess, Trojan, Shadowsocks, Hysteria2, WireGuard, SOCKS and HTTP, shared by new configs and supported share-link editing.
 - Added WireGuard share-link and wg-quick `.conf` import; raw Xray JSON remains available in the advanced editor.
