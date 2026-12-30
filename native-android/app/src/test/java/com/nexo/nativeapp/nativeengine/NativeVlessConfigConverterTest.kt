@@ -67,13 +67,10 @@ class NativeVlessConfigConverterTest {
     @Test
     fun rejectsUnsupportedTransport() {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@example.com:443?"
-        try {
-            NativeVlessConfigConverter.convert(base + "type=quic&security=none")
-            throw AssertionError("Removed QUIC transport must be rejected")
+        assertRejected(base + "type=quic&security=none")
         assertRejected(base + "type=h2&security=none")
         assertRejected(base + "type=h3&security=none")
         assertRejected(base + "type=http&security=none")
-        } catch (_: IllegalArgumentException) { }
     }
 
     @Test
