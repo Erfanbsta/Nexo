@@ -24,6 +24,7 @@ object ProfileSummaryReader {
             "ss" -> "Shadowsocks"
             "socks", "socks5" -> "SOCKS"
             "hysteria2", "hy2" -> "Hysteria2"
+            "wireguard", "wg" -> "WireGuard"
             "http" -> "HTTP"
             else -> return ProfileSummary("Unknown")
         }
@@ -45,6 +46,9 @@ object ProfileSummaryReader {
             val protocol = outbound.optString("protocol").lowercase()
             if (protocol in setOf("freedom", "blackhole", "dns", "loopback")) continue
             val settings = outbound.optJSONObject("settings")
+            settings?.optJSONArray("peers")?.optJSONObject(0)?.optString("endpoint")?.takeIf { it.isNotBlank() }?.let {
+                return endpoint("WireGuard", it.substringBeforeLast(':'), it.substringAfterLast(':').toIntOrNull() ?: 0)
+            }
             val server = (settings?.optJSONArray("vnext") ?: settings?.optJSONArray("servers"))?.optJSONObject(0)
                 ?: settings // Current Xray configs keep the address directly in settings.
             return endpoint("Xray JSON", server?.optString("address").orEmpty(), server?.optInt("port") ?: 0)

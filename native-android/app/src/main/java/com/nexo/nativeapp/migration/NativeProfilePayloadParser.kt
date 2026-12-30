@@ -8,6 +8,7 @@ import com.nexo.nativeapp.nativeengine.NativeShareLink
 import com.nexo.nativeapp.nativeengine.NativeSocksConfigConverter
 import com.nexo.nativeapp.nativeengine.NativeTrojanConfigConverter
 import com.nexo.nativeapp.nativeengine.NativeVmessConfigConverter
+import com.nexo.nativeapp.nativeengine.NativeWireGuardConfigConverter
 import org.json.JSONObject
 
 sealed interface ParsedNativeProfilePayload {
@@ -43,6 +44,13 @@ object NativeProfilePayloadParser {
             return ParsedNativeProfilePayload.ShareLink(ProfileLinkParser.parse(value, displayName))
         }
         parseOtherShareLink(value, displayName)?.let { return it }
+        // A wg-quick .conf file is stored as the Xray config it describes.
+        if (NativeWireGuardConfigConverter.isQuickConfig(value)) {
+            val name = displayName?.trim()?.takeIf { it.isNotEmpty() } ?: "WireGuard"
+            return ParsedNativeProfilePayload.XrayJson(
+                name.take(MAX_NAME_LENGTH), NativeWireGuardConfigConverter.convertQuickConfig(value),
+            )
+        }
 
         require(value.startsWith("{")) {
             "Native import accepts a supported share link or raw Xray JSON config."
@@ -82,6 +90,7 @@ object NativeProfilePayloadParser {
             "socks", "socks5", "socks4", "socks4a" -> NativeSocksConfigConverter.convert(value)
             "http", "https" -> NativeHttpConfigConverter.convert(value)
             "hysteria2", "hy2" -> NativeHysteria2ConfigConverter.convert(value)
+            "wireguard", "wg" -> NativeWireGuardConfigConverter.convert(value)
             else -> return null
         }
         val vmessName = if (scheme == "vmess" && '@' !in value.substringBefore('#')) {

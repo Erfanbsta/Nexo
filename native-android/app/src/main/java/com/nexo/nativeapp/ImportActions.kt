@@ -17,6 +17,7 @@ import com.nexo.nativeapp.migration.NativeProfileImporter
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import com.nexo.nativeapp.migration.NativeSubscriptionImporter
 import com.nexo.nativeapp.migration.NativeSubscriptionFetcher
+import com.nexo.nativeapp.nativeengine.NativeWireGuardConfigConverter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -39,6 +40,7 @@ internal fun isSingleProfileClipboardPayload(text: String): Boolean {
     ) {
         return true // a complete pretty-printed Xray JSON object is one profile.
     }
+    if (NativeWireGuardConfigConverter.isQuickConfig(normalized)) return true
     if (normalized.startsWith("[")) return false // an array of configs
     val entries = normalized.lineSequence()
         .map { it.trim().removePrefix("\uFEFF") }
@@ -56,7 +58,8 @@ internal suspend fun importConfiguration(
     subscriptionImporter: NativeSubscriptionImporter,
 ): String = withContext(Dispatchers.Default) {
     // A single link or config goes straight to the importer, so a failure says what is wrong.
-    if (isSingleProfileClipboardPayload(text) && ("://" in text || text.trimStart().startsWith("{"))) {
+    if (isSingleProfileClipboardPayload(text) && ("://" in text || text.trimStart().startsWith("{") ||
+            NativeWireGuardConfigConverter.isQuickConfig(text))) {
         importer.importPayload(text, name)
         "Config imported."
     } else {

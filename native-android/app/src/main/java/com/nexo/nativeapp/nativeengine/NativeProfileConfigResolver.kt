@@ -109,6 +109,9 @@ class NativeProfileConfigResolver(
                 connectionPayload.startsWith("hysteria2://", ignoreCase = true) ||
                     connectionPayload.startsWith("hy2://", ignoreCase = true) ->
                     NativeHysteria2ConfigConverter.convert(connectionPayload)
+                connectionPayload.startsWith("wireguard://", ignoreCase = true) ||
+                    connectionPayload.startsWith("wg://", ignoreCase = true) ->
+                    NativeWireGuardConfigConverter.convert(connectionPayload)
                 connectionPayload.startsWith("{") -> {
                     // Apply the same bounded import/schema checks to stored raw configs;
                     // full engine-specific schema acceptance still requires Xray -test.
