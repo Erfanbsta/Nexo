@@ -21,7 +21,6 @@ import com.nexo.nativeapp.nativeengine.NativeVpnConnectionSession
 import com.nexo.nativeapp.nativeengine.NativeXrayVpnEngineAdapter
 import com.nexo.nativeapp.nativeengine.NativeXrayVpnService
 import com.nexo.nativeapp.security.ProfileSecretStore
-import java.io.File
 import com.nexo.nativeapp.connection.ConnectionController
 import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import kotlinx.coroutines.CoroutineScope
