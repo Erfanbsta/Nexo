@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.22`  
 **Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Last source review:** 2026-12-30  
-**Audited main commit:** `b509e1ae86c3605dfdd0cf070738ac0847ebc5bc` (before this PR)  
+**Audited main commit:** `1a8f1a95ab634a4ea3ad336fdef0f3fddad68568` (after PR #355; emulator test attempt cancelled)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
 ## How to read this matrix
@@ -16,7 +16,7 @@ The project uses the status definitions in `MASTER_DEVELOPMENT_PLAN.md`:
 - **Unsupported / intentionally rejected:** Nexo deliberately rejects the capability.
 - **Not audited:** source/schema/runtime behavior has not been established sufficiently.
 
-A check in one column never implies a check in another. A resolver unit test is not a runtime config test. A runtime config test is not a live connection test. The current manual build workflow is being extended to execute the Android golden-config suite on an API 35 emulator; until that run passes, no newly added fixture is Runtime-supported.
+A check in one column never implies a check in another. A resolver unit test is not a runtime config test. A runtime config test is not a live connection test. The manual validation workflow executes the Android golden-config suite on an API 35 emulator. The first post-#355 run passed APK assembly, manifest checks and JVM tests, but the emulator was unavailable (`adb: device 'emulator-5554' not found`) and the run was cancelled; no emulator runtime result is claimed. The emulator workflow is being hardened; no newly added fixture is Runtime-supported until that suite passes.
 
 ## Share-link protocol inventory
 
