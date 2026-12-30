@@ -149,12 +149,14 @@ internal fun HomeScreen(
         connectionWasConnected = connectedNow
     }
     var pingBatchWasRunning by remember { mutableStateOf(false) }
+    var pingCancelledByUser by remember { mutableStateOf(false) }
     LaunchedEffect(testing) {
         if (testing) {
             pingBatchWasRunning = true
         } else if (pingBatchWasRunning) {
             // Give one subtle confirmation only after the entire ping batch has finished.
-            if (latestHaptics.value) NexoHaptics.tick(hapticContext)
+            if (latestHaptics.value && !pingCancelledByUser) NexoHaptics.tick(hapticContext)
+            pingCancelledByUser = false
             pingBatchWasRunning = false
         }
     }
@@ -314,14 +316,17 @@ internal fun HomeScreen(
                     PingTestButton(
                         onClick = {
                             if (testing) {
-                                if (haptics) NexoHaptics.tick(hapticContext)
-                                runPingTest()
+                                if (!ping.cancelling) {
+                                    pingCancelledByUser = true
+                                    if (haptics) NexoHaptics.tick(hapticContext)
+                                    runPingTest()
+                                }
                             } else if (state == State.Disconnected && summaries.isNotEmpty()) {
                                 runPingTest()
                             }
                         },
-                        enabled = (testing || state == State.Disconnected) && summaries.isNotEmpty(),
-                        loading = testing,
+                        enabled = (!ping.cancelling && (testing || state == State.Disconnected)) && summaries.isNotEmpty(),
+                        loading = testing && !ping.cancelling,
                         reduceMotion = reduceMotion,
                     )
                 }
