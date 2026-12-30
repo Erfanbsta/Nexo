@@ -69,7 +69,8 @@ internal class NativeLibXrayApi(
         }
         val configs = JSONArray()
         targets.forEach { target ->
-            require(target.xrayJson.isNotBlank() && target.outboundTag.isNotBlank())
+            validateConfigInput(target.xrayJson)
+            require(target.outboundTag.isNotBlank())
             configs.put(
                 JSONObject()
                     .put("xrayJson", target.xrayJson)
