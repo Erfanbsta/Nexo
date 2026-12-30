@@ -174,4 +174,39 @@ class NativeLibXrayApiTest {
         assertTrue(!invoked)
     }
 
+    @Test
+    fun rejectsBlankPingBatchConfigBeforeCallingNativeBinding() {
+        var invoked = false
+        val api = NativeLibXrayApi {
+            invoked = true
+            """{"success":true,"data":{"results":[{"success":true,"delay":1}]}}"""
+        }
+
+        val failure = runCatching {
+            api.pingBatch(listOf(NativeXrayPingTarget(" ", "proxy")))
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("must not be blank"))
+        assertTrue(!invoked)
+    }
+
+    @Test
+    fun rejectsOversizedPingBatchConfigBeforeCallingNativeBinding() {
+        var invoked = false
+        val api = NativeLibXrayApi {
+            invoked = true
+            """{"success":true,"data":{"results":[{"success":true,"delay":1}]}}"""
+        }
+        val oversized = "é".repeat(NativeLibXrayApi.MAX_XRAY_CONFIG_BYTES / 2 + 1)
+
+        val failure = runCatching {
+            api.pingBatch(listOf(NativeXrayPingTarget(oversized, "proxy")))
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("2 MiB"))
+        assertTrue(!invoked)
+    }
+
 }
