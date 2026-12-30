@@ -36,4 +36,4 @@ The old caller-supplied `runtimeStopped: Boolean` assertion has been removed. `N
 
 ## Follow-up integration
 
-The next UI change should expose a manual “Check for updates” action, current installed metadata, progress and failure state. It must check that the VPN is disconnected before calling the updater and make clear that changes apply on the next connection. Automatic updates should be considered only after manual update and rollback behavior have been verified on-device.
+The next UI change should expose a manual “Check for updates” action, current installed metadata, progress and failure state. The updater now enforces the disconnected-runtime requirement itself; the UI should still show that requirement clearly and explain that changes apply on the next connection. Automatic updates should be considered only after manual update and rollback behavior have been verified on-device.
