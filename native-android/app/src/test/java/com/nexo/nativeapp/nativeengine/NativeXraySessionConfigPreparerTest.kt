@@ -53,7 +53,6 @@ class NativeXraySessionConfigPreparerTest {
         }
         val preparer = NativeXraySessionConfigPreparer(
             assembler = NativeXrayConfigAssembler(portAllocator = { 24_324 }),
-            validator = legacyValidator(root, assets),
             libXray = api,
             assetInstaller = assets,
         )
