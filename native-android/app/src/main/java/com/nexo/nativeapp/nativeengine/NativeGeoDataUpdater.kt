@@ -348,7 +348,7 @@ internal class NativeGeoDataUpdater(
         private const val GEOIP_NAME = "geoip.dat"
         private const val GEOSITE_NAME = "geosite.dat"
         private const val MAX_METADATA_BYTES = 2L * 1024 * 1024
-        private const val MAX_COMPRESSED_BYTES = 40L * 1024 * 1024
+        private const val MAX_DOWNLOAD_BYTES = MAX_EXPANDED_BYTES
         private const val MAX_EXPANDED_BYTES = NativeXrayAssetInstaller.MAX_ASSET_BYTES
         private const val CONNECT_TIMEOUT_MS = 20_000
         private const val READ_TIMEOUT_MS = 120_000
