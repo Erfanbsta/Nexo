@@ -8,6 +8,9 @@ import java.io.IOException
  * deliberately does not resolve names or authorize returning answers by itself.
  */
 internal object NativeDnsWire {
+    internal const val MIN_MESSAGE_BYTES = 12
+    internal const val MAX_MESSAGE_BYTES = 4 * 1024
+
     data class Question(val hostname: String, val type: Int, val end: Int)
 
     /**
