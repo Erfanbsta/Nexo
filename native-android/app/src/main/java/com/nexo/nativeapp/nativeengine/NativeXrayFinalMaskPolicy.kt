@@ -183,7 +183,7 @@ internal object NativeXrayFinalMaskPolicy {
                 "Unsupported Xray Header-Custom UDP setting."
             }
             val mode = field(settings, "mode")
-            require(mode == null || mode in setOf("", "prefix", "standalone")) {
+            require(mode == null || (mode is String && mode in setOf("", "prefix", "standalone"))) {
                 "Xray Header-Custom UDP mode is invalid."
             }
             for (key in setOf("client", "server")) {
