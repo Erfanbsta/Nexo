@@ -60,7 +60,7 @@ Still required before treating the dependency as fully supply-chain-approved:
 
 ## Decision
 
-**Do not replace the current AAR in the immediate implementation slice.** It is a native binary dependency and the active Nexo code consumes it without Flutter APIs. First complete the byte-for-byte, license and source-provenance checks above. In parallel, Nexo can safely complete its own Kotlin DNS/routing policy and Android lifecycle implementation without waiting for a new Core build.
+**Historical decision at the time of this audit:** do not replace the AAR solely to remove its producer-branded coordinate. Subsequent architecture work migrated Nexo to official in-process libXray and an independently pinned GeoData source. The legacy AAR and its process-based consumers have now been removed from the current application; the historical provenance and licensing findings remain useful for audit traceability.
 
 
 ## Latest upstream Xray status (2026-12-26)
@@ -80,3 +80,8 @@ Sources:
 - libXray v26.12.22: https://github.com/XTLS/libXray/releases/tag/v26.12.22
 - libXray Android wrapper API: https://github.com/XTLS/libXray/blob/v26.12.22/android_wrapper.go
 - libXray Android TUN FD and managed lifecycle documentation: https://github.com/XTLS/libXray/blob/v26.12.22/README.md
+
+
+## Current disposition (2026-12-31)
+
+The legacy AAR is no longer a dependency of the current app. Its Xray/tun2socks executables, broker protocol integration and CLI validator were retired after source-level call-site review. The official libXray `v26.12.22` AAR is the only active Xray runtime; GeoIP/GeoSite data comes from the separately pinned Loyalsoldier release. This disposition is source-reviewed only; no new build, APK inspection or device test was performed in the retirement change.
