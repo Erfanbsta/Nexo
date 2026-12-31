@@ -22,7 +22,7 @@ internal object NativeXrayDnsRoutingPolicy {
         if (dns == null) return
         val queryStrategy = dns.opt("queryStrategy")
         require(queryStrategy == null || queryStrategy is String &&
-            queryStrategy.trim().lowercase(Locale.ROOT) in dnsQueryStrategies) {
+            (queryStrategy.isEmpty() || queryStrategy.lowercase(Locale.ROOT) in dnsQueryStrategies)) {
             "Xray DNS queryStrategy is unsupported."
         }
         listOf("disableCache", "serveStale", "disableFallback", "disableFallbackIfMatch",
@@ -66,7 +66,7 @@ internal object NativeXrayDnsRoutingPolicy {
         if (routing == null) return
         val strategy = routing.opt("domainStrategy")
         require(strategy == null || strategy is String &&
-            strategy.trim().lowercase(Locale.ROOT) in routingStrategies) {
+            (strategy.isEmpty() || strategy.lowercase(Locale.ROOT) in routingStrategies)) {
             "Xray routing domainStrategy is unsupported."
         }
         val script = routing.opt("script")
@@ -111,7 +111,7 @@ internal object NativeXrayDnsRoutingPolicy {
             if (strategyObject is JSONObject) {
                 val type = strategyObject.opt("type")
                 require(type == null || type is String &&
-                    (type.isBlank() || type.trim().lowercase(Locale.ROOT) in balancingStrategies)) {
+                    (type.isBlank() || type.lowercase(Locale.ROOT) in balancingStrategies)) {
                     "Xray balancer strategy type is unsupported."
                 }
             }
