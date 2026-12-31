@@ -236,7 +236,7 @@ internal object NativeXrayFinalMaskPolicy {
         }
         val bind = field(s, "nochannelbind")
         require(bind == null || bind is Boolean)
-        val v = field(s, "servers") ?: return
+        val v = field(s, "servers") ?: throw IllegalArgumentException("TURN servers are required.")
         val a = v as? JSONArray ?: throw IllegalArgumentException("TURN servers must be an array.")
         require(a.length() > 0)
         for (i in 0 until a.length()) {
