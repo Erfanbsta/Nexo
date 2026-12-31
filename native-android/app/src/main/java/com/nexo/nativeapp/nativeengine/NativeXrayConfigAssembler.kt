@@ -28,7 +28,8 @@ class NativeXrayConfigAssembler(
         config.remove("env")
         removeInsecureTlsFlags(config)
         canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns"))
-        config.optJSONObject("dns")?.let { canonicalize(it, setOf("servers", "hosts")) }
+        config.optJSONObject("dns")?.let { canonicalize(it, setOf("servers", "hosts", "clientIp", "tag", "queryStrategy", "script", "disableCache", "serveStale", "serveExpiredTTL", "disableFallback", "disableFallbackIfMatch", "enableParallelQuery", "useSystemHosts")) }
+        NativeXrayDnsRoutingPolicy.validate(config)
         NativeXrayAddressPoolPolicy.validate(config)
         NativeXrayMultiplexPolicy.validate(config)
         if (dnsPolicy.serverAddress != null) applyDnsPolicy(config, dnsPolicy)
@@ -50,7 +51,7 @@ class NativeXrayConfigAssembler(
         if (migratedOutboundCount > 0) {
             NativeDiagnosticsLogStore.info("Migrated legacy Xray outbound settings to flat schema (outbounds=$migratedOutboundCount).")
         }
-        config.optJSONObject("routing")?.let { canonicalize(it, setOf("rules")) }
+        config.optJSONObject("routing")?.let { canonicalize(it, setOf("rules", "domainStrategy", "balancers", "script")) }
         val outbounds = config.optJSONArray("outbounds")
             ?: throw IllegalArgumentException("Xray config has no outbound list.")
         require(outbounds.length() > 0) { "Xray config has no outbound entries." }
