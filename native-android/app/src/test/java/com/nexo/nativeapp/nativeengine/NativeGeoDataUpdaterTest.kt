@@ -90,11 +90,11 @@ class NativeGeoDataUpdaterTest {
             connectionFactory = { url ->
                 val bytes = when {
                     url.path.endsWith("/releases/latest") -> metadata
-                    url.path.endsWith("geoip-lite.dat.gz") -> compressedIp
-                    url.path.endsWith("geosite.dat.gz") -> compressedSite
+                    url.path.endsWith("geoip.dat") -> geoIp
+                    url.path.endsWith("geosite.dat") -> geoSite
                     else -> error("Unexpected URL: $url")
                 }
-                if (url.path.endsWith("geosite.dat.gz")) active = true
+                if (url.path.endsWith("geosite.dat")) active = true
                 TestConnection(url, bytes)
             },
             runtimeGate = object : NativeGeoDataRuntimeGate {
@@ -144,8 +144,8 @@ class NativeGeoDataUpdaterTest {
             .put(
                 "assets",
                 JSONArray()
-                    .put(asset("geoip-lite.dat.gz", ipDigest))
-                    .put(asset("geosite.dat.gz", siteDigest)),
+                    .put(asset("geoip.dat", ipDigest))
+                    .put(asset("geosite.dat", siteDigest)),
             )
             .toString()
             .toByteArray()
@@ -154,8 +154,8 @@ class NativeGeoDataUpdaterTest {
             connectionFactory = { url ->
                 val bytes = when {
                     url.path.endsWith("/releases/latest") -> metadata
-                    url.path.endsWith("geoip-lite.dat.gz") -> compressedIp
-                    url.path.endsWith("geosite.dat.gz") -> compressedSite
+                    url.path.endsWith("geoip.dat") -> compressedIp
+                    url.path.endsWith("geosite.dat") -> compressedSite
                     else -> error("Unexpected URL: $url")
                 }
                 TestConnection(url, bytes)
