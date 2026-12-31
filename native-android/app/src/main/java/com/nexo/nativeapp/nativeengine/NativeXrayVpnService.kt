@@ -71,7 +71,7 @@ class NativeXrayVpnService : VpnService() {
             ACTION_STOP -> {
                 NativeDiagnosticsLogStore.info("Native VPN notification stop action received.")
                 serviceTerminated = true
-                val cleanupSucceeded = closeProtectedResources()
+                val cleanupSucceeded = closeSessionResources()
                 NativeDiagnosticsLogStore.info("Native VPN notification stop cleanup completed (success=$cleanupSucceeded).")
                 externalStopEvents.tryEmit(cleanupSucceeded)
                 stopSelf(startId)
@@ -81,7 +81,7 @@ class NativeXrayVpnService : VpnService() {
                 // This implicit command always fails closed. Runtime startup is permitted
                 // only through the explicit, consent-checked local binder session.
                 serviceTerminated = true
-                closeProtectedResources()
+                closeSessionResources()
                 stopSelf(startId)
             }
             else -> stopSelf(startId)
@@ -90,7 +90,7 @@ class NativeXrayVpnService : VpnService() {
     }
 
     /**
-     * Enters the required foreground lifecycle before creating the broker or TUN.
+     * Enters the required foreground lifecycle before creating session resources or the TUN.
      * Android 14+ uses the system-exempted type reserved for authorized active VPN apps.
      * Any SecurityException is intentionally propagated so startup can roll back.
      */
@@ -177,12 +177,7 @@ class NativeXrayVpnService : VpnService() {
         return group.add(resource)
     }
 
-    /**
-     * Establishes the Android-owned TUN for the in-process libXray runtime.
-     * Unlike the legacy child-process path, socket protection is registered
-     * directly with VpnService before this method is called; no broker handshake
-     * or tun2socks FD transfer is involved.
-     */
+    /** Establishes the Android-owned TUN for the in-process libXray runtime. */
     internal fun establishAndOwnTunForLibXray(
         sessionName: String,
         sessionConfig: NativeXraySessionConfig,
@@ -398,7 +393,7 @@ class NativeXrayVpnService : VpnService() {
                 "Transport startup failed (stage=${startupStage.name}, stageDurationMs=$elapsedMs)",
                 failure,
             )
-            val cleanup = runCatching { closeProtectedResources() }
+            val cleanup = runCatching { closeSessionResources() }
             if (cleanup.isSuccess) {
                 NativeDiagnosticsLogStore.info("Startup rollback completed after failure (stage=${startupStage.name}).")
             } else {
@@ -496,7 +491,7 @@ class NativeXrayVpnService : VpnService() {
             }
             if (!isRuntimeSessionCommitted()) {
                 withContext(NonCancellable + Dispatchers.IO) {
-                    check(closeProtectedResources()) {
+                    check(closeSessionResources()) {
                         "Native VPN resources could not be rolled back after packet-path verification failed."
                     }
                 }
@@ -511,7 +506,7 @@ class NativeXrayVpnService : VpnService() {
         } catch (failure: Throwable) {
             NativeDiagnosticsLogStore.warnFailure("VPN session startup or packet-path verification", failure)
             withContext(NonCancellable + Dispatchers.IO) {
-                val cleanup = runCatching { closeProtectedResources() }
+                val cleanup = runCatching { closeSessionResources() }
                 if (cleanup.isSuccess) {
                     NativeDiagnosticsLogStore.info("VPN session rollback completed.")
                 } else {
@@ -547,7 +542,7 @@ class NativeXrayVpnService : VpnService() {
     /** Idempotent adapter stop entry point; never leaves the foreground service running. */
     internal fun stopRuntimeSession() {
         NativeDiagnosticsLogStore.info("VPN session stop requested.")
-        val stopped = closeProtectedResources(allowNextSession = true)
+        val stopped = closeSessionResources(allowNextSession = true)
         NativeDiagnosticsLogStore.info("VPN session stop completed (cleanupSucceeded=$stopped).")
         check(stopped) {
             "Native VPN service resources could not be cleaned up."
@@ -744,7 +739,7 @@ class NativeXrayVpnService : VpnService() {
     override fun onRevoke() {
         NativeDiagnosticsLogStore.warn("Android VPN permission revoked by the system or user.")
         serviceTerminated = true
-        val cleanupSucceeded = closeProtectedResources()
+        val cleanupSucceeded = closeSessionResources()
         NativeDiagnosticsLogStore.info("VPN revoke cleanup completed (success=$cleanupSucceeded).")
         externalStopEvents.tryEmit(cleanupSucceeded)
         stopSelf()
@@ -754,7 +749,7 @@ class NativeXrayVpnService : VpnService() {
     override fun onDestroy() {
         NativeDiagnosticsLogStore.info("Native VPN service destruction requested.")
         serviceTerminated = true
-        val cleanupSucceeded = closeProtectedResources()
+        val cleanupSucceeded = closeSessionResources()
         NativeDiagnosticsLogStore.info("Native VPN service destruction cleanup completed (success=$cleanupSucceeded).")
         notificationScope.cancel()
         super.onDestroy()
@@ -766,7 +761,7 @@ class NativeXrayVpnService : VpnService() {
      * coordinator stop may install a fresh owner; revoke/destroy remain terminal.
      */
     @Synchronized
-    private fun closeProtectedResources(allowNextSession: Boolean = false): Boolean {
+    private fun closeSessionResources(allowNextSession: Boolean = false): Boolean {
         val networkTrackingStopped = stopUnderlyingNetworkTracking()
         val currentOwner = resourceOwner
         val ownerClosed = runCatching { currentOwner.close() }.getOrDefault(false)
