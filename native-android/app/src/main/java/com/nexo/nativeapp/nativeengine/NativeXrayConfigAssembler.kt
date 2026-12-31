@@ -308,7 +308,7 @@ class NativeXrayConfigAssembler(
 
     private fun generateUniqueTag(existing: Set<String>): String {
         repeat(MAX_TAG_ATTEMPTS) {
-            val candidate = "$INBOUND_TAG_PREFIX${randomHex(TAG_BYTES)}"
+            val candidate = "$TUN_INBOUND_TAG_PREFIX${randomHex(TAG_BYTES)}"
             if (candidate !in existing) return candidate
         }
         throw IllegalStateException("A unique native TUN inbound tag could not be generated.")
@@ -375,7 +375,7 @@ class NativeXrayConfigAssembler(
     }
 
     companion object {
-        private const val INBOUND_TAG_PREFIX = "nexo-socks-"
+        private const val TUN_INBOUND_TAG_PREFIX = "nexo-tun-"
         private const val OUTBOUND_TAG_PREFIX = "nexo-default-"
         private const val DNS_OUTBOUND_TAG_PREFIX = "nexo-system-dns-"
         private const val DIRECT_OUTBOUND_TAG_PREFIX = "nexo-direct-"
