@@ -2,11 +2,11 @@ package com.nexo.nativeapp.nativeengine
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -72,15 +72,15 @@ class NativeGeoDataUpdaterTest {
         val directory = temporaryFolder.newFolder("runtime-starts-during-download")
         val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeText("old-ip") }
         val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeText("old-site") }
-        val compressedIp = gzip(validDat())
-        val compressedSite = gzip(validDat())
+        val compressedIp = validDat()
+        val compressedSite = validDat()
         val metadata = JSONObject()
             .put("tag_name", "20261229231814")
             .put(
                 "assets",
                 JSONArray()
-                    .put(asset("geoip-lite.dat.gz", sha256(compressedIp)))
-                    .put(asset("geosite.dat.gz", sha256(compressedSite))),
+                    .put(asset("geoip.dat", sha256(compressedIp)))
+                    .put(asset("geosite.dat", sha256(compressedSite))),
             )
             .toString()
             .toByteArray()
@@ -137,10 +137,8 @@ class NativeGeoDataUpdaterTest {
         geoSite: ByteArray,
         corruptGeoSiteDigest: Boolean = false,
     ): NativeGeoDataUpdater {
-        val compressedIp = gzip(geoIp)
-        val compressedSite = gzip(geoSite)
-        val ipDigest = sha256(compressedIp)
-        val siteDigest = if (corruptGeoSiteDigest) "0".repeat(64) else sha256(compressedSite)
+        val ipDigest = sha256(geoIp)
+        val siteDigest = if (corruptGeoSiteDigest) "0".repeat(64) else sha256(geoSite)
         val metadata = JSONObject()
             .put("tag_name", "20261229231814")
             .put(
@@ -171,15 +169,25 @@ class NativeGeoDataUpdaterTest {
 
     private fun asset(name: String, digest: String) = JSONObject()
         .put("name", name)
-        .put("browser_download_url", "https://github.com/XTLS/Xray-rules-dat/releases/download/test/$name")
+        .put("browser_download_url", "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/test/$name")
         .put("digest", "sha256:$digest")
 
-    private fun validDat() = byteArrayOf(0x0a, 0x02, 0x0a, 0x00)
-
-    private fun gzip(bytes: ByteArray): ByteArray {
-        val output = ByteArrayOutputStream()
-        GZIPOutputStream(output).use { it.write(bytes) }
-        return output.toByteArray()
+    private fun validDat(memberCount: Int = 1): ByteArray {
+        val category = "test".toByteArray()
+        val record = ByteArrayOutputStream().apply {
+            write(0x0a)
+            write(category.size)
+            write(category)
+            repeat(memberCount) {
+                write(0x12)
+                write(0x00)
+            }
+        }.toByteArray()
+        return ByteArrayOutputStream().apply {
+            write(0x0a)
+            write(record.size)
+            write(record)
+        }.toByteArray()
     }
 
     private fun sha256(bytes: ByteArray): String =
