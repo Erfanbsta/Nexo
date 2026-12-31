@@ -53,12 +53,31 @@ class NativeHysteria2ConfigConverterTest {
             "hy2://secret@example.com:443?mport=20000-30000&hop-interval=15&upmbps=50&downmbps=120"
         ))
         val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
-        val quic = stream.getJSONObject("finalmask").getJSONObject("quicParams")
-        assertEquals("20000-30000", quic.getJSONObject("udpHop").getString("ports"))
-        assertEquals(15, quic.getJSONObject("udpHop").getInt("interval"))
+        val finalMask = stream.getJSONObject("finalmask")
+        val hop = finalMask.getJSONArray("udp").getJSONObject(0)
+        assertEquals("udphop", hop.getString("type"))
+        assertEquals("intervalRemote", hop.getJSONObject("settings").getString("mode"))
+        assertEquals("20000-30000", hop.getJSONObject("settings").getString("remotePorts"))
+        assertEquals(15, hop.getJSONObject("settings").getInt("interval"))
+        val quic = finalMask.getJSONObject("quicParams")
+        assertFalse(quic.has("udpHop"))
         assertEquals("force-brutal", quic.getString("congestion"))
         assertEquals("50 mbps", quic.getString("brutalUp"))
         assertEquals("120 mbps", quic.getString("brutalDown"))
+    }
+
+
+    @Test
+    fun preservesSalamanderAlongsideUdpHopMask() {
+        val stream = JSONObject(NativeHysteria2ConfigConverter.convert(
+            "hy2://secret@example.com?obfs=salamander&obfs-password=cloak&mport=20000-20010"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        val finalMask = stream.getJSONObject("finalmask")
+        val masks = finalMask.getJSONArray("udp")
+        assertFalse(finalMask.has("quicParams"))
+        assertEquals(2, masks.length())
+        assertEquals("salamander", masks.getJSONObject(0).getString("type"))
+        assertEquals("udphop", masks.getJSONObject(1).getString("type"))
     }
 
     @Test
@@ -78,10 +97,13 @@ class NativeHysteria2ConfigConverterTest {
         val stream = JSONObject(NativeHysteria2ConfigConverter.convert(
             "hy2://secret@example.com?up=30&down=80&mportHopInt=20&mport=1000,2000-3000"
         )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
-        val quic = stream.getJSONObject("finalmask").getJSONObject("quicParams")
+        val finalMask = stream.getJSONObject("finalmask")
+        val quic = finalMask.getJSONObject("quicParams")
         assertEquals("30 mbps", quic.getString("brutalUp"))
         assertEquals("80 mbps", quic.getString("brutalDown"))
-        assertEquals(20, quic.getJSONObject("udpHop").getInt("interval"))
+        val hop = finalMask.getJSONArray("udp").getJSONObject(0).getJSONObject("settings")
+        assertEquals(20, hop.getInt("interval"))
+        assertEquals("1000,2000-3000", hop.getString("remotePorts"))
     }
 
     @Test

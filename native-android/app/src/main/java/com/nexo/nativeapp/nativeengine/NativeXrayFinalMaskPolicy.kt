@@ -3,6 +3,7 @@ package com.nexo.nativeapp.nativeengine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
+import java.util.Base64
 import java.util.Locale
 
 /**
@@ -24,17 +25,15 @@ internal object NativeXrayFinalMaskPolicy {
         "congestion", "bbrprofile", "debug", "brutalup", "brutaldown",
         "brutaldisablelosscompensation", "initstreamreceivewindow",
         "maxstreamreceivewindow", "initconnectionreceivewindow",
-        "maxconnectionreceivewindow", "initconnreceivewindow", "maxconnreceivewindow",
-        "maxidletimeout", "keepaliveperiod", "disablepathmtudiscovery",
+        "maxconnectionreceivewindow", "maxidletimeout", "keepaliveperiod", "disablepathmtudiscovery",
         "disablechromeparrot", "disablegso", "maxincomingstreams",
-        "disablestatelessreset", "udphop",
+        "disablestatelessreset",
     )
-    private val congestionValues = setOf("reno", "bbr", "brutal", "force-brutal")
-    private val bbrProfiles = setOf("conservative", "standard", "aggressive")
+    private val congestionValues = setOf("", "reno", "bbr", "brutal", "force-brutal")
+    private val bbrProfiles = setOf("", "conservative", "standard", "aggressive")
     private val windowFields = setOf(
         "initstreamreceivewindow", "maxstreamreceivewindow",
         "initconnectionreceivewindow", "maxconnectionreceivewindow",
-        "initconnreceivewindow", "maxconnreceivewindow",
     )
 
     fun validate(config: JSONObject) {
@@ -57,6 +56,7 @@ internal object NativeXrayFinalMaskPolicy {
                         ?: throw IllegalArgumentException("Xray FinalMask quicParams must be an object.")
                     validateQuic(quic)
                 }
+                validateTransportConstraints(stream, finalMask)
             }
         }
     }
@@ -82,6 +82,12 @@ internal object NativeXrayFinalMaskPolicy {
                     "Unsupported Xray FinalMask mask-entry field."
                 }
             }
+            val settingsObject = settings as? JSONObject ?: JSONObject()
+            when (type) {
+                "fragment" -> validateFragment(settingsObject)
+                "noise" -> validateNoise(settingsObject)
+                "udphop" -> validateUdpHop(settingsObject)
+            }
         }
     }
 
@@ -89,15 +95,16 @@ internal object NativeXrayFinalMaskPolicy {
         for (key in quic.keys()) {
             require(normalize(key) in quicFields) { "Unsupported Xray QUIC parameter field." }
         }
-        val congestion = field(quic, "congestion")
-        if (congestion != null) {
-            require(congestion is String && congestion in congestionValues) {
-                "Xray QUIC congestion must be reno, bbr, brutal or force-brutal."
-            }
+        val congestionValue = field(quic, "congestion")
+        val congestion = if (congestionValue == null) null else
+            (congestionValue as? String)?.lowercase(Locale.ROOT)
+                ?: throw IllegalArgumentException("Xray QUIC congestion must be a string.")
+        require(congestion == null || congestion in congestionValues) {
+            "Xray QUIC congestion must be reno, bbr, brutal or force-brutal."
         }
-        val bbrProfile = field(quic, "bbrprofile")
-        if (bbrProfile != null) {
-            require(bbrProfile is String && bbrProfile in bbrProfiles) {
+        val bbrProfileValue = field(quic, "bbrprofile")
+        if (bbrProfileValue != null) {
+            require(bbrProfileValue is String && bbrProfileValue.lowercase(Locale.ROOT) in bbrProfiles) {
                 "Xray QUIC BBR profile is invalid."
             }
         }
@@ -125,41 +132,247 @@ internal object NativeXrayFinalMaskPolicy {
             val value = field(quic, key) ?: continue
             require(value is Boolean) { "Xray QUIC $key must be a boolean." }
         }
-        for (key in setOf("brutalup", "brutaldown")) {
-            val value = field(quic, key) ?: continue
-            require(value is String && value.isNotBlank()) { "Xray QUIC $key must be a non-empty rate string." }
+        val brutalUp = field(quic, "brutalup")?.let { parseBandwidthBytesPerSecond(it, "brutalUp") }
+        val brutalDown = field(quic, "brutaldown")?.let { parseBandwidthBytesPerSecond(it, "brutalDown") }
+        for (rate in listOfNotNull(brutalUp, brutalDown)) {
+            require(rate == BigDecimal.ZERO || rate >= MIN_BRUTAL_BYTES_PER_SECOND) {
+                "Xray QUIC non-zero brutal bandwidth must be at least 65536 bytes per second."
+            }
         }
-        val brutalUp = field(quic, "brutalup")
         if (congestion == "force-brutal") {
-            require(brutalUp is String && brutalUp.isNotBlank()) {
-                "Xray force-brutal congestion requires brutalUp."
+            require(brutalUp != null && brutalUp > BigDecimal.ZERO) {
+                "Xray force-brutal congestion requires positive brutalUp."
             }
         }
-        val udpHopValue = field(quic, "udphop")
-        if (udpHopValue != null) {
-            val udpHop = udpHopValue as? JSONObject
-                ?: throw IllegalArgumentException("Xray QUIC udpHop must be an object.")
-            val ports = field(udpHop, "ports")
-            require(ports is String && ports.isNotBlank()) {
-                "Xray QUIC udpHop requires a non-empty ports string."
-            }
-            val interval = optionalLong(udpHop, "interval")
-            require(interval == null || interval >= 5L) {
-                "Xray QUIC udpHop interval must be at least 5 seconds."
-            }
-            for (key in udpHop.keys()) {
-                require(normalize(key) in setOf("ports", "interval")) {
-                    "Unsupported Xray QUIC udpHop field."
+    }
+
+
+    private fun validateFragment(settings: JSONObject) {
+        val allowed = setOf("packets", "length", "delay", "lengths", "delays", "maxsplit")
+        for (key in settings.keys()) require(normalize(key) in allowed) {
+            "Unsupported Xray Fragment setting."
+        }
+        val packets = field(settings, "packets")
+        if (packets != null) {
+            require(packets is String) { "Xray Fragment packets must be a string." }
+            if (packets.isNotEmpty() && !packets.equals("tlshello", ignoreCase = true)) {
+                require(parseIntRange(packets, "Fragment packets").first != 0L) {
+                    "Xray Fragment packet range cannot start at zero."
                 }
             }
+        }
+        val lengthsField = field(settings, "lengths")
+        require(lengthsField == null || lengthsField is JSONArray) { "Xray Fragment lengths must be an array." }
+        val lengthsValue = lengthsField as? JSONArray
+        val lengthRanges = if (lengthsValue != null && lengthsValue.length() > 0) {
+            (0 until lengthsValue.length()).map { parseIntRange(lengthsValue.opt(it), "Fragment lengths") }
+        } else listOf(parseIntRange(field(settings, "length"), "Fragment length", defaultZero = true))
+        require(lengthRanges.last().first != 0L) { "Xray Fragment last length minimum cannot be zero." }
+
+        val delaysField = field(settings, "delays")
+        require(delaysField == null || delaysField is JSONArray) { "Xray Fragment delays must be an array." }
+        val delaysValue = delaysField as? JSONArray
+        if (delaysValue != null && delaysValue.length() > 0) {
+            for (index in 0 until delaysValue.length()) parseIntRange(delaysValue.opt(index), "Fragment delays")
+        } else parseIntRange(field(settings, "delay"), "Fragment delay", defaultZero = true)
+        // The pinned Xray builder accepts signed Int32Range values for delays and maxSplit.
+        parseIntRange(field(settings, "maxsplit"), "Fragment maxSplit", defaultZero = true)
+    }
+
+    private fun validateNoise(settings: JSONObject) {
+        val allowed = setOf("reset", "noise", "script")
+        for (key in settings.keys()) require(normalize(key) in allowed) {
+            "Unsupported Xray Noise setting."
+        }
+        parseIntRange(field(settings, "reset"), "Noise reset", defaultZero = true)
+        val script = field(settings, "script")
+        require(script == null || script is String) { "Xray Noise script must be a string." }
+        val noiseValue = field(settings, "noise")
+        val items = noiseValue as? JSONArray
+        require(noiseValue == null || items != null) { "Xray Noise noise must be an array." }
+        if (script is String && script.isNotEmpty()) require(items == null || items.length() == 0) {
+            "Xray Noise script and noise items cannot be used together."
+        }
+        if (items != null) for (index in 0 until items.length()) {
+            val item = items.opt(index) as? JSONObject
+                ?: throw IllegalArgumentException("Xray Noise item must be an object.")
+            val itemFields = setOf("rand", "randrange", "type", "packet", "delay")
+            for (key in item.keys()) require(normalize(key) in itemFields) {
+                "Unsupported Xray Noise item field."
+            }
+            val rand = parseIntRange(field(item, "rand"), "Noise rand", defaultZero = true)
+            parseIntRange(field(item, "delay"), "Noise delay", defaultZero = true)
+            val typeValue = field(item, "type")
+            require(typeValue == null || typeValue is String) { "Xray Noise type must be a string." }
+            val type = (typeValue as? String).orEmpty()
+            require(type in setOf("", "array", "str", "hex", "base64", "exp")) {
+                "Xray Noise packet encoding is unsupported."
+            }
+            if (type != "exp") {
+                val randRangeValue = field(item, "randrange")
+                if (randRangeValue != null) {
+                    val randRange = parseIntRange(randRangeValue, "Noise randRange")
+                    require(randRange.first >= 0L && randRange.second <= 255L) {
+                        "Xray Noise randRange must be within 0..255."
+                    }
+                }
+            }
+            val packet = field(item, "packet")
+            if (type == "exp") require(packet is String) {
+                "Xray Noise exp packet must be a string."
+            }
+            if (packet != null) {
+                when (type) {
+                    "str" -> require(packet is String) { "Xray Noise string packet must be a string." }
+                    "hex" -> require(packet is String && packet.length % 2 == 0 && packet.all { it in "0123456789abcdefABCDEF" }) {
+                        "Xray Noise hex packet must contain an even number of hexadecimal digits."
+                    }
+                    "base64" -> require(packet is String && isValidBase64(packet)) {
+                        "Xray Noise base64 packet is invalid."
+                    }
+                    "exp" -> require(packet is String) { "Xray Noise exp packet must be a string." }
+                    "array", "" -> {
+                        if (packet is JSONArray) validateNoiseByteArray(packet)
+                        else require(packet is String && isValidBase64(packet)) {
+                            "Xray Noise packet must be a valid byte array or base64 string."
+                        }
+                    }
+                }
+                require(rand.second <= 0L) { "Xray Noise packet and positive rand cannot be combined." }
+            }
+            if (type != "exp") {
+                val randRangeValue = field(item, "randrange")
+                if (randRangeValue != null) {
+                    val randRange = parseIntRange(randRangeValue, "Noise randRange")
+                    require(randRange.first >= 0L && randRange.second <= 255L) {
+                        "Xray Noise randRange must be within 0..255."
+                    }
+                }
+            }
+        }
+    }
+
+    private fun parseIntRange(value: Any?, label: String, defaultZero: Boolean = false): Pair<Long, Long> {
+        if (value == null && defaultZero) return 0L to 0L
+        val raw = when (value) {
+            is Number -> exactLong(value)?.toString()
+            is String -> value
+            else -> null
+        } ?: throw IllegalArgumentException("Xray $label must be an integer or range string.")
+        if (raw.isEmpty()) return 0L to 0L
+        val match = RANGE_PATTERN.matchEntire(raw)
+            ?: throw IllegalArgumentException("Xray $label range is invalid.")
+        val left = match.groupValues[1].toLongOrNull()
+            ?: throw IllegalArgumentException("Xray $label range is out of bounds.")
+        val right = match.groupValues[2].takeIf { it.isNotEmpty() }?.toLongOrNull() ?: left
+        require(left in INT32_RANGE && right in INT32_RANGE) { "Xray $label range is out of bounds." }
+        return minOf(left, right) to maxOf(left, right)
+    }
+
+    private fun parseBandwidthBytesPerSecond(value: Any, label: String): BigDecimal {
+        require(value is String) { "Xray QUIC $label must be a rate string." }
+        if (value.isBlank()) return BigDecimal.ZERO
+        val match = BANDWIDTH_PATTERN.matchEntire(value.trim())
+            ?: throw IllegalArgumentException("Xray QUIC $label rate string is invalid.")
+        val magnitude = match.groupValues[1].toBigDecimalOrNull()
+            ?: throw IllegalArgumentException("Xray QUIC $label rate string is invalid.")
+        val unit = match.groupValues[2].lowercase(Locale.ROOT)
+        val multiplier = when (unit) {
+            "", "b", "bps" -> BigDecimal.ONE
+            "k", "kb", "kbps" -> BigDecimal("1024")
+            "m", "mb", "mbps" -> BigDecimal("1048576")
+            "g", "gb", "gbps" -> BigDecimal("1073741824")
+            "t", "tb", "tbps" -> BigDecimal("1099511627776")
+            else -> throw IllegalArgumentException("Xray QUIC $label rate unit is unsupported.")
+        }
+        val rawBitsPerSecond = magnitude.multiply(multiplier)
+        require(rawBitsPerSecond <= MAX_UINT64) { "Xray QUIC $label rate is out of range." }
+        return rawBitsPerSecond.divide(BigDecimal("8"), 0, java.math.RoundingMode.DOWN)
+    }
+
+    private fun validateTransportConstraints(stream: JSONObject, finalMask: JSONObject) {
+        val network = (field(stream, "method") ?: field(stream, "network")) as? String ?: "raw"
+        val quic = field(finalMask, "quicparams") as? JSONObject ?: return
+        val congestion = (field(quic, "congestion") as? String)?.lowercase(Locale.ROOT)
+        require(!((network.equals("xhttp", ignoreCase = true) || network.equals("splithttp", ignoreCase = true)) && congestion == "brutal")) {
+            "Xray XHTTP does not accept QUIC brutal congestion; use force-brutal, bbr or reno."
+        }
+    }
+
+    private fun validateNoiseByteArray(value: JSONArray) {
+        for (index in 0 until value.length()) {
+            val byte = exactLong(value.opt(index))
+                ?: throw IllegalArgumentException("Xray Noise byte array entries must be integers.")
+            require(byte in 0L..255L) { "Xray Noise byte array entries must be within 0..255." }
+        }
+    }
+
+    private fun isValidBase64(value: String): Boolean {
+        val normalized = value.replace("\r", "").replace("\n", "")
+        return normalized.length % 4 == 0 &&
+            runCatching { Base64.getDecoder().decode(normalized) }.isSuccess
+    }
+
+    private fun validateUdpHop(settings: JSONObject) {
+        val allowed = setOf("mode", "interval", "remoteips", "remoteports")
+        for (key in settings.keys()) require(normalize(key) in allowed) {
+            "Unsupported Xray UDPHop setting."
+        }
+        val mode = field(settings, "mode") as? String
+            ?: throw IllegalArgumentException("Xray UDPHop mode is required.")
+        val modes = mode.split(",")
+        require(modes.isNotEmpty() && modes.all {
+            it.lowercase(Locale.ROOT) in setOf("intervallocal", "intervalremote", "perconnremote")
+        }) { "Xray UDPHop mode is invalid." }
+        val interval = parseIntRange(field(settings, "interval"), "UDPHop interval", defaultZero = true)
+        require((interval.first == 0L && interval.second == 0L) || interval.first >= 5L) {
+            "Xray UDPHop interval must be zero/default or at least 5 seconds."
+        }
+        val remoteIpsValue = field(settings, "remoteips")
+        if (remoteIpsValue != null) {
+            val remoteIps = remoteIpsValue as? JSONArray
+                ?: throw IllegalArgumentException("Xray UDPHop remoteIPs must be an array.")
+            for (index in 0 until remoteIps.length()) {
+                require(remoteIps.opt(index) is String) { "Xray UDPHop remoteIPs entries must be strings." }
+            }
+        }
+        val remotePorts = field(settings, "remoteports")
+        if (remotePorts != null) validateUdpHopPorts(remotePorts)
+    }
+
+    private fun validateUdpHopPorts(value: Any?) {
+        val ranges = when (value) {
+            is Number -> {
+                val port = exactLong(value) ?: throw IllegalArgumentException("Xray UDPHop remotePort is invalid.")
+                listOf(port to port)
+            }
+            is String -> value.split(',').map { part ->
+                val trimmed = part.trim()
+                require(trimmed.isNotEmpty()) { "Xray QUIC udpHop ports contain an empty range." }
+                val pieces = trimmed.split('-')
+                require(pieces.size in 1..2) { "Xray UDPHop remotePort range is invalid." }
+                val from = pieces[0].toLongOrNull()
+                    ?: throw IllegalArgumentException("Xray QUIC udpHop port range is invalid.")
+                val to = pieces.getOrNull(1)?.toLongOrNull() ?: from
+                from to to
+            }
+            else -> throw IllegalArgumentException("Xray UDPHop remotePorts requires a port or port-range string.")
+        }
+        require(ranges.all { it.first in 0L..65535L && it.second in it.first..65535L }) {
+            "Xray UDPHop remotePorts must be valid ordered ranges within 0..65535."
         }
     }
 
     private fun optionalLong(value: JSONObject, key: String): Long? =
         field(value, key)?.let { exactLong(it) ?: throw IllegalArgumentException("Xray QUIC $key must be an integer.") }
 
-    private fun exactLong(value: Any): Long? =
-        (value as? Number)?.let { runCatching { BigDecimal(it.toString()).longValueExact() }.getOrNull() }
+    private fun exactLong(value: Any): Long? = when (value) {
+        is Byte -> value.toLong()
+        is Short -> value.toLong()
+        is Int -> value.toLong()
+        is Long -> value
+        else -> null
+    }
 
     private fun field(value: JSONObject, name: String): Any? {
         val matches = value.keys().asSequence().filter { normalize(it) == normalize(name) }.toList()
@@ -170,5 +383,10 @@ internal object NativeXrayFinalMaskPolicy {
     private fun normalize(value: String): String =
         value.replace('ſ', 's').replace('K', 'k').lowercase(Locale.ROOT)
 
+    private val RANGE_PATTERN = Regex("""^(-?\d+)(?:-(-?\d+))?$""")
+    private val BANDWIDTH_PATTERN = Regex("""^([0-9]+(?:\.[0-9]*)?|\.[0-9]+)\s*(b|bps|k|kb|kbps|m|mb|mbps|g|gb|gbps|t|tb|tbps)?$""", RegexOption.IGNORE_CASE)
+    private val INT32_RANGE = Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()
+    private val MAX_UINT64 = BigDecimal("18446744073709551615")
+    private val MIN_BRUTAL_BYTES_PER_SECOND = BigDecimal("65536")
     private const val MIN_QUIC_WINDOW = 16_384L
 }

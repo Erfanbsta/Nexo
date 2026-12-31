@@ -1,7 +1,7 @@
 # Xray advanced-capability source audit
 
 **Audit date:** 2026-12-31  
-**Nexo baseline before this PR:** `7f35c04ae0b2b21e3995525e042d08deba65054c` (PR #408 merged; the user previously reported a successful APK build after PR #407; no build result was supplied for #408)  
+**Nexo baseline before this PR:** `c43c40f8372409ed1e66af3bbdae445f3cd91011` (PR #409 merged; user reports a successful build after PR #409)  
 **Pinned Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Pinned libXray:** `v26.12.22`  
 **Evidence:** pinned source/schema inspection only. No config-test, build, JVM test, instrumentation, CI, APK inspection or physical-device test was run.
@@ -48,13 +48,13 @@ FinalMask has separate registries; a mask valid for UDP is not automatically val
 | | `udphop` |
 | | `turn` |
 
-JSON locations are `streamSettings.finalmask.tcp`, `streamSettings.finalmask.udp`, and the separate `streamSettings.finalmask.quicParams`. QUIC validation includes congestion values `reno`, `bbr`, `brutal`, `force-brutal`; force-brutal requires upload bandwidth; non-zero brutal bandwidth must be at least 65,536 bytes/second; non-zero receive windows must be at least 16,384; max idle timeout is 4–120 seconds; keepalive is 2–60 seconds; max incoming streams must be at least 8 when set. BBR profile accepts conservative, standard or aggressive (standard default).
+JSON locations are `streamSettings.finalmask.tcp`, `streamSettings.finalmask.udp`, and the separate `streamSettings.finalmask.quicParams`. UDP port hopping is the UDP FinalMask mask `{"type":"udphop","settings":{"mode":"intervalRemote","interval":30,"remotePorts":"20000-30000"}}`; it is not a `quicParams` field. QUIC validation includes case-insensitive congestion values `reno`, `bbr`, `brutal`, `force-brutal` (empty selects the pinned default); BBR profile is also case-insensitive and may be empty for its default; force-brutal requires upload bandwidth; non-zero brutal bandwidth must be at least 65,536 bytes/second; non-zero receive windows must be at least 16,384; max idle timeout is 4–120 seconds; keepalive is 2–60 seconds; max incoming streams must be at least 8 when set. BBR profile accepts conservative, standard or aggressive (standard default).
 
 Transport-specific restrictions also exist: XDRIVE over H3 to Google Drive allows only the `noise` UDP mask, and XHTTP/QUIC congestion combinations have special handling. Therefore a generic mask editor or universal option set would be unsafe.
 
-Nexo's Hysteria2 URI converter currently maps Salamander to `finalmask.udp`, port hopping to `quicParams.udpHop`, and bandwidth limits to `quicParams.congestion=force-brutal` with `brutalUp`/`brutalDown`. Source review found a correctness gap: the converter could emit `force-brutal` with only a download limit, although the pinned schema requires a positive upload bandwidth. The follow-up change rejects download-only and zero-upload + download combinations; positive upload-only and upload+download remain representable. The converter's Mbps inputs are integer-bounded, so any positive Mbps value exceeds the pinned 65,536 bytes/second minimum. This is converter validation evidence only, not packaged-runtime acceptance.
+The prior Hysteria2 converter mapped port hopping to a non-existent `quicParams.udpHop` field, which the pinned Xray `QuicParamsConfig` does not define. PR #410 corrects this: Salamander and port hopping are emitted under `finalmask.udp`; the `udphop` mask uses `mode=intervalRemote`, `interval` and `remotePorts`. Bandwidth limits remain in `quicParams.congestion=force-brutal` with `brutalUp`/`brutalDown`. Source review found a correctness gap: the converter could emit `force-brutal` with only a download limit, although the pinned schema requires a positive upload bandwidth. The follow-up change rejects download-only and zero-upload + download combinations; positive upload-only and upload+download remain representable. The converter's Mbps inputs are integer-bounded, so any positive Mbps value exceeds the pinned 65,536 bytes/second minimum. This is converter validation evidence only, not packaged-runtime acceptance.
 
-Nexo now has a bounded compatibility-policy gate for the pinned TCP/UDP mask registries, FinalMask container shape, QUIC enum/type checks, QUIC receive-window and timeout bounds, `maxIncomingStreams`, and basic `udpHop` structure. It rejects unknown mask types in the wrong registry and unknown top-level QUIC fields. The policy deliberately does not validate every per-mask `settings` schema, rate-string magnitude, UDP port-range grammar, or all transport-specific pairings; those remain separate audit work. In particular, the policy is not evidence that any mask or QUIC mode is Runtime-supported. JVM regression fixtures are authored but not executed.
+Nexo has a bounded compatibility-policy gate for the pinned TCP/UDP mask registries, FinalMask container shape, QUIC enum/type checks, QUIC receive-window and timeout bounds, `maxIncomingStreams`, and the UDP `udphop` mask's mode, interval, remote IP and remote-port fields. PR #410 extends this with field-level Fragment, Noise and UDPHop settings checks, rejection of ignored QUIC receive-window aliases, case-insensitive QUIC enum handling, bounded QUIC bandwidth parsing using the pinned `Bandwidth.Bps()` unit semantics, and the XHTTP `brutal` incompatibility rule. It rejects unknown mask types in the wrong registry and unknown top-level QUIC fields. The policy validates Fragment/Noise/UDPHop settings, QUIC rate magnitudes and UDP-hop port grammar, but does not validate every other per-mask `settings` schema or all transport-specific pairings; those remain separate audit work. In particular, the policy is not evidence that any mask or QUIC mode is Runtime-supported. JVM regression fixtures are authored but not executed.
 
 **Nexo status:** selected mKCP legacy mapping does not imply general FinalMask support. Full mask/QUIC support remains Import-only or Not audited until each type and valid transport pairing has fixtures and packaged runtime evidence.
 
@@ -96,3 +96,18 @@ Nexo's active DNS bridge resolves on a selected physical Android Network and pre
 - Inspected pinned upstream source at the exact commit listed above.
 - Inspected Nexo converters, config assembler, DNS policy/proxy, routing policy and compatibility validator at baseline `12ea99385d0744709cc3ad5e3254751ef5895151`.
 - User reports a successful APK build after PR #407. PR #408 and this PR have not been validated by a user-supplied build/test result. This PR's JVM fixtures are authored only; no build, JVM test, packaged config-test, CI, APK inspection, emulator or physical-device test is run by the assistant.
+
+## PR #410 — FinalMask settings and QUIC semantic validation
+
+Pinned-source files inspected at Xray-core `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`:
+- `infra/conf/transport_finalmask.go`: `FragmentMask.Build`, `NoiseMask.Build`, `parseNoiseExp`, and `QuicParamsConfig.Build`.
+- `infra/conf/transport_method.go`: `Bandwidth.Bps`.
+- `infra/conf/transport_internet.go`: XHTTP and XDRIVE transport-specific QUIC checks.
+
+PR #410 adds:
+- Strict allow-lists and typed/ranged validation for Fragment, Noise and UDPHop settings, including range-string parsing, packet encodings, script/noise mutual exclusion, randRange byte bounds and UDPHop mode/interval/remote-port checks; signed ranges retain the pinned parser's behavior.
+- QUIC brutal bandwidth parsing with the exact pinned unit aliases and byte/second conversion; reject malformed/overflowing rates, non-zero rates below 65,536 bytes/second, and force-brutal without positive upload bandwidth.
+- Validate UDP-hop port/range syntax and reject the pinned XHTTP + `congestion=brutal` combination.
+- JVM regression fixtures for valid and invalid settings/rates/pairings.
+
+Limitations: Lua script compilation remains the pinned runtime's responsibility; other FinalMask types still require their own settings schemas. No feature is promoted to Runtime-supported or Device-verified. Tests are authored only; no build, JVM test, packaged config-test, CI or device validation was run.
