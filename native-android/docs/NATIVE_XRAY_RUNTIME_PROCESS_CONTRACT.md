@@ -1,3 +1,5 @@
+> **Historical-only contract:** The process-based Xray/tun2socks AAR, child launchers, broker and SCM_RIGHTS handoff described here have been retired from the current app. This file is retained as a source/provenance research record, not an active runtime contract. The current app uses official in-process libXray with Android-owned TUN; see `../../docs/DEPENDENCIES.md` and `../../docs/LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`.
+
 # Native Xray Runtime — Pinned Android Process and Socket Contract
 
 **Status:** pinned-runtime contract plus source-level Native service integration; Activity connection UI and device acceptance remain outstanding.  
