@@ -20,6 +20,7 @@ internal object NativeXrayMultiplexPolicy {
         "xudpmaxreusetimes",
     )
     private val udp443Policies = setOf("reject", "allow", "skip")
+    private val allowedFields = numericFields + "xudpproxyudp443"
 
     fun validate(config: JSONObject) {
         val outbounds = field(config, "outbounds") as? JSONArray ?: return
@@ -38,6 +39,12 @@ internal object NativeXrayMultiplexPolicy {
                 ?: throw IllegalArgumentException("Xray $protocol settings.multiplex must be an object.")
             val multiplex = multiplexValue as? JSONObject
                 ?: throw IllegalArgumentException("Xray $protocol settings.multiplex must be an object.")
+
+            for (key in multiplex.keys()) {
+                require(normalize(key) in allowedFields) {
+                    "Unsupported Xray multiplex field."
+                }
+            }
 
             for (key in numericFields) {
                 if (!hasField(multiplex, key)) continue
