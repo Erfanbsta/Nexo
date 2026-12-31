@@ -10,12 +10,12 @@ on:
         options:
           - stable
           - beta
-        default: beta
+        default: stable
       release_tag:
         description: Stable vX.Y.Z or beta vX.Y.Z-beta.N
         required: true
         type: string
-        default: "v6.2.0-beta.2"
+        default: "v6.2.0"
       stable_device_acceptance_confirmed:
         description: Confirm physical-device VPN, DNS, network-handover and no-leak acceptance before publishing Stable
         required: true
