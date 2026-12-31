@@ -153,3 +153,12 @@ The compatibility policy now checks:
 - A finite transform nesting limit to keep malformed imported JSON from causing unbounded recursive validation.
 
 The upstream builder leaves transform operation semantics to the runtime; this policy therefore validates the expression envelope and value types, not whether every operation name or metadata key is meaningful. Runtime remains authoritative for expression execution and transport behavior. JVM fixtures cover representative TCP/UDP valid and invalid configurations. No Gradle build, JVM test, packaged config-test, CI, APK inspection, emulator or physical-device test was run for this PR.
+
+
+## PR — Realm UDP FinalMask schema gate
+
+Pinned implementation reviewed: Xray-core `infra/conf/transport_finalmask.go` at `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`, covering `Realm.Build`.
+
+The UDP `realm` validator checks the `realm://` / `realm+http://` URL envelope (token user-info, host and ID path), a non-empty `stunServers` array with valid host:port entries, and the object/string shapes of `tlsConfig`, `portMapping` and `ipMode`. The pinned builder delegates TLS semantics and port-mapping details to their respective builders/types; this gate intentionally does not claim to validate those nested semantics, resolve STUN hosts or prove Realm reachability.
+
+JVM fixtures cover valid HTTPS/HTTP Realm URL forms and malformed schemes, credentials, STUN lists, ports and TLS container types. No build, JVM test, packaged config-test, CI, APK inspection, emulator or physical-device test was run. Realm remains schema-gated/import-only pending packaged-runtime and traffic evidence.
