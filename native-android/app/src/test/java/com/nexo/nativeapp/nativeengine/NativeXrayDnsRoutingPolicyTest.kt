@@ -85,6 +85,12 @@ class NativeXrayDnsRoutingPolicyTest {
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
             """{"outbounds":[{"tag":"p","protocol":"vless"}],"routing":{"balancers":[{"tag":"b","selector":["p"],"strategy":{"type":"fastest"}}]}}"""
         ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"tag":"p","protocol":"vless"}],"routing":{"balancers":[{"tag":"b","selector":["p"],"strategy":{"type":"leastPing"}}]}}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"tag":"p","protocol":"vless"}],"routing":{"balancers":[{"tag":"b","selector":["p"],"fallbackTag":"p"}]}}"""
+        ))
     }
 
     @Test
