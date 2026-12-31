@@ -218,6 +218,25 @@ class NativeXrayConfigCompatibilityValidatorTest {
         invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
     }
 
+
+    @Test
+    fun validatesPinnedXdnsDomainAndResolverSchema() {
+        val valid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"domains":[{"names":["example.com","example.net"],"lenLimit":255,"labelLimit":63,"types":[1,28],"edns0":1232,"alphabet":"abcdefghijklmnopqrstuvwxyz"}],"resolvers":[{"addrs":["1.1.1.1:53","tcp://8.8.8.8:53","https://dns.google/dns-query"],"worker":32,"tlsConfig":{},"quicConfig":{"congestion":"force-brutal"}}],"extraPoll":2}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"resolvers":[{"addrs":["udp://[2001:4860:4860::8888]:53"]}]}}]}}}]}"""
+        )
+        valid.forEach { assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+
+        val invalid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"extraPoll":4}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"domains":[{"names":["example.com"],"types":["A"]}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"resolvers":[{"addrs":["ftp://resolver.example:53"]}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"resolvers":[{"addrs":["resolver.example:70000"]}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"resolvers":[{"addrs":["1.1.1.1:53"],"quicConfig":{"congestion":"brutal"}}]}}]}}}]}"""
+        )
+        invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+    }
+
     @Test
     fun rejectsRemovedNonZeroVmessAlterIdButAllowsZero() {
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
