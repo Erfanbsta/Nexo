@@ -162,3 +162,12 @@ Pinned implementation reviewed: Xray-core `infra/conf/transport_finalmask.go` at
 The UDP `realm` validator checks the `realm://` / `realm+http://` URL envelope (token user-info, host and ID path), a non-empty `stunServers` array with valid host:port entries, and the object/string shapes of `tlsConfig`, `portMapping` and `ipMode`. The pinned builder delegates TLS semantics and port-mapping details to their respective builders/types; this gate intentionally does not claim to validate those nested semantics, resolve STUN hosts or prove Realm reachability.
 
 JVM fixtures cover valid HTTPS/HTTP Realm URL forms and malformed schemes, credentials, STUN lists, ports and TLS container types. No build, JVM test, packaged config-test, CI, APK inspection, emulator or physical-device test was run. Realm remains schema-gated/import-only pending packaged-runtime and traffic evidence.
+
+
+## PR — XMC TCP FinalMask schema gate
+
+Pinned source reviewed at Xray-core `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`: `infra/conf/transport_finalmask.go` (`XMC.Build`, `XMCProfile.Build`, `XMCYggdrasil`) and `transport/internet/finalmask/xmc/config.proto`.
+
+The new bounded validator checks XMC profile usernames/UUIDs/required texture fields, legacy password presence and byte limit, padding turn shape/ranges/direction, the no-padding conflict, uint32 protocol-version bounds, custom channel string types, and Yggdrasil API/credentials/player/allow-list structure. Protocol-version membership, cryptographic profile verification, TLS/network reachability, padding runtime behavior and Minecraft interoperability remain the pinned runtime's responsibility; this is not a complete XMC runtime certification.
+
+JVM positive/negative fixtures added. No build, tests, packaged-runtime config test, CI, APK, emulator or device validation was run. XMC remains schema-gated/import-only until packaged config tests and real traffic evidence are available.

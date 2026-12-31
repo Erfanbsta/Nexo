@@ -259,6 +259,26 @@ class NativeXrayConfigCompatibilityValidatorTest {
     }
 
     @Test
+    fun validatesPinnedXmcFinalMaskProfilesPaddingAndYggdrasil() {
+        val valid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"xmc","settings":{"password":"secret","profiles":[{"username":"Player_1","uuid":"123e4567-e89b-12d3-a456-426614174000","texturesValue":"value","texturesSignature":"signature"}],"paddings":[{"length":"2-8","direction":"c2s","delay":"0-50"},{"length":"4","direction":"s2c"}],"protocolVersion":777}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"xmc","settings":{"yggdrasil":{"api":"https://skin.example/api/yggdrasil","username":"user","password":"pass","player":"Player","allow":[{"uuid":"123e4567-e89b-12d3-a456-426614174000","name":"Player"}]},"noPadding":true}}]}}}]}"""
+        )
+        valid.forEach { assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+
+        val invalid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"xmc","settings":{"password":"secret","profiles":[{"username":"bad name","uuid":"123e4567-e89b-12d3-a456-426614174000","texturesValue":"v","texturesSignature":"s"}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"xmc","settings":{"password":"secret","profiles":[{"username":"Player","uuid":"bad","texturesValue":"v","texturesSignature":"s"}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"xmc","settings":{"password":"secret","profiles":[{"username":"Player","uuid":"123e4567-e89b-12d3-a456-426614174000","texturesValue":"","texturesSignature":"s"}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"xmc","settings":{"password":"secret","profiles":[{"username":"Player","uuid":"123e4567-e89b-12d3-a456-426614174000","texturesValue":"v","texturesSignature":"s"}],"paddings":[{"length":"0-10","direction":"c2s"}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"xmc","settings":{"password":"secret","profiles":[{"username":"Player","uuid":"123e4567-e89b-12d3-a456-426614174000","texturesValue":"v","texturesSignature":"s"}],"noPadding":true,"paddings":[{"length":"1","direction":"c2s"}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"xmc","settings":{"yggdrasil":{"api":"ftp://skin.example/api","username":"user","password":"pass"}}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"xmc","settings":{"password":"secret","profiles":[{"username":"Player","uuid":"123e4567-e89b-12d3-a456-426614174000","texturesValue":"v","texturesSignature":"s"}],"protocolVersion":4294967296}}]}}}]}"""
+        )
+        invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+    }
+
+    @Test
     fun validatesPinnedRealmFinalMaskUrlAndStunServers() {
         val valid = listOf(
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"realm","settings":{"url":"realm://token@relay.example:443/realm-id","stunServers":["stun.example:3478","[2001:db8::1]:3478"],"ipMode":"dual","tlsConfig":{},"portMapping":{}}}]}}}]}""",
