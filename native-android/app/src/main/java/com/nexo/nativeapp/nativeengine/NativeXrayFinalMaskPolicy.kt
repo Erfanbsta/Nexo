@@ -84,6 +84,7 @@ internal object NativeXrayFinalMaskPolicy {
             }
             val settingsObject = settings as? JSONObject ?: JSONObject()
             when (type) {
+                "header-custom" -> validateHeaderCustom(settingsObject, label)
                 "filter" -> validateFilter(settingsObject)
                 "proxy-protocol" -> validateProxyProtocol(settingsObject)
                 "fragment" -> validateFragment(settingsObject)
@@ -154,6 +155,180 @@ internal object NativeXrayFinalMaskPolicy {
     }
 
 
+
+
+    private fun validateHeaderCustom(settings: JSONObject, transport: String) {
+        if (transport == "TCP") {
+            val allowed = setOf("clients", "servers", "errors")
+            for (key in settings.keys()) require(normalize(key) in allowed) {
+                "Unsupported Xray Header-Custom TCP setting."
+            }
+            for (key in allowed) {
+                val value = field(settings, key) ?: continue
+                val sequences = value as? JSONArray
+                    ?: throw IllegalArgumentException("Header-Custom TCP $key must be an array.")
+                for (sequenceIndex in 0 until sequences.length()) {
+                    val sequence = sequences.opt(sequenceIndex) as? JSONArray
+                        ?: throw IllegalArgumentException("Header-Custom TCP sequence must be an array.")
+                    for (itemIndex in 0 until sequence.length()) {
+                        val item = sequence.opt(itemIndex) as? JSONObject
+                            ?: throw IllegalArgumentException("Header-Custom TCP item must be an object.")
+                        validateHeaderCustomItem(item, tcp = true, depth = 0)
+                    }
+                }
+            }
+        } else {
+            val allowed = setOf("mode", "client", "server")
+            for (key in settings.keys()) require(normalize(key) in allowed) {
+                "Unsupported Xray Header-Custom UDP setting."
+            }
+            val mode = field(settings, "mode")
+            require(mode == null || (mode is String && mode in setOf("", "prefix", "standalone"))) {
+                "Xray Header-Custom UDP mode is invalid."
+            }
+            for (key in setOf("client", "server")) {
+                val value = field(settings, key) ?: continue
+                val items = value as? JSONArray
+                    ?: throw IllegalArgumentException("Header-Custom UDP $key must be an array.")
+                for (index in 0 until items.length()) {
+                    val item = items.opt(index) as? JSONObject
+                        ?: throw IllegalArgumentException("Header-Custom UDP item must be an object.")
+                    validateHeaderCustomItem(item, tcp = false, depth = 0)
+                }
+            }
+        }
+    }
+
+    private fun validateHeaderCustomItem(item: JSONObject, tcp: Boolean, depth: Int) {
+        require(depth <= 16) { "Xray Header-Custom transform nesting is too deep." }
+        val allowed = if (tcp) {
+            setOf("delay", "rand", "randrange", "capture", "type", "reuse", "transform", "packet")
+        } else {
+            setOf("rand", "randrange", "capture", "type", "reuse", "transform", "packet")
+        }
+        for (key in item.keys()) require(normalize(key) in allowed) {
+            "Unsupported Xray Header-Custom item field."
+        }
+        if (tcp) parseIntRange(field(item, "delay"), "Header-Custom delay", defaultZero = true)
+        val randValue = field(item, "rand")
+        val rand = if (randValue == null) 0L else exactLong(randValue)
+            ?: throw IllegalArgumentException("Header-Custom rand must be an int32.")
+        require(rand in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) {
+            "Header-Custom rand is outside the int32 range."
+        }
+        val capture = field(item, "capture")
+        val reuse = field(item, "reuse")
+        require(capture == null || capture is String)
+        require(reuse == null || reuse is String)
+        require((capture as? String)?.let(::isValidCustomVariableName) != false)
+        require((reuse as? String)?.let(::isValidCustomVariableName) != false)
+        val packet = field(item, "packet")
+        val transform = field(item, "transform")
+        require(transform == null || transform is JSONObject) {
+            "Header-Custom transform must be an object."
+        }
+        val kinds = listOf(
+            packet != null,
+            rand > 0L,
+            !((reuse as? String).isNullOrEmpty()),
+            transform != null,
+        ).count { it }
+        require(kinds <= 1 && (kinds != 0 || (capture as? String).isNullOrEmpty())) {
+            "Header-Custom item must select at most one packet, rand, reuse or transform kind."
+        }
+        val typeValue = field(item, "type")
+        require(typeValue == null || typeValue is String) {
+            "Header-Custom packet type must be a string."
+        }
+        if (packet != null) validateHeaderCustomPacket(packet, (typeValue as? String).orEmpty().lowercase(Locale.ROOT))
+        val randRange = field(item, "randrange")
+        if (randRange != null) {
+            val range = parseIntRange(randRange, "Header-Custom randRange")
+            require(range.first >= 0L && range.second <= 255L) {
+                "Header-Custom randRange must be within 0..255."
+            }
+        }
+        if (transform is JSONObject) validateHeaderCustomTransform(transform, depth + 1)
+    }
+
+    private fun validateHeaderCustomTransform(transform: JSONObject, depth: Int) {
+        require(depth <= 16) { "Xray Header-Custom transform nesting is too deep." }
+        for (key in transform.keys()) require(normalize(key) in setOf("op", "args")) {
+            "Unsupported Xray Header-Custom transform field."
+        }
+        val op = field(transform, "op")
+        require(op is String && op.isNotEmpty()) { "Header-Custom transform op is required." }
+        val argsValue = field(transform, "args")
+        val args = argsValue as? JSONArray
+            ?: throw IllegalArgumentException("Header-Custom transform args must be an array.")
+        require(args.length() > 0) { "Header-Custom transform args cannot be empty." }
+        for (index in 0 until args.length()) {
+            val arg = args.opt(index) as? JSONObject
+                ?: throw IllegalArgumentException("Header-Custom transform arg must be an object.")
+            val allowed = setOf("type", "bytes", "u64", "reuse", "metadata", "transform")
+            for (key in arg.keys()) require(normalize(key) in allowed) {
+                "Unsupported Header-Custom transform arg field."
+            }
+            val bytes = field(arg, "bytes")
+            val u64 = field(arg, "u64")
+            val reuse = field(arg, "reuse")
+            val metadata = field(arg, "metadata")
+            val nested = field(arg, "transform")
+            require(reuse == null || reuse is String) { "Header-Custom transform reuse must be a string." }
+            require(metadata == null || metadata is String) { "Header-Custom transform metadata must be a string." }
+            val kinds = listOf(bytes != null, u64 != null, !((reuse as? String).isNullOrEmpty()),
+                !((metadata as? String).isNullOrEmpty()), nested != null).count { it }
+            require(kinds == 1) { "Header-Custom transform arg must set exactly one value." }
+            val type = field(arg, "type")
+            require(type == null || type is String) { "Header-Custom transform arg type must be a string." }
+            if (bytes != null) validateHeaderCustomPacket(bytes, (type as? String).orEmpty().lowercase(Locale.ROOT))
+            if (u64 != null) {
+                val number = exactBigInteger(u64)
+                    ?: throw IllegalArgumentException("Header-Custom u64 must be an unsigned integer.")
+                require(number.signum() >= 0 && number.bitLength() <= 64) {
+                    "Header-Custom u64 is outside the uint64 range."
+                }
+            }
+            if (reuse != null) require(reuse is String && isValidCustomVariableName(reuse))
+            if (metadata != null) require(metadata is String && metadata.isNotEmpty())
+            if (nested != null) {
+                val nestedObject = nested as? JSONObject
+                    ?: throw IllegalArgumentException("Header-Custom nested transform must be an object.")
+                validateHeaderCustomTransform(nestedObject, depth + 1)
+            }
+        }
+    }
+
+    private fun validateHeaderCustomPacket(value: Any, type: String) {
+        require(type in setOf("", "array", "str", "hex", "base64")) {
+            "Header-Custom packet encoding is unsupported."
+        }
+        when (type) {
+            "str" -> require(value is String) { "Header-Custom string packet must be a string." }
+            "hex" -> require(value is String && value.length % 2 == 0 &&
+                value.all { it in "0123456789abcdefABCDEF" }) {
+                "Header-Custom hex packet is invalid."
+            }
+            "base64" -> require(value is String && isValidBase64(value)) {
+                "Header-Custom base64 packet is invalid."
+            }
+            "", "array" -> {
+                if (value is JSONArray) validateNoiseByteArray(value)
+                else require(value is String && isValidBase64(value)) {
+                    "Header-Custom byte packet must be a byte array or base64 string."
+                }
+            }
+        }
+    }
+
+    private fun isValidCustomVariableName(value: String): Boolean =
+        value.isEmpty() || (value.first().let { it == '_' || it.isLetter() && it.code < 128 } &&
+            value.drop(1).all { it == '_' || it.isLetterOrDigit() && it.code < 128 })
+
+    private fun exactBigInteger(value: Any): java.math.BigInteger? = when (value) {
+        is Number -> runCatching { BigDecimal(value.toString()).toBigIntegerExact() }.getOrNull()
+        else -> null
+    }
 
     private fun validateFilter(s: JSONObject) {
         val allowed = setOf("blockedsourceips", "allowedsourceips")
