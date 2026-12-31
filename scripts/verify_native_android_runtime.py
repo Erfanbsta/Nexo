@@ -16,7 +16,8 @@ EXPECTED_ABIS = {
     "x86": (1, 3),           # ELFCLASS32, EM_386
     "x86_64": (2, 62),       # ELFCLASS64, EM_X86_64
 }
-REQUIRED_LIBRARIES = ("libxray.so", "libtun2socks.so", "libgojni.so")
+REQUIRED_LIBRARIES = ("libgojni.so",)
+LEGACY_PROCESS_LIBRARIES = ("libxray.so", "libtun2socks.so")
 REQUIRED_ASSETS = ("assets/geoip.dat", "assets/geosite.dat")
 MIN_LOAD_ALIGNMENT = 16 * 1024
 ET_DYN = 3
@@ -102,6 +103,12 @@ def verify_apk(apk_path: Path, expected_abis: tuple[str, ...] | None = None) -> 
         counts = Counter(archive.namelist())
         verified_libraries = 0
         for abi in selected_abis:
+            for library in LEGACY_PROCESS_LIBRARIES:
+                entry = f"lib/{abi}/{library}"
+                if counts[entry] != 0:
+                    raise VerificationError(
+                        f"Deprecated child-process runtime library must not be packaged: {entry}"
+                    )
             for library in REQUIRED_LIBRARIES:
                 entry = f"lib/{abi}/{library}"
                 if counts[entry] != 1:
