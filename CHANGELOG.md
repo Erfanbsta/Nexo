@@ -2,9 +2,24 @@
 
 ## Unreleased
 
+### New
+- "Import manually" is now a full form for VLESS, VMess, Trojan, Shadowsocks, Hysteria2, WireGuard, SOCKS and HTTP, with transport, TLS/REALITY, Fragment and FinalMask settings. Editing a config uses the same form.
+- WireGuard links and wg-quick `.conf` files can be imported.
+
+### Fixes
+- Release version codes are higher than 6.1.0's again, so this release installs over it.
+- Updating a subscription removes configs the provider no longer lists (the selected one is kept) instead of leaving them in Local Configs.
+- "Reduce motion" is off by default, so animations play unless you turn it on.
+- The update check picks the highest version, not the first release GitHub lists.
+- "Check & install" for GeoData failed on every run: it rejected real category names containing "!" and any category that became smaller. Now only a missing category, or a large one losing more than half its entries, is rejected.
+- Custom routing accepts list names such as `geosite:geolocation-!cn`.
+
+### Cleanup
+- Removed screens that could no longer be opened (old profile manager and old-data migration).
+
 ### GeoData
 - Switched the bundled bootstrap and manual updater to the audited Loyalsoldier data source.
-- Rejects updates that remove installed categories or shrink existing category member counts; failed compatibility checks keep the previous files.
+- Rejects updates that remove installed categories; failed compatibility checks keep the previous files.
 - Restores the exact previously shipped XTLS Lite + Standard pair to the byte-verified compatible bootstrap data when detected.
 
 ## 6.2.0-beta.2

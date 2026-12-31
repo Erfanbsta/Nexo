@@ -110,7 +110,6 @@ internal fun HomeScreen(
     subscriptionImporter: NativeSubscriptionImporter,
     subscriptionSources: NativeSubscriptionSourceRepository,
     subscriptionUserAgent: Flow<String?>,
-    migrationRecoveryMessage: String?,
     onSelectProfile: suspend (String) -> Unit,
     onImportManually: () -> Unit,
     onEditProfile: (String) -> Unit,
@@ -188,6 +187,7 @@ internal fun HomeScreen(
         remember { NativeSubscriptionFetcher() },
         subscriptionImporter,
         userAgent,
+        selectedId,
         onRefreshed = { sourceId -> refreshedSubscriptionId = sourceId },
     )
     val imports = rememberImportActions(
@@ -386,7 +386,7 @@ internal fun HomeScreen(
                         Text(animatedStatus, Modifier.padding(horizontal = 18.dp, vertical = 8.dp), color = statusColor, style = MaterialTheme.typography.labelLarge)
                     }
                 }
-                (message ?: migrationRecoveryMessage)?.let {
+                message?.let {
                     Text(it, Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
             }
@@ -453,7 +453,7 @@ internal fun HomeScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        TextButton(onClick = onImportManually) { Text("Import first config") }
+                        TextButton(onClick = onImportManually) { Text("Add config manually") }
                     }
                 }
             }

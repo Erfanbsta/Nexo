@@ -24,27 +24,4 @@ class ProfileReferenceTest {
         assertFalse(ProfileReference("p1", "Main", "", 0).isValid())
         assertFalse(ProfileReference("p1", "Main", "secret-ref", -1).isValid())
     }
-
-    @Test fun profileSearchMatchesNamesAndGroupsCaseInsensitively() {
-        val profiles = listOf(
-            ProfileReference("p1", "Alpha Node", "secret-1", 0, "Work"),
-            ProfileReference("p2", "Beta Node", "secret-2", 1, "Personal"),
-            ProfileReference("p3", "Gamma", "secret-3", 2, null),
-        )
-        assertTrue(filterAndSortProfiles(profiles, "alpha", false).map { it.id } == listOf("p1"))
-        assertTrue(filterAndSortProfiles(profiles, "PERSONAL", false).map { it.id } == listOf("p2"))
-        assertTrue(filterAndSortProfiles(profiles, "  ", false).map { it.id } == listOf("p1", "p2", "p3"))
-        assertTrue(filterAndSortProfiles(profiles, "missing", false).isEmpty())
-    }
-
-    @Test fun profilePresentationSortDoesNotMutateSavedOrder() {
-        val profiles = listOf(
-            ProfileReference("p2", "Zulu", "secret-2", 0),
-            ProfileReference("p1", "Alpha", "secret-1", 1),
-        )
-        assertTrue(filterAndSortProfiles(profiles, "", true).map { it.id } == listOf("p1", "p2"))
-        assertTrue(filterAndSortProfiles(profiles, "", false).map { it.id } == listOf("p2", "p1"))
-        assertTrue(profiles.map { it.id } == listOf("p2", "p1"))
-    }
-
 }

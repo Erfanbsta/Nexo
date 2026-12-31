@@ -54,11 +54,28 @@ class NativeSubscriptionSourceRepository(
             prefs[idsKey].orEmpty().associateWith { prefs[profilesKey(it)].orEmpty() }
         }
 
-    suspend fun setLinkedProfiles(id: String, profileIds: Set<String>) {
+    /**
+     * Stores what a refresh found. Configs this source delivered earlier and no longer lists are
+     * deleted, except [keepProfileId] (the selected one), which stays listed until a later refresh.
+     */
+    suspend fun replaceLinkedProfiles(
+        id: String,
+        profileIds: Set<String>,
+        keepProfileId: String?,
+        removeMissing: Boolean,
+    ) {
+        val previous = context.nativeSubscriptionSources.data.first()[profilesKey(id)].orEmpty()
+        val missing = previous - profileIds
+        val kept = if (removeMissing) missing.filter { it == keepProfileId }.toSet() else missing
         context.nativeSubscriptionSources.edit { prefs ->
             require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
-            prefs[profilesKey(id)] = profileIds
+            prefs[profilesKey(id)] = profileIds + kept
         }
+        val stale = missing - kept
+        if (stale.isEmpty()) return
+        profileRepository.observeProfiles().first()
+            .filter { it.id in stale && it.subscriptionSourceId == id }
+            .forEach { profileRepository.remove(it.id) }
     }
 
     suspend fun add(sourceUrl: String, displayName: String): NativeSubscriptionSource {
