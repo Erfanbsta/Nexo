@@ -1,7 +1,7 @@
 # Xray advanced-capability source audit
 
 **Audit date:** 2026-12-31  
-**Nexo baseline:** `655fc60b54b10c0e1b9f1e921f8f183dbe0e13f1` (main after PR #404; PR #405 implements the first bounded multiplex policy step)  
+**Nexo baseline before this PR:** `538660e4837e173299d4e305129a48502e3083bd` (PR #407 merged; user reports a successful APK build)  
 **Pinned Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Pinned libXray:** `v26.12.22`  
 **Evidence:** pinned source/schema inspection only. No config-test, build, JVM test, instrumentation, CI, APK inspection or physical-device test was run.
@@ -52,6 +52,8 @@ JSON locations are `streamSettings.finalmask.tcp`, `streamSettings.finalmask.udp
 
 Transport-specific restrictions also exist: XDRIVE over H3 to Google Drive allows only the `noise` UDP mask, and XHTTP/QUIC congestion combinations have special handling. Therefore a generic mask editor or universal option set would be unsafe.
 
+Nexo's Hysteria2 URI converter currently maps Salamander to `finalmask.udp`, port hopping to `quicParams.udpHop`, and bandwidth limits to `quicParams.congestion=force-brutal` with `brutalUp`/`brutalDown`. Source review found a correctness gap: the converter could emit `force-brutal` with only a download limit, although the pinned schema requires a positive upload bandwidth. The follow-up change rejects download-only and zero-upload + download combinations; positive upload-only and upload+download remain representable. The converter's Mbps inputs are integer-bounded, so any positive Mbps value exceeds the pinned 65,536 bytes/second minimum. This is converter validation evidence only, not packaged-runtime acceptance.
+
 **Nexo status:** selected mKCP legacy mapping does not imply general FinalMask support. Full mask/QUIC support remains Import-only or Not audited until each type and valid transport pairing has fixtures and packaged runtime evidence.
 
 ## Socket options and Android ownership
@@ -91,4 +93,4 @@ Nexo's active DNS bridge resolves on a selected physical Android Network and pre
 
 - Inspected pinned upstream source at the exact commit listed above.
 - Inspected Nexo converters, config assembler, DNS policy/proxy, routing policy and compatibility validator at baseline `12ea99385d0744709cc3ad5e3254751ef5895151`.
-- No build, test, config-test, CI, APK, emulator or physical-device command was executed.
+- User reports a successful APK build after PR #407; no test or config-test result was supplied. This PR's converter/JVM fixtures are authored only; no build, JVM test, packaged config-test, CI, APK inspection, emulator or physical-device test is run by the assistant.
