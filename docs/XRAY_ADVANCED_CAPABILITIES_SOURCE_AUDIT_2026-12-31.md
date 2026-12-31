@@ -111,3 +111,18 @@ PR #410 adds:
 - JVM regression fixtures for valid and invalid settings/rates/pairings.
 
 Limitations: Lua script compilation remains the pinned runtime's responsibility; other FinalMask types still require their own settings schemas. No feature is promoted to Runtime-supported or Device-verified. Tests are authored only; no build, JVM test, packaged config-test, CI or device validation was run.
+
+
+## PR — additional FinalMask settings schemas
+
+Pinned source rechecked at Xray-core `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`, `infra/conf/transport_finalmask.go`.
+
+The compatibility policy now validates the settings shape and scalar types for these additional masks:
+- `filter`: string arrays for `blockedSourceIPs` and `allowedSourceIPs`. IP-rule semantics and GeoData resolution remain the pinned runtime's responsibility.
+- `proxy-protocol`: version must be the default zero or version 1/2.
+- `salamander`: password type and optional packet-size range (positive, capped at 2048 when enabled).
+- `sudoku`: supported canonical/legacy aliases, string/list types, uint32 padding bounds, and rejection of simultaneously supplied aliases.
+- `xicmp`: boolean datagram flag and literal IP address list.
+- `turn`: server array/object shape, required non-empty server credentials, integer timing fields and boolean channel-bind flag.
+
+JVM regression fixtures cover representative valid and invalid shapes. These checks are intentionally not promoted to packaged-runtime support: no build, JVM test, instrumentation, CI, APK inspection or device test was run for this PR. Complex schemas remain open for separate work: `header-custom` (nested transforms and expression semantics), `xmc` (large Minecraft/XMC schema), `xdns` (resolver/domain/TLS/QUIC semantics), and `realm` (URL, STUN and port-mapping semantics). Runtime remains the final authority for semantic parsing and transport interoperability.
