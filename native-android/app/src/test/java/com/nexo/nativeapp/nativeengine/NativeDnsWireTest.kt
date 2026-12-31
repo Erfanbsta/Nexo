@@ -74,6 +74,26 @@ class NativeDnsWireTest {
     }
 
     @Test
+    fun serverFailureResponsePreservesQuestionAndTransactionId() {
+        val query = query()
+        val response = NativeDnsWire.serverFailureResponse(query)
+
+        NativeDnsWire.validateResponse(query, response)
+        assertEquals(0x81, response[2].toInt() and 0xff)
+        assertEquals(0x82, response[3].toInt() and 0xff)
+        assertEquals(0, response[6].toInt() and 0xff)
+        assertEquals(0, response[7].toInt() and 0xff)
+        assertTrue(query.copyOfRange(12, query.size).contentEquals(response.copyOfRange(12, response.size)))
+    }
+
+    @Test
+    fun serverFailureResponseRejectsMalformedQueries() {
+        assertTrue(runCatching {
+            NativeDnsWire.serverFailureResponse(byteArrayOf(0, 1, 1, 0))
+        }.exceptionOrNull() is IOException)
+    }
+
+    @Test
     fun acceptsOneValidEdnsOptRecordButRejectsMalformedAdditionalData() {
         val ednsQuery = query().also { it[11] = 1 } + byteArrayOf(
             0, 0, 41, 4, 0xd0.toByte(), // root owner, OPT, UDP payload 1232
