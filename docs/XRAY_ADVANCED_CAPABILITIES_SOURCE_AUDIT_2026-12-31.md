@@ -184,3 +184,15 @@ Nexo now performs an early compatibility check for stream security:
 - Leaves TLS and transport-specific option semantics to the pinned Xray parser; this does not certify ALPN/ECH/certificate behavior, transport interoperability or live connectivity.
 
 JVM fixtures cover valid and invalid pairings. This is app-side static validation only: no Gradle build, JVM test, packaged-runtime config-test, CI, APK inspection, emulator or physical-device test was run. No capability is promoted to Runtime-supported or Device-tested.
+
+
+## PR — pinned Sockopt JSON contract and Android boundary
+
+Pinned Xray-core source reviewed at `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`: `infra/conf/transport_sockopt.go`, `infra/conf/transport_internet.go`, `transport/internet/system_dialer.go`, `transport/internet/sockopt_linux.go` and `transport/internet/config.go`.
+
+Nexo now validates the stream-level `sockopt` object against the pinned JSON contract before runtime:
+- Checks supported field names and JSON types, signed/unsigned numeric widths, TCP Fast Open boolean/integer forms, domain/address-port strategy enums, Happy Eyeballs shape, and custom socket-option string/integer fields.
+- Keeps platform-dependent socket-option execution with pinned Xray; a schema-valid option is not a guarantee that Android's kernel, permissions or device supports it.
+- Nexo's libXray dialer/listener controller still calls Android `VpnService.protect()` for runtime sockets and fails closed if protection fails while a VPN owner is active. This does not make user-requested interface binding, packet marks, transparent proxy options or custom kernel socket options harmless; their effective behavior remains platform/runtime dependent.
+
+This is a bounded JSON compatibility gate, not an Android kernel capability probe or a no-leak certification. No Gradle build, JVM tests, packaged-runtime config-test, CI, APK inspection, emulator or physical-device test was run. Sockopt remains Import-supported pending packaged config tests and device-level traffic verification.
