@@ -1,6 +1,12 @@
 # What's new in Nexo
 
-## Unreleased
+## 6.2.0
+
+### DNS and Xray compatibility
+- DNS resolution failures on the selected physical network now receive a bounded SERVFAIL response instead of silently timing out.
+- Native TUN configuration now validates DNS and routing policy, outbound/balancer references, transport-security pairings, Sockopt and advanced FinalMask structures against the pinned Xray schema.
+- Unsupported routing-script and balancer lifecycle combinations are rejected rather than silently ignored. Schema validation does not imply live protocol interoperability or device-tested support.
+
 
 ### Fixes
 - Subscription refresh now removes stale source-owned profiles before publishing the new DataStore link index, so an interrupted cross-store cleanup can be retried instead of orphaning profiles.
