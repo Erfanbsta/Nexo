@@ -84,8 +84,14 @@ internal object NativeXrayFinalMaskPolicy {
             }
             val settingsObject = settings as? JSONObject ?: JSONObject()
             when (type) {
+                "filter" -> validateFilter(settingsObject)
+                "proxy-protocol" -> validateProxyProtocol(settingsObject)
                 "fragment" -> validateFragment(settingsObject)
                 "noise" -> validateNoise(settingsObject)
+                "salamander" -> validateSalamander(settingsObject)
+                "sudoku" -> validateSudoku(settingsObject)
+                "xicmp" -> validateXicmp(settingsObject)
+                "turn" -> validateTurn(settingsObject)
                 "udphop" -> validateUdpHop(settingsObject)
             }
         }
@@ -146,6 +152,101 @@ internal object NativeXrayFinalMaskPolicy {
         }
     }
 
+
+
+    private fun validateFilter(s: JSONObject) {
+        val allowed = setOf("blockedsourceips", "allowedsourceips")
+        for (k in s.keys()) require(normalize(k) in allowed)
+        for (k in allowed) {
+            val v = field(s, k) ?: continue
+            val a = v as? JSONArray ?: throw IllegalArgumentException("Filter source IPs must be arrays.")
+            for (i in 0 until a.length()) require(a.opt(i) is String)
+        }
+    }
+
+    private fun validateProxyProtocol(s: JSONObject) {
+        for (k in s.keys()) require(normalize(k) == "version")
+        val v = field(s, "version") ?: return
+        val n = exactLong(v) ?: throw IllegalArgumentException("Proxy Protocol version must be an integer.")
+        require(n in 0L..2L)
+    }
+
+    private fun validateSalamander(s: JSONObject) {
+        for (k in s.keys()) require(normalize(k) in setOf("password", "packetsize"))
+        val p = field(s, "password")
+        require(p == null || p is String)
+        val size = field(s, "packetsize") ?: return
+        val r = parseIntRange(size, "Salamander packetSize", defaultZero = true)
+        if (r.second > 0) require(r.first > 0 && r.second <= 2048)
+    }
+
+    private fun validateSudoku(s: JSONObject) {
+        val strings = setOf("password", "ascii", "customtable", "custom_table")
+        val arrays = setOf("customtables", "custom_tables")
+        val numbers = setOf("paddingmin", "padding_min", "paddingmax", "padding_max")
+        val allowed = strings + arrays + numbers
+        for (k in s.keys()) require(normalize(k) in allowed)
+        for (k in strings) { val v = field(s, k) ?: continue; require(v is String) }
+        for (k in arrays) {
+            val v = field(s, k) ?: continue
+            val a = v as? JSONArray ?: throw IllegalArgumentException("Sudoku tables must be arrays.")
+            for (i in 0 until a.length()) require(a.opt(i) is String)
+        }
+        for (k in numbers) {
+            val v = field(s, k) ?: continue
+            val n = exactLong(v) ?: throw IllegalArgumentException("Sudoku padding must be uint32.")
+            require(n in 0L..4294967295L)
+        }
+        require(!(field(s, "customtable") != null && field(s, "custom_table") != null))
+        require(!(field(s, "customtables") != null && field(s, "custom_tables") != null))
+        require(!(field(s, "paddingmin") != null && field(s, "padding_min") != null))
+        require(!(field(s, "paddingmax") != null && field(s, "padding_max") != null))
+    }
+
+    private fun validateXicmp(s: JSONObject) {
+        for (k in s.keys()) require(normalize(k) in setOf("dgram", "ips"))
+        val d = field(s, "dgram")
+        require(d == null || d is Boolean)
+        val v = field(s, "ips") ?: return
+        val a = v as? JSONArray ?: throw IllegalArgumentException("Xicmp ips must be an array.")
+        for (i in 0 until a.length()) {
+            val ip = a.opt(i) as? String ?: throw IllegalArgumentException("Xicmp IP must be a string.")
+            require(isIpLiteral(ip))
+        }
+    }
+
+    private fun isIpLiteral(value: String): Boolean {
+        if (value.isEmpty() || value.any { it.isWhitespace() }) return false
+        if (':' in value) return runCatching {
+            java.net.InetAddress.getByName(value) is java.net.Inet6Address
+        }.getOrDefault(false)
+        val parts = value.split('.')
+        return parts.size == 4 && parts.all {
+            it.isNotEmpty() && it.length <= 3 && it.all { c -> c in '0'..'9' } &&
+                (it.toIntOrNull()?.let { n -> n in 0..255 } == true)
+        }
+    }
+
+    private fun validateTurn(s: JSONObject) {
+        val allowed = setOf("servers", "timeout", "lifetime", "idle", "nochannelbind")
+        for (k in s.keys()) require(normalize(k) in allowed)
+        for (k in setOf("timeout", "lifetime", "idle")) {
+            val v = field(s, k) ?: continue
+            exactLong(v) ?: throw IllegalArgumentException("TURN duration must be an integer.")
+        }
+        val bind = field(s, "nochannelbind")
+        require(bind == null || bind is Boolean)
+        val v = field(s, "servers") ?: throw IllegalArgumentException("TURN servers are required.")
+        val a = v as? JSONArray ?: throw IllegalArgumentException("TURN servers must be an array.")
+        require(a.length() > 0)
+        for (i in 0 until a.length()) {
+            val server = a.opt(i) as? JSONObject ?: throw IllegalArgumentException("TURN server must be an object.")
+            for (k in server.keys()) require(normalize(k) in setOf("server", "username", "password"))
+            for (k in setOf("server", "username", "password")) {
+                require((field(server, k) as? String)?.isNotEmpty() == true)
+            }
+        }
+    }
 
     private fun validateFragment(settings: JSONObject) {
         val allowed = setOf("packets", "length", "delay", "lengths", "delays", "maxsplit")

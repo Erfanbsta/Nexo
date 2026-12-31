@@ -197,6 +197,27 @@ class NativeXrayConfigCompatibilityValidatorTest {
         invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
     }
 
+
+    @Test
+    fun validatesAdditionalSimpleFinalMaskSettings() {
+        val valid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"proxy-protocol","settings":{"version":2}},{"type":"filter","settings":{"blockedSourceIPs":["geoip:private"],"allowedSourceIPs":["203.0.113.0/24"]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"salamander","settings":{"password":"secret","packetSize":"64-512"}},{"type":"sudoku","settings":{"password":"secret","paddingMin":8,"paddingMax":32}},{"type":"xicmp","settings":{"dgram":true,"ips":["203.0.113.1","2001:db8::1"]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"turn","settings":{"servers":[{"server":"turn.example:3478","username":"user","password":"pass"}],"timeout":30,"noChannelBind":false}}]}}}]}"""
+        )
+        valid.forEach { assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+
+        val invalid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"proxy-protocol","settings":{"version":3}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"filter","settings":{"blockedSourceIPs":"not-an-array"}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"salamander","settings":{"packetSize":"1-2049"}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"sudoku","settings":{"paddingMin":-1}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xicmp","settings":{"ips":["not-an-ip"]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"turn","settings":{"servers":[]}}]}}}]}"""
+        )
+        invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+    }
+
     @Test
     fun rejectsRemovedNonZeroVmessAlterIdButAllowsZero() {
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
