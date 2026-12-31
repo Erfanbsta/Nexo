@@ -12,6 +12,7 @@ import com.nexo.nativeapp.nativeengine.NativeProfileConfigResolver
 import com.nexo.nativeapp.nativeengine.NativeProfileConfigValidationUseCase
 import com.nexo.nativeapp.nativeengine.NativeXrayAssetInstaller
 import com.nexo.nativeapp.nativeengine.NativeGeoDataUpdater
+import com.nexo.nativeapp.nativeengine.NativeXrayRoutingPolicy
 import com.nexo.nativeapp.nativeengine.NativeXrayConfigAssembler
 import com.nexo.nativeapp.nativeengine.NativeXraySessionConfigPreparer
 import com.nexo.nativeapp.nativeengine.NativeLibXrayApi
