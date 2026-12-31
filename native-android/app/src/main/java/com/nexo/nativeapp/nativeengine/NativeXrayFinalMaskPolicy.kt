@@ -70,7 +70,7 @@ internal object NativeXrayFinalMaskPolicy {
                 ?: throw IllegalArgumentException("Xray FinalMask $label entry must be an object.")
             val type = field(mask, "type") as? String
                 ?: throw IllegalArgumentException("Xray FinalMask $label entry requires a type.")
-            require(type.lowercase(Locale.ROOT) in allowed) {
+            require(type in allowed) {
                 "Unsupported Xray FinalMask $label mask type."
             }
             val settings = field(mask, "settings")
@@ -91,13 +91,13 @@ internal object NativeXrayFinalMaskPolicy {
         }
         val congestion = field(quic, "congestion")
         if (congestion != null) {
-            require(congestion is String && congestion.lowercase(Locale.ROOT) in congestionValues) {
+            require(congestion is String && congestion in congestionValues) {
                 "Xray QUIC congestion must be reno, bbr, brutal or force-brutal."
             }
         }
         val bbrProfile = field(quic, "bbrprofile")
         if (bbrProfile != null) {
-            require(bbrProfile is String && bbrProfile.lowercase(Locale.ROOT) in bbrProfiles) {
+            require(bbrProfile is String && bbrProfile in bbrProfiles) {
                 "Xray QUIC BBR profile is invalid."
             }
         }
@@ -120,8 +120,17 @@ internal object NativeXrayFinalMaskPolicy {
         require(incoming == null || incoming == 0L || incoming >= 8L) {
             "Xray QUIC maxIncomingStreams must be zero or at least 8."
         }
+        for (key in setOf("debug", "brutaldisablelosscompensation", "disablepathmtudiscovery",
+            "disablechromeparrot", "disablegso", "disablestatelessreset")) {
+            val value = field(quic, key) ?: continue
+            require(value is Boolean) { "Xray QUIC $key must be a boolean." }
+        }
+        for (key in setOf("brutalup", "brutaldown")) {
+            val value = field(quic, key) ?: continue
+            require(value is String && value.isNotBlank()) { "Xray QUIC $key must be a non-empty rate string." }
+        }
         val brutalUp = field(quic, "brutalup")
-        if (congestion is String && congestion.equals("force-brutal", ignoreCase = true)) {
+        if (congestion == "force-brutal") {
             require(brutalUp is String && brutalUp.isNotBlank()) {
                 "Xray force-brutal congestion requires brutalUp."
             }
