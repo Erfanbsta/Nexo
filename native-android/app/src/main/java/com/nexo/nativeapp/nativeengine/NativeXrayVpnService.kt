@@ -381,7 +381,7 @@ class NativeXrayVpnService : VpnService() {
                     group.isAccepting &&
                     tunReady &&
                     runtimeReady
-                runtimeTransportCommitted = valid
+                runtimeSessionCommitted = valid
                 if (valid) {
                     runtimeTunResource = tun
                     runtimeLibXray = runtime
@@ -423,10 +423,10 @@ class NativeXrayVpnService : VpnService() {
             val runtimeAlive = runtime?.isAlive == true
             val tunOwned = tun != null && group?.owns(tun) == true
             val tunFdValid = tun?.let { runCatching { it.fileDescriptor.valid() }.getOrDefault(false) } == true
-            val ready = runtimeTransportCommitted && foregroundStarted && consentValid &&
+            val ready = runtimeSessionCommitted && foregroundStarted && consentValid &&
                 groupAccepting && runtimeOwned && runtimeAlive && tunOwned && tunFdValid
             NativeDiagnosticsLogStore.info(
-                "Runtime health snapshot (committed=$runtimeTransportCommitted, foreground=$foregroundStarted, consentValid=$consentValid, ownerAccepting=$groupAccepting, runtimeOwned=$runtimeOwned, runtimeAlive=$runtimeAlive, tunOwned=$tunOwned, tunFdValid=$tunFdValid).",
+                "Runtime health snapshot (committed=$runtimeSessionCommitted, foreground=$foregroundStarted, consentValid=$consentValid, ownerAccepting=$groupAccepting, runtimeOwned=$runtimeOwned, runtimeAlive=$runtimeAlive, tunOwned=$tunOwned, tunFdValid=$tunFdValid).",
             )
             ready
         }
@@ -442,8 +442,8 @@ class NativeXrayVpnService : VpnService() {
 
     /** Re-checks service ownership after the HTTPS probe, which may take several seconds. */
     @Synchronized
-    private fun isRuntimeTransportCommitted(): Boolean =
-        runtimeTransportCommitted &&
+    private fun isRuntimeSessionCommitted(): Boolean =
+        runtimeSessionCommitted &&
             foregroundStarted &&
             VpnService.prepare(this) == null &&
             sessionResourceGroup?.isAccepting == true
@@ -494,7 +494,7 @@ class NativeXrayVpnService : VpnService() {
                     reason,
                 )
             }
-            if (!isRuntimeTransportCommitted()) {
+            if (!isRuntimeSessionCommitted()) {
                 withContext(NonCancellable + Dispatchers.IO) {
                     check(closeProtectedResources()) {
                         "Native VPN resources could not be rolled back after packet-path verification failed."
@@ -530,10 +530,10 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     internal fun markRuntimeDegraded() {
-        if (!foregroundStarted || !runtimeTransportCommitted) return
+        if (!foregroundStarted || !runtimeSessionCommitted) return
         notificationJob?.cancel()
         notificationJob = null
-        runtimeTransportCommitted = false
+        runtimeSessionCommitted = false
         getSystemService(NotificationManager::class.java)?.notify(
             NOTIFICATION_ID,
             buildForegroundNotification(
@@ -771,7 +771,7 @@ class NativeXrayVpnService : VpnService() {
         val currentOwner = resourceOwner
         val ownerClosed = runCatching { currentOwner.close() }.getOrDefault(false)
         sessionResourceGroup = null
-        runtimeTransportCommitted = false
+        runtimeSessionCommitted = false
         notificationJob?.cancel()
         notificationJob = null
         activeProfileNotificationName = null
@@ -880,7 +880,7 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     private fun startConnectedNotificationUpdates() {
-        if (!foregroundStarted || !runtimeTransportCommitted) return
+        if (!foregroundStarted || !runtimeSessionCommitted) return
         notificationJob?.cancel()
         notificationJob = notificationScope.launch {
             val preferences = AppPreferencesRepository(applicationContext)
@@ -911,7 +911,7 @@ class NativeXrayVpnService : VpnService() {
     /** Shares the teardown monitor so a late tick can never re-post a removed notification. */
     @Synchronized
     private fun postConnectedNotification(contentText: String, expandedText: String?): Boolean {
-        if (!foregroundStarted || !runtimeTransportCommitted) return false
+        if (!foregroundStarted || !runtimeSessionCommitted) return false
         getSystemService(NotificationManager::class.java)
             ?.notify(NOTIFICATION_ID, buildForegroundNotification(contentText, expandedText))
         return true
