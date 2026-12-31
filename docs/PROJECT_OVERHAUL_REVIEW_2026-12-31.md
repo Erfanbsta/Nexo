@@ -1,6 +1,6 @@
 # Nexo project-wide reliability overhaul — 2026-12-31
 
-**Reviewed baseline:** `main` at `487e81929072d00e7c8ae57da09044b5666d4870`  
+**Reviewed baseline:** `main` at `4c9700dc0a08ef244d859b280b91bb4ac7fce2a6`  
 **Review type:** static source, repository and documentation review  
 **Validation performed:** source inspection only; no Gradle build, unit/instrumentation test, CI workflow, emulator, physical-device test, packet capture or release was run  
 **Supersedes:** the older sampled maturity review where its baseline or next-action list is no longer current
@@ -55,12 +55,12 @@ The existing migration path and instrumentation source are present, but exported
 
 **Next:** generate snapshots through the actual Room/KSP build when a build is authorized, review the complete migration chain, and commit only generated schema output.
 
-### R4 — Transitional legacy runtime/AAR is not safe to remove by filename
-**Status:** intentionally retained.
+### R4 — Legacy child-process Xray/tun2socks path and AAR
+**Status:** retired in the follow-up runtime-cleanup PR; source-only evidence, not build-verified.
 
-The active VPN path is the in-process libXray/TUN implementation. However, legacy process/runtime classes and the transitional AAR still have consumers in config validation, native executable helpers, asset handling or related tests/contracts. Removing the AAR or deleting legacy classes piecemeal can break non-active but still-called paths.
+A fresh reference scan found the old service entry point had no production caller outside its own deprecated implementation. The active adapter invokes `startRuntimeSession()` and `startLibXrayRuntimeTransport()`; it does not construct the old process launchers. The follow-up removes the unreferenced process startup, CLI validator, process resource wrappers, tun2socks FD handoff, broker/client protocol and the old Maven AAR. It preserves the active Android-owned TUN resource, `NativeLibXrayDnsProxy`, physical-network DNS resolver, in-process socket-protection resource and `libgojni.so` binding.
 
-**Next:** retire each remaining consumer in a dependency-ordered migration, prove parity, then remove the legacy runtime and its tests/contracts as one reviewed unit. No runtime/AAR deletion was made here.
+The Gradle runtime verifier and APK verifier are updated to require the official libXray JNI library and pinned GeoData assets, and to reject legacy child-process binaries. No build, test, APK inspection or dependency resolution was run for this change.
 
 ### R5 — Xray compatibility claims remain evidence-tiered
 **Status:** open roadmap work; matrix policy preserved.
