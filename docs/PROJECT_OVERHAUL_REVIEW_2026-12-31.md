@@ -9,7 +9,7 @@
 
 Nexo is a native Kotlin/Jetpack Compose Android client with a single Android `VpnService`, an Android-owned TUN and the pinned in-process libXray runtime. The source has explicit session coordination, resource ownership, authenticated packet-path readiness, encrypted profile persistence, bounded subscription fetching and transactional GeoData publication.
 
-The review found one concrete data-consistency defect in subscription refresh reconciliation and fixed it in this PR. It did **not** find evidence justifying a broad VPN-engine rewrite, deletion of the transitional runtime/AAR, Room schema changes, or changes to the app identity/signing path. Those operations carry material migration and regression risk and remain gated on their own evidence.
+The review found one concrete data-consistency defect in subscription refresh reconciliation and fixed it in PR #401. A follow-up static call-site audit now also retires the unreachable child-process Xray/tun2socks implementation and its obsolete AAR without changing the active libXray engine. Room schema changes and app identity/signing changes remain outside this cleanup because they require separate generated evidence and migration review.
 
 ## Scope reviewed
 
