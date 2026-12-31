@@ -283,7 +283,7 @@ dependencies {
     implementation("androidx.room:room-ktx:2.8.5")
     // Native service adapter dispatches foreground entry onto Android main looper.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    // Transitional legacy AAR: still supplies GeoIP/GeoSite assets and supports deprecated child-process runtime classes; it is not the active VPN engine or the user-facing config-validation path. Retirement requires an independent geodata source and a complete legacy launcher/package audit. Provenance: docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md. Strict hashes: gradle/verification-metadata.xml.
+    // Transitional legacy AAR: retained for native libraries used by deprecated child-process runtime classes; it is not the active VPN engine or user-facing config-validation path. GeoData is independently pinned and generated from Loyalsoldier above. Retiring this AAR still requires a complete legacy launcher/package audit. Provenance: docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md. Strict hashes: gradle/verification-metadata.xml.
     implementation("dev.tfox.fluttervless:xray-android:26.11.9-protect1")
     implementation(files(libXrayAar).builtBy(prepareLibXrayAar))
     ksp("androidx.room:room-compiler:2.8.5")
