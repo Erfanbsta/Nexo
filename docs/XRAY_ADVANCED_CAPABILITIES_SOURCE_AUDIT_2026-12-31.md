@@ -196,3 +196,21 @@ Nexo now validates the stream-level `sockopt` object against the pinned JSON con
 - Nexo's libXray dialer/listener controller still calls Android `VpnService.protect()` for runtime sockets and fails closed if protection fails while a VPN owner is active. This does not make user-requested interface binding, packet marks, transparent proxy options or custom kernel socket options harmless; their effective behavior remains platform/runtime dependent.
 
 This is a bounded JSON compatibility gate, not an Android kernel capability probe or a no-leak certification. No Gradle build, JVM tests, packaged-runtime config-test, CI, APK inspection, emulator or physical-device test was run. Sockopt remains Import-supported pending packaged config tests and device-level traffic verification.
+
+
+## PR #420 — DNS and routing compatibility gate for the 6.2.0 release candidate
+
+Pinned source: Xray-core `infra/conf/dns.go` and `infra/conf/router.go` at `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`.
+
+This release-candidate change adds a bounded Nexo-side preflight for DNS and routing fields that are material to the active Android TUN session:
+
+- DNS query strategies are limited to the pinned `UseIP`, `UseIP4`, `UseIP6` and `UseSys` families; DNS booleans and the uint32 `serveExpiredTTL` field are type/range checked.
+- DNS script conflicts enforced by the pinned builder are checked, including global fallback/parallel flags and per-server domain/skipFallback/finalQuery options.
+- Routing domain strategy is bounded to `AsIs`, `IPIfNonMatch` and `IPOnDemand`.
+- Balancer tags/selectors, supported strategy names and routing-rule target references are checked before libXray receives the session.
+- Routing scripts are explicitly rejected for native TUN sessions. The current assembler must inject DNS interception and ordered session catch-all rules; the pinned router does not permit scripts together with rules/domainStrategy, and silently dropping either side would change routing semantics.
+- DNS and routing key canonicalization now includes these advanced fields rather than only `servers/hosts/rules`.
+
+This is an early compatibility gate, not full DNS/routing schema parity. Nested DNS nameserver semantics, all routing match fields, balancer strategy-specific settings, observatory/health-check behavior, DNS script execution, and DoH/DoT reachability remain delegated to the pinned runtime or unaudited. No capability is promoted to Runtime-supported or Device-verified. Routing Script remains intentionally unsupported by the current Nexo TUN architecture.
+
+Regression fixtures cover supported/unsupported strategies, DNS field types/ranges, pinned DNS-script conflicts, balancer structure and rule references, routing-script rejection, and malformed containers. Static review only: no Gradle build, JVM tests, packaged libXray config-test, CI, APK inspection or device test was run.
