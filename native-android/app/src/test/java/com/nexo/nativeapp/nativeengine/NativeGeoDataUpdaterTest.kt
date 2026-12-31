@@ -105,8 +105,8 @@ class NativeGeoDataUpdaterTest {
             connectionFactory = { url ->
                 val bytes = when {
                     url.path.endsWith("/releases/latest") -> metadata
-                    url.path.endsWith("geoip.dat") -> geoIp
-                    url.path.endsWith("geosite.dat") -> geoSite
+                    url.path.endsWith("geoip.dat") -> compressedIp
+                    url.path.endsWith("geosite.dat") -> compressedSite
                     else -> error("Unexpected URL: $url")
                 }
                 if (url.path.endsWith("geosite.dat")) active = true
@@ -169,8 +169,8 @@ class NativeGeoDataUpdaterTest {
             connectionFactory = { url ->
                 val bytes = when {
                     url.path.endsWith("/releases/latest") -> metadata
-                    url.path.endsWith("geoip.dat") -> compressedIp
-                    url.path.endsWith("geosite.dat") -> compressedSite
+                    url.path.endsWith("geoip.dat") -> geoIp
+                    url.path.endsWith("geosite.dat") -> geoSite
                     else -> error("Unexpected URL: $url")
                 }
                 TestConnection(url, bytes)
