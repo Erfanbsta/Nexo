@@ -26,6 +26,14 @@ class NativeXrayMultiplexPolicyTest {
     }
 
     @Test
+    fun acceptsMaximumValuesFromPinnedXrayFieldTypes() {
+        assemble(
+            "vmess",
+            """{"maxInnerConns":32767,"xudpMaxInnerConns":32767,"maxReuseTimes":2147483647,"xudpMaxReuseTimes":2147483647}""",
+        )
+    }
+
+    @Test
     fun rejectsLegacyIgnoredMuxFieldInsteadOfSilentlyDisablingIt() {
         for (protocol in listOf("vless", "vmess")) {
             assertRejected("""{"outbounds":[{"protocol":"$protocol","mux":{"enabled":true,"concurrency":8}}]}""")
@@ -41,6 +49,7 @@ class NativeXrayMultiplexPolicyTest {
             """{"maxReuseTimes":"8"}""",
             """{"maxInnerConns":32768}""",
             """{"xudpMaxInnerConns":-1}""",
+            """{"maxReuseTimes":-1}""",
             """{"maxReuseTimes":2147483648}""",
             """{"xudpMaxReuseTimes":4294967296}""",
             """{"xudpProxyUDP443":"drop"}""",
