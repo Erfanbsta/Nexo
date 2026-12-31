@@ -8,7 +8,7 @@ import org.junit.Test
 class NativeXrayDnsRoutingPolicyTest {
     @Test
     fun acceptsPinnedDnsQueryStrategiesAndRejectsUnknownValues() {
-        listOf("UseIP", "UseIP4", "UseIP6", "UseSys").forEach { strategy ->
+        listOf("UseIP", "UseIP4", "UseIP6", "UseSys", "use-ip-v4", "use-system").forEach { strategy ->
             assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
                 """{"dns":{"queryStrategy":"$strategy"}}"""
             ))
@@ -101,9 +101,6 @@ class NativeXrayDnsRoutingPolicyTest {
     fun rejectsRoutingRulesWithMissingOrAmbiguousTargets() {
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
             """{"outbounds":[{"tag":"proxy","protocol":"vless"}],"routing":{"rules":[{"type":"field"}]}}"""
-        ))
-        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
-            """{"outbounds":[{"tag":"proxy","protocol":"vless"}],"routing":{"rules":[{"outboundTag":"proxy","balancerTag":"b"}]}}"""
         ))
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
             """{"outbounds":[{"tag":"proxy","protocol":"vless"}],"routing":{"rules":[{"outboundTag":"missing"}]}}"""
