@@ -27,6 +27,7 @@ The adapter and service call-site search found no production caller for the depr
 - SCM_RIGHTS tun2socks FD handoff.
 - Legacy protected-socket broker/client/protocol and their service-owned resource wrapper.
 - Deprecated service startup/config/handoff entry points and state fields.
+- Temporary loopback SOCKS credentials/port allocation and tun2socks YAML generation; the assembler now emits the native TUN inbound directly.
 - Unit/instrumentation tests that exclusively exercised those retired process/broker contracts.
 
 The APK verification script now requires only official `libgojni.so` for each supported ABI, checks both GeoData assets, and rejects packaged `libxray.so` / `libtun2socks.so` child-process binaries. The Gradle runtime verification task checks the official libXray AAR and exact pinned GeoData bootstrap hashes, and rejects the retired Maven AAR in debug/release runtime classpaths.
@@ -40,6 +41,7 @@ These are not legacy process-runtime code and remain in place:
 - `NativeLibXrayDnsProxy`, `AndroidPhysicalNetworkDnsResolver` and `NativeDnsWire`.
 - `NativeAuthenticatedPacketPathProbe`, session resource ownership, connection coordinator and recovery gates.
 - `NativeXrayAssetInstaller`, pinned Loyalsoldier GeoData and transactional manual updater. Its process-only environment setup was removed; the active session config supplies the app-private GeoData directory.
+- `NativeXrayConfigAssembler` now emits the native TUN inbound directly, so there is no transient SOCKS inbound, generated username/password, loopback port allocation or tun2socks YAML in session config.
 - The existing ABI/JNI integration checks and active libXray tests.
 
 ## Why the AAR could be removed
