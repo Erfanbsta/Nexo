@@ -135,9 +135,9 @@ internal class NativeGeoDataUpdater(
     }
 
     /**
-     * Fail closed if the candidate release removes a category or shrinks any
-     * existing category. This protects arbitrary category names used by profiles
-     * and custom routing, as well as large sets such as category-ads-all.
+     * Fail closed if the candidate release removes a category, or if a large category
+     * loses more than half of its members (a sign of a broken release). Smaller changes
+     * are normal: upstream removes dead domains and addresses in almost every release.
      */
     private fun validateCompatibility(
         stagedGeoIp: File,
@@ -166,10 +166,12 @@ internal class NativeGeoDataUpdater(
         if (missing.isNotEmpty()) {
             throw IOException("$label update rejected: installed categories would disappear: ${missing.sorted().joinToString()}. Existing GeoData was kept.")
         }
-        val shrunk = previous.filter { (name, count) -> (candidate[name] ?: -1) < count }
+        val shrunk = previous.filter { (name, count) ->
+            count >= LARGE_CATEGORY && (candidate[name] ?: 0) < count / 2
+        }
         if (shrunk.isNotEmpty()) {
             val details = shrunk.entries.sortedBy { it.key }.joinToString { "${it.key} (${it.value} -> ${candidate[it.key]})" }
-            throw IOException("$label update rejected because existing category member counts would decrease: $details. Existing GeoData was kept.")
+            throw IOException("$label update rejected: large categories lost more than half of their entries: $details. Existing GeoData was kept.")
         }
     }
 
@@ -208,7 +210,7 @@ internal class NativeGeoDataUpdater(
                     skipField(recordInput, wire, label)
                 }
             }
-            val name = identifier?.takeIf { it.matches(Regex("[a-z0-9_-]{1,64}")) }
+            val name = identifier?.takeIf { it.matches(CATEGORY_NAME) }
                 ?: throw IOException("$label GeoData contains a missing or invalid category identifier.")
             if (result.put(name, members) != null) throw IOException("$label GeoData contains duplicate category '$name'.")
         }
@@ -344,6 +346,9 @@ internal class NativeGeoDataUpdater(
 
     companion object {
         private val LOCK = Any()
+        private const val LARGE_CATEGORY = 1_000
+        // Real releases contain names such as "geolocation-!cn".
+        private val CATEGORY_NAME = Regex("[a-z0-9_!-]{1,64}")
         private const val LATEST_RELEASE_API = "https://api.github.com/repos/Loyalsoldier/v2ray-rules-dat/releases/latest"
         private const val GEOIP_NAME = "geoip.dat"
         private const val GEOSITE_NAME = "geosite.dat"

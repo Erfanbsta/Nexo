@@ -98,7 +98,7 @@ internal object NativeXrayRoutingPolicy {
     }
 
     private fun normalizeGeoListName(value: String): String {
-        require(value.length in 1..64 && value.matches(Regex("[A-Za-z0-9_-]+"))) {
+        require(value.length in 1..64 && value.matches(Regex("[A-Za-z0-9_-][A-Za-z0-9_!-]*"))) {
             "Custom GeoIP/GeoSite list name is invalid."
         }
         return value.lowercase(Locale.ROOT)

@@ -94,10 +94,10 @@ class NativeGeoDataUpdaterTest {
     }
 
     @Test
-    fun rejectsAnyExistingCategoryShrinkAndKeepsTheInstalledPair() = runBlocking {
+    fun rejectsALargeCategoryLosingMostEntriesAndKeepsTheInstalledPair() = runBlocking {
         val directory = temporaryFolder.newFolder("category-shrink")
-        val oldGeoIpBytes = validDat(memberCount = 4)
-        val oldGeoSiteBytes = validDat(memberCount = 4)
+        val oldGeoIpBytes = validDat(memberCount = 2_000)
+        val oldGeoSiteBytes = validDat(memberCount = 2_000)
         val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(oldGeoIpBytes) }
         val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(oldGeoSiteBytes) }
         val updater = updater(directory, validDat(memberCount = 1), validDat(memberCount = 1))
@@ -107,6 +107,22 @@ class NativeGeoDataUpdaterTest {
         assertTrue(failure is java.io.IOException)
         assertArrayEquals(oldGeoIpBytes, oldGeoIp.readBytes())
         assertArrayEquals(oldGeoSiteBytes, oldGeoSite.readBytes())
+    }
+
+    @Test
+    fun acceptsOrdinaryShrinkAndCategoryNamesWithAnExclamationMark() = runBlocking {
+        val directory = temporaryFolder.newFolder("ordinary-shrink")
+        val name = "geolocation-!cn"
+        val geoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET)
+        val geoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET)
+        geoIp.writeBytes(validDat(category = name, memberCount = 2_000))
+        geoSite.writeBytes(validDat(category = name, memberCount = 2_000))
+        val newBytes = validDat(category = name, memberCount = 1_900)
+
+        updater(directory, newBytes, newBytes).update()
+
+        assertArrayEquals(newBytes, geoIp.readBytes())
+        assertArrayEquals(newBytes, geoSite.readBytes())
     }
 
     @Test
@@ -231,7 +247,12 @@ class NativeGeoDataUpdaterTest {
         }.toByteArray()
         return ByteArrayOutputStream().apply {
             write(0x0a)
-            write(record.size)
+            var length = record.size
+            while (length >= 0x80) {
+                write((length and 0x7f) or 0x80)
+                length = length ushr 7
+            }
+            write(length)
             write(record)
         }.toByteArray()
     }

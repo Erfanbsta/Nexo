@@ -172,9 +172,12 @@ internal fun HomeScreen(
             refreshedSubscriptionId = null
         } else if (!testing) {
             val ids = links[sourceId].orEmpty()
-            val sourceProfiles = profileList.filter { it.id in ids && it.id in summaries }
-            refreshedSubscriptionId = null
-            if (sourceProfiles.isNotEmpty()) runPingTest(sourceProfiles)
+            val sourceProfiles = profileList.filter { it.id in ids }
+            // Links, rows and summaries load separately; wait until the new configs are all readable.
+            if (sourceProfiles.isNotEmpty() && sourceProfiles.all { it.id in summaries }) {
+                refreshedSubscriptionId = null
+                runPingTest(sourceProfiles)
+            }
         }
     }
     var collapsedSourceIds by rememberSaveable { mutableStateOf(emptySet<String>()) }

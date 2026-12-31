@@ -12,6 +12,7 @@
 - "Reduce motion" is off by default, so animations play unless you turn it on.
 - The update check picks the highest version, not the first release GitHub lists.
 - "Check & install" for GeoData failed on every run: it rejected real category names containing "!" and any category that became smaller. Now only a missing category, or a large one losing more than half its entries, is rejected.
+- Configs from a newly added or refreshed subscription are no longer skipped by the automatic ping.
 - Custom routing accepts list names such as `geosite:geolocation-!cn`.
 
 ### Cleanup
