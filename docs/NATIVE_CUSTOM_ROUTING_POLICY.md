@@ -41,9 +41,9 @@ Direct is an explicit user choice and intentionally bypasses the selected proxy 
 ## Evaluation order and scope
 
 1. Nexo's virtual-system-DNS interception rule remains first and is not overridden by custom routing.
-2. Custom Native rules run in the order entered and apply only to Nexo's generated SOCKS ingress for TUN traffic.
+2. Custom Native rules run in the order entered and apply only to Nexo's generated native TUN ingress for TUN traffic.
 3. Imported profile routing rules run afterward in their original order and remain unchanged.
-4. Nexo's default proxy fallback for the generated SOCKS ingress runs last.
+4. Nexo's default proxy fallback for the generated native TUN ingress runs last.
 
 This gives explicit user rules precedence for VPN traffic without changing other imported profile inbounds or deleting profile rules.
 

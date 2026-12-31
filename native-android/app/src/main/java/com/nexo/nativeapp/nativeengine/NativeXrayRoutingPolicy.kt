@@ -27,7 +27,7 @@ data class NativeXrayRoutingRule internal constructor(
  *         geoip:private => block
  *         geosite:category-ads => block
  *
- * User rules are scoped to Nexo's generated SOCKS ingress and take precedence
+ * User rules are scoped to Nexo's generated native TUN ingress and take precedence
  * over imported profile rules. They never rewrite or reorder imported rules.
  */
 internal object NativeXrayRoutingPolicy {
