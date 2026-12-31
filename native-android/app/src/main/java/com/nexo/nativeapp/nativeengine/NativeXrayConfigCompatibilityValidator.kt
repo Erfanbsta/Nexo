@@ -13,6 +13,7 @@ internal object NativeXrayConfigCompatibilityValidator {
         val config = runCatching { JSONObject(configJson) }.getOrNull() ?: return true
         return runCatching {
             NativeXrayAddressPoolPolicy.validate(config)
+            NativeXrayMultiplexPolicy.validate(config)
             val geodata = field(config, "geodata") as? JSONObject
             val geodataCron = geodata?.let { field(it, "cron") }
             if (geodataCron is String && geodataCron.isNotEmpty()) return@runCatching false
