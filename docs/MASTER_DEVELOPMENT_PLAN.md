@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Current roadmap baseline before PR #405:** `main` at `655fc60b54b10c0e1b9f1e921f8f183dbe0e13f1` after PR #404; release track remains `v6.2.0-beta.2`. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
+**Current roadmap baseline before PR #411:** `main` at `c43c40f8372409ed1e66af3bbdae445f3cd91011` after PR #409 (user reports successful APK build); release track remains `v6.2.0-beta.2`. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
 **Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
@@ -154,7 +154,7 @@ The following status is tied to the pinned engine and the exact repository commi
 - XDRIVE exists in the pinned core as a transport but remains intentionally rejected by Nexo until Android managed-network/session lifecycle integration is designed and tested. This is a deliberate safety boundary, not a missing parser alias.
 - WireGuard and MASQUE are only accepted as bounded raw-JSON protocol/transport candidates. Their exact schema combinations, Android UDP/TUN behavior and physical-device traffic are not yet evidenced; they must not be advertised as fully supported.
 - The matrix contains no Device-verified claims. Device verification requires dated physical-device evidence for the exact protocol/transport/security combination.
-- PR #409 adds a bounded FinalMask registry/container and QUIC parameter compatibility gate, with JVM fixtures authored but not executed. It does not establish per-mask settings parity, all transport-specific combinations, or Runtime-supported status; those remain in the audit backlog.
+- PR #409 adds a bounded FinalMask registry/container and QUIC parameter compatibility gate. PR #410 adds Fragment/Noise/UDPHop settings validation, corrects Hysteria2 UDP port-hopping conversion, validates QUIC rate semantics and rejects the XHTTP `brutal` pairing. JVM fixtures are authored but not executed. Other mask schemas and all valid transport pairings remain in the audit backlog; no Runtime-supported or Device-verified status is claimed.
 - Advanced capabilities including Mux/XUDP, full FinalMask variants, Hysteria congestion/QUIC options, sockopt/dialer controls, DNS/DoH/DoT, routing/balancers, IPv4/IPv6 and app-level routing remain explicitly in the audit backlog. GeoIP/GeoSite bootstrap and manual update now have pinned source hashes, category compatibility checks, transactional publication and passing JVM coverage; physical-device routing behavior and licensing review remain open.
 
 Pinned-source evidence for transport mapping is `infra/conf/transport_internet.go` (`TransportProtocol.Build`, `StreamConfig`) and `infra/conf/transport_method.go` (`KCPConfig.Build`). VLESS encryption evidence is `infra/conf/vless.go` (`VLessOutboundConfig.Build`, `parseVLESSEncryption`). The exact commit is recorded above.
@@ -207,7 +207,7 @@ Pinned-source evidence for transport mapping is `infra/conf/transport_internet.g
 
 ### Phase 4 — Advanced Xray controls (P1/P2)
 1. Audit and implement Mux/XUDP settings and protocol compatibility.
-2. Audit FinalMask, Hysteria QUIC parameters, congestion, UDP hopping, bandwidth and obfuscation settings.
+2. Continue auditing remaining FinalMask settings (header-custom, filter, XMC, TURN, UDP hopping, Salamander and other registries), Hysteria QUIC parameters, congestion and obfuscation settings.
 3. Audit sockopt and dialer/network controls while preserving Android socket protection and underlay ownership.
 4. Audit DNS/DoH/DoT, hosts, routing, GeoIP/Geosite asset lifecycle, IPv4/IPv6 and per-app policy.
 5. Audit balancers, observatory/health checks, routing strategies and diagnostics.

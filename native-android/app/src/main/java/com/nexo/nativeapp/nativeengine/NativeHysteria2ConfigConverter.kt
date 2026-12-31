@@ -85,18 +85,24 @@ object NativeHysteria2ConfigConverter {
             }
         stream.put("tlsSettings", tls)
         val finalmask = JSONObject()
+        val udpMasks = JSONArray()
         if (obfs == "salamander") {
-            finalmask.put("udp", JSONArray().put(JSONObject().put("type", "salamander")
-                .put("settings", JSONObject().put("password", obfsPassword))))
+            udpMasks.put(JSONObject().put("type", "salamander")
+                .put("settings", JSONObject().put("password", obfsPassword)))
         }
-        if (hopPorts != null || (upMbps != null && upMbps > 0) || (downMbps != null && downMbps > 0)) {
-            val quicParams = JSONObject()
-            if (hopPorts != null) quicParams.put("udpHop", JSONObject().put("ports", hopPorts).put("interval", hopInterval ?: 30))
-            if ((upMbps != null && upMbps > 0) || (downMbps != null && downMbps > 0)) {
-                quicParams.put("congestion", "force-brutal")
-                if (upMbps != null && upMbps > 0) quicParams.put("brutalUp", "$upMbps mbps")
-                if (downMbps != null && downMbps > 0) quicParams.put("brutalDown", "$downMbps mbps")
-            }
+        if (hopPorts != null) {
+            // Pinned Xray models port hopping as the UDP FinalMask "udphop" mask,
+            // not as a quicParams field. Hysteria mport changes the remote server port.
+            udpMasks.put(JSONObject().put("type", "udphop").put("settings", JSONObject()
+                .put("mode", "intervalRemote")
+                .put("interval", hopInterval ?: 30)
+                .put("remotePorts", hopPorts)))
+        }
+        if (udpMasks.length() > 0) finalmask.put("udp", udpMasks)
+        if ((upMbps != null && upMbps > 0) || (downMbps != null && downMbps > 0)) {
+            val quicParams = JSONObject().put("congestion", "force-brutal")
+            if (upMbps != null && upMbps > 0) quicParams.put("brutalUp", "$upMbps mbps")
+            if (downMbps != null && downMbps > 0) quicParams.put("brutalDown", "$downMbps mbps")
             finalmask.put("quicParams", quicParams)
         }
         if (finalmask.length() > 0) stream.put("finalmask", finalmask)

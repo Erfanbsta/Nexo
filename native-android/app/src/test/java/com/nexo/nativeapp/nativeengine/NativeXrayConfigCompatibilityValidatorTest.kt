@@ -71,7 +71,7 @@ class NativeXrayConfigCompatibilityValidatorTest {
     @Test
     fun acceptsValidQuicParameterBoundsAndEnums() {
         assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
-            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"force-brutal","brutalUp":"30 mbps","brutalDown":"20 mbps","bbrProfile":"aggressive","maxIdleTimeout":30,"keepAlivePeriod":10,"maxIncomingStreams":8,"initStreamReceiveWindow":16384,"maxConnectionReceiveWindow":16384,"udpHop":{"ports":"20000-20010","interval":5}}}}}]}"""
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"force-brutal","brutalUp":"30 mbps","brutalDown":"20 mbps","bbrProfile":"aggressive","maxIdleTimeout":30,"keepAlivePeriod":10,"maxIncomingStreams":8,"initStreamReceiveWindow":16384,"maxConnectionReceiveWindow":16384}}}}]}"""
         ))
         assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
             """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"reno","maxIdleTimeout":0,"keepAlivePeriod":0,"maxIncomingStreams":0}}}}]}"""
@@ -89,6 +89,8 @@ class NativeXrayConfigCompatibilityValidatorTest {
             """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"keepAlivePeriod":61}}}}]}""",
             """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"maxIncomingStreams":7}}}}]}""",
             """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"initStreamReceiveWindow":16383}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"initConnReceiveWindow":16384}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"maxConnReceiveWindow":16384}}}}]}""",
             """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"udpHop":{"ports":"20000-20010","interval":4}}}}}]}""",
             """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"unknownFutureField":true}}}}]}"""
         )
@@ -96,7 +98,13 @@ class NativeXrayConfigCompatibilityValidatorTest {
     }
 
     @Test
-    fun rejectsWrongQuicFieldTypesAndNonCanonicalEnumValues() {
+    fun rejectsWrongQuicFieldTypesAndAcceptsPinnedCaseInsensitiveEnums() {
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"BBR","bbrProfile":"Standard"}}}}]}"""
+        ))
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"","bbrProfile":""}}}}]}"""
+        ))
         val invalidConfigs = listOf(
             """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"debug":"true"}}}}]}""",
             """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"brutalUp":0}}}}]}""",
@@ -115,6 +123,80 @@ class NativeXrayConfigCompatibilityValidatorTest {
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
             """{"outbounds":[{"protocol":"freedom","streamSettings":{"finalmask":{"udp":[{"type":"proxy-protocol"}]}}}]}"""
         ))
+    }
+
+
+    @Test
+    fun validatesFragmentSettingsAndRejectsInvalidRanges() {
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"fragment","settings":{"packets":"tlshello","lengths":["10-20","30-40"],"delays":["0-10"],"maxSplit":"1-2"}}]}}}]}"""
+        ))
+        val invalid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"fragment","settings":{"unknown":1}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"fragment","settings":{"lengths":["0-10"]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"fragment","settings":{"delay":"invalid"}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"fragment","settings":{"packets":"0-2"}}]}}}]}"""
+        )
+        invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+    }
+
+    @Test
+    fun validatesNoiseSettingsAndRejectsInvalidEncodings() {
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"noise","settings":{"reset":"30-60","noise":[{"type":"str","packet":"hello","delay":"1-2"}]}}]}}}]}"""
+        ))
+        val invalid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"noise","settings":{"script":"return 1","noise":[{"type":"str","packet":"x"}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"noise","settings":{"noise":[{"type":"unknown","packet":"x"}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"noise","settings":{"noise":[{"type":"array","packet":"not-array"}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"noise","settings":{"noise":[{"type":"array","packet":[256]}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"noise","settings":{"noise":[{"type":"array","packet":[-1]}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"noise","settings":{"noise":[{"type":"array","packet":[1.0]}]}}]}}}]}"""
+        )
+        invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+    }
+
+    @Test
+    fun validatesBrutalRateMagnitudeAndXhttpCongestionPairing() {
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"force-brutal","brutalUp":"1 mbps"}}}}]}"""
+        ))
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"brutalDown":"1 mbps"}}}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"brutalDown":"1 kbps"}}}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"force-brutal","brutalDown":"1 mbps"}}}}]}"""
+        ))
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"reno","brutalUp":".5 mbps"}}}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"brutalDown":"not-a-rate"}}}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"xhttp","finalmask":{"quicParams":{"congestion":"brutal"}}}}]}"""
+        ))
+    }
+
+
+    @Test
+    fun validatesUdpHopAsUdpMaskWithPinnedFields() {
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"udp":[{"type":"udphop","settings":{"mode":"intervalRemote","interval":"5-10","remotePorts":"20000-20010","remoteIPs":["203.0.113.10"]}}]}}}]}"""
+        ))
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"udp":[{"type":"udphop","settings":{"mode":"intervalLocal","interval":"","remotePorts":""}}]}}}]}"""
+        ))
+        val invalid = listOf(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"udpHop":{"ports":"20000-20010","interval":5}}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"udp":[{"type":"udphop","settings":{"mode":"invalid","remotePorts":"20000-20010"}}]}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"udp":[{"type":"udphop","settings":{"mode":"intervalRemote","interval":4,"remotePorts":"20000-20010"}}]}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"udp":[{"type":"udphop","settings":{"mode":"intervalRemote","interval":5,"remotePorts":"70000"}}]}}}]}"""
+        )
+        invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
     }
 
     @Test

@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.22`  
 **Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Last source review:** 2026-12-31  
-**Current repository baseline before this PR:** `7f35c04ae0b2b21e3995525e042d08deba65054c` (PR #408 merged; user reported a successful APK build after PR #407)  
+**Current repository baseline before this PR:** `c43c40f8372409ed1e66af3bbdae445f3cd91011` (PR #409 merged; user reports a successful APK build after PR #409)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
 ## How to read this matrix
@@ -91,9 +91,9 @@ Pinned-source findings are recorded in `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_
 | Advanced capability | Nexo path | Status | Runtime config-test evidence | Physical-device evidence |
 |---|---|---|---|---|
 | VLESS/VMess Multiplex + XUDP | Raw Xray JSON `outbounds[].settings.multiplex`; `NativeXrayMultiplexPolicy` validates the pinned field set and rejects ignored `outbounds[].mux` | Import-supported | Static policy and JVM fixtures authored in PR #405; packaged libXray golden tests authored in PR #406 for VLESS/VMess and UDP/443 modes, not executed | No physical-device evidence |
-| FinalMask TCP/UDP registries + QUIC parameter schema gate | `NativeXrayFinalMaskPolicy` checks the pinned mask registries, container shapes, QUIC enums/types and selected numeric bounds | Import-supported (schema gate only; not full mask support) | JVM policy fixtures authored in PR #409; not executed; packaged libXray config-test not recorded | No physical-device evidence |
+| FinalMask TCP/UDP registries + selected settings/QUIC semantic gate | `NativeXrayFinalMaskPolicy` checks pinned registries, Fragment/Noise/UDPHop settings, QUIC rates/bounds and XHTTP congestion restriction | Import-supported (partial schema gate; not full mask support) | JVM fixtures authored in PRs #409/#410; not executed; packaged libXray config-test not recorded | No physical-device evidence |
 
-FinalMask now has a bounded registry/container/QUIC schema gate in PR #409, but per-mask settings schemas and transport-specific pairings remain incomplete. The Hysteria2 converter covers Salamander, UDP port hopping and bounded force-brutal bandwidth mapping; it rejects download-only force-brutal configuration. All these paths remain Import-supported until packaged libXray config-test evidence exists. Sockopt, DNS and routing remain incomplete; see the audit for exact upstream fields and Nexo boundaries.
+FinalMask has a bounded registry/container/QUIC gate from PR #409, extended by PR #410 with Fragment/Noise settings, QUIC rate checks and the UDP `udphop` mask schema. The Hysteria2 converter now emits Salamander and port hopping under `finalmask.udp` (`udphop` with `intervalRemote` and `remotePorts`), while bandwidth remains in `quicParams`; it rejects download-only force-brutal configuration. Other mask schemas and transport-specific pairings remain incomplete. All these paths remain Import-supported until packaged libXray config-test evidence exists. Sockopt, DNS and routing remain incomplete; see the audit for exact upstream fields and Nexo boundaries.
 
 - VLESS/VMess Mux, XUDP, concurrency, padding and reuse limits.
 - FinalMask types and protocol-specific interactions.
