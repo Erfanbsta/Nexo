@@ -274,6 +274,8 @@ internal object NativeXrayFinalMaskPolicy {
             val reuse = field(arg, "reuse")
             val metadata = field(arg, "metadata")
             val nested = field(arg, "transform")
+            require(reuse == null || reuse is String) { "Header-Custom transform reuse must be a string." }
+            require(metadata == null || metadata is String) { "Header-Custom transform metadata must be a string." }
             val kinds = listOf(bytes != null, u64 != null, !((reuse as? String).isNullOrEmpty()),
                 !((metadata as? String).isNullOrEmpty()), nested != null).count { it }
             require(kinds == 1) { "Header-Custom transform arg must set exactly one value." }
