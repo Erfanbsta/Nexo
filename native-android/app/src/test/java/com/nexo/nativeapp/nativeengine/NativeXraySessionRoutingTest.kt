@@ -40,7 +40,7 @@ class NativeXraySessionRoutingTest {
     fun generatedIngressRuleIsInsertedWithoutReorderingExistingRules() {
         val assembled = NativeXrayConfigAssembler().assemble(
             """{
-                "outbounds":[{"tag":"proxy","protocol":"vless"}],
+                "outbounds":[{"tag":"proxy","protocol":"vless"},{"tag":"direct","protocol":"freedom"},{"tag":"block","protocol":"blackhole"}],
                 "routing":{"rules":[
                     {"type":"field","domain":["one.example"],"outboundTag":"direct"},
                     {"type":"field","domain":["two.example"],"outboundTag":"block"},
