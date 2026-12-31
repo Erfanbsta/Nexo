@@ -24,7 +24,7 @@ Findings:
 - XUDP is not a separate outbound or stream transport. Its pool and UDP/443 policy are part of VLESS multiplex settings.
 - Nexo VLESS/VMess share-link converters do not map multiplex URI parameters. Raw JSON pass-through can preserve `settings.multiplex`, but no per-feature packaged config-test or device evidence is recorded.
 
-**Nexo status before PR #405:** raw-JSON import/preservation only. PR #405 adds static app-side validation for VLESS/VMess `settings.multiplex`, including non-negative pinned int16/int32 bounds for pool/reuse values, the `reject|allow|skip` UDP/443 enum, ambiguous aliases and explicit rejection of legacy `outbounds[].mux`. No URI mapping, managed UI, packaged libXray config-test result or device evidence is added. Status remains Import-supported; do not mark Runtime-supported or Device-verified. Legacy `outbounds[].mux` is ineffective and must not be presented as active configuration.
+**Nexo status before PR #405:** raw-JSON import/preservation only. PR #405 adds static app-side validation for VLESS/VMess `settings.multiplex`, including non-negative pinned int16/int32 bounds for pool/reuse values, the `reject|allow|skip` UDP/443 enum, ambiguous aliases and explicit rejection of legacy `outbounds[].mux`. PR #406 adds Android instrumentation golden tests that call the packaged libXray `testXray` API for VLESS/VMess multiplex and UDP/443 policies; these tests are authored but not executed. No URI mapping, managed UI, passing packaged-runtime config-test result or device traffic evidence is established. Status remains Import-supported; do not mark Runtime-supported or Device-verified. Legacy `outbounds[].mux` is ineffective and must not be presented as active configuration.
 
 ## FinalMask and QUIC
 

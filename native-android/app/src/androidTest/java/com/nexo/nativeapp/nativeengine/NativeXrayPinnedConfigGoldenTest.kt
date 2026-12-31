@@ -92,6 +92,62 @@ class NativeXrayPinnedConfigGoldenTest {
     }
 
     @Test
+    fun packagedRuntimeAcceptsVlessMultiplexAndXudpPolicies() {
+        for (udp443Policy in listOf("reject", "allow", "skip")) {
+            val config = JSONObject(
+                NativeVlessConfigConverter.convert(
+                    "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=tls&sni=front.example"
+                )
+            )
+            config.getJSONArray("outbounds").getJSONObject(0)
+                .getJSONObject("settings")
+                .put(
+                    "multiplex",
+                    JSONObject()
+                        .put("maxInnerConns", 8)
+                        .put("xudpMaxInnerConns", 16)
+                        .put("maxReuseTimes", 32)
+                        .put("xudpMaxReuseTimes", 64)
+                        .put("xudpProxyUDP443", udp443Policy),
+                )
+            assertPinnedConfigAccepted(config.toString())
+        }
+    }
+
+    @Test
+    fun packagedRuntimeAcceptsVmessMultiplexAndXudpSettings() {
+        val profile = """{"v":"2","ps":"golden-mux","add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","aid":"0","scy":"auto","net":"tcp","type":"none","tls":""}"""
+        val link = "vmess://" + Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(profile.toByteArray(Charsets.UTF_8))
+        val config = JSONObject(NativeVmessConfigConverter.convert(link))
+        config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings")
+            .put(
+                "multiplex",
+                JSONObject()
+                    .put("maxInnerConns", 4)
+                    .put("xudpMaxInnerConns", 12)
+                    .put("maxReuseTimes", 24)
+                    .put("xudpMaxReuseTimes", 48)
+                    .put("xudpProxyUDP443", "reject"),
+            )
+        assertPinnedConfigAccepted(config.toString())
+    }
+
+    @Test
+    fun packagedRuntimeAcceptsMultiplexDisabledDefaults() {
+        val config = JSONObject(
+            NativeVlessConfigConverter.convert(
+                "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=tls&sni=front.example"
+            )
+        )
+        config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings")
+            .put("multiplex", JSONObject().put("maxInnerConns", 0).put("xudpMaxInnerConns", 0))
+        assertPinnedConfigAccepted(config.toString())
+    }
+
+    @Test
     fun acceptsTrojanTlsGoldenProfile() {
         assertPinnedConfigAccepted(
             NativeTrojanConfigConverter.convert(

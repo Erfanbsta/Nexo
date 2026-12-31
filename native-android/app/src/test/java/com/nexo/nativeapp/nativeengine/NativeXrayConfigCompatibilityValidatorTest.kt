@@ -16,6 +16,22 @@ class NativeXrayConfigCompatibilityValidatorTest {
     }
 
     @Test
+    fun acceptsPinnedVlessVmessMultiplexFieldsAndRejectsIgnoredLegacyMux() {
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","settings":{"multiplex":{"maxInnerConns":8,"xudpMaxInnerConns":16,"maxReuseTimes":32,"xudpMaxReuseTimes":64,"xudpProxyUDP443":"allow"}}}]}"""
+        ))
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vmess","settings":{"multiplex":{"maxInnerConns":0,"xudpMaxInnerConns":0}}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","mux":{"enabled":true}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vmess","settings":{"multiplex":{"maxInnerConns":32768}}}]}"""
+        ))
+    }
+
+    @Test
     fun rejectsRemovedNonZeroVmessAlterIdButAllowsZero() {
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
             """{"outbounds":[{"protocol":"vmess","settings":{"alterId":1}}]}"""

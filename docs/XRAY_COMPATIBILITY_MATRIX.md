@@ -90,7 +90,7 @@ Pinned-source findings are recorded in `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_
 
 | Advanced capability | Nexo path | Status | Runtime config-test evidence | Physical-device evidence |
 |---|---|---|---|---|
-| VLESS/VMess Multiplex + XUDP | Raw Xray JSON `outbounds[].settings.multiplex`; `NativeXrayMultiplexPolicy` validates the pinned field set and rejects ignored `outbounds[].mux` | Import-supported | Static policy and JVM fixtures authored in PR #405; packaged libXray config-test not executed | No physical-device evidence |
+| VLESS/VMess Multiplex + XUDP | Raw Xray JSON `outbounds[].settings.multiplex`; `NativeXrayMultiplexPolicy` validates the pinned field set and rejects ignored `outbounds[].mux` | Import-supported | Static policy and JVM fixtures authored in PR #405; packaged libXray golden tests authored in PR #406 for VLESS/VMess and UDP/443 modes, not executed | No physical-device evidence |
 
 FinalMask, QUIC, sockopt, DNS and routing remain incomplete; see the audit for exact upstream fields and Nexo boundaries.
 
