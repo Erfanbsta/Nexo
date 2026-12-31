@@ -96,6 +96,18 @@ class NativeXrayConfigCompatibilityValidatorTest {
     }
 
     @Test
+    fun rejectsWrongQuicFieldTypesAndNonCanonicalEnumValues() {
+        val invalidConfigs = listOf(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"debug":"true"}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"brutalUp":0}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"BBR"}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"bbrProfile":"Standard"}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"force-brutal"}}}}]}"""
+        )
+        invalidConfigs.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+    }
+
+    @Test
     fun validatesFinalMaskOnInboundAndFreedomOutboundStreams() {
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
             """{"inbounds":[{"protocol":"socks","streamSettings":{"finalmask":{"tcp":[{"type":"noise"}]}}}]}"""
