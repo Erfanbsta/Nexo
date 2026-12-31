@@ -57,6 +57,6 @@ internal class NativeGeoDataMetadataStore(private val directory: File) {
 
     private companion object {
         const val FILE_NAME = "nexo-geodata-installed.json"
-        val TAG = Regex("[0-9]{14}")
+        val TAG = Regex("[0-9]{12,14}")
     }
 }
