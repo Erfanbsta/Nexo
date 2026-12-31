@@ -96,6 +96,7 @@ Xray/libXray is the active VPN engine. Import acceptance, config conversion, run
 | [Release guide](docs/RELEASING.md) | Beta/stable release process, signing and device acceptance |
 | [Master development plan](docs/MASTER_DEVELOPMENT_PLAN.md) | Current architecture direction and development priorities |
 | [Project-wide overhaul review](docs/PROJECT_OVERHAUL_REVIEW_2026-12-31.md) | Current static reliability, security and maintenance findings |
+| [Legacy runtime retirement record](docs/LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md) | Source-level evidence for retiring the obsolete process runtime |
 | [Dependency inventory](docs/DEPENDENCIES.md) | Third-party libraries and dependency notes |
 | [Native runtime provenance audit](docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md) | Runtime sources, integrity checks and migration notes |
 | [Native custom routing policy](docs/NATIVE_CUSTOM_ROUTING_POLICY.md) | Routing syntax, precedence and matching behavior |
