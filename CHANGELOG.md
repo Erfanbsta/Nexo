@@ -4,6 +4,7 @@
 
 ### Fixes
 - Subscription refresh now removes stale source-owned profiles before publishing the new DataStore link index, so an interrupted cross-store cleanup can be retried instead of orphaning profiles.
+- Retired the unused Xray/tun2socks child-process stack and generate the native TUN config directly, removing temporary SOCKS credentials and port allocation.
 
 ### New
 - "Import manually" is now a full form for VLESS, VMess, Trojan, Shadowsocks, Hysteria2, WireGuard, SOCKS and HTTP, with transport, TLS/REALITY, Fragment and FinalMask settings. Editing a config uses the same form.
