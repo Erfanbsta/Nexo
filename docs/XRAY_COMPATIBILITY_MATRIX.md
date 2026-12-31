@@ -31,7 +31,8 @@ A check in one column never implies a check in another. A resolver unit test is 
 | HTTPS proxy | TLS-capable HTTP converter and resolver dispatch (PR #344) | Import-supported | PR #353 baseline fixture; golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
 | Hysteria2 / hy2 | `NativeHysteria2ConfigConverter`, resolver dispatch (PR #344); URI hardening in PR #349; the share-link compatibility follow-up accepts legacy `insecure=1` without emitting removed `allowInsecure` | Import-supported; TLS certificate verification remains enabled even when the legacy bypass flag is present | New `insecure=1` pinned-runtime golden fixture golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
 | Raw Xray JSON | bounded payload parser and resolver pass-through | Import-supported only; pass-through is not schema validation | Runtime validator exists in app path; per-feature results not recorded | Not recorded |
-| WireGuard outbound in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `wireguard` | Import-supported (raw JSON only); no WireGuard URI/file importer | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
+| WireGuard link / wg-quick `.conf` | `NativeWireGuardConfigConverter`, resolver dispatch | Import-supported | Desktop Xray `run -test` of a generated config passed; packaged Android runtime not verified | No physical-device evidence |
+| WireGuard outbound in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `wireguard` | Import-supported | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
 | MASQUE outbound/transport in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `masque`; stream config passes through | Import-supported (raw JSON only); no MASQUE URI importer | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
 | SOCKS4 / SOCKS4a | no converter; deliberately rejected | Unsupported / intentionally rejected | N/A | N/A |
 | WireGuard URI / wg-quick `.conf` | `NativeWireGuardConfigConverter`, `NativeProfilePayloadParser`, `NativeProfileConfigResolver` | Import-supported; URI and wg-quick text are converted to Xray WireGuard outbound JSON. wg-quick DNS, firewall hooks and OS routing directives are not represented by this converter. | Unit fixtures added for URI and `.conf` conversion; packaged pinned-runtime config-test not yet verified | No physical-device evidence |
@@ -76,8 +77,8 @@ This table is scoped to the URI converters and the pinned Xray schema. It does n
 | Area | Current implementation | Automated evidence | Remaining status |
 |---|---|---|---|
 | Bootstrap assets | Gradle pins Loyalsoldier release `202610162206`, downloads raw `geoip.dat` / `geosite.dat`, and verifies exact SHA-256 values before packaging | APK assembly and runtime/manifest verification passed in Actions #694 | Source-pinned; no physical-device routing claim |
-| Manual update | Fetches latest release metadata, verifies asset SHA-256 digests and protobuf/category structure, and bounds metadata/download sizes | Native JVM tests cover checksum, malformed data, required categories and shrink rejection | JVM-validated on #694; live upstream update not device-verified |
-| Compatibility guard | Preserves every installed category and rejects member-count shrink; also requires built-in and saved custom routing categories | Native JVM regression tests | Conservative guard may require explicit review for legitimate upstream category reductions |
+| Manual update | Fetches latest release metadata, verifies asset SHA-256 digests and protobuf/category structure, and bounds metadata/download sizes | Native JVM tests cover checksum, malformed data, required categories and large-collapse rejection | JVM-validated on #694; live upstream update not device-verified |
+| Compatibility guard | Preserves every installed category and rejects a large category losing more than half its members; also requires built-in and saved custom routing categories | Native JVM regression tests | Ordinary upstream reductions are accepted |
 | Publication safety | Staged pair + durable recovery journal + shared VPN runtime gate; publication is rejected if VPN starts during download | Native JVM tests cover active runtime and runtime-start-during-download | Source/JVM evidence only; no crash/power-loss or device test recorded |
 | Licensing and attribution | MaxMind GeoLite attribution and use restriction recorded in third-party notices; source provenance recorded in GeoData audit | Documentation/source review | GPL-3.0 / CC-BY-SA-4.0 applicability to compiled data, GeoSite source licenses and redistribution obligations remain for qualified legal review |
 
@@ -95,10 +96,10 @@ The following areas are in the master-plan backlog. Do not advertise them as ful
 - Routing rules, rule precedence, balancers, observatory and health checks.
 - GeoIP/Geosite asset versions, checksums, update/rollback and offline behavior.
 - IPv4/IPv6, app inclusion/exclusion and DNS/no-leak boundaries.
-- WireGuard outbound schema and device-level UDP/TUN behavior.
+- WireGuard device-level UDP/TUN behavior.
 - Hysteria/MASQUE as VLESS stream transports, including settings mapping and device-level UDP behavior.
 
-## Share-link compatibility regression audit (PR under review)
+## Share-link compatibility notes
 
 - Raw spaces in URI display-name fragments are percent-encoded only for URI parsing; the original share link remains the stored payload. Applied across the native URI converters and import metadata parser.
 - VMess `mode=gun` is accepted as the legacy single-mode spelling and emits `grpcSettings.multiMode=false`; `mode=multi` remains `true`.

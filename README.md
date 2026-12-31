@@ -97,7 +97,7 @@ Xray/libXray is the active VPN engine. Import acceptance, config conversion, run
 | [Master development plan](docs/MASTER_DEVELOPMENT_PLAN.md) | Current architecture direction and development priorities |
 | [Dependency inventory](docs/DEPENDENCIES.md) | Third-party libraries and dependency notes |
 | [Native runtime provenance audit](docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md) | Runtime sources, integrity checks and migration notes |
-| [Native custom routing policy](NATIVE_CUSTOM_ROUTING_POLICY.md) | Routing syntax, precedence and matching behavior |
+| [Native custom routing policy](docs/NATIVE_CUSTOM_ROUTING_POLICY.md) | Routing syntax, precedence and matching behavior |
 | [Android deep-link import](docs/ANDROID_DEEP_LINK_IMPORT.md) | Supported import entry points and handling |
 | [Third-party notices](docs/THIRD_PARTY_NOTICES.md) | License and attribution notices |
 | [Security policy](SECURITY.md) | Reporting security issues |

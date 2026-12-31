@@ -19,7 +19,7 @@ The Settings UI exposes an explicit manual update. The updater:
 4. Downloads both raw, uncompressed `.dat` files into same-directory staging files. Metadata is bounded to 2 MiB and each data download to the existing 128 MiB asset limit.
 5. Verifies both SHA-256 digests, protobuf framing, Xray category identifiers and member counts.
 6. Requires the built-in routing categories and all categories referenced by saved custom routing rules to exist.
-7. Rejects a candidate that removes any currently installed category or reduces any existing category's member count. This is deliberately conservative: an upstream cleanup that legitimately shrinks a category requires an explicit compatibility review.
+7. Rejects a candidate that removes any currently installed category, or in which a category of 1,000 or more members loses more than half of them. Smaller reductions are accepted: upstream removes dead domains and addresses in almost every release, so rejecting every reduction blocked every update.
 8. Publishes the pair through the durable transaction journal only after the runtime gate confirms that VPN is still stopped.
 
 No gzip decompression is performed by the current updater; the downloaded release assets are the raw `.dat` files.
@@ -34,7 +34,7 @@ No gzip decompression is performed by the current updater; the downloaded releas
 
 ## Evidence and remaining release gates
 
-- Native JVM coverage includes checksum failure, malformed protobuf, missing required categories, category shrink, active-runtime rejection, runtime-start-during-download rejection and pair replacement.
+- Native JVM coverage includes checksum failure, malformed protobuf, missing required categories, large-category collapse, ordinary category shrink, active-runtime rejection, runtime-start-during-download rejection and pair replacement.
 - GitHub Actions run [#694](https://github.com/Erfanbsta/Nexo/actions/runs/52958808648) on commit `210d2c46b444f9059f190d8f9b8bc4f6d5902b96` passed APK assembly, APK/manifest verification and the Native JVM test task. This does not establish Android instrumentation, physical-device routing behavior or no-leak acceptance.
 - No automatic update worker, arbitrary source URL, Full/Expanded selector or scheduled Xray GeoData updater is enabled.
 - The MaxMind GeoLite attribution statement and use restriction are recorded in `native-android/THIRD_PARTY_NOTICES.md`. This does not settle the separate GPL-3.0 / CC-BY-SA-4.0 status of the compiled datasets, GeoSite upstream inputs, or source-offer obligations; qualified legal review remains required before a stable release. See `XRAY_GEODATA_SOURCE_AUDIT_2026-12-31.md`.

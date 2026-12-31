@@ -10,7 +10,7 @@ Nexo is a Native Android Kotlin + Jetpack Compose application. Releases are crea
 4. If device testing passes, open **Actions → Nexo Android Release → Run workflow** on `main`, select `release_channel=beta`, and set `release_tag=v6.2.0-beta.2`.
 5. The workflow runs repository validation, signs ABI-specific and universal APKs, verifies packaged runtime assets and signatures, calculates SHA-256 checksums, and publishes a GitHub pre-release. It is not a dry run.
 
-The workflow derives the version name from the tag. Its generated versionCode is `GITHUB_RUN_NUMBER + 68`, which is above the checked-in fallback versionCode 68. Do not reuse a published beta tag for a different commit.
+The workflow derives the version name from the tag. Its generated versionCode is `GITHUB_RUN_NUMBER + 1000`, which stays above every published APK (6.1.0 used 695). Do not reuse a published beta tag for a different commit.
 
 ## Permanent Android signing
 

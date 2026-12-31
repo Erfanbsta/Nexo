@@ -25,19 +25,3 @@ data class ProfileReference(
         const val MAX_ENCRYPTED_PAYLOAD_CHARS = 3 * 1024 * 1024
     }
 }
-
-/** Search profile names/groups and apply the requested presentation order without mutating storage. */
-internal fun filterAndSortProfiles(
-    profiles: List<ProfileReference>,
-    query: String,
-    sortByName: Boolean,
-): List<ProfileReference> {
-    val normalizedQuery = query.trim()
-    val matching = profiles.filter { profile ->
-        normalizedQuery.isEmpty() ||
-            profile.displayName.contains(normalizedQuery, ignoreCase = true) ||
-            profile.groupName.orEmpty().contains(normalizedQuery, ignoreCase = true)
-    }
-    return if (sortByName) matching.sortedBy { it.displayName.lowercase() }
-    else matching.sortedBy { it.sortOrder }
-}

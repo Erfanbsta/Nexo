@@ -87,10 +87,11 @@ jobs:
           }
           echo "version_name=$VERSION" >> "$GITHUB_OUTPUT"
 
-          # Keep generated version codes above the checked-in 6.2.0-beta.2 fallback (68).
-          VERSION_CODE=$((GITHUB_RUN_NUMBER + 68))
-          [[ "$VERSION_CODE" -gt 68 ]] || {
-            echo "Release versionCode must exceed the checked-in beta baseline (68)."
+          # Version codes must stay above 695, the code of the published 6.1.0 APK;
+          # Android refuses to install a lower one over it.
+          VERSION_CODE=$((GITHUB_RUN_NUMBER + 1000))
+          [[ "$VERSION_CODE" -gt 695 ]] || {
+            echo "Release versionCode must exceed 6.1.0 (695)."
             exit 1
           }
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"

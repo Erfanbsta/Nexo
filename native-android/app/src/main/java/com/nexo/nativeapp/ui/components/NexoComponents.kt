@@ -505,29 +505,6 @@ fun NexoTextField(
     )
 }
 
-/** Filled blue section heading shared by dense settings cards. */
-@Composable
-fun SectionHeader(@DrawableRes icon: Int, title: String, subtitle: String? = null) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            painterResource(icon),
-            null,
-            Modifier.size(26.dp),
-            tint = MaterialTheme.colorScheme.primary,
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
 /** The tinted square behind a row icon, shared by every settings row. */
 @Composable
 fun RowIcon(@DrawableRes icon: Int, destructive: Boolean = false) {

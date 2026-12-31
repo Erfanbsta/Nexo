@@ -132,43 +132,6 @@ class MainActivity : ComponentActivity() {
               ) {
                 val navController = rememberNavController()
                 nativeNavController = navController
-                var migrationRecoveryMessage by remember { mutableStateOf<String?>(null) }
-                LaunchedEffect(Unit) {
-                    try {
-                        val pending = withContext(Dispatchers.IO) {
-                            container.preferencesRepository.readPendingLegacyMigration()
-                        }
-                        if (pending != null) {
-                            val marker = withContext(Dispatchers.IO) {
-                                container.profileRepository.getMigrationRecord(pending.migrationId)
-                            }
-                            val committed = marker != null &&
-                                marker.snapshotSha256.equals(pending.snapshotSha256, ignoreCase = true) &&
-                                marker.importedCount == pending.profileCount &&
-                                marker.selectedProfileId == pending.selectedProfileId
-                            if (committed) {
-                                withContext(Dispatchers.IO) {
-                                    container.preferencesRepository.selectNativeProfile(pending.selectedProfileId)
-                                    pending.settings?.let { settings ->
-                                        container.preferencesRepository.applyLegacySettings(settings)
-                                    }
-                                    container.preferencesRepository.clearPendingLegacyMigration()
-                                }
-                            } else if (marker == null) {
-                                migrationRecoveryMessage =
-                                    "An earlier data migration did not finish. Your original data has not been changed."
-                            } else {
-                                migrationRecoveryMessage =
-                                    "The pending migration journal does not match the saved completion marker. No preferences were reapplied. Keep the original exported profile data and encrypted backup; do not retry with a different snapshot."
-                            }
-                        }
-                    } catch (failure: CancellationException) {
-                        throw failure
-                    } catch (_: Exception) {
-                        migrationRecoveryMessage =
-                            "A pending migration journal could not be verified. The original source-app data remains untouched; do not delete the original snapshot or recovery backup."
-                    }
-                }
                 var pendingNotificationPermission by remember { mutableStateOf<CompletableDeferred<Boolean>?>(null) }
                 val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                     pendingNotificationPermission?.complete(granted)
@@ -308,7 +271,6 @@ class MainActivity : ComponentActivity() {
                                 subscriptionImporter = NativeSubscriptionImporter(container.profileRepository, container.profileSecretStore),
                                 subscriptionSources = container.subscriptionSources,
                                 subscriptionUserAgent = container.preferencesRepository.migratedSubscriptionUserAgent,
-                                migrationRecoveryMessage = migrationRecoveryMessage,
                                 onSelectProfile = { id -> container.preferencesRepository.selectNativeProfile(id) },
                                 onImportManually = { navController.navigate("new-config") },
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
@@ -318,24 +280,6 @@ class MainActivity : ComponentActivity() {
                             LaunchedEffect(Unit) {
                                 if (pendingSharedProfileLink != null) navController.navigate("import-profile")
                             }
-                        }
-                        screen("profiles") {
-                            NativeProfilesScreen(
-                                profiles = container.profileRepository.observeProfiles(),
-                                selectedProfileId = container.preferencesRepository.selectedProfileId,
-                                cipher = container.profileSecretStore,
-                                onSelectProfile = { id ->
-                                    require(container.profileRepository.findById(id) != null) { "Profile was not found." }
-                                    container.preferencesRepository.selectNativeProfile(id)
-                                },
-                                onImportProfile = { navController.navigate("import-profile") },
-                                onImportLegacySnapshot = { navController.navigate("legacy-migration") },
-                                onEditProfile = { id -> navController.navigate("edit-profile/$id") },
-                                onMoveProfile = { id, direction -> container.profileRepository.move(id, direction) },
-                                onDeleteProfiles = deleteProfiles,
-                                onExportProfiles = exportProfiles,
-                                onBack = { navController.popBackStack() },
-                            )
                         }
                         screen("new-config") {
                             NativeNewConfigScreen(
@@ -426,28 +370,6 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
-                        }
-                        screen("legacy-migration") {
-                            NativeLegacyMigrationScreen(
-                                repository = container.profileRepository,
-                                cipher = container.profileSecretStore,
-                                onMigrationStarting = { pending ->
-                                    withContext(Dispatchers.IO) {
-                                        container.preferencesRepository.savePendingLegacyMigration(pending)
-                                    }
-                                },
-                                onMigrationComplete = { selectedId, legacySettings ->
-                                    withContext(Dispatchers.IO) {
-                                        container.preferencesRepository.selectNativeProfile(selectedId)
-                                        if (legacySettings != null) {
-                                            container.preferencesRepository.applyLegacySettings(legacySettings)
-                                        }
-                                        container.preferencesRepository.clearPendingLegacyMigration()
-                                    }
-                                    migrationRecoveryMessage = null
-                                },
-                                onBack = { navController.popBackStack() },
-                            )
                         }
                         screen("settings") {
                             NativeSettingsScreen(

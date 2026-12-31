@@ -7,13 +7,10 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.nexo.nativeapp.migration.LegacyProfileSnapshotCodec
 import com.nexo.nativeapp.security.ProfilePayloadCipher
 import com.nexo.nativeapp.security.ProfileSecretStore
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
-import org.json.JSONArray
-import org.json.JSONObject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -48,7 +45,6 @@ class AppPreferencesRepository(
     private val serverSortKey = stringPreferencesKey("server_sort")
     private val notificationTrafficSpeedKey = booleanPreferencesKey("notification_traffic_speed_enabled")
     private val textScaleKey = floatPreferencesKey("text_scale_factor")
-    private val pendingLegacyMigrationKey = stringPreferencesKey("pending_legacy_migration_journal")
     /** Native metadata selection only; this does not start or change the active VPN tunnel. */
     val selectedProfileId: Flow<String?> = context.nexoPreferences.data.map { it[selectedProfileKey] }
     val theme: Flow<ThemePreference> = context.nexoPreferences.data.map { values ->
@@ -87,7 +83,7 @@ class AppPreferencesRepository(
     val legacyEngineOptionsJson: Flow<String?> = context.nexoPreferences.data.map {
         decryptSetting(it[legacyEngineOptionsJsonKey])
     }
-    val reduceMotionEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[reduceMotionKey] ?: true }
+    val reduceMotionEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[reduceMotionKey] ?: false }
     val notificationProfileDetailsEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[notificationProfileDetailsKey] ?: true }
     val notificationTrafficSpeedEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[notificationTrafficSpeedKey] ?: true }
     val serverSort: Flow<String?> = context.nexoPreferences.data.map { it[serverSortKey] }
@@ -119,154 +115,6 @@ class AppPreferencesRepository(
         val validated = validateBlockedApplications(packageNames)
         editPreferences { values -> values[blockedApplicationsKey] = validated.toSet() }
     }
-    /** Applies the reviewed, portable subset of Flutter preferences in one DataStore transaction. */
-    suspend fun applyLegacySettings(settings: LegacyAppSettings) {
-        val blocked = validateBlockedApplications(settings.blockedApplications)
-        val encryptedRoutingRules = settings.routingRules?.let(::encryptSetting)
-        val encryptedUserAgent = settings.subscriptionUserAgent?.let(::encryptSetting)
-        val encryptedCustomDnsEndpoint = settings.customDnsEndpoint?.let(::encryptSetting)
-        val encryptedEngineOptions = settings.engineOptionsJson?.let(::encryptSetting)
-        editPreferences { values ->
-            settings.theme?.let { values[themeKey] = it.uppercase() }
-            settings.hapticsEnabled?.let { values[hapticsKey] = it }
-            settings.reduceMotion?.let { values[reduceMotionKey] = it }
-            settings.textScale?.let { values[textScaleKey] = it }
-            settings.dnsMode?.let { values[legacyDnsModeKey] = it }
-            encryptedRoutingRules?.let { values[legacyRoutingRulesKey] = it }
-            values[blockedApplicationsKey] = blocked.toSet()
-            encryptedUserAgent?.let { values[legacySubscriptionUserAgentKey] = it }
-            encryptedCustomDnsEndpoint?.let { values[legacyCustomDnsEndpointKey] = it }
-            settings.customDnsBootstrap?.let { values[legacyCustomDnsBootstrapKey] = it }
-            encryptedEngineOptions?.let { values[legacyEngineOptionsJsonKey] = it }
-        }
-    }
-
-    /** Persist the minimal encrypted journal needed to finish settings/selection after process death. */
-    suspend fun savePendingLegacyMigration(pending: PendingLegacyMigration) {
-        require(pending.migrationId.isNotBlank() && pending.migrationId.length <= 128 &&
-            pending.migrationId.none(Char::isISOControl) &&
-            pending.snapshotSha256.matches(Regex("[a-fA-F0-9]{64}")) &&
-            pending.migrationId == java.util.UUID.nameUUIDFromBytes(
-                pending.snapshotSha256.lowercase().toByteArray(Charsets.UTF_8),
-            ).toString() &&
-            (pending.selectedProfileId == null ||
-                pending.selectedProfileId.length in 1..LegacyProfileMigrationPreflight.MAX_PROFILE_ID_LENGTH &&
-                    pending.selectedProfileId.none(Char::isISOControl)) &&
-            pending.profileCount in 0..LegacyProfileMigrationPreflight.MAX_PROFILE_COUNT &&
-            pending.schemaVersion in LegacyProfileMigrationPreflight.LEGACY_SCHEMA_VERSION..LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION) {
-            "Pending migration journal is invalid."
-        }
-        pending.settings?.let { settings ->
-            LegacyProfileMigrationPreflight.prepare(
-                LegacyProfileExportSnapshot(
-                    LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION,
-                    null,
-                    emptyList(),
-                    settings,
-                ),
-            )
-        }
-        val settingsJson = pending.settings?.let(::encodeLegacySettings)
-        require(pending.schemaVersion != LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION || settingsJson != null) {
-            "Version 2 pending migration journal requires settings."
-        }
-        val json = JSONObject().apply {
-            put("migrationId", pending.migrationId)
-            put("snapshotSha256", pending.snapshotSha256.lowercase())
-            put("profileCount", pending.profileCount)
-            put("selectedProfileId", pending.selectedProfileId ?: JSONObject.NULL)
-            put("schemaVersion", pending.schemaVersion)
-            put("settings", settingsJson ?: JSONObject.NULL)
-        }.toString()
-        val plaintext = json.toByteArray(Charsets.UTF_8)
-        val encrypted = try {
-            cipher.encrypt(plaintext)
-        } finally {
-            plaintext.fill(0)
-        }
-        editPreferences { values -> values[pendingLegacyMigrationKey] = encrypted }
-    }
-
-    /** Reads and validates the Keystore-encrypted journal without applying it. */
-    suspend fun readPendingLegacyMigration(): PendingLegacyMigration? {
-        val encrypted = context.nexoPreferences.data.first()[pendingLegacyMigrationKey] ?: return null
-        val plaintext = cipher.decrypt(encrypted)
-        try {
-            val jsonText = Charsets.UTF_8.newDecoder()
-                .onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT)
-                .decode(ByteBuffer.wrap(plaintext))
-                .toString()
-            val root = JSONObject(jsonText)
-            val schemaVersion = root.getInt("schemaVersion")
-            val settingsObject = if (root.has("settings") && !root.isNull("settings")) {
-                root.getJSONObject("settings")
-            } else null
-            val settings = settingsObject?.let { raw ->
-                val snapshot = JSONObject()
-                    .put("schemaVersion", LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION)
-                    .put("selectedProfileId", JSONObject.NULL)
-                    .put("profiles", JSONArray())
-                    .put("settings", raw)
-                LegacyProfileSnapshotCodec.decode(snapshot.toString()).settings
-            }
-            val pending = PendingLegacyMigration(
-                migrationId = root.getString("migrationId"),
-                snapshotSha256 = root.getString("snapshotSha256"),
-                profileCount = root.getInt("profileCount"),
-                selectedProfileId = if (root.isNull("selectedProfileId")) null else root.getString("selectedProfileId"),
-                settings = settings,
-                schemaVersion = schemaVersion,
-            )
-            require(pending.migrationId.isNotBlank() && pending.migrationId.length <= 128 &&
-                pending.migrationId.none(Char::isISOControl) &&
-                pending.snapshotSha256.matches(Regex("[a-fA-F0-9]{64}")) &&
-                pending.migrationId == java.util.UUID.nameUUIDFromBytes(
-                    pending.snapshotSha256.lowercase().toByteArray(Charsets.UTF_8),
-                ).toString() &&
-                (pending.selectedProfileId == null ||
-                    pending.selectedProfileId.length in 1..LegacyProfileMigrationPreflight.MAX_PROFILE_ID_LENGTH &&
-                        pending.selectedProfileId.none(Char::isISOControl)) &&
-                pending.profileCount in 0..LegacyProfileMigrationPreflight.MAX_PROFILE_COUNT &&
-                pending.schemaVersion in LegacyProfileMigrationPreflight.LEGACY_SCHEMA_VERSION..LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION &&
-                (pending.schemaVersion != LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION || pending.settings != null)) {
-                "Pending migration journal is invalid."
-            }
-            pending.settings?.let {
-                LegacyProfileMigrationPreflight.prepare(
-                    LegacyProfileExportSnapshot(
-                        LegacyProfileMigrationPreflight.SUPPORTED_SCHEMA_VERSION,
-                        null,
-                        emptyList(),
-                        it,
-                    ),
-                )
-            }
-            return pending
-        } finally {
-            plaintext.fill(0)
-        }
-    }
-
-    suspend fun clearPendingLegacyMigration() {
-        editPreferences { it.remove(pendingLegacyMigrationKey) }
-    }
-
-    private fun encodeLegacySettings(settings: LegacyAppSettings): JSONObject =
-        JSONObject().apply {
-            put("dnsMode", settings.dnsMode ?: JSONObject.NULL)
-            put("routingRules", settings.routingRules ?: JSONObject.NULL)
-            put("blockedApplications", JSONArray(settings.blockedApplications))
-            put("subscriptionUserAgent", settings.subscriptionUserAgent ?: JSONObject.NULL)
-            put("customDnsEndpoint", settings.customDnsEndpoint ?: JSONObject.NULL)
-            put("customDnsBootstrap", settings.customDnsBootstrap ?: JSONObject.NULL)
-            put("engineOptions", settings.engineOptionsJson?.let(::JSONObject) ?: JSONObject.NULL)
-            put("theme", settings.theme ?: JSONObject.NULL)
-            put("hapticsEnabled", settings.hapticsEnabled ?: JSONObject.NULL)
-            put("reduceMotion", settings.reduceMotion ?: JSONObject.NULL)
-            put("textScale", settings.textScale?.toDouble() ?: JSONObject.NULL)
-        }
-
     /**
      * Persist editable Native DNS/routing/split-tunnel and subscription settings in one
      * DataStore transaction. Sensitive rule text, Custom DoH endpoint and User-Agent

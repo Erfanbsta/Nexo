@@ -267,6 +267,7 @@ private fun fetchNexoRelease(includePreReleases: Boolean): NexoRelease? {
         val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(2_000_001) }
         check(body.length <= 2_000_000) { "GitHub release response exceeded the size limit." }
         val releases = JSONArray(body)
+        var newest: NexoRelease? = null
         for (index in 0 until releases.length()) {
             val item = releases.getJSONObject(index)
             if (item.optBoolean("draft", false)) continue
@@ -296,8 +297,9 @@ private fun fetchNexoRelease(includePreReleases: Boolean): NexoRelease? {
                     break
                 }
             }
-            if (selected != null) {
-                return NexoRelease(
+            val newerThanFound = newest?.let { compareNexoVersions(tag.removePrefix("v"), it.tag.removePrefix("v")) > 0 } ?: true
+            if (selected != null && newerThanFound) {
+                newest = NexoRelease(
                     tag = tag,
                     title = item.optString("name", tag),
                     notes = item.optString("body", "").trim(),
@@ -306,7 +308,7 @@ private fun fetchNexoRelease(includePreReleases: Boolean): NexoRelease? {
                 )
             }
         }
-        return null
+        return newest
     } finally {
         connection.disconnect()
     }

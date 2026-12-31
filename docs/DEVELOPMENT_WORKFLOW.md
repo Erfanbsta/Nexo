@@ -91,7 +91,7 @@ When a PR changes engine configuration, require the exact packaged libXray confi
 - The assistant may prepare branches, code, tests, documentation and PRs.
 - The repository owner reviews and merges PRs.
 - Never merge a PR, create a release tag, sign, publish a GitHub Release or distribute an APK without explicit user approval.
-- The final release must pass `docs/RELEASE_CANDIDATE_CHECKLIST.md`, preserve the permanent signing key and installed user data, and satisfy the Stable/Beta gates in `docs/RELEASING.md`.
+- The final release must pass the device checks in `docs/RELEASING.md`, preserve the permanent signing key and installed user data, and satisfy its Stable/Beta gates.
 - A green build is necessary but not sufficient for a stable VPN release.
 
 ## 8. Completion definition

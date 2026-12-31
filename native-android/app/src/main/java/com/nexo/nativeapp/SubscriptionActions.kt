@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.data.NativeSubscriptionSource
@@ -39,16 +40,18 @@ internal class SubscriptionActions(
     val delete: (NativeSubscriptionSource) -> Unit,
 )
 
-/** Add, refresh, edit and delete of saved sources, including their dialogs. Refresh only adds. */
+/** Add, refresh, edit and delete of saved sources, including their dialogs. */
 @Composable
 internal fun rememberSubscriptionActions(
     sources: NativeSubscriptionSourceRepository,
     fetcher: NativeSubscriptionFetcher,
     importer: NativeSubscriptionImporter,
     userAgent: String?,
+    selectedProfileId: String?,
     onRefreshed: (String) -> Unit,
 ): SubscriptionActions {
     val scope = rememberCoroutineScope()
+    val selectedId by rememberUpdatedState(selectedProfileId)
     val clipboard = LocalClipboardManager.current
     var failure by remember { mutableStateOf<String?>(null) }
     var refreshingId by remember { mutableStateOf<String?>(null) }
@@ -83,7 +86,13 @@ internal fun rememberSubscriptionActions(
             // Leaving the screen must not separate imported profiles from their source.
             withContext(NonCancellable + Dispatchers.Default) {
                 importer.refreshContent(content, source.id).also {
-                    sources.setLinkedProfiles(source.id, it.sourceProfileIds)
+                    sources.replaceLinkedProfiles(
+                        source.id,
+                        it.sourceProfileIds,
+                        keepProfileId = selectedId,
+                        // An entry Nexo could not read may still be a known config, so nothing is removed then.
+                        removeMissing = it.skippedCount == 0,
+                    )
                     sources.recordFetchResult(source.id, true, "OK")
                 }
             }
