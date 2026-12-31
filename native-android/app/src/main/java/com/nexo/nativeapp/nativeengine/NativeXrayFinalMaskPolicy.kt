@@ -346,8 +346,7 @@ internal object NativeXrayFinalMaskPolicy {
             if (scheme == "https") {
                 uri.port == -1 || uri.port in 1..65535
             } else {
-                uri.rawPath.isNullOrEmpty() && uri.rawQuery == null && uri.rawFragment == null &&
-                    (uri.port == -1 || uri.port in 1..65535)
+                uri.port == -1 || uri.port in 1..65535
             }
         }.getOrDefault(false)
     }
