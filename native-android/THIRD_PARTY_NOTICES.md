@@ -1,10 +1,6 @@
-# Third-party notices — Native Android runtime research
+# Third-party notices — Native Android
 
-> **Scope clarification:** The Flutter-branded Android package discussed below is a legacy runtime research/provenance reference and is not itself a Flutter runtime in the current app. Current dependency usage is described in `../docs/DEPENDENCIES.md`. Preserve this notice while any bundled AAR assets or derived components remain; do not interpret this research note as a complete current SBOM/license audit.
-
-> **Scope clarification:** The Flutter-branded Android package discussed below is a legacy runtime research/provenance reference and is not itself a Flutter runtime in the current app. Current dependency usage is described in `../docs/DEPENDENCIES.md`. Preserve this notice while any bundled AAR assets or derived components remain; do not interpret this research note as a complete current SBOM/license audit.
-
-# Third-party notices — Native Android runtime research
+> **Scope clarification:** The Flutter-branded Android package discussed below is a legacy runtime research/provenance reference and is not itself a Flutter runtime in the current app. Current dependency usage is described in `../docs/DEPENDENCIES.md`. Preserve this notice while any bundled AAR assets or derived components remain; do not interpret this document as a complete current SBOM/license audit.
 
 ## flutter_vless Android integration
 
@@ -84,5 +80,18 @@ The app's generated bootstrap GeoData and manual updater consume the data-only r
 - GeoSite SHA-256: `8474140bc89940897ee2b629be8fc92f34a496bd32e45829605d17715f4340d6`
 - Upstream README: https://github.com/Loyalsoldier/v2ray-rules-dat#readme
 - Upstream license file: https://github.com/Loyalsoldier/v2ray-rules-dat/blob/master/LICENSE
+- GeoIP generator project and license files: https://github.com/Loyalsoldier/geoip (CC-BY-SA-4.0 and GPL-3.0 are both documented upstream)
+- MaxMind GeoLite EULA (updated 2026-02-12): https://www.maxmind.com/en/geolite/eula
+- MaxMind guidance for applications distributed to external users: https://support.maxmind.com/knowledge-base/articles/sell-or-display-data-from-geolite-databases-and-web-services
 
-The upstream repository is GPL-3.0 licensed. Its GeoIP generation project documents CC-BY-SA-4.0 and GPL-3.0 licensing and identifies GeoLite2 data from MaxMind among its inputs. The exact redistribution, attribution, and source-notice obligations for the compiled data files have **not** yet received legal review. Do not treat these references as a completed license determination; complete that review and include all required notices before a stable release.
+### GeoLite attribution and use restriction
+
+This product includes GeoLite Data created by MaxMind, available from https://www.maxmind.com.
+
+MaxMind's published GeoLite terms require attribution when GeoLite data is used in applications available to users outside the developer's organization. They also prohibit using GeoLite data to identify or locate a specific household, individual, or street address, and prohibit the specified FCRA-related uses. Nexo uses this dataset for network routing categories, not for identifying people or precise locations.
+
+### Licensing status — not a completed legal opinion
+
+The upstream `v2ray-rules-dat` repository is GPL-3.0 licensed. Its GeoIP generator project documents both CC-BY-SA-4.0 and GPL-3.0, and states that it uses MaxMind GeoLite2 Country data as well as additional IP-list sources. The GeoSite build also incorporates multiple domain-list sources. The applicable terms for the compiled `.dat` outputs, combined datasets, redistribution inside an APK, and any share-alike/source-offer obligations have **not** been determined by this engineering review.
+
+The attribution above addresses the explicit MaxMind attribution guidance; it does not resolve the separate GPL/CC-BY-SA and upstream-source questions. Obtain a qualified legal review of the exact release assets and distribution model before publishing a stable release.
