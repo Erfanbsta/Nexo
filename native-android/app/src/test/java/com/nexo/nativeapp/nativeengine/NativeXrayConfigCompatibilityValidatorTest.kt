@@ -75,7 +75,7 @@ class NativeXrayConfigCompatibilityValidatorTest {
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"fragment","settings":{"length":"1-2"}}],"udp":[{"type":"noise","settings":{}},{"type":"salamander","settings":{"password":"synthetic"}}]}}}]}"""
         ))
         assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
-            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"xmc"}],"udp":[{"type":"turn"}]}}}]}"""
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"xmc","settings":{"password":"synthetic","profiles":[{"username":"NexoTest","uuid":"123e4567-e89b-12d3-a456-426614174000","texturesValue":"dGVzdA==","texturesSignature":"c2ln"}]}}],"udp":[{"type":"turn","settings":{"servers":[{"server":"turn.example:3478","username":"synthetic","password":"synthetic"}]}}]}}}]}"""
         ))
     }
 

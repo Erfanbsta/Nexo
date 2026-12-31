@@ -108,7 +108,7 @@ class NativeXrayConfigAssemblerTest {
         val assembled = NativeXrayConfigAssembler().assemble(
             """{
                 "inbounds":[{"tag":"existing","protocol":"socks","port":1080}],
-                "outbounds":[{"tag":"proxy","protocol":"vless"},{"tag":"direct","protocol":"freedom"}],
+                "outbounds":[{"tag":"proxy","protocol":"vless"},{"tag":"direct","protocol":"freedom"},{"tag":"block","protocol":"blackhole"}],
                 "routing":{"rules":[
                     {"type":"field","outboundTag":"direct"},
                     {"type":"field","domain":["blocked.example"],"outboundTag":"block"}
@@ -133,7 +133,7 @@ class NativeXrayConfigAssemblerTest {
         val assembled = NativeXrayConfigAssembler().assemble(
             """{
                 "inbounds":[{"tag":"existing","port":"20000-20010","protocol":"socks"}],
-                "outbounds":[{"tag":"proxy","protocol":"vless"}],
+                "outbounds":[{"tag":"proxy","protocol":"vless"},{"tag":"direct","protocol":"freedom"}],
                 "routing":{"rules":[{"type":"field","domain":["example.com"],"outboundTag":"direct"}]}
             }"""
         )
