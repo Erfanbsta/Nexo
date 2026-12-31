@@ -94,6 +94,7 @@ internal object NativeXrayFinalMaskPolicy {
                 "xicmp" -> validateXicmp(settingsObject)
                 "xdns" -> validateXdns(settingsObject)
                 "turn" -> validateTurn(settingsObject)
+                "xmc" -> validateXmc(settingsObject)
                 "realm" -> validateRealm(settingsObject)
                 "udphop" -> validateUdpHop(settingsObject)
             }
@@ -566,6 +567,145 @@ internal object NativeXrayFinalMaskPolicy {
             uri.rawUserInfo == null && uri.rawPath.isNullOrEmpty() &&
                 !uri.host.isNullOrBlank() && uri.port in 1..65535
         }.getOrDefault(false)
+    }
+
+    private fun validateXmc(s: JSONObject) {
+        val allowed = setOf("hostname", "profiles", "password", "paddings", "yggdrasil",
+            "nopadding", "datachannel", "paddingchannel", "protocolversion")
+        for (key in s.keys()) require(normalize(key) in allowed) {
+            "Unsupported Xray XMC setting."
+        }
+        val hostname = field(s, "hostname")
+        require(hostname == null || hostname is String) { "XMC hostname must be a string." }
+        val password = field(s, "password")
+        require(password == null || password is String) { "XMC password must be a string." }
+        val noPadding = field(s, "nopadding")
+        require(noPadding == null || noPadding is Boolean) { "XMC noPadding must be a boolean." }
+        val protocolVersion = field(s, "protocolversion")
+        if (protocolVersion != null) {
+            val version = exactLong(protocolVersion)
+                ?: throw IllegalArgumentException("XMC protocolVersion must be an unsigned integer.")
+            require(version in 0L..4294967295L) { "XMC protocolVersion is outside uint32." }
+        }
+        for (key in setOf("datachannel", "paddingchannel")) {
+            val value = field(s, key)
+            require(value == null || value is String) { "XMC channel IDs must be strings." }
+        }
+
+        val paddingsValue = field(s, "paddings")
+        if (paddingsValue != null) {
+            val paddings = paddingsValue as? JSONArray
+                ?: throw IllegalArgumentException("XMC paddings must be an array.")
+            require(noPadding != true || paddings.length() == 0) {
+                "XMC noPadding and non-empty paddings are mutually exclusive."
+            }
+            require(paddings.length() <= 64) { "XMC has too many padding turns." }
+            for (index in 0 until paddings.length()) {
+                val turn = paddings.opt(index) as? JSONObject
+                    ?: throw IllegalArgumentException("XMC padding turn must be an object.")
+                for (key in turn.keys()) require(normalize(key) in setOf("length", "direction", "delay")) {
+                    "Unsupported XMC padding turn field."
+                }
+                val length = parseIntRange(field(turn, "length"), "XMC padding length")
+                require(length.first >= 1L && length.second <= 1048576L) {
+                    "XMC padding length is outside the supported bounds."
+                }
+                val delayValue = field(turn, "delay")
+                if (delayValue != null) {
+                    val delay = parseIntRange(delayValue, "XMC padding delay", defaultZero = true)
+                    require(delay.first >= 0L && delay.second <= 86400000L) {
+                        "XMC padding delay is outside the supported bounds."
+                    }
+                }
+                val direction = field(turn, "direction") as? String
+                require(direction in setOf("c2s", "client-to-server", "s2c", "server-to-client")) {
+                    "XMC padding direction is invalid."
+                }
+            }
+        }
+
+        val profilesValue = field(s, "profiles")
+        val profiles = profilesValue as? JSONArray
+        require(profilesValue == null || profiles != null) { "XMC profiles must be an array." }
+        if (profiles != null) for (index in 0 until profiles.length()) {
+            val profile = profiles.opt(index) as? JSONObject
+                ?: throw IllegalArgumentException("XMC profile must be an object.")
+            for (key in profile.keys()) require(normalize(key) in
+                setOf("username", "uuid", "texturesvalue", "texturessignature")) {
+                "Unsupported XMC profile field."
+            }
+            val username = field(profile, "username") as? String
+                ?: throw IllegalArgumentException("XMC profile username is required.")
+            require(Regex("^[A-Za-z0-9_]{3,16}$").matches(username)) {
+                "XMC profile username is invalid."
+            }
+            val uuid = field(profile, "uuid") as? String
+                ?: throw IllegalArgumentException("XMC profile UUID is required.")
+            require(Regex("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$").matches(uuid)) {
+                "XMC profile UUID is invalid."
+            }
+            require((field(profile, "texturesvalue") as? String)?.isNotEmpty() == true &&
+                (field(profile, "texturessignature") as? String)?.isNotEmpty() == true) {
+                "XMC profile texture value and signature are required."
+            }
+        }
+
+        val yggdrasilValue = field(s, "yggdrasil")
+        if (yggdrasilValue != null) {
+            val yggdrasil = yggdrasilValue as? JSONObject
+                ?: throw IllegalArgumentException("XMC yggdrasil must be an object.")
+            for (key in yggdrasil.keys()) require(normalize(key) in
+                setOf("api", "username", "password", "player", "allow")) {
+                "Unsupported XMC Yggdrasil field."
+            }
+            val api = field(yggdrasil, "api") as? String
+                ?: throw IllegalArgumentException("XMC Yggdrasil API is required.")
+            val uri = runCatching { java.net.URI(api) }.getOrNull()
+                ?: throw IllegalArgumentException("XMC Yggdrasil API URL is invalid.")
+            require(uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank() &&
+                uri.rawQuery.isNullOrEmpty() && uri.rawFragment.isNullOrEmpty()) {
+                "XMC Yggdrasil API must be an HTTP(S) root without query or fragment."
+            }
+            val user = field(yggdrasil, "username")
+            val secret = field(yggdrasil, "password")
+            require((user == null || user is String) && (secret == null || secret is String) &&
+                ((user as? String).orEmpty().isEmpty() == (secret as? String).orEmpty().isEmpty())) {
+                "XMC Yggdrasil username and password must be strings set together."
+            }
+            val player = field(yggdrasil, "player")
+            require(player == null || (player is String && (player.isEmpty() ||
+                Regex("^[A-Za-z0-9_]{3,16}$").matches(player)))) {
+                "XMC Yggdrasil player name is invalid."
+            }
+            val allowValue = field(yggdrasil, "allow")
+            if (allowValue != null) {
+                val allow = allowValue as? JSONArray
+                    ?: throw IllegalArgumentException("XMC Yggdrasil allow must be an array.")
+                for (index in 0 until allow.length()) {
+                    val entry = allow.opt(index) as? JSONObject
+                        ?: throw IllegalArgumentException("XMC Yggdrasil allow entry must be an object.")
+                    for (key in entry.keys()) require(normalize(key) in setOf("uuid", "name")) {
+                        "Unsupported XMC Yggdrasil allow field."
+                    }
+                    val uuid = field(entry, "uuid") as? String
+                        ?: throw IllegalArgumentException("XMC Yggdrasil allow UUID is required.")
+                    require(Regex("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$").matches(uuid)) {
+                        "XMC Yggdrasil allow UUID is invalid."
+                    }
+                    require(field(entry, "name") == null || field(entry, "name") is String)
+                }
+            }
+        } else {
+            require((password as? String)?.isNotEmpty() == true) {
+                "XMC legacy mode requires a non-empty password."
+            }
+            require((password as String).toByteArray(Charsets.UTF_8).size <= 113) {
+                "XMC legacy password exceeds the pinned limit."
+            }
+            require(profiles != null && profiles.length() > 0) {
+                "XMC legacy mode requires at least one profile."
+            }
+        }
     }
 
     private fun validateTurn(s: JSONObject) {
