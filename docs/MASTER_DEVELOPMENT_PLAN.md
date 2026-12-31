@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Current roadmap baseline:** `main` at `4c9700dc0a08ef244d859b280b91bb4ac7fce2a6` after PR #401; release track remains `v6.2.0-beta.2`. The project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
+**Current roadmap baseline:** `main` at `12ea99385d0744709cc3ad5e3254751ef5895151` after PR #402; release track remains `v6.2.0-beta.2`. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
 **Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
@@ -140,7 +140,7 @@ The following status is tied to the pinned engine and the exact repository commi
 
 - Engine pin: official libXray `v26.12.22`, embedded Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`.
 - PRs #342–#345 and #346, #348–#354 are merged into `main`. PR #347 was merged into its feature dependency branch; PR #354 subsequently brought its VLESS mKCP work into `main`.
-- Historical source-audit baseline: `b509e1ae86c3605dfdd0cf070738ac0847ebc5bc`. Current main baseline is `210d2c46b444f9059f190d8f9b8bc4f6d5902b96`; Actions run #694 on that exact commit passed APK assembly, APK/manifest verification and Native JVM tests. This run did not execute Android instrumentation or physical-device acceptance.
+- Historical source-audit baseline: `b509e1ae86c3605dfdd0cf070738ac0847ebc5bc`. Historical main baseline was `210d2c46b444f9059f190d8f9b8bc4f6d5902b96`; Actions run #694 on that exact commit passed APK assembly, APK/manifest verification and Native JVM tests. PR #401 and #402 merged after that run, so it does not validate current main. This run did not execute Android instrumentation or physical-device acceptance.
 - At that historical baseline, Actions run #52623543500: APK assembly and Android manifest/runtime verification passed; Native JVM unit tests failed because `NativeProfilePayloadParserTest.rejectsVlessLinkWithUnsupportedTransportDuringImport` still expected `type=kcp` to be rejected after VLESS mKCP support was merged. This is a stale negative test, not a compile/APK assembly failure. The corresponding follow-up changed the negative fixture to an actually unknown transport (`made-up`).
 - The earlier green run #52613852114 belonged to older commit `6aee66c0750eaaa78ea863753001363d4950757a`; it is not evidence that the current main commit is green.
 - PR #344 closed Hysteria2/hy2 and HTTPS resolver dispatch gaps. PR #349 is merged and hardens Hysteria2 URI aliases, numeric values, obfuscation and port-hopping validation.
