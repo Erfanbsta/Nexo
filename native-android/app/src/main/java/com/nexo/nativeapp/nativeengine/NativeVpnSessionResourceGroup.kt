@@ -6,9 +6,9 @@ import java.util.concurrent.CountDownLatch
 /**
  * Aggregates every resource belonging to one VPN session.
  *
- * Resources are closed in reverse registration order. Register foundational
- * resources first (broker, then TUN), and dependent processes last, so children
- * stop before the TUN is released and the broker/resolver closes last.
+ * Resources are closed in reverse registration order. Register shared dependencies
+ * first, then the Android-owned TUN, then the in-process libXray runtime. Teardown
+ * therefore stops libXray before releasing the TUN and closes protection/DNS helpers last.
  * Closing is terminal; late resources are immediately closed and never revive
  * a stopped/revoked session.
  */
@@ -92,23 +92,6 @@ internal class NativeVpnSessionResourceGroup : Closeable {
     /** True only while new work can still be admitted to this session. */
     val isAccepting: Boolean
         get() = synchronized(lock) { !closed && !closing }
-
-    /**
-     * Moves an already-owned resource to the end of registration order.
-     * Use only when a dependency becomes known after startup (for example, Xray
-     * must pass its protection handshake before TUN establishment, but must still
-     * stop before the TUN is released). Close order remains reverse registration.
-     */
-    fun moveToEnd(resource: Closeable): Boolean = synchronized(lock) {
-        if (closed || closing) return@synchronized false
-        val index = resources.indexOfFirst { it === resource }
-        if (index < 0) return@synchronized false
-        if (index != resources.lastIndex) {
-            resources.removeAt(index)
-            resources.add(resource)
-        }
-        true
-    }
 
     /** Check identity ownership without exposing the mutable resource collection. */
     fun owns(resource: Closeable): Boolean = synchronized(lock) {
