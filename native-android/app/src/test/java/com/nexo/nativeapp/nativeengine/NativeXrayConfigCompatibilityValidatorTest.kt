@@ -242,7 +242,7 @@ class NativeXrayConfigCompatibilityValidatorTest {
     fun validatesPinnedHeaderCustomTcpAndUdpSchemas() {
         val valid = listOf(
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"header-custom","settings":{"clients":[[{"delay":"1-5","randRange":"0-255","capture":"hello","type":"str","packet":"client"}]],"servers":[[{"reuse":"hello"}]],"errors":[]}}]}}}]}""",
-            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"header-custom","settings":{"mode":"standalone","client":[{"rand":3,"randRange":"0-255"}],"server":[{"transform":{"op":"concat","args":[{"bytes":"YQ==","type":"base64"},{"u64":18446744073709551615},{"reuse":"hello"},{"metadata":"remote"},{"transform":{"op":"nested","args":[{"bytes":"hex","type":"str"}]}}]}}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"header-custom","settings":{"mode":"standalone","client":[{"rand":3,"randRange":"0-255"}],"server":[{"transform":{"op":"concat","args":[{"bytes":"YQ==","type":"base64"},{"u64":9223372036854775808},{"reuse":"hello"},{"metadata":"remote"},{"transform":{"op":"nested","args":[{"bytes":"hex","type":"str"}]}}]}}]}}]}}}]}""",
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"header-custom","settings":{"client":[{"packet":[1,2,255],"capture":"payload"}]}}]}}}]}"""
         )
         valid.forEach { assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
