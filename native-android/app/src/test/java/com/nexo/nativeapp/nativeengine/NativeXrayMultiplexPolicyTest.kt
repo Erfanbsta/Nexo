@@ -42,6 +42,9 @@ class NativeXrayMultiplexPolicyTest {
             """{"xudpMaxReuseTimes":4294967296}""",
             """{"xudpProxyUDP443":"drop"}""",
             """{"maxInnerConns":1,"MAXINNERCONNS":2}""",
+            """{"unknownOption":true}""",
+            """{"maxInnerConns":null}""",
+            """{"xudpProxyUDP443":null}""",
         )
         invalid.forEach { multiplex ->
             assertTrue("Expected invalid multiplex value to fail: $multiplex", runCatching {
