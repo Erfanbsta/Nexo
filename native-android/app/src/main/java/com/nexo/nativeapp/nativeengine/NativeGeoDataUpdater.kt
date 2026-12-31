@@ -169,7 +169,7 @@ internal class NativeGeoDataUpdater(
         val shrunk = previous.filter { (name, count) -> (candidate[name] ?: -1) < count }
         if (shrunk.isNotEmpty()) {
             val details = shrunk.entries.sortedBy { it.key }.joinToString { "${it.key} (${it.value} -> ${candidate[it.key]})" }
-            throw IOException("$label update rejected because existing category contents would shrink: $details. Existing GeoData was kept.")
+            throw IOException("$label update rejected because existing category member counts would decrease: $details. Existing GeoData was kept.")
         }
     }
 
