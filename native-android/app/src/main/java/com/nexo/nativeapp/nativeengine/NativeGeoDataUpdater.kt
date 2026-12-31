@@ -13,7 +13,7 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Inert updater for the official XTLS GeoIP Lite + GeoSite Standard pair.
+ * Inert updater for the versioned Loyalsoldier GeoIP + GeoSite pair.
  * It rejects active sessions and serializes the final replacement with VPN startup.
  */
 internal class NativeGeoDataUpdater(
@@ -70,11 +70,11 @@ internal class NativeGeoDataUpdater(
         val json = try {
             JSONObject(bytes.toString(Charsets.UTF_8))
         } catch (failure: Exception) {
-            throw IOException("Official GeoData release metadata is invalid.", failure)
+            throw IOException("Loyalsoldier GeoData release metadata is invalid.", failure)
         }
         val tag = json.optString("tag_name").takeIf { RELEASE_TAG.matches(it) }
-            ?: throw IOException("Official GeoData release tag is invalid.")
-        val assetsJson = json.optJSONArray("assets") ?: throw IOException("Official GeoData asset list is missing.")
+            ?: throw IOException("Loyalsoldier GeoData release tag is invalid.")
+        val assetsJson = json.optJSONArray("assets") ?: throw IOException("Loyalsoldier GeoData asset list is missing.")
         val assets = mutableMapOf<String, DownloadAsset>()
         for (index in 0 until assetsJson.length()) {
             val item = assetsJson.optJSONObject(index) ?: continue
@@ -92,7 +92,7 @@ internal class NativeGeoDataUpdater(
     private fun downloadAndVerify(asset: DownloadAsset, destination: File) {
         val connection = connectionFactory(asset.url)
         try {
-            connection.writeBounded(destination, MAX_COMPRESSED_BYTES)
+            connection.writeBounded(destination, MAX_DOWNLOAD_BYTES)
             if (!MessageDigest.isEqual(
                     sha256(destination).toByteArray(Charsets.US_ASCII),
                     asset.sha256.toByteArray(Charsets.US_ASCII),
@@ -268,7 +268,7 @@ internal class NativeGeoDataUpdater(
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        if (total > maxBytes) throw IOException("Compressed GeoData exceeds its safety limit.")
+                        if (total > maxBytes) throw IOException("Downloaded GeoData exceeds its safety limit.")
                         output.write(buffer, 0, count)
                     }
                     output.fd.sync()
