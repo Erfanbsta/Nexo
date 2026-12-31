@@ -143,7 +143,7 @@ This addendum supersedes the historical Flutter-era and pre-cutover version snap
 | Android Gradle Plugin | 9.4.1 |
 | Kotlin Android / Compose compiler | 2.5.0 |
 | KSP | 2.3.16 |
-| compileSdk / targetSdk / minSdk | 37 / 35 / 23 |
+| compileSdk / targetSdk / minSdk | 37 / 35 / 31 |
 | Xray/tun2socks runtime | 26.11.9-protect1, checksum-pinned in Gradle verification metadata |
 
 The current Kotlin 2.5.0 compatibility matrix fully supports Gradle through 9.8.1 and AGP through 9.4.1. Dependabot PR #239 proposed AGP 9.5.3 alone and received a REQUEST_CHANGES review because that version exceeds the published fully supported AGP range for the pinned Kotlin plugin. Dependabot is now configured to ignore AGP versions >= 9.5.0 until a coordinated toolchain upgrade. PR #239 is closed without merging.
