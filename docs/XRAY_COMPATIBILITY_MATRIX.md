@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.22`  
 **Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Last source review:** 2026-12-31  
-**Audited repository baseline:** `bea9ce5dcc720ab32df22a0bec64af343609df82` (main after PRs #369, #371 and #372; 6.1.1-beta.4 preparation)  
+**Current repository baseline:** `210d2c46b444f9059f190d8f9b8bc4f6d5902b96` (main after GeoData updater fixes through PR #398; validation run #694 green)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
 ## How to read this matrix
@@ -70,6 +70,18 @@ This table is scoped to the URI converters and the pinned Xray schema. It does n
 | Hysteria2 URI aliases | PR #349 merged; rejects conflicting aliases and malformed/blank numeric options | Import-supported | Runtime fixture for UDP hopping and bandwidth options |
 | TLS insecure bypass | Pinned `infra/conf/transport_security.go` explicitly removes/rejects `allowInsecure`; this PR accepts legacy Hysteria2/VMess flags for import compatibility but never emits the removed field | Unsupported / intentionally rejected (bypass itself) | Generated config keeps normal certificate-chain and hostname verification enabled; self-signed/invalid certificates will still fail. Runtime golden fixtures pending. |
 | XDRIVE | compatibility validator explicitly rejects managed transport | Unsupported / intentionally rejected | Requires separate architecture/security review |
+
+## GeoData lifecycle evidence
+
+| Area | Current implementation | Automated evidence | Remaining status |
+|---|---|---|---|
+| Bootstrap assets | Gradle pins Loyalsoldier release `202610162206`, downloads raw `geoip.dat` / `geosite.dat`, and verifies exact SHA-256 values before packaging | APK assembly and runtime/manifest verification passed in Actions #694 | Source-pinned; no physical-device routing claim |
+| Manual update | Fetches latest release metadata, verifies asset SHA-256 digests and protobuf/category structure, and bounds metadata/download sizes | Native JVM tests cover checksum, malformed data, required categories and shrink rejection | JVM-validated on #694; live upstream update not device-verified |
+| Compatibility guard | Preserves every installed category and rejects member-count shrink; also requires built-in and saved custom routing categories | Native JVM regression tests | Conservative guard may require explicit review for legitimate upstream category reductions |
+| Publication safety | Staged pair + durable recovery journal + shared VPN runtime gate; publication is rejected if VPN starts during download | Native JVM tests cover active runtime and runtime-start-during-download | Source/JVM evidence only; no crash/power-loss or device test recorded |
+| Licensing and attribution | Source and data provenance recorded in GeoData audit and third-party notices | Documentation/source review | Legal review remains open before stable release |
+
+Validation run #694 on commit `210d2c46b444f9059f190d8f9b8bc4f6d5902b96` passed APK assembly, APK/manifest verification and Native JVM tests. It did not run Android instrumentation or physical-device traffic tests.
 
 ## Advanced Xray capabilities — not yet audited to completion
 
