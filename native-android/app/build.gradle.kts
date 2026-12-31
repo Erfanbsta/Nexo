@@ -202,7 +202,7 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
 }
 
 // Reproducible bootstrap GeoData: this exact Loyalsoldier release is byte-identical
-// to the audited legacy AAR assets. The AAR remains only for its transitional JNI binaries.
+// to a legacy AAR; the old process-runtime AAR is no longer a dependency.
 val pinnedGeoDataRelease = "202610162206"
 val pinnedGeoDataAssets = layout.buildDirectory.dir("generated/geodata/assets")
 val pinnedGeoData = listOf(
