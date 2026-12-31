@@ -126,3 +126,16 @@ The compatibility policy now validates the settings shape and scalar types for t
 - `turn`: server array/object shape, required non-empty server credentials, integer timing fields and boolean channel-bind flag.
 
 JVM regression fixtures cover representative valid and invalid shapes. These checks are intentionally not promoted to packaged-runtime support: no build, JVM test, instrumentation, CI, APK inspection or device test was run for this PR. Complex schemas remain open for separate work: `header-custom` (nested transforms and expression semantics), `xmc` (large Minecraft/XMC schema), `xdns` (resolver/domain/TLS/QUIC semantics), and `realm` (URL, STUN and port-mapping semantics). Runtime remains the final authority for semantic parsing and transport interoperability.
+
+
+## PR — XDNS FinalMask schema gate
+
+Pinned implementation reviewed: Xray-core `infra/conf/transport_finalmask.go` at `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`.
+
+The UDP `xdns` mask now has a bounded structural validator:
+- Domain entries: names, signed int32 field bounds, numeric DNS type arrays, and alphabet type.
+- Resolver entries: address arrays, int32 worker, TLS/QUIC object shape, and supported resolver URL schemes (`tcp`, `udp`, `https`; bare host:port follows the pinned UDP default).
+- `extraPoll` is constrained to the pinned 0..3 range.
+- QUIC resolver congestion `brutal` is rejected, matching the pinned XDNS builder.
+
+The policy deliberately does not claim semantic validation of XDNS domain alphabets, DNS type behavior, TLS credentials/certificates, QUIC nested settings, or resolver reachability. Those remain delegated to the pinned builder/runtime. JVM fixtures cover representative accepted and rejected structures. No build or test was executed for this PR; this remains schema-level evidence only.
