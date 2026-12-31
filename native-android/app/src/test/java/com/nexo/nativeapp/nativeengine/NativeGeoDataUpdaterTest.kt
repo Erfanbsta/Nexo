@@ -2,7 +2,6 @@ package com.nexo.nativeapp.nativeengine
 
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -23,8 +22,8 @@ class NativeGeoDataUpdaterTest {
     @Test
     fun downloadsVerifiesAndReplacesBothGeoDataFilesAsOneOperation() = runBlocking {
         val directory = temporaryFolder.newFolder("geodata")
-        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeText("old-ip") }
-        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeText("old-site") }
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(validDat()) }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(validDat()) }
         val geoIpBytes = validDat()
         val geoSiteBytes = validDat()
         val updater = updater(directory, geoIpBytes, geoSiteBytes)
