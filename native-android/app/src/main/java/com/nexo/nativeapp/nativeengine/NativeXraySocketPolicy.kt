@@ -78,7 +78,6 @@ internal object NativeXraySocketPolicy {
             val option = field(item, "opt") as? String
             val rawValue = field(item, "value") as? String
             val type = field(item, "type") as? String
-            require(!level.isNullOrEmpty().not() || level == "") { "Invalid customSockopt level." }
             require(!option.isNullOrEmpty()) { "customSockopt opt is required." }
             require(option.toLongOrNull() in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) {
                 "customSockopt opt must be a signed integer string."
@@ -103,9 +102,20 @@ internal object NativeXraySocketPolicy {
         val allowed = setOf("prioritizeIPv6", "tryDelayMs", "interleave", "maxConcurrentTry")
         value.keys().forEach { require(it in allowed) { "Unsupported happyEyeballs field." } }
         bool(value, "prioritizeIPv6")
-        integer(value, "tryDelayMs", 0, ULong.MAX_VALUE.toLong(), allowUnsignedMax = true)
+        unsignedInteger(value, "tryDelayMs")
         integer(value, "interleave", 0, UInt.MAX_VALUE.toLong())
         integer(value, "maxConcurrentTry", 0, UInt.MAX_VALUE.toLong())
+    }
+
+    private fun unsignedInteger(value: JSONObject, name: String) {
+        val item = field(value, name) ?: return
+        require(item is Number) { "Xray sockopt $name must be an unsigned integer." }
+        val parsed = runCatching { BigDecimal(item.toString()) }.getOrNull()
+        require(parsed != null && parsed.scale() <= 0 &&
+            parsed >= BigDecimal.ZERO &&
+            parsed <= BigDecimal("18446744073709551615")) {
+            "Xray sockopt $name is outside its pinned uint64 range."
+        }
     }
 
     private fun validateStringArray(value: Any) {
@@ -143,12 +153,11 @@ internal object NativeXraySocketPolicy {
         name: String,
         min: Long,
         max: Long,
-        allowUnsignedMax: Boolean = false,
     ) {
         val item = field(value, name) ?: return
         require(item is Number) { "Xray sockopt $name must be an integer." }
         val parsed = item.toLongExactOrNull()
-        require(parsed != null && parsed >= min && (parsed <= max || (allowUnsignedMax && item.toString() == "18446744073709551615"))) {
+        require(parsed != null && parsed >= min && parsed <= max) {
             "Xray sockopt $name is outside its pinned integer range."
         }
     }
