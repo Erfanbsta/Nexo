@@ -41,6 +41,39 @@ class NativeGeoDataUpdaterTest {
     }
 
     @Test
+    fun ignoresUnindexedRecordsOnlyInTheInstalledComparisonBaseline() = runBlocking {
+        val directory = temporaryFolder.newFolder("legacy-unindexed-category")
+        val oldGeoIpBytes = validDat(category = "") + validDat(category = "bad.name") + validDat(category = "test")
+        val oldGeoSiteBytes = validDat(category = "") + validDat(category = "bad.name") + validDat(category = "test")
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(oldGeoIpBytes) }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(oldGeoSiteBytes) }
+        val newGeoIpBytes = validDat(category = "test")
+        val newGeoSiteBytes = validDat(category = "test")
+
+        updater(directory, newGeoIpBytes, newGeoSiteBytes).update()
+
+        assertArrayEquals(newGeoIpBytes, oldGeoIp.readBytes())
+        assertArrayEquals(newGeoSiteBytes, oldGeoSite.readBytes())
+    }
+
+    @Test
+    fun rejectsCandidatesWithMissingCategoryIdentifiers() = runBlocking {
+        val directory = temporaryFolder.newFolder("candidate-missing-category")
+        val oldGeoIpBytes = validDat(category = "test")
+        val oldGeoSiteBytes = validDat(category = "test")
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(oldGeoIpBytes) }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(oldGeoSiteBytes) }
+
+        val failure = runCatching {
+            updater(directory, validDat(category = ""), validDat(category = "test")).update()
+        }.exceptionOrNull()
+
+        assertTrue(failure is java.io.IOException)
+        assertArrayEquals(oldGeoIpBytes, oldGeoIp.readBytes())
+        assertArrayEquals(oldGeoSiteBytes, oldGeoSite.readBytes())
+    }
+
+    @Test
     fun checksumFailureLeavesBothPreviouslyInstalledFilesUntouched() = runBlocking {
         val directory = temporaryFolder.newFolder("checksum-failure")
         val geoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeText("known-good-ip") }

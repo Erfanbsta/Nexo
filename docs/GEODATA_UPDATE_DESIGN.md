@@ -20,6 +20,7 @@ The Settings UI exposes an explicit manual update. The updater:
 5. Verifies both SHA-256 digests, protobuf framing, Xray category identifiers and member counts.
 6. Requires the built-in routing categories and all categories referenced by saved custom routing rules to exist.
 7. Rejects a candidate that removes any currently installed category, or in which a category of 1,000 or more members loses more than half of them. Smaller reductions are accepted: upstream removes dead domains and addresses in almost every release, so rejecting every reduction blocked every update.
+   - For the installed comparison baseline only, legacy protobuf records with missing or unusable category identifiers are ignored because they cannot be referenced by routing rules. Downloaded candidate files still require every record to have a valid identifier.
 8. Publishes the pair through the durable transaction journal only after the runtime gate confirms that VPN is still stopped.
 
 No gzip decompression is performed by the current updater; the downloaded release assets are the raw `.dat` files.
