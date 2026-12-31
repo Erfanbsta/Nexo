@@ -4,7 +4,7 @@
 
 ### GeoData
 - Switched the bundled bootstrap and manual updater to the audited Loyalsoldier data source.
-- Rejects updates that remove installed categories or shrink their member sets; failed compatibility checks keep the previous files.
+- Rejects updates that remove installed categories or shrink existing category member counts; failed compatibility checks keep the previous files.
 - Restores the exact previously shipped XTLS Lite + Standard pair to the byte-verified compatible bootstrap data when detected.
 
 ## 6.2.0-beta.2
