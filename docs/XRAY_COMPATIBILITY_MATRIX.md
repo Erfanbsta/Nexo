@@ -86,7 +86,7 @@ Validation run #694 on commit `210d2c46b444f9059f190d8f9b8bc4f6d5902b96` passed 
 
 ## Advanced Xray capabilities — source audit and implementation in progress
 
-Pinned-source findings are recorded in `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`. These are schema facts, not runtime/device acceptance. PR #405 adds a Nexo-side static policy for raw-JSON VLESS/VMess `settings.multiplex`: it preserves valid settings, bounds the four numeric pool/reuse fields to unsigned 32-bit non-negative integers, validates the XUDP UDP/443 policy, and rejects the legacy ignored outbound-level `mux` field. It does not add URI parameters, a UI editor, packaged-runtime config-test evidence, or device evidence. Multiplex/XUDP therefore remains Import-supported only.
+Pinned-source findings are recorded in `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`. These are schema facts, not runtime/device acceptance. PR #405 adds a Nexo-side static policy for raw-JSON VLESS/VMess `settings.multiplex`: it preserves valid settings, bounds the four numeric pool/reuse fields to the pinned signed integer widths (int16 for inner-connection pools and int32 for reuse counts), validates the XUDP UDP/443 policy, and rejects the legacy ignored outbound-level `mux` field. It does not add URI parameters, a UI editor, packaged-runtime config-test evidence, or device evidence. Multiplex/XUDP therefore remains Import-supported only.
 
 | Advanced capability | Nexo path | Status | Runtime config-test evidence | Physical-device evidence |
 |---|---|---|---|---|
