@@ -26,7 +26,7 @@ internal object NativeXraySocketPolicy {
 
     private fun validateObject(value: JSONObject) {
         value.keys().forEach { key ->
-            require(key in fields) { "Unsupported pinned Xray sockopt field." }
+            require(fields.any { it.equals(key, ignoreCase = true) }) { "Unsupported pinned Xray sockopt field." }
         }
         integer(value, "mark", Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
         validateTfo(field(value, "tcpFastOpen"))
@@ -70,7 +70,7 @@ internal object NativeXraySocketPolicy {
             val item = value.opt(index)
             require(item is JSONObject) { "Xray customSockopt entries must be objects." }
             val allowed = setOf("system", "network", "level", "opt", "value", "type")
-            item.keys().forEach { require(it in allowed) { "Unsupported customSockopt field." } }
+            item.keys().forEach { key -> require(allowed.any { it.equals(key, ignoreCase = true) }) { "Unsupported customSockopt field." } }
             listOf("system", "network", "level", "opt", "value", "type").forEach { key ->
                 string(item, key)
             }
@@ -100,7 +100,7 @@ internal object NativeXraySocketPolicy {
     private fun validateHappyEyeballs(value: Any) {
         require(value is JSONObject) { "Xray happyEyeballs must be an object." }
         val allowed = setOf("prioritizeIPv6", "tryDelayMs", "interleave", "maxConcurrentTry")
-        value.keys().forEach { require(it in allowed) { "Unsupported happyEyeballs field." } }
+        value.keys().forEach { key -> require(allowed.any { it.equals(key, ignoreCase = true) }) { "Unsupported happyEyeballs field." } }
         bool(value, "prioritizeIPv6")
         unsignedInteger(value, "tryDelayMs")
         integer(value, "interleave", 0, UInt.MAX_VALUE.toLong())
