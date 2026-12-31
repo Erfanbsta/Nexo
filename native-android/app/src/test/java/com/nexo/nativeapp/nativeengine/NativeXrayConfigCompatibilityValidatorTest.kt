@@ -259,6 +259,25 @@ class NativeXrayConfigCompatibilityValidatorTest {
     }
 
     @Test
+    fun validatesPinnedRealmFinalMaskUrlAndStunServers() {
+        val valid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"realm","settings":{"url":"realm://token@relay.example:443/realm-id","stunServers":["stun.example:3478","[2001:db8::1]:3478"],"ipMode":"dual","tlsConfig":{},"portMapping":{}}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"realm","settings":{"url":"realm+http://token@relay.example/realm-id","stunServers":["stun.example:3478"]}}]}}}]}"""
+        )
+        valid.forEach { assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+
+        val invalid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"realm","settings":{"url":"https://relay.example/id","stunServers":["stun.example:3478"]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"realm","settings":{"url":"realm://@relay.example/id","stunServers":["stun.example:3478"]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"realm","settings":{"url":"realm://token@relay.example/id","stunServers":[]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"realm","settings":{"url":"realm://token@relay.example/id","stunServers":["stun.example"]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"realm","settings":{"url":"realm://token@relay.example/id","stunServers":["stun.example:70000"]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"realm","settings":{"url":"realm://token@relay.example/id","stunServers":["stun.example:3478"],"tlsConfig":[]}}]}}}]}"""
+        )
+        invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+    }
+
+    @Test
     fun rejectsRemovedNonZeroVmessAlterIdButAllowsZero() {
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
             """{"outbounds":[{"protocol":"vmess","settings":{"alterId":1}}]}"""

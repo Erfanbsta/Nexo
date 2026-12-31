@@ -94,6 +94,7 @@ internal object NativeXrayFinalMaskPolicy {
                 "xicmp" -> validateXicmp(settingsObject)
                 "xdns" -> validateXdns(settingsObject)
                 "turn" -> validateTurn(settingsObject)
+                "realm" -> validateRealm(settingsObject)
                 "udphop" -> validateUdpHop(settingsObject)
             }
         }
@@ -519,6 +520,51 @@ internal object NativeXrayFinalMaskPolicy {
             if (scheme !in setOf("tcp", "udp", "https")) return@runCatching false
             if (uri.rawUserInfo != null || uri.host.isNullOrBlank()) return@runCatching false
             true
+        }.getOrDefault(false)
+    }
+
+    private fun validateRealm(s: JSONObject) {
+        val allowed = setOf("url", "stunservers", "tlsconfig", "ipmode", "portmapping")
+        for (key in s.keys()) require(normalize(key) in allowed) {
+            "Unsupported Xray Realm setting."
+        }
+
+        val rawUrl = field(s, "url") as? String
+            ?: throw IllegalArgumentException("Xray Realm url is required.")
+        val url = runCatching { java.net.URI(rawUrl) }.getOrNull()
+            ?: throw IllegalArgumentException("Xray Realm url is invalid.")
+        require(url.scheme in setOf("realm", "realm+http") &&
+            !url.host.isNullOrBlank() && url.rawUserInfo?.isNotEmpty() == true &&
+            url.rawPath?.removePrefix("/")?.isNotEmpty() == true &&
+            url.port in -1..65535 && url.port != 0) {
+            "Xray Realm url must contain a realm token, host and ID path."
+        }
+
+        val stunValue = field(s, "stunservers")
+            ?: throw IllegalArgumentException("Xray Realm stunServers are required.")
+        val stunServers = stunValue as? JSONArray
+            ?: throw IllegalArgumentException("Xray Realm stunServers must be an array.")
+        require(stunServers.length() > 0) { "Xray Realm stunServers cannot be empty." }
+        for (index in 0 until stunServers.length()) {
+            val server = stunServers.opt(index) as? String
+                ?: throw IllegalArgumentException("Xray Realm STUN server must be a string.")
+            require(isValidHostPort(server)) { "Xray Realm STUN server must be host:port." }
+        }
+
+        val tls = field(s, "tlsconfig")
+        require(tls == null || tls is JSONObject) { "Xray Realm tlsConfig must be an object." }
+        val ipMode = field(s, "ipmode")
+        require(ipMode == null || ipMode is String) { "Xray Realm ipMode must be a string." }
+        val mapping = field(s, "portmapping")
+        require(mapping == null || mapping is JSONObject) { "Xray Realm portMapping must be an object." }
+    }
+
+    private fun isValidHostPort(value: String): Boolean {
+        if (value.isBlank() || value.any { it.isWhitespace() }) return false
+        return runCatching {
+            val uri = java.net.URI("stun://$value")
+            uri.rawUserInfo == null && uri.rawPath.isNullOrEmpty() &&
+                !uri.host.isNullOrBlank() && uri.port in 1..65535
         }.getOrDefault(false)
     }
 
