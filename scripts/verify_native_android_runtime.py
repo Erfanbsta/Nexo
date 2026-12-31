@@ -102,13 +102,14 @@ def verify_apk(apk_path: Path, expected_abis: tuple[str, ...] | None = None) -> 
     with archive:
         counts = Counter(archive.namelist())
         verified_libraries = 0
-        for abi in selected_abis:
+        for abi in EXPECTED_ABIS:
             for library in LEGACY_PROCESS_LIBRARIES:
                 entry = f"lib/{abi}/{library}"
                 if counts[entry] != 0:
                     raise VerificationError(
                         f"Deprecated child-process runtime library must not be packaged: {entry}"
                     )
+        for abi in selected_abis:
             for library in REQUIRED_LIBRARIES:
                 entry = f"lib/{abi}/{library}"
                 if counts[entry] != 1:
