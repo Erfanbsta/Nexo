@@ -110,7 +110,7 @@ internal class AndroidPhysicalNetworkDnsResolver(
             }
         }
         val response = output.toByteArray()
-        if (response.size > NativeProtectedSocketProtocol.MAX_DNS_MESSAGE_BYTES) {
+        if (response.size > NativeDnsWire.MAX_MESSAGE_BYTES) {
             throw IOException("Physical DNS response exceeds broker frame limit.")
         }
         NativeDnsWire.validateResponse(query, response)
