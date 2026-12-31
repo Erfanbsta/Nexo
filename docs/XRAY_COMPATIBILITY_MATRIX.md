@@ -79,7 +79,7 @@ This table is scoped to the URI converters and the pinned Xray schema. It does n
 | Manual update | Fetches latest release metadata, verifies asset SHA-256 digests and protobuf/category structure, and bounds metadata/download sizes | Native JVM tests cover checksum, malformed data, required categories and shrink rejection | JVM-validated on #694; live upstream update not device-verified |
 | Compatibility guard | Preserves every installed category and rejects member-count shrink; also requires built-in and saved custom routing categories | Native JVM regression tests | Conservative guard may require explicit review for legitimate upstream category reductions |
 | Publication safety | Staged pair + durable recovery journal + shared VPN runtime gate; publication is rejected if VPN starts during download | Native JVM tests cover active runtime and runtime-start-during-download | Source/JVM evidence only; no crash/power-loss or device test recorded |
-| Licensing and attribution | Source and data provenance recorded in GeoData audit and third-party notices | Documentation/source review | Legal review remains open before stable release |
+| Licensing and attribution | MaxMind GeoLite attribution and use restriction recorded in third-party notices; source provenance recorded in GeoData audit | Documentation/source review | GPL-3.0 / CC-BY-SA-4.0 applicability to compiled data, GeoSite source licenses and redistribution obligations remain for qualified legal review |
 
 Validation run #694 on commit `210d2c46b444f9059f190d8f9b8bc4f6d5902b96` passed APK assembly, APK/manifest verification and Native JVM tests. It did not run Android instrumentation or physical-device traffic tests.
 
