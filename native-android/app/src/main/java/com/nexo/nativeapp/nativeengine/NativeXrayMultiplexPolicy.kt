@@ -13,12 +13,9 @@ import java.util.Locale
  */
 internal object NativeXrayMultiplexPolicy {
     private val protocols = setOf("vless", "vmess")
-    private val numericFields = setOf(
-        "maxinnerconns",
-        "xudpmaxinnerconns",
-        "maxreusetimes",
-        "xudpmaxreusetimes",
-    )
+    private val innerConnectionFields = setOf("maxinnerconns", "xudpmaxinnerconns")
+    private val reuseFields = setOf("maxreusetimes", "xudpmaxreusetimes")
+    private val numericFields = innerConnectionFields + reuseFields
     private val udp443Policies = setOf("reject", "allow", "skip")
     private val allowedFields = numericFields + "xudpproxyudp443"
 
@@ -51,8 +48,9 @@ internal object NativeXrayMultiplexPolicy {
                 val value = field(multiplex, key)
                 val number = (value as? Number)?.toLongExactOrNull()
                     ?: throw IllegalArgumentException("Xray multiplex $key must be a non-negative integer.")
-                require(number in 0..UINT32_MAX) {
-                    "Xray multiplex $key is outside the unsigned 32-bit range."
+                val maximum = if (key in innerConnectionFields) Short.MAX_VALUE.toLong() else Int.MAX_VALUE.toLong()
+                require(number in 0..maximum) {
+                    "Xray multiplex $key is outside the pinned Xray integer range."
                 }
             }
 
@@ -81,5 +79,4 @@ internal object NativeXrayMultiplexPolicy {
     private fun normalize(value: String): String =
         value.replace('ſ', 's').replace('K', 'k').lowercase(Locale.ROOT)
 
-    private const val UINT32_MAX = 4_294_967_295L
 }
