@@ -1,10 +1,10 @@
 # Native Protected Socket Broker — Source-Matched Protocol Notes
 
-> **Historical implementation note:** This document captures the broker protocol and service wiring at its reviewed baseline. Its Flutter production-owner and outstanding Activity-flow statements predate later Native-only changes; do not treat them as current app status. Consult the current Native-only audit and cleanup review.
+> **Historical-only protocol record:** The process-based broker/client/SCM_RIGHTS implementation described here has been retired from the current app. This document is retained for upstream protocol research only; it is not the active socket-protection or DNS path. The active app uses the official in-process libXray socket-protection API and `NativeLibXrayDnsProxy`.
 
 **Reviewed upstream revision:** `XIIIFOX/flutter_vless` commit `ace2452c3ede2b1d707714eb1d8bbb1686eedb1b`  
 **Runtime artifact:** `dev.tfox.fluttervless:xray-android:26.11.9-protect1`  
-**Nexo status:** protocol audit, bounded broker and physical-Network DNS resolver are wired into the Native service-owned startup transaction. Activity consent/binding/connect UI and real-device traffic acceptance remain outstanding; Flutter is still the active production tunnel owner.
+**Nexo status:** historical implementation retired from the current app. `AndroidPhysicalNetworkDnsResolver` remains as a DNS backend for the in-process `NativeLibXrayDnsProxy`; the LocalSocket broker/client/protocol are not shipped.
 
 ## Files reviewed
 

@@ -1,6 +1,6 @@
 # Native Xray Runtime Provenance Audit
 
-> **Legacy artifact record (2026-12-25):** This audit covers the older Flutter-branded Xray/tun2socks AAR still retained for compatibility, geodata and executable-based config validation. It is not the provenance record for the active official XTLS/libXray v26.12.22 in-process binding; see [DEPENDENCIES.md](DEPENDENCIES.md) for current runtime references.
+> **Historical artifact record (2026-12-25):** This audit covers the former Flutter-branded Xray/tun2socks AAR. That AAR and its child-process integration have been retired from the current app. This document is retained only as historical provenance research; it is not a current dependency or the provenance record for official XTLS/libXray v26.12.22. See [DEPENDENCIES.md](DEPENDENCIES.md) for current runtime references.
 
 **Audited:** 2026-12-25  
 **Consumer coordinate:** `dev.tfox.fluttervless:xray-android:26.11.9-protect1`  
@@ -31,7 +31,7 @@ FLUTTER_VLESS_PROTECT_SOCKET
 
 The name is historical/producer-branded. The value is a private Unix-domain socket path used by the native Xray protection hook to pass transport file descriptors to Nexo's Android `VpnService.protect()` broker and receive an acknowledgement. Renaming or removing this key without rebuilding the runtime would break the protection handshake. Nexo must keep it until a replacement runtime with a separately versioned, tested contract is available.
 
-The protection hook is security-critical: the producer documents that transport sockets are transferred using `SCM_RIGHTS`, protection is acknowledged, and the Core fails startup if the broker is unavailable. Nexo's service correspondingly waits for a positive handshake before establishing the TUN.
+The protection hook is security-critical: the producer documents that transport sockets are transferred using `SCM_RIGHTS`, protection is acknowledged, and the Core fails startup if the broker is unavailable. At the time of this audit, Nexo's service correspondingly waited for a positive handshake before establishing the TUN.
 
 ## What this audit does and does not establish
 
@@ -60,14 +60,14 @@ Still required before treating the dependency as fully supply-chain-approved:
 
 ## Decision
 
-**Do not replace the current AAR in the immediate implementation slice.** It is a native binary dependency and the active Nexo code consumes it without Flutter APIs. First complete the byte-for-byte, license and source-provenance checks above. In parallel, Nexo can safely complete its own Kotlin DNS/routing policy and Android lifecycle implementation without waiting for a new Core build.
+**Historical decision at the time of this audit:** do not replace the AAR solely to remove its producer-branded coordinate. Subsequent architecture work migrated Nexo to official in-process libXray and an independently pinned GeoData source. The legacy AAR and its process-based consumers have now been removed from the current application; the historical provenance and licensing findings remain useful for audit traceability.
 
 
 ## Latest upstream Xray status (2026-12-26)
 
 The upstream Xray Core release is now **v26.12.22** (published 2026-12-22), and the upstream **XTLS/libXray v26.12.22** Android release is available. The current Nexo Maven dependency remains `26.11.9-protect1`; it is **not** the latest Core.
 
-The upstream libXray Android binding is not a drop-in replacement for the current executable-based integration. Its documented Android API uses managed `runXray`/`stopXray` calls, Android dialer-controller callbacks (`RegisterDialerController` / `SetDNS`), and a TUN FD supplied through the Xray config environment (`xray.tun.fd`). The current Nexo implementation instead launches `libxray.so` as a CLI child, starts a separate `libtun2socks.so`, and expects the producer-specific `FLUTTER_VLESS_PROTECT_SOCKET` SCM_RIGHTS handshake.
+The upstream libXray Android binding was not a drop-in replacement for the then-current executable-based integration. Its documented Android API uses managed `runXray`/`stopXray` calls, Android dialer-controller callbacks (`RegisterDialerController` / `SetDNS`), and a TUN FD supplied through the Xray config environment (`xray.tun.fd`). At that time, Nexo instead launched `libxray.so` as a CLI child, started a separate `libtun2socks.so`, and expected the producer-specific `FLUTTER_VLESS_PROTECT_SOCKET` SCM_RIGHTS handshake.
 
 Therefore, changing only the Maven version or the `EXPECTED_XRAY_VERSION` constant would be unsafe and would not upgrade the actual runtime. A proper v26.12.22 upgrade must either:
 1. migrate the Kotlin engine to the upstream libXray Android binding and its managed TUN/dialer-controller lifecycle; or
@@ -80,3 +80,8 @@ Sources:
 - libXray v26.12.22: https://github.com/XTLS/libXray/releases/tag/v26.12.22
 - libXray Android wrapper API: https://github.com/XTLS/libXray/blob/v26.12.22/android_wrapper.go
 - libXray Android TUN FD and managed lifecycle documentation: https://github.com/XTLS/libXray/blob/v26.12.22/README.md
+
+
+## Current disposition (2026-12-31)
+
+The legacy AAR is no longer a dependency of the current app. Its Xray/tun2socks executables, broker protocol integration and CLI validator were retired after source-level call-site review. The official libXray `v26.12.22` AAR is the only active Xray runtime; GeoIP/GeoSite data comes from the separately pinned Loyalsoldier release. This disposition is source-reviewed only; no new build, APK inspection or device test was performed in the retirement change.

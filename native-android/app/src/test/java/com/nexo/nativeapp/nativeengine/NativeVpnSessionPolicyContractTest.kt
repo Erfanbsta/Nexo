@@ -41,9 +41,6 @@ class NativeVpnSessionPolicyContractTest {
     fun preparedSessionConnectPassesExactConfigAndExclusionSnapshot() = runTest {
         val config = NativeXraySessionConfig(
             json = "{\"outbounds\":[1]}",
-            localSocksPort = 20_001,
-            localSocksUsername = "user",
-            localSocksPassword = "secret",
             mtu = 1500,
         )
         val exclusions = listOf("com.example.chat", "com.example.mail")
@@ -123,7 +120,7 @@ class NativeVpnSessionPolicyContractTest {
         mtu: Int,
         exclusions: List<String>,
     ) = NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime(
-        sessionConfig = NativeXraySessionConfig(json, 20_001, "user", "secret", mtu),
+        sessionConfig = NativeXraySessionConfig(json, mtu),
         disallowedApplications = exclusions,
     )
 

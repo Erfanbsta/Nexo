@@ -128,7 +128,7 @@ class NativeXrayDnsPolicyTest {
     fun malformedDnsSectionFailsClosedWhenUserOverridesResolver() {
         val policy = NativeXrayDnsPolicy.fromPreferences("google", null, null)
         assertTrue(runCatching {
-            NativeXrayConfigAssembler(portAllocator = { 24_399 }).assemble(
+            NativeXrayConfigAssembler().assemble(
                 """{"dns":[],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
                 dnsPolicy = policy,
             )
@@ -140,7 +140,7 @@ class NativeXrayDnsPolicyTest {
             .put("dns", JSONObject(dns))
             .put("outbounds", JSONArray().put(JSONObject().put("tag", "proxy").put("protocol", "vless")))
         return JSONObject(
-            NativeXrayConfigAssembler(portAllocator = { 24_398 })
+            NativeXrayConfigAssembler()
                 .assemble(raw.toString(), dnsPolicy = policy).json,
         )
     }

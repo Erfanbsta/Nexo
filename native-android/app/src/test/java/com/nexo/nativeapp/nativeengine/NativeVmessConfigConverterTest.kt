@@ -175,7 +175,7 @@ class NativeVmessConfigConverterTest {
     fun preservesMkcpOptionsThroughNativeSessionAssembly() {
         val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","mtu":"1500","tti":"500","cwndMultiplier":"2","maxSendingWindow":"1500","type":"srtp","seed":"session-seed"}"""
         val raw = NativeVmessConfigConverter.convert("vmess://" + encoded(profile))
-        val session = NativeXrayConfigAssembler(portAllocator = { 24_324 }).assemble(raw)
+        val session = NativeXrayConfigAssembler().assemble(raw)
         val outbounds = JSONObject(session.json).getJSONArray("outbounds")
         val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
             .single { it.optString("tag") == "proxy" }
@@ -192,7 +192,7 @@ class NativeVmessConfigConverterTest {
     fun preservesVmessMkcpSettingsThroughNativeSessionAssembly() {
         val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"mkcp","mtu":"1500","tti":"500","uplinkCapacity":"1500","downlinkCapacity":"2000","cwndMultiplier":"2","maxSendingWindow":"1500","type":"wechat-video","seed":"session-seed"}"""
         val raw = NativeVmessConfigConverter.convert("vmess://" + encoded(profile))
-        val session = NativeXrayConfigAssembler(portAllocator = { 24_325 }).assemble(raw)
+        val session = NativeXrayConfigAssembler().assemble(raw)
         val outbounds = JSONObject(session.json).getJSONArray("outbounds")
         val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
             .single { it.optString("tag") == "proxy" }

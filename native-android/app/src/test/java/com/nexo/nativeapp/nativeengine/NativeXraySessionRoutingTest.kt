@@ -8,7 +8,7 @@ import org.junit.Test
 class NativeXraySessionRoutingTest {
     @Test
     fun generatedSessionIngressRuleIsFirstEvenWhenUserHasCatchAllRules() {
-        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_399 }).assemble(
+        val assembled = NativeXrayConfigAssembler().assemble(
             """{
                 "inbounds":[{"tag":"user-in","protocol":"socks","port":1080}],
                 "outbounds":[
@@ -38,7 +38,7 @@ class NativeXraySessionRoutingTest {
 
     @Test
     fun generatedIngressRuleIsInsertedWithoutReorderingExistingRules() {
-        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_400 }).assemble(
+        val assembled = NativeXrayConfigAssembler().assemble(
             """{
                 "outbounds":[{"tag":"proxy","protocol":"vless"}],
                 "routing":{"rules":[
@@ -57,7 +57,7 @@ class NativeXraySessionRoutingTest {
     }
     @Test
     fun generatedSessionIngressUsesProxyOutboundWhenDirectIsListedFirst() {
-        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_401 }).assemble(
+        val assembled = NativeXrayConfigAssembler().assemble(
             """{
                 "outbounds":[
                     {"tag":"direct","protocol":"freedom"},

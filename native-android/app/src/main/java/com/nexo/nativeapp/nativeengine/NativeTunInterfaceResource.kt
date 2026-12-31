@@ -8,8 +8,8 @@ import java.io.FileDescriptor
  * Owns the exact ParcelFileDescriptor returned by VpnService.Builder.establish().
  *
  * The descriptor remains valid while this resource is installed in the service's
- * one-shot resource owner. Native adapters may send [fileDescriptor] through
- * SCM_RIGHTS, but must not close or detach this owner-held descriptor themselves.
+ * one-shot resource owner. Runtime adapters must use [withRawFileDescriptor] to
+ * serialize access against close; they must never close or detach this descriptor.
  */
 internal class NativeTunInterfaceResource(
     private val parcelFileDescriptor: ParcelFileDescriptor,
@@ -40,14 +40,6 @@ internal class NativeTunInterfaceResource(
             }
             parcelFileDescriptor.fileDescriptor
         }
-
-    /** Hold descriptor ownership stable across a bounded SCM_RIGHTS transfer. */
-    fun <T> withFileDescriptor(block: (FileDescriptor) -> T): T = synchronized(lock) {
-        check(!closed && !closeOnce.isClosed && parcelFileDescriptor.fileDescriptor.valid()) {
-            "Native TUN descriptor is no longer available."
-        }
-        block(parcelFileDescriptor.fileDescriptor)
-    }
 
     val isClosed: Boolean
         get() = closeOnce.isClosed

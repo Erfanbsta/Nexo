@@ -67,13 +67,13 @@ class NativeXrayAddressPoolPolicyTest {
         val config = JSONObject()
             .put("fakedns", JSONObject(pool))
             .put("outbounds", JSONArray().put(JSONObject().put("tag", "proxy").put("protocol", "vless")))
-        NativeXrayConfigAssembler(portAllocator = { 24_331 }).assemble(config.toString())
+        NativeXrayConfigAssembler().assemble(config.toString())
     }
 
     private fun assembleWithFakeDnsArray(pools: String) {
         val config = JSONObject()
             .put("fakedns", JSONArray(pools))
             .put("outbounds", JSONArray().put(JSONObject().put("tag", "proxy").put("protocol", "vless")))
-        NativeXrayConfigAssembler(portAllocator = { 24_332 }).assemble(config.toString())
+        NativeXrayConfigAssembler().assemble(config.toString())
     }
 }
