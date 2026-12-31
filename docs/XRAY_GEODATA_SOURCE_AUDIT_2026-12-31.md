@@ -115,6 +115,8 @@ The in-app updater now reads the latest Loyalsoldier release metadata, downloads
 3. rejects a candidate if any category in the installed data disappears or has fewer members in the candidate;
 4. leaves the installed pair untouched on any failure.
 
+Before asset installation, Nexo also fingerprints the exact previously published XTLS Lite + Standard pair (GeoIP SHA-256 `5d79e6d5243745581f8fe240e0b0a07f903a860a702c323815562843186c6692`, GeoSite SHA-256 `8da4cc014a3b38413fc72739e6a80e28a0812d795c45010a00c72167f5fffb69`). If and only if both installed files match those fingerprints, and the VPN runtime is stopped, the installer transactionally restores the pinned Loyalsoldier bootstrap pair. Unknown or caller-managed files are not overwritten.
+
 The no-shrink check is intentionally conservative. It protects arbitrary category names used by imported profiles and custom rules, and prevents silent regressions such as a major reduction in `category-ads-all`. It may reject a legitimate upstream cleanup; such a release requires an explicit compatibility review rather than silently weakening the guard.
 
 **Remaining release gates:** the independent category archive should be retained with the audit evidence; protobuf/category validation and updater tests must be run by the project owner; Xray v26.12.22 Android/device validation is still required; and the Loyalsoldier repository/data-source license and attribution obligations (including GeoLite2 provenance) remain subject to legal review. This PR does not claim those gates are complete.
