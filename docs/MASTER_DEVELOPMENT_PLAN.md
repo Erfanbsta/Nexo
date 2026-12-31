@@ -261,7 +261,7 @@ Hard invariants:
 9. Preserve cancellation and bounded non-cancellable cleanup.
 10. Never log UUIDs, passwords, keys, full subscription URLs or raw secret profile JSON.
 11. Preserve package ID, signing identity, database migrations and encrypted user data.
-12. Do not revive or remove deprecated child-process/tun2socks paths without a separate provenance/reference/runtime audit.
+12. The deprecated child-process/tun2socks path and AAR were retired in the 2026-12-31 follow-up cleanup after source-level production call-site review. Do not reintroduce them; see `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`.
 
 ## 11. PR policy, priorities and release gate
 
@@ -292,7 +292,7 @@ After the 6.1.1 stable release is accepted, development proceeds through a separ
 
 ### Phase A — repository-wide source audit and safe cleanup
 - Review the complete current source tree, build scripts, Android manifests, Gradle dependencies, native assets, workflows, docs and test fixtures against the merged baseline.
-- Build a reference/consumer map before removing any legacy runtime, assets, validator, generated files or migration paths.
+- Preserve a reference/consumer map for any future runtime, asset, validator, generated-file or migration retirement; the legacy process-runtime map is now a completed historical record.
 - Identify duplicate abstractions, dead code, stale comments, unused dependencies and outdated documentation; classify each finding as confirmed, suspected or historical.
 - Preserve user data, encrypted profile/subscription storage, Room schema/migrations, application ID, signing identity, VPN lifecycle contracts and existing animations.
 - Make only narrowly scoped, evidence-backed cleanup changes in each PR; document removed paths and the replacement/test evidence.
@@ -309,7 +309,7 @@ After the 6.1.1 stable release is accepted, development proceeds through a separ
 - Simplify workflows only where a concrete failure or maintenance cost is shown. No emulator dependency or Actions artifact uploads are to be reintroduced.
 - Update the living compatibility matrix and docs index with exact commit/evidence and honest unsupported/not-tested statuses.
 
-### Phase D — legacy runtime retirement gate
-The transitional legacy Xray/tun2socks AAR and executable/geodata consumers are not safe to delete until every remaining consumer is identified and replaced, equivalent pinned-libXray config validation and GeoIP/GeoSite behavior are verified, supported ABI packaging is proven, and device acceptance confirms the active native-TUN path. Until then, retain and label the legacy components accurately.
+### Phase D — legacy process runtime retirement
+The deprecated Xray/tun2socks child-process path, SCM_RIGHTS broker/client, CLI config validator, process resource wrappers and legacy AAR have been removed in the follow-up retirement change after source-level production call-site review. The active official libXray in-process TUN, socket-protection, physical DNS and packet-path components remain. Gradle and APK verifier sources now require only the official libXray JNI library plus independently pinned GeoData assets. This retirement is source-reviewed only; build/package verification and device acceptance remain unperformed and must not be claimed until separately executed.
 
 **Execution policy:** PR-based, reviewable, incremental; no CI/build/tests/device validation or release publishing unless explicitly requested by the user.
