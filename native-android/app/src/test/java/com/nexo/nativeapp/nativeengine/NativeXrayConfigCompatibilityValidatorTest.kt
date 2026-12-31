@@ -31,6 +31,80 @@ class NativeXrayConfigCompatibilityValidatorTest {
         ))
     }
 
+
+    @Test
+    fun acceptsPinnedFinalMaskTcpAndUdpRegistries() {
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"fragment","settings":{}}],"udp":[{"type":"noise","settings":{}},{"type":"salamander","settings":{"password":"synthetic"}}]}}}]}"""
+        ))
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"xmc"}],"udp":[{"type":"turn"}]}}}]}"""
+        ))
+    }
+
+    @Test
+    fun rejectsFinalMaskTypesInWrongRegistryAndUnknownTypes() {
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"noise"}]}}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"proxy-protocol"}]}}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"made-up"}]}}}]}"""
+        ))
+    }
+
+    @Test
+    fun rejectsMalformedFinalMaskContainersAndEntries() {
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":{}}}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"noise","settings":[]}]}}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"unexpected":true}}}]}"""
+        ))
+    }
+
+    @Test
+    fun acceptsValidQuicParameterBoundsAndEnums() {
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"force-brutal","brutalUp":"30 mbps","brutalDown":"20 mbps","bbrProfile":"aggressive","maxIdleTimeout":30,"keepAlivePeriod":10,"maxIncomingStreams":8,"initStreamReceiveWindow":16384,"maxConnectionReceiveWindow":16384,"udpHop":{"ports":"20000-20010","interval":5}}}}}]}"""
+        ))
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"reno","maxIdleTimeout":0,"keepAlivePeriod":0,"maxIncomingStreams":0}}}}]}"""
+        ))
+    }
+
+    @Test
+    fun rejectsInvalidQuicEnumsAndBounds() {
+        val invalidConfigs = listOf(
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"congestion":"cubic"}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"bbrProfile":"fast"}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"maxIdleTimeout":3}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"maxIdleTimeout":121}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"keepAlivePeriod":1}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"keepAlivePeriod":61}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"maxIncomingStreams":7}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"initStreamReceiveWindow":16383}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"udpHop":{"ports":"20000-20010","interval":4}}}}}]}""",
+            """{"outbounds":[{"protocol":"hysteria","streamSettings":{"finalmask":{"quicParams":{"unknownFutureField":true}}}}]}"""
+        )
+        invalidConfigs.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+    }
+
+    @Test
+    fun validatesFinalMaskOnInboundAndFreedomOutboundStreams() {
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"inbounds":[{"protocol":"socks","streamSettings":{"finalmask":{"tcp":[{"type":"noise"}]}}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"freedom","streamSettings":{"finalmask":{"udp":[{"type":"proxy-protocol"}]}}}]}"""
+        ))
+    }
+
     @Test
     fun rejectsRemovedNonZeroVmessAlterIdButAllowsZero() {
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
