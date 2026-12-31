@@ -91,6 +91,7 @@ internal object NativeXrayFinalMaskPolicy {
                 "salamander" -> validateSalamander(settingsObject)
                 "sudoku" -> validateSudoku(settingsObject)
                 "xicmp" -> validateXicmp(settingsObject)
+                "xdns" -> validateXdns(settingsObject)
                 "turn" -> validateTurn(settingsObject)
                 "udphop" -> validateUdpHop(settingsObject)
             }
@@ -225,6 +226,130 @@ internal object NativeXrayFinalMaskPolicy {
             it.isNotEmpty() && it.length <= 3 && it.all { c -> c in '0'..'9' } &&
                 (it.toIntOrNull()?.let { n -> n in 0..255 } == true)
         }
+    }
+
+
+    private fun validateXdns(settings: JSONObject) {
+        val allowed = setOf("domains", "resolvers", "extrapoll")
+        for (key in settings.keys()) require(normalize(key) in allowed) {
+            "Unsupported Xray XDNS setting."
+        }
+        val extraPoll = field(settings, "extrapoll")
+        if (extraPoll != null) {
+            val value = exactLong(extraPoll)
+                ?: throw IllegalArgumentException("XDNS extraPoll must be an integer.")
+            require(value in 0L..3L) { "XDNS extraPoll must be within 0..3." }
+        }
+        val domainsValue = field(settings, "domains")
+        if (domainsValue != null) {
+            val domains = domainsValue as? JSONArray
+                ?: throw IllegalArgumentException("XDNS domains must be an array.")
+            for (index in 0 until domains.length()) {
+                val domain = domains.opt(index) as? JSONObject
+                    ?: throw IllegalArgumentException("XDNS domain entry must be an object.")
+                val domainFields = setOf("names", "lenlimit", "labellimit", "types", "edns0", "alphabet")
+                for (key in domain.keys()) require(normalize(key) in domainFields) {
+                    "Unsupported Xray XDNS domain field."
+                }
+                val namesValue = field(domain, "names")
+                val names = namesValue as? JSONArray
+                    ?: throw IllegalArgumentException("XDNS domain names must be an array.")
+                require(names.length() > 0) { "XDNS domain names cannot be empty." }
+                for (nameIndex in 0 until names.length()) {
+                    val name = names.opt(nameIndex) as? String
+                        ?: throw IllegalArgumentException("XDNS domain name must be a string.")
+                    require(name.isNotBlank() && name.length <= 253 && name.none { it.isWhitespace() }) {
+                        "XDNS domain name is invalid."
+                    }
+                }
+                for (key in setOf("lenlimit", "labellimit", "edns0")) {
+                    val value = field(domain, key) ?: continue
+                    val number = exactLong(value)
+                        ?: throw IllegalArgumentException("XDNS $key must be an integer.")
+                    require(number in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) {
+                        "XDNS $key is outside the int32 range."
+                    }
+                }
+                val typesValue = field(domain, "types")
+                if (typesValue != null) {
+                    val types = typesValue as? JSONArray
+                        ?: throw IllegalArgumentException("XDNS types must be an array.")
+                    for (typeIndex in 0 until types.length()) {
+                        val type = exactLong(types.opt(typeIndex))
+                            ?: throw IllegalArgumentException("XDNS type entries must be integers.")
+                        require(type in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) {
+                            "XDNS type is outside the int32 range."
+                        }
+                    }
+                }
+                val alphabet = field(domain, "alphabet")
+                require(alphabet == null || alphabet is String) {
+                    "XDNS alphabet must be a string."
+                }
+            }
+        }
+        val resolversValue = field(settings, "resolvers")
+        if (resolversValue != null) {
+            val resolvers = resolversValue as? JSONArray
+                ?: throw IllegalArgumentException("XDNS resolvers must be an array.")
+            for (index in 0 until resolvers.length()) {
+                val resolver = resolvers.opt(index) as? JSONObject
+                    ?: throw IllegalArgumentException("XDNS resolver entry must be an object.")
+                val resolverFields = setOf("addrs", "worker", "tlsconfig", "quicconfig")
+                for (key in resolver.keys()) require(normalize(key) in resolverFields) {
+                    "Unsupported Xray XDNS resolver field."
+                }
+                val addrsValue = field(resolver, "addrs")
+                val addrs = addrsValue as? JSONArray
+                    ?: throw IllegalArgumentException("XDNS resolver addrs must be an array.")
+                require(addrs.length() > 0) { "XDNS resolver addrs cannot be empty." }
+                for (addressIndex in 0 until addrs.length()) {
+                    val address = addrs.opt(addressIndex) as? String
+                        ?: throw IllegalArgumentException("XDNS resolver address must be a string.")
+                    require(isValidXdnsResolverAddress(address)) {
+                        "XDNS resolver address must use tcp, udp or https with a valid host and port."
+                    }
+                }
+                val worker = field(resolver, "worker")
+                if (worker != null) {
+                    val value = exactLong(worker)
+                        ?: throw IllegalArgumentException("XDNS worker must be an integer.")
+                    require(value in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) {
+                        "XDNS worker is outside the int32 range."
+                    }
+                }
+                val tls = field(resolver, "tlsconfig")
+                require(tls == null || tls is JSONObject) { "XDNS tlsConfig must be an object." }
+                val quic = field(resolver, "quicconfig")
+                require(quic == null || quic is JSONObject) { "XDNS quicConfig must be an object." }
+                if (quic is JSONObject) {
+                    val congestion = field(quic, "congestion")
+                    require(congestion == null || congestion is String) {
+                        "XDNS QUIC congestion must be a string."
+                    }
+                    require(!(congestion as? String).equals("brutal", ignoreCase = true)) {
+                        "XDNS does not accept QUIC brutal congestion; use force-brutal, bbr or reno."
+                    }
+                }
+            }
+        }
+    }
+
+    private fun isValidXdnsResolverAddress(value: String): Boolean {
+        if (value.isBlank() || value.any { it.isWhitespace() }) return false
+        return runCatching {
+            val withScheme = if ("://" in value) value else "udp://$value"
+            val uri = java.net.URI(withScheme)
+            val scheme = uri.scheme?.lowercase(Locale.ROOT)
+            if (scheme !in setOf("tcp", "udp", "https")) return@runCatching false
+            if (uri.rawUserInfo != null || uri.host.isNullOrBlank()) return@runCatching false
+            if (scheme == "https") {
+                uri.port == -1 || uri.port in 1..65535
+            } else {
+                uri.rawPath.isNullOrEmpty() && uri.rawQuery == null && uri.rawFragment == null &&
+                    (uri.port == -1 || uri.port in 1..65535)
+            }
+        }.getOrDefault(false)
     }
 
     private fun validateTurn(s: JSONObject) {
