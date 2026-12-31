@@ -11,10 +11,9 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import java.util.zip.GZIPInputStream
 
 /**
- * Inert updater for the official XTLS GeoIP Lite + GeoSite Standard pair.
+ * Inert updater for the versioned Loyalsoldier GeoIP + GeoSite pair.
  * It rejects active sessions and serializes the final replacement with VPN startup.
  */
 internal class NativeGeoDataUpdater(
@@ -22,14 +21,16 @@ internal class NativeGeoDataUpdater(
     private val connectionFactory: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
     private val runtimeGate: NativeGeoDataRuntimeGate = NativeVpnGeoDataRuntimeGate,
     private val transactionJournal: NativeGeoDataTransactionJournal = NativeGeoDataTransactionJournal.default,
+    private val requirementsProvider: suspend () -> GeoDataRequirements = { GeoDataRequirements() },
 ) {
     suspend fun update(): UpdateResult {
+        val requirements = requirementsProvider()
         return withContext(Dispatchers.IO) {
-            synchronized(LOCK) { updateBlocking() }
+            synchronized(LOCK) { updateBlocking(requirements) }
         }
     }
 
-    private fun updateBlocking(): UpdateResult {
+    private fun updateBlocking(requirements: GeoDataRequirements): UpdateResult {
         // Fail early if connected, but do not hold the VPN gate during network downloads.
         runtimeGate.whileStopped { Unit }
         transactionJournal.recover(assetDirectory)
@@ -39,8 +40,8 @@ internal class NativeGeoDataUpdater(
         if (!assetDirectory.canWrite()) throw IOException("The private Xray asset directory is not writable.")
 
         val release = fetchRelease()
-        val geoIp = release.assets[GEOIP_NAME] ?: throw IOException("Official GeoIP Lite asset is missing.")
-        val geoSite = release.assets[GEOSITE_NAME] ?: throw IOException("Official GeoSite Standard asset is missing.")
+        val geoIp = release.assets[GEOIP_NAME] ?: throw IOException("Loyalsoldier GeoIP asset is missing.")
+        val geoSite = release.assets[GEOSITE_NAME] ?: throw IOException("Loyalsoldier GeoSite asset is missing.")
         val stagedGeoIp = File.createTempFile(STAGING_PREFIX, ".geoip", assetDirectory)
         val stagedGeoSite = File.createTempFile(STAGING_PREFIX, ".geosite", assetDirectory)
         try {
@@ -48,6 +49,7 @@ internal class NativeGeoDataUpdater(
             downloadAndVerify(geoSite, stagedGeoSite)
             validateDatEnvelope(stagedGeoIp, "GeoIP")
             validateDatEnvelope(stagedGeoSite, "GeoSite")
+            validateCompatibility(stagedGeoIp, stagedGeoSite, requirements)
             runtimeGate.whileStopped {
                 publishPair(stagedGeoIp, stagedGeoSite)
             }
@@ -68,11 +70,11 @@ internal class NativeGeoDataUpdater(
         val json = try {
             JSONObject(bytes.toString(Charsets.UTF_8))
         } catch (failure: Exception) {
-            throw IOException("Official GeoData release metadata is invalid.", failure)
+            throw IOException("Loyalsoldier GeoData release metadata is invalid.", failure)
         }
         val tag = json.optString("tag_name").takeIf { RELEASE_TAG.matches(it) }
-            ?: throw IOException("Official GeoData release tag is invalid.")
-        val assetsJson = json.optJSONArray("assets") ?: throw IOException("Official GeoData asset list is missing.")
+            ?: throw IOException("Loyalsoldier GeoData release tag is invalid.")
+        val assetsJson = json.optJSONArray("assets") ?: throw IOException("Loyalsoldier GeoData asset list is missing.")
         val assets = mutableMapOf<String, DownloadAsset>()
         for (index in 0 until assetsJson.length()) {
             val item = assetsJson.optJSONObject(index) ?: continue
@@ -86,35 +88,19 @@ internal class NativeGeoDataUpdater(
         return Release(tag, assets)
     }
 
+    /** Downloads the uncompressed Loyalsoldier .dat asset and verifies the release digest. */
     private fun downloadAndVerify(asset: DownloadAsset, destination: File) {
-        val compressed = File.createTempFile(STAGING_PREFIX, ".gz", assetDirectory)
         val connection = connectionFactory(asset.url)
         try {
-            connection.writeBounded(compressed, MAX_COMPRESSED_BYTES)
+            connection.writeBounded(destination, MAX_DOWNLOAD_BYTES)
             if (!MessageDigest.isEqual(
-                    sha256(compressed).toByteArray(Charsets.US_ASCII),
+                    sha256(destination).toByteArray(Charsets.US_ASCII),
                     asset.sha256.toByteArray(Charsets.US_ASCII),
                 )
-            ) throw IOException("GeoData SHA-256 does not match the official GitHub release digest.")
-
-            GZIPInputStream(FileInputStream(compressed).buffered()).use { input ->
-                FileOutputStream(destination).use { output ->
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    var total = 0L
-                    while (true) {
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        total += count
-                        if (total > MAX_EXPANDED_BYTES) throw IOException("Expanded GeoData exceeds the 128 MiB safety limit.")
-                        output.write(buffer, 0, count)
-                    }
-                    if (total == 0L) throw IOException("Downloaded GeoData is empty.")
-                    output.fd.sync()
-                }
-            }
+            ) throw IOException("GeoData SHA-256 does not match the Loyalsoldier release digest.")
+            if (destination.length() == 0L) throw IOException("Downloaded GeoData is empty.")
         } finally {
             connection.disconnect()
-            compressed.delete()
         }
     }
 
@@ -145,6 +131,102 @@ internal class NativeGeoDataUpdater(
                 }
             }
             if (records == 0) throw IOException("$label GeoData contains no Xray records.")
+        }
+    }
+
+    /**
+     * Fail closed if the candidate release removes a category or shrinks any
+     * existing category. This protects arbitrary category names used by profiles
+     * and custom routing, as well as large sets such as category-ads-all.
+     */
+    private fun validateCompatibility(
+        stagedGeoIp: File,
+        stagedGeoSite: File,
+        requirements: GeoDataRequirements,
+    ) {
+        val newGeoIp = readCategoryCounts(stagedGeoIp, "GeoIP")
+        val newGeoSite = readCategoryCounts(stagedGeoSite, "GeoSite")
+        requireCategories(newGeoIp, requirements.geoIpCategories, "GeoIP")
+        requireCategories(newGeoSite, requirements.geoSiteCategories, "GeoSite")
+        compareWithInstalled(File(assetDirectory, NativeXrayAssetInstaller.GEOIP_ASSET), newGeoIp, "GeoIP")
+        compareWithInstalled(File(assetDirectory, NativeXrayAssetInstaller.GEOSITE_ASSET), newGeoSite, "GeoSite")
+    }
+
+    private fun requireCategories(actual: Map<String, Int>, required: Set<String>, label: String) {
+        val missing = required - actual.keys
+        if (missing.isNotEmpty()) {
+            throw IOException("$label update rejected: required categories are missing: ${missing.sorted().joinToString()}. Existing GeoData was kept.")
+        }
+    }
+
+    private fun compareWithInstalled(current: File, candidate: Map<String, Int>, label: String) {
+        if (!current.isFile || current.length() == 0L) return
+        val previous = readCategoryCounts(current, "installed $label")
+        val missing = previous.keys - candidate.keys
+        if (missing.isNotEmpty()) {
+            throw IOException("$label update rejected: installed categories would disappear: ${missing.sorted().joinToString()}. Existing GeoData was kept.")
+        }
+        val shrunk = previous.filter { (name, count) -> (candidate[name] ?: -1) < count }
+        if (shrunk.isNotEmpty()) {
+            val details = shrunk.entries.sortedBy { it.key }.joinToString { "${it.key} (${it.value} -> ${candidate[it.key]})" }
+            throw IOException("$label update rejected because existing category member counts would decrease: $details. Existing GeoData was kept.")
+        }
+    }
+
+    /** Extract category identifiers and repeated member counts from Xray protobuf records. */
+    private fun readCategoryCounts(file: File, label: String): Map<String, Int> {
+        val input = java.io.ByteArrayInputStream(file.readBytes())
+        val result = linkedMapOf<String, Int>()
+        while (input.available() > 0) {
+            val key = readVarint(input) ?: break
+            if ((key ushr 3).toInt() != 1 || (key and 7L).toInt() != 2) {
+                throw IOException("$label GeoData has an unexpected top-level protobuf field.")
+            }
+            val length = readVarint(input) ?: throw IOException("$label GeoData has a truncated record length.")
+            if (length < 0L || length > input.available().toLong()) throw IOException("$label GeoData has an invalid record length.")
+            val record = ByteArray(length.toInt())
+            if (input.read(record) != record.size) throw IOException("$label GeoData has a truncated record.")
+            val recordInput = java.io.ByteArrayInputStream(record)
+            var identifier: String? = null
+            var members = 0
+            while (recordInput.available() > 0) {
+                val recordKey = readVarint(recordInput) ?: break
+                val field = (recordKey ushr 3).toInt()
+                val wire = (recordKey and 7L).toInt()
+                if (field == 1 && wire == 2) {
+                    val valueLength = readVarint(recordInput) ?: throw IOException("$label category identifier is truncated.")
+                    if (valueLength < 1L || valueLength > recordInput.available().toLong()) throw IOException("$label category identifier is invalid.")
+                    val value = ByteArray(valueLength.toInt())
+                    if (recordInput.read(value) != value.size) throw IOException("$label category identifier is truncated.")
+                    if (identifier == null) identifier = value.toString(Charsets.UTF_8).lowercase()
+                } else if (field == 2 && wire == 2) {
+                    val valueLength = readVarint(recordInput) ?: throw IOException("$label category member is truncated.")
+                    if (valueLength < 0L || valueLength > recordInput.available().toLong()) throw IOException("$label category member length is invalid.")
+                    skipFully(recordInput, valueLength)
+                    members++
+                } else {
+                    skipField(recordInput, wire, label)
+                }
+            }
+            val name = identifier?.takeIf { it.matches(Regex("[a-z0-9_-]{1,64}")) }
+                ?: throw IOException("$label GeoData contains a missing or invalid category identifier.")
+            if (result.put(name, members) != null) throw IOException("$label GeoData contains duplicate category '$name'.")
+        }
+        if (result.isEmpty()) throw IOException("$label GeoData contains no categories.")
+        return result
+    }
+
+    private fun skipField(input: java.io.InputStream, wire: Int, label: String) {
+        when (wire) {
+            0 -> readVarint(input) ?: throw IOException("$label GeoData has a truncated varint.")
+            1 -> skipFully(input, 8)
+            2 -> {
+                val length = readVarint(input) ?: throw IOException("$label GeoData has a truncated length.")
+                if (length < 0L || length > MAX_EXPANDED_BYTES) throw IOException("$label GeoData has an oversized field.")
+                skipFully(input, length)
+            }
+            5 -> skipFully(input, 4)
+            else -> throw IOException("$label GeoData has an unsupported protobuf wire type.")
         }
     }
 
@@ -186,7 +268,7 @@ internal class NativeGeoDataUpdater(
                         val count = input.read(buffer)
                         if (count < 0) break
                         total += count
-                        if (total > maxBytes) throw IOException("Compressed GeoData exceeds its safety limit.")
+                        if (total > maxBytes) throw IOException("Downloaded GeoData exceeds its safety limit.")
                         output.write(buffer, 0, count)
                     }
                     output.fd.sync()
@@ -252,22 +334,26 @@ internal class NativeGeoDataUpdater(
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
+    internal data class GeoDataRequirements(
+        val geoIpCategories: Set<String> = emptySet(),
+        val geoSiteCategories: Set<String> = emptySet(),
+    )
     internal data class UpdateResult(val releaseTag: String, val geoIpBytes: Long, val geoSiteBytes: Long)
     private data class Release(val tag: String, val assets: Map<String, DownloadAsset>)
     private data class DownloadAsset(val url: URL, val sha256: String)
 
     companion object {
         private val LOCK = Any()
-        private const val LATEST_RELEASE_API = "https://api.github.com/repos/XTLS/Xray-rules-dat/releases/latest"
-        private const val GEOIP_NAME = "geoip-lite.dat.gz"
-        private const val GEOSITE_NAME = "geosite.dat.gz"
+        private const val LATEST_RELEASE_API = "https://api.github.com/repos/Loyalsoldier/v2ray-rules-dat/releases/latest"
+        private const val GEOIP_NAME = "geoip.dat"
+        private const val GEOSITE_NAME = "geosite.dat"
         private const val MAX_METADATA_BYTES = 2L * 1024 * 1024
         private const val MAX_COMPRESSED_BYTES = 40L * 1024 * 1024
         private const val MAX_EXPANDED_BYTES = NativeXrayAssetInstaller.MAX_ASSET_BYTES
         private const val CONNECT_TIMEOUT_MS = 20_000
         private const val READ_TIMEOUT_MS = 120_000
         private const val STAGING_PREFIX = ".nexo-geodata-update-"
-        private val RELEASE_TAG = Regex("[0-9]{14}")
+        private val RELEASE_TAG = Regex("[0-9]{12,14}")
         private val SHA256 = Regex("[0-9a-f]{64}")
     }
 }

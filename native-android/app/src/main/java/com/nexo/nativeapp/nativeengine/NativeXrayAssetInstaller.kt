@@ -8,6 +8,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.FileInputStream
+import java.security.MessageDigest
 
 /**
  * Installs the Xray GeoIP/GeoSite assets into app-private storage without overwriting
@@ -37,6 +39,7 @@ class NativeXrayAssetInstaller(
         }
         // Recover a process-interrupted updater transaction before Xray assets are read.
         NativeGeoDataTransactionJournal.default.recover(privateDirectory)
+        migrateKnownIncompatibleXtlsPair()
         REQUIRED_ASSETS.forEach(::installIfMissing)
         return privateDirectory
     }
@@ -48,6 +51,58 @@ class NativeXrayAssetInstaller(
         environment[XRAY_ASSET_ENV] = directory.absolutePath
         environment[XRAY_ASSET_ENV_ALIAS] = directory.absolutePath
         return directory
+    }
+
+    /**
+     * One-time recovery for the exact XTLS Lite + Standard pair previously shipped
+     * by Nexo's updater. Only replace when both complete files match known SHA-256
+     * fingerprints; arbitrary caller-managed GeoData is never overwritten.
+     */
+    private fun migrateKnownIncompatibleXtlsPair() {
+        val geoIp = File(privateDirectory, GEOIP_ASSET)
+        val geoSite = File(privateDirectory, GEOSITE_ASSET)
+        if (!geoIp.isFile || !geoSite.isFile) return
+        if (sha256(geoIp) != LEGACY_XTLS_GEOIP_SHA256 ||
+            sha256(geoSite) != LEGACY_XTLS_GEOSITE_SHA256
+        ) return
+        // Do not mutate assets underneath an active in-process Xray session.
+        if (NativeVpnGeoDataRuntimeGate.isActive()) return
+
+        val stagedGeoIp = File.createTempFile(".nexo-geodata-restore-", ".geoip", privateDirectory)
+        val stagedGeoSite = File.createTempFile(".nexo-geodata-restore-", ".geosite", privateDirectory)
+        try {
+            copyBundledAsset(GEOIP_ASSET, stagedGeoIp)
+            copyBundledAsset(GEOSITE_ASSET, stagedGeoSite)
+            NativeVpnGeoDataRuntimeGate.whileStopped {
+                NativeGeoDataTransactionJournal.default.publishPair(privateDirectory, stagedGeoIp, stagedGeoSite)
+            }
+            runCatching { NativeGeoDataMetadataStore(privateDirectory).record(PINNED_LOYAL_TAG) }
+        } finally {
+            stagedGeoIp.delete()
+            stagedGeoSite.delete()
+        }
+    }
+
+    private fun copyBundledAsset(name: String, destination: File) {
+        assetSource.open(name).use { input ->
+            FileOutputStream(destination).use { output ->
+                copyBounded(input, output)
+                output.fd.sync()
+            }
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun installIfMissing(name: String) {
@@ -152,6 +207,9 @@ class NativeXrayAssetInstaller(
         const val GEOSITE_ASSET = "geosite.dat"
         const val XRAY_ASSET_ENV = "xray.location.asset"
         const val XRAY_ASSET_ENV_ALIAS = "XRAY_LOCATION_ASSET"
+        private const val PINNED_LOYAL_TAG = "202610162206"
+        private const val LEGACY_XTLS_GEOIP_SHA256 = "5d79e6d5243745581f8fe240e0b0a07f903a860a702c323815562843186c6692"
+        private const val LEGACY_XTLS_GEOSITE_SHA256 = "8da4cc014a3b38413fc72739e6a80e28a0812d795c45010a00c72167f5fffb69"
         private const val STAGING_PREFIX = ".nexo-xray-geodata-"
         private const val STAGING_SUFFIX = ".dat"
         private val REQUIRED_ASSETS = listOf(GEOIP_ASSET, GEOSITE_ASSET)

@@ -202,6 +202,70 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
     }
 }
 
+// Reproducible bootstrap GeoData: this exact Loyalsoldier release is byte-identical
+// to the audited legacy AAR assets. The AAR remains only for its transitional JNI binaries.
+val pinnedGeoDataRelease = "202610162206"
+val pinnedGeoDataAssets = layout.buildDirectory.dir("generated/geodata/assets")
+val pinnedGeoData = listOf(
+    Triple("geoip.dat", "010bfc2e353c5e34e23156004944444ca260bae999e73171bdd7974056557959", 32L * 1024L * 1024L),
+    Triple("geosite.dat", "8474140bc89940897ee2b629be8fc92f34a496bd32e45829605d17715f4340d6", 64L * 1024L * 1024L),
+)
+val preparePinnedGeoDataAssets = tasks.register("preparePinnedGeoDataAssets") {
+    group = "build setup"
+    description = "Download and verify the pinned Loyalsoldier GeoIP/GeoSite bootstrap assets."
+    outputs.dir(pinnedGeoDataAssets)
+    doLast {
+        fun sha256(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        }
+        val outputDirectory = pinnedGeoDataAssets.get().asFile
+        check(outputDirectory.exists() || outputDirectory.mkdirs()) { "Could not create generated GeoData assets directory." }
+        pinnedGeoData.forEach { (name, expectedSha256, maxBytes) ->
+            val target = File(outputDirectory, name)
+            if (target.isFile && sha256(target) == expectedSha256) return@forEach
+            val staged = File(outputDirectory, ".$name.part")
+            val url = "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/$pinnedGeoDataRelease/$name"
+            try {
+                val connection = URI(url).toURL().openConnection().apply {
+                    connectTimeout = 20_000
+                    readTimeout = 120_000
+                    setRequestProperty("User-Agent", "Nexo-Android-Build")
+                }
+                connection.getInputStream().buffered().use { input ->
+                    staged.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            check(total <= maxBytes) { "Pinned $name exceeds its download safety limit." }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                }
+                check(staged.isFile && staged.length() > 0L && sha256(staged) == expectedSha256) {
+                    "Pinned Loyalsoldier $name failed SHA-256 verification."
+                }
+                if (target.exists()) check(target.delete()) { "Could not replace stale generated $name." }
+                check(staged.renameTo(target)) { "Could not publish generated $name." }
+            } finally {
+                if (staged.exists()) staged.delete()
+            }
+        }
+    }
+}
+android.sourceSets.getByName("main").assets.srcDir(pinnedGeoDataAssets)
+
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
@@ -219,7 +283,7 @@ dependencies {
     implementation("androidx.room:room-ktx:2.8.5")
     // Native service adapter dispatches foreground entry onto Android main looper.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    // Transitional legacy AAR: still supplies GeoIP/GeoSite assets and supports deprecated child-process runtime classes; it is not the active VPN engine or the user-facing config-validation path. Retirement requires an independent geodata source and a complete legacy launcher/package audit. Provenance: docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md. Strict hashes: gradle/verification-metadata.xml.
+    // Transitional legacy AAR: retained for native libraries used by deprecated child-process runtime classes; it is not the active VPN engine or user-facing config-validation path. GeoData is independently pinned and generated from Loyalsoldier above. Retiring this AAR still requires a complete legacy launcher/package audit. Provenance: docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md. Strict hashes: gradle/verification-metadata.xml.
     implementation("dev.tfox.fluttervless:xray-android:26.11.9-protect1")
     implementation(files(libXrayAar).builtBy(prepareLibXrayAar))
     ksp("androidx.room:room-compiler:2.8.5")
@@ -246,18 +310,15 @@ val nativeRuntimeClasspathNames = listOf(
 )
 
 /**
- * Fail every Android variant build if either the transitional legacy runtime AAR
- * or the pinned upstream libXray AAR is missing required ABI libraries/assets.
- *
- * The legacy Maven AAR remains temporarily for its geodata assets and deprecated
- * child-process launcher binaries. User-facing config validation uses in-process
- * libXray. The upstream libXray release archive is SHA-256 pinned above.
+ * Fail every Android variant build if either runtime AAR is missing required ABI libraries.
+ * GeoData is now generated from the independently pinned Loyalsoldier release above;
+ * it is no longer sourced from or required inside the transitional legacy AAR.
  * This task validates archive contents; it does not prove a working VPN tunnel.
  */
 tasks.register("verifyNativeXrayRuntimeArtifact") {
     dependsOn(prepareLibXrayAar)
     group = "verification"
-    description = "Verify the legacy runtime and official libXray AARs in debug/release classpaths."
+    description = "Verify required native runtime libraries in debug/release classpaths."
 
     // Provider defers configuration lookup and dependency resolution until task
     // input snapshotting, after AGP has registered the Android variants.
@@ -277,8 +338,6 @@ tasks.register("verifyNativeXrayRuntimeArtifact") {
                 add("jni/$abi/libxray.so")
                 add("jni/$abi/libtun2socks.so")
             }
-            add("assets/geoip.dat")
-            add("assets/geosite.dat")
         }
 
         classpaths.forEach { (name, configuration) ->
@@ -311,7 +370,7 @@ tasks.register("verifyNativeXrayRuntimeArtifact") {
 }
 
 tasks.matching { it.name == "preBuild" }.configureEach {
-    dependsOn("verifyNativeXrayRuntimeArtifact")
+    dependsOn("verifyNativeXrayRuntimeArtifact", preparePinnedGeoDataAssets)
 }
 
 

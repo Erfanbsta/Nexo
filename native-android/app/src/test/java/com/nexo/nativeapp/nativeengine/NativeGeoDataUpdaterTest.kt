@@ -6,7 +6,6 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
-import java.util.zip.GZIPOutputStream
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,8 +22,8 @@ class NativeGeoDataUpdaterTest {
     @Test
     fun downloadsVerifiesAndReplacesBothGeoDataFilesAsOneOperation() = runBlocking {
         val directory = temporaryFolder.newFolder("geodata")
-        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeText("old-ip") }
-        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeText("old-site") }
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(validDat()) }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(validDat()) }
         val geoIpBytes = validDat()
         val geoSiteBytes = validDat()
         val updater = updater(directory, geoIpBytes, geoSiteBytes)
@@ -68,19 +67,59 @@ class NativeGeoDataUpdaterTest {
 
 
     @Test
+    fun rejectsReleaseMissingSavedRoutingCategories() = runBlocking {
+        val directory = temporaryFolder.newFolder("missing-required-categories")
+        val oldGeoIpBytes = validDat()
+        val oldGeoSiteBytes = validDat()
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(oldGeoIpBytes) }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(oldGeoSiteBytes) }
+        val updater = updater(
+            directory,
+            validDat(),
+            validDat(),
+            requirements = NativeGeoDataUpdater.GeoDataRequirements(
+                geoIpCategories = setOf("us"),
+                geoSiteCategories = setOf("gfw"),
+            ),
+        )
+
+        val failure = runCatching { updater.update() }.exceptionOrNull()
+
+        assertTrue(failure is java.io.IOException)
+        assertArrayEquals(oldGeoIpBytes, oldGeoIp.readBytes())
+        assertArrayEquals(oldGeoSiteBytes, oldGeoSite.readBytes())
+    }
+
+    @Test
+    fun rejectsAnyExistingCategoryShrinkAndKeepsTheInstalledPair() = runBlocking {
+        val directory = temporaryFolder.newFolder("category-shrink")
+        val oldGeoIpBytes = validDat(memberCount = 4)
+        val oldGeoSiteBytes = validDat(memberCount = 4)
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(oldGeoIpBytes) }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(oldGeoSiteBytes) }
+        val updater = updater(directory, validDat(memberCount = 1), validDat(memberCount = 1))
+
+        val failure = runCatching { updater.update() }.exceptionOrNull()
+
+        assertTrue(failure is java.io.IOException)
+        assertArrayEquals(oldGeoIpBytes, oldGeoIp.readBytes())
+        assertArrayEquals(oldGeoSiteBytes, oldGeoSite.readBytes())
+    }
+
+    @Test
     fun refusesPublicationIfVpnStartsDuringDownload() = runBlocking {
         val directory = temporaryFolder.newFolder("runtime-starts-during-download")
         val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeText("old-ip") }
         val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeText("old-site") }
-        val compressedIp = gzip(validDat())
-        val compressedSite = gzip(validDat())
+        val compressedIp = validDat()
+        val compressedSite = validDat()
         val metadata = JSONObject()
             .put("tag_name", "20261229231814")
             .put(
                 "assets",
                 JSONArray()
-                    .put(asset("geoip-lite.dat.gz", sha256(compressedIp)))
-                    .put(asset("geosite.dat.gz", sha256(compressedSite))),
+                    .put(asset("geoip.dat", sha256(compressedIp)))
+                    .put(asset("geosite.dat", sha256(compressedSite))),
             )
             .toString()
             .toByteArray()
@@ -90,11 +129,11 @@ class NativeGeoDataUpdaterTest {
             connectionFactory = { url ->
                 val bytes = when {
                     url.path.endsWith("/releases/latest") -> metadata
-                    url.path.endsWith("geoip-lite.dat.gz") -> compressedIp
-                    url.path.endsWith("geosite.dat.gz") -> compressedSite
+                    url.path.endsWith("geoip.dat") -> compressedIp
+                    url.path.endsWith("geosite.dat") -> compressedSite
                     else -> error("Unexpected URL: $url")
                 }
-                if (url.path.endsWith("geosite.dat.gz")) active = true
+                if (url.path.endsWith("geosite.dat")) active = true
                 TestConnection(url, bytes)
             },
             runtimeGate = object : NativeGeoDataRuntimeGate {
@@ -136,18 +175,17 @@ class NativeGeoDataUpdaterTest {
         geoIp: ByteArray,
         geoSite: ByteArray,
         corruptGeoSiteDigest: Boolean = false,
+        requirements: NativeGeoDataUpdater.GeoDataRequirements = NativeGeoDataUpdater.GeoDataRequirements(),
     ): NativeGeoDataUpdater {
-        val compressedIp = gzip(geoIp)
-        val compressedSite = gzip(geoSite)
-        val ipDigest = sha256(compressedIp)
-        val siteDigest = if (corruptGeoSiteDigest) "0".repeat(64) else sha256(compressedSite)
+        val ipDigest = sha256(geoIp)
+        val siteDigest = if (corruptGeoSiteDigest) "0".repeat(64) else sha256(geoSite)
         val metadata = JSONObject()
             .put("tag_name", "20261229231814")
             .put(
                 "assets",
                 JSONArray()
-                    .put(asset("geoip-lite.dat.gz", ipDigest))
-                    .put(asset("geosite.dat.gz", siteDigest)),
+                    .put(asset("geoip.dat", ipDigest))
+                    .put(asset("geosite.dat", siteDigest)),
             )
             .toString()
             .toByteArray()
@@ -156,8 +194,8 @@ class NativeGeoDataUpdaterTest {
             connectionFactory = { url ->
                 val bytes = when {
                     url.path.endsWith("/releases/latest") -> metadata
-                    url.path.endsWith("geoip-lite.dat.gz") -> compressedIp
-                    url.path.endsWith("geosite.dat.gz") -> compressedSite
+                    url.path.endsWith("geoip.dat") -> geoIp
+                    url.path.endsWith("geosite.dat") -> geoSite
                     else -> error("Unexpected URL: $url")
                 }
                 TestConnection(url, bytes)
@@ -166,20 +204,31 @@ class NativeGeoDataUpdaterTest {
                 override fun <T> whileStopped(block: () -> T): T = block()
             },
             transactionJournal = NativeGeoDataTransactionJournal(directorySync = {}),
+            requirementsProvider = { requirements },
         )
     }
 
     private fun asset(name: String, digest: String) = JSONObject()
         .put("name", name)
-        .put("browser_download_url", "https://github.com/XTLS/Xray-rules-dat/releases/download/test/$name")
+        .put("browser_download_url", "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/test/$name")
         .put("digest", "sha256:$digest")
 
-    private fun validDat() = byteArrayOf(0x0a, 0x02, 0x0a, 0x00)
-
-    private fun gzip(bytes: ByteArray): ByteArray {
-        val output = ByteArrayOutputStream()
-        GZIPOutputStream(output).use { it.write(bytes) }
-        return output.toByteArray()
+    private fun validDat(memberCount: Int = 1): ByteArray {
+        val category = "test".toByteArray()
+        val record = ByteArrayOutputStream().apply {
+            write(0x0a)
+            write(category.size)
+            write(category)
+            repeat(memberCount) {
+                write(0x12)
+                write(0x00)
+            }
+        }.toByteArray()
+        return ByteArrayOutputStream().apply {
+            write(0x0a)
+            write(record.size)
+            write(record)
+        }.toByteArray()
     }
 
     private fun sha256(bytes: ByteArray): String =

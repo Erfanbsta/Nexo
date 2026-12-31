@@ -57,8 +57,8 @@ internal fun NativeGeoDataManagementCard(updater: NativeGeoDataUpdater) {
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Official Xray data", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("GeoIP Lite + GeoSite Standard", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Loyalsoldier routing data", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("GeoIP + GeoSite", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             InsetDivider()
             Text(installedTag?.let { "Installed release: $it" } ?: "Installed release: bundled data (version not recorded)")
             installedAt?.let {
