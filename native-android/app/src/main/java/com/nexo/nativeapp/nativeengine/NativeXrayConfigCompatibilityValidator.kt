@@ -37,6 +37,7 @@ internal object NativeXrayConfigCompatibilityValidator {
                         if (alterId != null && !isSupportedVmessAlterId(alterId)) return@runCatching false
                     }
                     val stream = field(entry, "streamSettings") as? JSONObject ?: continue
+                    NativeXrayTransportSecurityPolicy.validate(stream)
                     val method = field(stream, "method")
                     val network = method ?: field(stream, "network") ?: "tcp"
                     if (network is String && network.equals(UNSUPPORTED_MANAGED_TRANSPORT, ignoreCase = true)) {

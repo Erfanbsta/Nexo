@@ -171,3 +171,16 @@ Pinned source reviewed at Xray-core `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`: 
 The new bounded validator checks XMC profile usernames/UUIDs/required texture fields, legacy password presence and byte limit, padding turn shape/ranges/direction, the no-padding conflict, uint32 protocol-version bounds, custom channel string types, and Yggdrasil API/credentials/player/allow-list structure. Protocol-version membership, cryptographic profile verification, TLS/network reachability, padding runtime behavior and Minecraft interoperability remain the pinned runtime's responsibility; this is not a complete XMC runtime certification.
 
 JVM positive/negative fixtures added. No build, tests, packaged-runtime config test, CI, APK, emulator or device validation was run. XMC remains schema-gated/import-only until packaged config tests and real traffic evidence are available.
+
+
+## PR — pinned Transport/Security compatibility gate
+
+Pinned Xray-core source reviewed at `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`, specifically the stream transport/security builder in `infra/conf/transport_internet.go`. The pinned builder removes legacy XTLS and permits REALITY only with RAW, XHTTP or gRPC. Xray's network aliases map TCP/RAW, GUN/gRPC and SplitHTTP/XHTTP to those transport implementations.
+
+Nexo now performs an early compatibility check for stream security:
+- Accepts the pinned security selectors `none`, `tls` and `reality`; rejects removed `xtls` and unknown selectors.
+- Restricts REALITY to RAW/TCP, XHTTP and gRPC, including their documented aliases.
+- Applies the same check to inbound and outbound stream settings.
+- Leaves TLS and transport-specific option semantics to the pinned Xray parser; this does not certify ALPN/ECH/certificate behavior, transport interoperability or live connectivity.
+
+JVM fixtures cover valid and invalid pairings. This is app-side static validation only: no Gradle build, JVM test, packaged-runtime config-test, CI, APK inspection, emulator or physical-device test was run. No capability is promoted to Runtime-supported or Device-tested.

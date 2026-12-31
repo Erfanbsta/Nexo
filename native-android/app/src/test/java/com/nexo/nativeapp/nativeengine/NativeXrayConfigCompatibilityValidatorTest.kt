@@ -16,6 +16,43 @@ class NativeXrayConfigCompatibilityValidatorTest {
     }
 
     @Test
+    fun validatesPinnedRealityTransportSecurityPairings() {
+        val valid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"tcp","security":"reality"}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"raw","security":"reality"}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"xhttp","security":"reality"}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"grpc","security":"reality"}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"ws","security":"tls"}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"mkcp","security":"none"}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"tcp","security":"tls"}}]}"""
+        )
+        valid.forEach { assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+
+        val invalid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"ws","security":"reality"}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"mkcp","security":"reality"}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"httpupgrade","security":"reality"}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"quic","security":"reality"}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"tcp","security":"xtls"}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"tcp","security":"tls+reality"}}]}"""
+        )
+        invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+    }
+
+    @Test
+    fun validatesRealityTransportAliasesAndInboundPairings() {
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"inbounds":[{"protocol":"vless","streamSettings":{"network":"gun","security":"reality"}}]}"""
+        ))
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"network":"splithttp","security":"reality"}}]}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"inbounds":[{"protocol":"vless","streamSettings":{"network":"websocket","security":"reality"}}]}"""
+        ))
+    }
+
+    @Test
     fun acceptsPinnedVlessVmessMultiplexFieldsAndRejectsIgnoredLegacyMux() {
         assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
             """{"outbounds":[{"protocol":"vless","settings":{"multiplex":{"maxInnerConns":8,"xudpMaxInnerConns":16,"maxReuseTimes":32,"xudpMaxReuseTimes":64,"xudpProxyUDP443":"allow"}}}]}"""
