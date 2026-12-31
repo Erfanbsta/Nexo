@@ -33,12 +33,15 @@ internal object NativeXrayMultiplexPolicy {
             }
 
             val settings = field(outbound, "settings") as? JSONObject ?: continue
-            val multiplexValue = field(settings, "multiplex") ?: continue
+            if (!hasField(settings, "multiplex")) continue
+            val multiplexValue = field(settings, "multiplex")
+                ?: throw IllegalArgumentException("Xray $protocol settings.multiplex must be an object.")
             val multiplex = multiplexValue as? JSONObject
                 ?: throw IllegalArgumentException("Xray $protocol settings.multiplex must be an object.")
 
             for (key in numericFields) {
-                val value = field(multiplex, key) ?: continue
+                if (!hasField(multiplex, key)) continue
+                val value = field(multiplex, key)
                 val number = (value as? Number)?.toLongExactOrNull()
                     ?: throw IllegalArgumentException("Xray multiplex $key must be a non-negative integer.")
                 require(number in 0..UINT32_MAX) {
@@ -46,8 +49,9 @@ internal object NativeXrayMultiplexPolicy {
                 }
             }
 
+            val hasUdp443 = hasField(multiplex, "xudpproxyudp443")
             val udp443 = field(multiplex, "xudpproxyudp443")
-            if (udp443 != null) {
+            if (hasUdp443) {
                 require(udp443 is String && udp443.lowercase(Locale.ROOT) in udp443Policies) {
                     "Xray multiplex xudpProxyUDP443 must be reject, allow or skip."
                 }
