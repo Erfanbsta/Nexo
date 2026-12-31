@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.22`  
 **Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Last source review:** 2026-12-31  
-**Current repository baseline:** `4c9700dc0a08ef244d859b280b91bb4ac7fce2a6` (main after PR #401; this runtime-retirement branch has not been built or tested)  
+**Current repository baseline:** `12ea99385d0744709cc3ad5e3254751ef5895151` (main after PR #402; legacy process runtime retired; PR #402 has source review only and is not build/test validated)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
 ## How to read this matrix
@@ -84,9 +84,9 @@ This table is scoped to the URI converters and the pinned Xray schema. It does n
 
 Validation run #694 on commit `210d2c46b444f9059f190d8f9b8bc4f6d5902b96` passed APK assembly, APK/manifest verification and Native JVM tests. It did not run Android instrumentation or physical-device traffic tests.
 
-## Advanced Xray capabilities — not yet audited to completion
+## Advanced Xray capabilities — source audit in progress
 
-The following areas are in the master-plan backlog. Do not advertise them as fully supported based on raw JSON acceptance or the presence of an upstream protobuf/config type.
+Pinned-source findings are recorded in `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`. These are schema facts, not runtime/device acceptance. Mux/XUDP, FinalMask, QUIC, sockopt, DNS and routing remain incomplete; see the audit for exact upstream fields and Nexo boundaries.
 
 - VLESS/VMess Mux, XUDP, concurrency, padding and reuse limits.
 - FinalMask types and protocol-specific interactions.
