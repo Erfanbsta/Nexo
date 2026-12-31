@@ -109,8 +109,10 @@ class NativeGeoDataUpdaterTest {
     @Test
     fun refusesPublicationIfVpnStartsDuringDownload() = runBlocking {
         val directory = temporaryFolder.newFolder("runtime-starts-during-download")
-        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeText("old-ip") }
-        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeText("old-site") }
+        val oldGeoIpBytes = validDat()
+        val oldGeoSiteBytes = validDat()
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(oldGeoIpBytes) }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(oldGeoSiteBytes) }
         val compressedIp = validDat()
         val compressedSite = validDat()
         val metadata = JSONObject()
@@ -148,8 +150,8 @@ class NativeGeoDataUpdaterTest {
         val failure = runCatching { updater.update() }.exceptionOrNull()
 
         assertTrue(failure is IllegalStateException)
-        assertEquals("old-ip", oldGeoIp.readText())
-        assertEquals("old-site", oldGeoSite.readText())
+        assertArrayEquals(oldGeoIpBytes, oldGeoIp.readBytes())
+        assertArrayEquals(oldGeoSiteBytes, oldGeoSite.readBytes())
     }
 
     @Test
