@@ -11,7 +11,7 @@ import java.util.Locale
 internal object NativeXrayDnsRoutingPolicy {
     private val dnsQueryStrategies = setOf("useip", "use_ip", "use-ip", "useip4", "useipv4", "use_ip4", "use_ipv4", "use_ip_v4", "use-ip4", "use-ipv4", "use-ip-v4", "useip6", "useipv6", "use_ip6", "use_ipv6", "use_ip_v6", "use-ip6", "use-ipv6", "use-ip-v6", "usesys", "usesystem", "use_sys", "use_system", "use-sys", "use-system")
     private val routingStrategies = setOf("asis", "ipifnonmatch", "ipondemand")
-    private val balancingStrategies = setOf("random", "leastload", "leastping", "roundrobin")
+    private val balancingStrategies = setOf("random", "roundrobin")
 
     fun validate(config: JSONObject) {
         validateDns(config.optJSONObject("dns"))
@@ -116,7 +116,7 @@ internal object NativeXrayDnsRoutingPolicy {
                 }
             }
             val fallback = balancer.opt("fallbackTag")
-            require(fallback == null || fallback is String) { "Xray balancer fallbackTag must be a string." }
+            require(fallback == null || fallback is String && fallback.isBlank()) { "Xray balancer fallbackTag requires an observatory, which is not integrated into the native session lifecycle." }
         }
 
         if (rules is JSONArray) for (i in 0 until rules.length()) {
