@@ -1,6 +1,6 @@
 # Native Xray Runtime Provenance Audit
 
-> **Legacy artifact record (2026-12-25):** This audit covers the older Flutter-branded Xray/tun2socks AAR still retained for compatibility, geodata and executable-based config validation. It is not the provenance record for the active official XTLS/libXray v26.12.22 in-process binding; see [DEPENDENCIES.md](DEPENDENCIES.md) for current runtime references.
+> **Historical artifact record (2026-12-25):** This audit covers the former Flutter-branded Xray/tun2socks AAR. That AAR and its child-process integration have been retired from the current app. This document is retained only as historical provenance research; it is not a current dependency or the provenance record for official XTLS/libXray v26.12.22. See [DEPENDENCIES.md](DEPENDENCIES.md) for current runtime references.
 
 **Audited:** 2026-12-25  
 **Consumer coordinate:** `dev.tfox.fluttervless:xray-android:26.11.9-protect1`  
