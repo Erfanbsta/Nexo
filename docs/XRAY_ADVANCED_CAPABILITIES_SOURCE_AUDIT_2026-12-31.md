@@ -139,3 +139,17 @@ The UDP `xdns` mask now has a bounded structural validator:
 - QUIC resolver congestion `brutal` is rejected, matching the pinned XDNS builder.
 
 The policy deliberately does not claim semantic validation of XDNS domain alphabets, DNS type behavior, TLS credentials/certificates, QUIC nested settings, or resolver reachability. Those remain delegated to the pinned builder/runtime. JVM fixtures cover representative accepted and rejected structures. No build or test was executed for this PR; this remains schema-level evidence only.
+
+
+## PR — Header-Custom TCP/UDP schema gate
+
+Pinned implementation reviewed: Xray-core `infra/conf/transport_finalmask.go` at `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`, covering `HeaderCustomTCP`, `HeaderCustomUDP`, `TCPItem`, `UDPItem`, `CustomTransform`, `CustomTransformArg`, `validateCustomItemSpec` and `buildCustomTransformArg`.
+
+The compatibility policy now checks:
+- Distinct TCP sequence arrays (`clients`, `servers`, `errors`) and UDP item arrays (`client`, `server`), including the UDP `prefix|standalone` mode.
+- Item field allow-lists, Int32 delay/rand shape, byte-range bounds, packet encodings (`array`, `str`, `hex`, `base64`), and mutually exclusive item kinds.
+- ASCII variable-name grammar for capture/reuse identifiers.
+- Recursive transform structure, required operation/arguments, exactly-one-value transform arguments, unsigned 64-bit bounds and nested byte encodings.
+- A finite transform nesting limit to keep malformed imported JSON from causing unbounded recursive validation.
+
+The upstream builder leaves transform operation semantics to the runtime; this policy therefore validates the expression envelope and value types, not whether every operation name or metadata key is meaningful. Runtime remains authoritative for expression execution and transport behavior. JVM fixtures cover representative TCP/UDP valid and invalid configurations. No Gradle build, JVM test, packaged config-test, CI, APK inspection, emulator or physical-device test was run for this PR.
