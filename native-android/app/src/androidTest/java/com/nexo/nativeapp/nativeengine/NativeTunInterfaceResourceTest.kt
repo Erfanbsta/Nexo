@@ -28,7 +28,7 @@ class NativeTunInterfaceResourceTest {
     }
 
     @Test
-    fun closeWaitsUntilDescriptorTransferCriticalSectionCompletes() {
+    fun closeWaitsUntilDescriptorBorrowCriticalSectionCompletes() {
         val (readEnd, writeEnd) = ParcelFileDescriptor.createPipe()
         writeEnd.close()
         val resource = NativeTunInterfaceResource(readEnd)
@@ -50,7 +50,7 @@ class NativeTunInterfaceResourceTest {
             transfer.start()
             assertTrue(entered.await(2, TimeUnit.SECONDS))
             closer.start()
-            assertFalse("close must wait while SCM_RIGHTS transfer owns the descriptor lock",
+            assertFalse("close must wait while adapter access owns the descriptor lock",
                 closed.await(100, TimeUnit.MILLISECONDS))
             release.countDown()
             transfer.join(2_000)
