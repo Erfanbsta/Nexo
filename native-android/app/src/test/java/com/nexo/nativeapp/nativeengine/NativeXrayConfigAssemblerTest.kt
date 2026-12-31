@@ -252,7 +252,7 @@ class NativeXrayConfigAssemblerTest {
         val config = JSONObject(assembled.json)
         val rules = config.getJSONObject("routing").getJSONArray("rules")
         val dnsRule = rules.getJSONObject(0)
-        val socksRule = rules.getJSONObject(1)
+        val tunFallbackRule = rules.getJSONObject(1)
         val dnsTag = dnsRule.getString("outboundTag")
         val dnsOutbound = (0 until config.getJSONArray("outbounds").length())
             .map { config.getJSONArray("outbounds").getJSONObject(it) }
@@ -262,7 +262,7 @@ class NativeXrayConfigAssemblerTest {
         assertEquals("10.0.85.53/32", dnsRule.getJSONArray("ip").getString(0))
         assertEquals("53", dnsRule.getString("port"))
         assertEquals("tcp,udp", dnsRule.getString("network"))
-        assertEquals("proxy", socksRule.getString("outboundTag"))
+        assertEquals("proxy", tunFallbackRule.getString("outboundTag"))
         assertEquals("dns", dnsOutbound.getString("protocol"))
         assertEquals("28", dnsRules.getJSONObject(0).getString("qType"))
         assertEquals("hijack", dnsRules.getJSONObject(0).getString("action"))
@@ -320,16 +320,15 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
-    fun generatesDifferentEphemeralCredentialsForEachSession() {
+    fun generatesUniqueNativeTunInboundTagsForEachSession() {
         val assembler = NativeXrayConfigAssembler()
         val first = assembler.assemble("""{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""")
         val second = assembler.assemble("""{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""")
-        assertNotEquals(
-            JSONObject(first.json).getJSONArray("inbounds").getJSONObject(0)
-                .getJSONObject("settings").getJSONArray("accounts").getJSONObject(0).getString("pass"),
-            JSONObject(second.json).getJSONArray("inbounds").getJSONObject(0)
-                .getJSONObject("settings").getJSONArray("accounts").getJSONObject(0).getString("pass"),
-        )
+        val firstTag = JSONObject(first.json).getJSONArray("inbounds").getJSONObject(0).getString("tag")
+        val secondTag = JSONObject(second.json).getJSONArray("inbounds").getJSONObject(0).getString("tag")
+
+        assertTrue(firstTag.startsWith("nexo-tun-"))
+        assertNotEquals(firstTag, secondTag)
     }
 
     @Test
