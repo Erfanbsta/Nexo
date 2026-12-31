@@ -72,3 +72,17 @@ The runtime embeds Xray-core:
 - Pinned source must remain available to recipients of distributed executable builds as required by MPL-2.0.
 
 The libXray tag is unsigned; the release archive is verified by the pinned SHA-256 in `native-android/app/build.gradle.kts`. This focused notice does not constitute a complete transitive Go module, geodata, SBOM or vulnerability audit. See `../docs/NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md` for artifact identity, ABI checks, API contract and remaining release gates.
+
+
+## Loyalsoldier GeoIP/GeoSite routing data
+
+The app's generated bootstrap GeoData and manual updater consume the data-only release assets from:
+
+- Project: https://github.com/Loyalsoldier/v2ray-rules-dat
+- Pinned bootstrap release: `202610162206`
+- GeoIP SHA-256: `010bfc2e353c5e34e23156004944444ca260bae999e73171bdd7974056557959`
+- GeoSite SHA-256: `8474140bc89940897ee2b629be8fc92f34a496bd32e45829605d17715f4340d6`
+- Upstream README: https://github.com/Loyalsoldier/v2ray-rules-dat#readme
+- Upstream license file: https://github.com/Loyalsoldier/v2ray-rules-dat/blob/master/LICENSE
+
+The upstream repository is GPL-3.0 licensed. Its GeoIP generation project documents CC-BY-SA-4.0 and GPL-3.0 licensing and identifies GeoLite2 data from MaxMind among its inputs. The exact redistribution, attribution, and source-notice obligations for the compiled data files have **not** yet received legal review. Do not treat these references as a completed license determination; complete that review and include all required notices before a stable release.
