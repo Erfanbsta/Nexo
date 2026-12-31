@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.22`  
 **Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Last source review:** 2026-12-31  
-**Current repository baseline:** `210d2c46b444f9059f190d8f9b8bc4f6d5902b96` (main after GeoData updater fixes through PR #398; validation run #694 green)  
+**Current repository baseline:** `487e81929072d00e7c8ae57da09044b5666d4870` (main after PRs #399 and #400; no validation run is claimed for this newer baseline)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
 ## How to read this matrix

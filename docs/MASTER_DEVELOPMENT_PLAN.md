@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Current roadmap baseline:** `main` at `210d2c46b444f9059f190d8f9b8bc4f6d5902b96` after GeoData updater fixes through PR #398; release track remains `v6.2.0-beta.2`. Source/runtime/device evidence is still tracked separately  
+**Current roadmap baseline:** `main` at `487e81929072d00e7c8ae57da09044b5666d4870` after PRs #399 and #400; release track remains `v6.2.0-beta.2`. The latest project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; source/runtime/device evidence is tracked separately  
 **Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)

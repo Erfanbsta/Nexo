@@ -10,6 +10,8 @@ import com.nexo.nativeapp.security.ProfilePayloadCipher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
@@ -19,6 +21,22 @@ private val Context.nativeSubscriptionSources by preferencesDataStore(name = "ne
 /** Fetch metadata describes one exact endpoint and must not survive an endpoint change. */
 internal fun subscriptionFetchMetadataIsStale(previousUrl: String, updatedUrl: String): Boolean =
     previousUrl != updatedUrl
+
+/**
+ * Computes source-owned profiles that may be removed after a complete refresh.
+ * A partial parse must never remove entries, and the selected profile is retained
+ * until a later successful refresh confirms that it is still absent.
+ */
+internal fun subscriptionProfileIdsToRemove(
+    previous: Set<String>,
+    refreshed: Set<String>,
+    keepProfileId: String?,
+    removeMissing: Boolean,
+): Set<String> {
+    if (!removeMissing) return emptySet()
+    val missing = previous - refreshed
+    return if (keepProfileId == null) missing else missing - keepProfileId
+}
 
 /** Metadata for a saved subscription source. URL is never exposed in this model. */
 data class NativeSubscriptionSource(
@@ -39,6 +57,8 @@ class NativeSubscriptionSourceRepository(
     private val profileRepository: ProfileRepository,
 ) {
     private val idsKey = stringSetPreferencesKey("source_ids")
+    // Serializes the cross-DataStore/Room reconciliation and source deletion sequence.
+    private val profileLinkMutationMutex = Mutex()
 
     val sources: Flow<List<NativeSubscriptionSource>> =
         context.nativeSubscriptionSources.data.map { prefs ->
@@ -63,19 +83,29 @@ class NativeSubscriptionSourceRepository(
         profileIds: Set<String>,
         keepProfileId: String?,
         removeMissing: Boolean,
-    ) {
-        val previous = context.nativeSubscriptionSources.data.first()[profilesKey(id)].orEmpty()
-        val missing = previous - profileIds
-        val kept = if (removeMissing) missing.filter { it == keepProfileId }.toSet() else missing
+    ) = profileLinkMutationMutex.withLock {
+        val snapshot = context.nativeSubscriptionSources.data.first()
+        require(id in snapshot[idsKey].orEmpty()) { "Subscription source was not found." }
+        val previous = snapshot[profilesKey(id)].orEmpty()
+        val stale = subscriptionProfileIdsToRemove(previous, profileIds, keepProfileId, removeMissing)
+        val retained = (previous - profileIds) - stale
+
+        /*
+         * Room and DataStore cannot share one transaction. Delete Room rows first,
+         * then publish the new DataStore link set. If the process dies part-way through
+         * deletion, the old link set remains and the next refresh retries the remaining
+         * deletions. Publishing links first would orphan rows permanently after a crash.
+         */
+        if (stale.isNotEmpty()) {
+            profileRepository.observeProfiles().first()
+                .filter { it.id in stale && it.subscriptionSourceId == id }
+                .forEach { profileRepository.remove(it.id) }
+        }
+
         context.nativeSubscriptionSources.edit { prefs ->
             require(id in prefs[idsKey].orEmpty()) { "Subscription source was not found." }
-            prefs[profilesKey(id)] = profileIds + kept
+            prefs[profilesKey(id)] = profileIds + retained
         }
-        val stale = missing - kept
-        if (stale.isEmpty()) return
-        profileRepository.observeProfiles().first()
-            .filter { it.id in stale && it.subscriptionSourceId == id }
-            .forEach { profileRepository.remove(it.id) }
     }
 
     suspend fun add(sourceUrl: String, displayName: String): NativeSubscriptionSource {
@@ -209,7 +239,7 @@ class NativeSubscriptionSourceRepository(
         }
     }
 
-    suspend fun remove(id: String) {
+    suspend fun remove(id: String) = profileLinkMutationMutex.withLock {
         require(id.matches(UUID_PATTERN)) { "Invalid subscription source ID." }
         val currentPrefs = context.nativeSubscriptionSources.data.first()
         require(id in currentPrefs[idsKey].orEmpty()) { "Subscription source was not found." }

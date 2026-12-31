@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixes
+- Subscription refresh now removes stale source-owned profiles before publishing the new DataStore link index, so an interrupted cross-store cleanup can be retried instead of orphaning profiles.
+
 ### New
 - "Import manually" is now a full form for VLESS, VMess, Trojan, Shadowsocks, Hysteria2, WireGuard, SOCKS and HTTP, with transport, TLS/REALITY, Fragment and FinalMask settings. Editing a config uses the same form.
 - WireGuard links and wg-quick `.conf` files can be imported.
