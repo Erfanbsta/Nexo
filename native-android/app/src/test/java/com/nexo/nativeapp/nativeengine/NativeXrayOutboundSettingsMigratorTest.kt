@@ -80,7 +80,7 @@ class NativeXrayOutboundSettingsMigratorTest {
     fun assemblerMigratesLegacyVlessBeforeReturningTheLibXraySessionConfig() {
         val raw = """{"outbounds":[{"tag":"proxy","protocol":"vless","settings":{"vnext":[{"address":"proxy.example","port":443,"users":[{"id":"123e4567-e89b-12d3-a456-426614174000","encryption":"none","flow":"xtls-rprx-vision"}]}]}}]}"""
 
-        val session = NativeXrayConfigAssembler(portAllocator = { 24_321 }).assemble(raw)
+        val session = NativeXrayConfigAssembler().assemble(raw)
         val outbounds = JSONObject(session.json).getJSONArray("outbounds")
         val proxy = (0 until outbounds.length())
             .map { outbounds.getJSONObject(it) }
