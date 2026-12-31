@@ -68,8 +68,7 @@ class NativeXrayDnsRoutingPolicyTest {
                 "balancers":[{
                   "tag":"auto",
                   "selector":["proxy-"],
-                  "strategy":{"type":"leastPing"},
-                  "fallbackTag":"proxy-a"
+                  "strategy":{"type":"roundRobin"}
                 }],
                 "rules":[{"type":"field","domain":["domain:example.com"],"balancerTag":"auto"}]
               }
