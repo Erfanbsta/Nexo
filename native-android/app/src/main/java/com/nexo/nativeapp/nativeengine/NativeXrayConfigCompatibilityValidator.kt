@@ -38,6 +38,7 @@ internal object NativeXrayConfigCompatibilityValidator {
                     }
                     val stream = field(entry, "streamSettings") as? JSONObject ?: continue
                     NativeXrayTransportSecurityPolicy.validate(stream)
+                    NativeXraySocketPolicy.validate(stream)
                     val method = field(stream, "method")
                     val network = method ?: field(stream, "network") ?: "tcp"
                     if (network is String && network.equals(UNSUPPORTED_MANAGED_TRANSPORT, ignoreCase = true)) {
