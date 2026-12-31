@@ -136,7 +136,7 @@ Provider-supplied JSON or subscription options must be schema-validated, bounded
 
 ## 7. Current source-level findings and verified baseline
 
-- PR #405 implements the first bounded Multiplex/XUDP integration step: static validation of raw-JSON VLESS/VMess `settings.multiplex`, non-negative uint32 pool/reuse fields, UDP/443 enum, duplicate aliases and rejection of ignored legacy `outbound.mux`. It intentionally does not add non-standard share-link parameters or a UI editor. JVM fixtures are authored but have not been executed; no packaged libXray config-test or device evidence exists. Keep the matrix status Import-supported until those gates pass.
+- PR #405 implements the first bounded Multiplex/XUDP integration step: static validation of raw-JSON VLESS/VMess `settings.multiplex`, non-negative pinned int16/int32 pool/reuse fields, UDP/443 enum, duplicate aliases and rejection of ignored legacy `outbound.mux`. It intentionally does not add non-standard share-link parameters or a UI editor. JVM fixtures are authored but have not been executed; no packaged libXray config-test or device evidence exists. Keep the matrix status Import-supported until those gates pass.
 
 The following status is tied to the pinned engine and the exact repository commits listed here. The compatibility matrix in `docs/XRAY_COMPATIBILITY_MATRIX.md` is the capability ledger; this section records only current findings and open gates.
 
