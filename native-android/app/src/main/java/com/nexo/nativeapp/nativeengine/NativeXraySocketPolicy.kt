@@ -55,9 +55,9 @@ internal object NativeXraySocketPolicy {
         when (value) {
             is Boolean -> Unit
             is Number -> {
-                val parsed = value.toLongExactOrNull()
-                require(parsed != null && parsed in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) {
-                    "Xray tcpFastOpen must be a boolean or signed 32-bit integer."
+                val numeric = runCatching { BigDecimal(value.toString()) }.getOrNull()
+                require(numeric != null && numeric >= BigDecimal(Int.MIN_VALUE)) {
+                    "Xray tcpFastOpen must be a boolean or a finite number no lower than Int32 minimum."
                 }
             }
             else -> throw IllegalArgumentException("Xray tcpFastOpen must be a boolean or integer.")
