@@ -1,0 +1,74 @@
+package com.nexo.nativeapp.nativeengine
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.math.BigDecimal
+import java.util.Locale
+
+/**
+ * Validates the pinned Xray VLESS/VMess multiplex schema before it reaches libXray.
+ *
+ * Xray silently ignores the legacy outbound-level "mux" field, so accepting it
+ * would make a profile appear configured while leaving multiplex disabled.
+ */
+internal object NativeXrayMultiplexPolicy {
+    private val protocols = setOf("vless", "vmess")
+    private val numericFields = setOf(
+        "maxinnerconns",
+        "xudpmaxinnerconns",
+        "maxreusetimes",
+        "xudpmaxreusetimes",
+    )
+    private val udp443Policies = setOf("reject", "allow", "skip")
+
+    fun validate(config: JSONObject) {
+        val outbounds = field(config, "outbounds") as? JSONArray ?: return
+        for (index in 0 until outbounds.length()) {
+            val outbound = outbounds.optJSONObject(index) ?: continue
+            val protocol = (field(outbound, "protocol") as? String)?.lowercase(Locale.ROOT)
+            if (protocol !in protocols) continue
+
+            require(!hasField(outbound, "mux")) {
+                "Legacy Xray outbound mux is ignored by the pinned runtime; use settings.multiplex."
+            }
+
+            val settings = field(outbound, "settings") as? JSONObject ?: continue
+            val multiplexValue = field(settings, "multiplex") ?: continue
+            val multiplex = multiplexValue as? JSONObject
+                ?: throw IllegalArgumentException("Xray $protocol settings.multiplex must be an object.")
+
+            for (key in numericFields) {
+                val value = field(multiplex, key) ?: continue
+                val number = (value as? Number)?.toLongExactOrNull()
+                    ?: throw IllegalArgumentException("Xray multiplex $key must be a non-negative integer.")
+                require(number in 0..UINT32_MAX) {
+                    "Xray multiplex $key is outside the unsigned 32-bit range."
+                }
+            }
+
+            val udp443 = field(multiplex, "xudpproxyudp443")
+            if (udp443 != null) {
+                require(udp443 is String && udp443.lowercase(Locale.ROOT) in udp443Policies) {
+                    "Xray multiplex xudpProxyUDP443 must be reject, allow or skip."
+                }
+            }
+        }
+    }
+
+    private fun hasField(value: JSONObject, name: String): Boolean =
+        value.keys().asSequence().any { normalize(it) == normalize(name) }
+
+    private fun field(value: JSONObject, name: String): Any? {
+        val matches = value.keys().asSequence().filter { normalize(it) == normalize(name) }.toList()
+        require(matches.size <= 1) { "Conflicting Xray multiplex field aliases." }
+        return matches.singleOrNull()?.let(value::opt)?.takeUnless { it === JSONObject.NULL }
+    }
+
+    private fun Number.toLongExactOrNull(): Long? =
+        runCatching { BigDecimal(toString()).longValueExact() }.getOrNull()
+
+    private fun normalize(value: String): String =
+        value.replace('ſ', 's').replace('K', 'k').lowercase(Locale.ROOT)
+
+    private const val UINT32_MAX = 4_294_967_295L
+}
