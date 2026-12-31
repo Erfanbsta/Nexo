@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Current roadmap baseline:** `main` at `bea9ce5dcc720ab32df22a0bec64af343609df82` after PRs #369, #371 and #372 merged; beta 6.1.1 includes guided config editing, WireGuard import, ping/subscription UI improvements and refreshed release docs. Source/runtime/device evidence is still tracked separately  
+**Current roadmap baseline:** `main` at `210d2c46b444f9059f190d8f9b8bc4f6d5902b96` after GeoData updater fixes through PR #398; release track remains `v6.2.0-beta.2`. Source/runtime/device evidence is still tracked separately  
 **Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
@@ -140,7 +140,7 @@ The following status is tied to the pinned engine and the exact repository commi
 
 - Engine pin: official libXray `v26.12.22`, embedded Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`.
 - PRs #342–#345 and #346, #348–#354 are merged into `main`. PR #347 was merged into its feature dependency branch; PR #354 subsequently brought its VLESS mKCP work into `main`.
-- Latest main commit at audit time: `b509e1ae86c3605dfdd0cf070738ac0847ebc5bc`.
+- Historical source-audit baseline: `b509e1ae86c3605dfdd0cf070738ac0847ebc5bc`. Current main baseline is `210d2c46b444f9059f190d8f9b8bc4f6d5902b96`; Actions run #694 on that exact commit passed APK assembly, APK/manifest verification and Native JVM tests. This run did not execute Android instrumentation or physical-device acceptance.
 - Latest Actions run #52623543500 on that exact commit: APK assembly and Android manifest/runtime verification passed; Native JVM unit tests failed because `NativeProfilePayloadParserTest.rejectsVlessLinkWithUnsupportedTransportDuringImport` still expected `type=kcp` to be rejected after VLESS mKCP support was merged. This is a stale negative test, not a compile/APK assembly failure. This PR updates the negative fixture to an actually unknown transport (`made-up`).
 - The previous green run #52613852114 belongs to older commit `6aee66c0750eaaa78ea863753001363d4950757a`; it is not evidence that the current main commit is green.
 - PR #344 closed Hysteria2/hy2 and HTTPS resolver dispatch gaps. PR #349 is merged and hardens Hysteria2 URI aliases, numeric values, obfuscation and port-hopping validation.
@@ -152,7 +152,7 @@ The following status is tied to the pinned engine and the exact repository commi
 - XDRIVE exists in the pinned core as a transport but remains intentionally rejected by Nexo until Android managed-network/session lifecycle integration is designed and tested. This is a deliberate safety boundary, not a missing parser alias.
 - WireGuard and MASQUE are only accepted as bounded raw-JSON protocol/transport candidates. Their exact schema combinations, Android UDP/TUN behavior and physical-device traffic are not yet evidenced; they must not be advertised as fully supported.
 - The matrix contains no Device-verified claims. Device verification requires dated physical-device evidence for the exact protocol/transport/security combination.
-- Advanced capabilities including Mux/XUDP, full FinalMask variants, Hysteria congestion/QUIC options, sockopt/dialer controls, DNS/DoH/DoT, routing/balancers, GeoIP/Geosite asset lifecycle, IPv4/IPv6 and app-level routing remain explicitly in the audit backlog.
+- Advanced capabilities including Mux/XUDP, full FinalMask variants, Hysteria congestion/QUIC options, sockopt/dialer controls, DNS/DoH/DoT, routing/balancers, IPv4/IPv6 and app-level routing remain explicitly in the audit backlog. GeoIP/GeoSite bootstrap and manual update now have pinned source hashes, category compatibility checks, transactional publication and passing JVM coverage; physical-device routing behavior and licensing review remain open.
 
 Pinned-source evidence for transport mapping is `infra/conf/transport_internet.go` (`TransportProtocol.Build`, `StreamConfig`) and `infra/conf/transport_method.go` (`KCPConfig.Build`). VLESS encryption evidence is `infra/conf/vless.go` (`VLessOutboundConfig.Build`, `parseVLESSEncryption`). The exact commit is recorded above.
 
