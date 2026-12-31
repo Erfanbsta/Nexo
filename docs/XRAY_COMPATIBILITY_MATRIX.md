@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.22`  
 **Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Last source review:** 2026-12-31  
-**Current repository baseline:** `12ea99385d0744709cc3ad5e3254751ef5895151` (main after PR #402; legacy process runtime retired; PR #402 has source review only and is not build/test validated)  
+**Current repository baseline:** `655fc60b54b10c0e1b9f1e921f8f183dbe0e13f1` (main after PR #404; advanced capability source audit and TUN documentation corrections merged; no workflow run was recorded for that merge)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
 ## How to read this matrix
@@ -84,9 +84,15 @@ This table is scoped to the URI converters and the pinned Xray schema. It does n
 
 Validation run #694 on commit `210d2c46b444f9059f190d8f9b8bc4f6d5902b96` passed APK assembly, APK/manifest verification and Native JVM tests. It did not run Android instrumentation or physical-device traffic tests.
 
-## Advanced Xray capabilities — source audit in progress
+## Advanced Xray capabilities — source audit and implementation in progress
 
-Pinned-source findings are recorded in `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`. These are schema facts, not runtime/device acceptance. Mux/XUDP, FinalMask, QUIC, sockopt, DNS and routing remain incomplete; see the audit for exact upstream fields and Nexo boundaries.
+Pinned-source findings are recorded in `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`. These are schema facts, not runtime/device acceptance. PR #405 adds a Nexo-side static policy for raw-JSON VLESS/VMess `settings.multiplex`: it preserves valid settings, bounds the four numeric pool/reuse fields to the pinned signed integer widths (int16 for inner-connection pools and int32 for reuse counts), validates the XUDP UDP/443 policy, and rejects the legacy ignored outbound-level `mux` field. It does not add URI parameters, a UI editor, packaged-runtime config-test evidence, or device evidence. Multiplex/XUDP therefore remains Import-supported only.
+
+| Advanced capability | Nexo path | Status | Runtime config-test evidence | Physical-device evidence |
+|---|---|---|---|---|
+| VLESS/VMess Multiplex + XUDP | Raw Xray JSON `outbounds[].settings.multiplex`; `NativeXrayMultiplexPolicy` validates the pinned field set and rejects ignored `outbounds[].mux` | Import-supported | Static policy and JVM fixtures authored in PR #405; packaged libXray config-test not executed | No physical-device evidence |
+
+FinalMask, QUIC, sockopt, DNS and routing remain incomplete; see the audit for exact upstream fields and Nexo boundaries.
 
 - VLESS/VMess Mux, XUDP, concurrency, padding and reuse limits.
 - FinalMask types and protocol-specific interactions.

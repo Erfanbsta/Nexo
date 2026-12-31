@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Current roadmap baseline:** `main` at `12ea99385d0744709cc3ad5e3254751ef5895151` after PR #402; release track remains `v6.2.0-beta.2`. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
+**Current roadmap baseline before PR #405:** `main` at `655fc60b54b10c0e1b9f1e921f8f183dbe0e13f1` after PR #404; release track remains `v6.2.0-beta.2`. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
 **Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
@@ -135,6 +135,8 @@ Audit the full pinned-core schema for these areas, and implement only fields tha
 Provider-supplied JSON or subscription options must be schema-validated, bounded and unable to override local safety/security invariants without explicit user consent.
 
 ## 7. Current source-level findings and verified baseline
+
+- PR #405 implements the first bounded Multiplex/XUDP integration step: static validation of raw-JSON VLESS/VMess `settings.multiplex`, non-negative pinned int16/int32 pool/reuse fields, UDP/443 enum, duplicate aliases and rejection of ignored legacy `outbound.mux`. It intentionally does not add non-standard share-link parameters or a UI editor. JVM fixtures are authored but have not been executed; no packaged libXray config-test or device evidence exists. Keep the matrix status Import-supported until those gates pass.
 
 The following status is tied to the pinned engine and the exact repository commits listed here. The compatibility matrix in `docs/XRAY_COMPATIBILITY_MATRIX.md` is the capability ledger; this section records only current findings and open gates.
 

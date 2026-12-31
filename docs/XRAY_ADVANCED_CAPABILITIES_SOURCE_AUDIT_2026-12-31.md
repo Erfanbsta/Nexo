@@ -1,7 +1,7 @@
 # Xray advanced-capability source audit
 
 **Audit date:** 2026-12-31  
-**Nexo baseline:** `12ea99385d0744709cc3ad5e3254751ef5895151` (main after PR #402)  
+**Nexo baseline:** `655fc60b54b10c0e1b9f1e921f8f183dbe0e13f1` (main after PR #404; PR #405 implements the first bounded multiplex policy step)  
 **Pinned Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Pinned libXray:** `v26.12.22`  
 **Evidence:** pinned source/schema inspection only. No config-test, build, JVM test, instrumentation, CI, APK inspection or physical-device test was run.
@@ -24,7 +24,7 @@ Findings:
 - XUDP is not a separate outbound or stream transport. Its pool and UDP/443 policy are part of VLESS multiplex settings.
 - Nexo VLESS/VMess share-link converters do not map multiplex URI parameters. Raw JSON pass-through can preserve `settings.multiplex`, but no per-feature packaged config-test or device evidence is recorded.
 
-**Nexo status:** raw-JSON import/preservation only; no Runtime-supported or Device-verified claim. Legacy `outbounds[].mux` is ineffective and must not be presented as active configuration.
+**Nexo status before PR #405:** raw-JSON import/preservation only. PR #405 adds static app-side validation for VLESS/VMess `settings.multiplex`, including non-negative pinned int16/int32 bounds for pool/reuse values, the `reject|allow|skip` UDP/443 enum, ambiguous aliases and explicit rejection of legacy `outbounds[].mux`. No URI mapping, managed UI, packaged libXray config-test result or device evidence is added. Status remains Import-supported; do not mark Runtime-supported or Device-verified. Legacy `outbounds[].mux` is ineffective and must not be presented as active configuration.
 
 ## FinalMask and QUIC
 
