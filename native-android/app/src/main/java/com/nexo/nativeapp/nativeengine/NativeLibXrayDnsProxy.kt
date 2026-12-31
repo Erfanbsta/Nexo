@@ -54,8 +54,20 @@ internal class NativeLibXrayDnsProxy(
                     socket.send(DatagramPacket(response, response.size, request.socketAddress))
                 }
             } catch (_: Exception) {
-                // Fail closed: do not fall back to process-global or public DNS.
-                // A malformed local datagram must not terminate the resolver loop.
+                // Fail closed: never fall back to process-global or public DNS.
+                // For a valid request, return SERVFAIL instead of leaving the
+                // libXray resolver waiting for its own timeout. Malformed requests
+                // cannot be reflected because serverFailureResponse validates them.
+                val failureResponse = runCatching {
+                    NativeDnsWire.serverFailureResponse(query)
+                }.getOrNull()
+                if (failureResponse != null && !closed.get()) {
+                    runCatching {
+                        socket.send(
+                            DatagramPacket(failureResponse, failureResponse.size, request.socketAddress),
+                        )
+                    }
+                }
             } finally {
                 query.fill(0)
             }
