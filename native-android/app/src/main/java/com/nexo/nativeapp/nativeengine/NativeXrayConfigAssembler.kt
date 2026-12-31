@@ -30,6 +30,7 @@ class NativeXrayConfigAssembler(
         canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns"))
         config.optJSONObject("dns")?.let { canonicalize(it, setOf("servers", "hosts")) }
         NativeXrayAddressPoolPolicy.validate(config)
+        NativeXrayMultiplexPolicy.validate(config)
         if (dnsPolicy.serverAddress != null) applyDnsPolicy(config, dnsPolicy)
         config.optJSONArray("inbounds")?.let { inbounds ->
             for (index in 0 until inbounds.length()) {
