@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.22`  
 **Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Last source review:** 2026-12-31  
-**Current repository baseline:** `487e81929072d00e7c8ae57da09044b5666d4870` (main after PRs #399 and #400; no validation run is claimed for this newer baseline)  
+**Current repository baseline:** `4c9700dc0a08ef244d859b280b91bb4ac7fce2a6` (main after PR #401; this runtime-retirement branch has not been built or tested)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
 ## How to read this matrix
