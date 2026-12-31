@@ -67,6 +67,22 @@ class NativeGeoDataUpdaterTest {
 
 
     @Test
+    fun rejectsAnyExistingCategoryShrinkAndKeepsTheInstalledPair() = runBlocking {
+        val directory = temporaryFolder.newFolder("category-shrink")
+        val oldGeoIpBytes = validDat(memberCount = 4)
+        val oldGeoSiteBytes = validDat(memberCount = 4)
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(oldGeoIpBytes) }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(oldGeoSiteBytes) }
+        val updater = updater(directory, validDat(memberCount = 1), validDat(memberCount = 1))
+
+        val failure = runCatching { updater.update() }.exceptionOrNull()
+
+        assertTrue(failure is java.io.IOException)
+        assertArrayEquals(oldGeoIpBytes, oldGeoIp.readBytes())
+        assertArrayEquals(oldGeoSiteBytes, oldGeoSite.readBytes())
+    }
+
+    @Test
     fun refusesPublicationIfVpnStartsDuringDownload() = runBlocking {
         val directory = temporaryFolder.newFolder("runtime-starts-during-download")
         val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeText("old-ip") }
