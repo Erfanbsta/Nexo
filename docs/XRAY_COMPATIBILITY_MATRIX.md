@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.22`  
 **Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
 **Last source review:** 2026-12-31  
-**Current repository baseline:** `655fc60b54b10c0e1b9f1e921f8f183dbe0e13f1` (main after PR #404; advanced capability source audit and TUN documentation corrections merged; no workflow run was recorded for that merge)  
+**Current repository baseline before this PR:** `538660e4837e173299d4e305129a48502e3083bd` (PR #407 merged; user reports successful APK build)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
 ## How to read this matrix
@@ -50,7 +50,7 @@ This table is scoped to the URI converters and the pinned Xray schema. It does n
 | HTTPUpgrade | VLESS and VMess converters | Import-supported | Path/host mapping is implemented; runtime fixture required. |
 | XHTTP / SplitHTTP | VLESS and VMess converters | Import-supported | Modes and `extra` JSON are accepted with local bounds; complete upstream field coverage is not established. |
 | mKCP | VMess converter (PR #350) and VLESS converter (PR #354) | Import-supported for VLESS and VMess | Pinned Xray maps `kcp`/`mkcp` to `mkcp`. Schema fields include `mtu`, `tti`, `uplinkCapacity`, `downlinkCapacity`, `cwndMultiplier` and `maxSendingWindow`. Legacy `headerType`/`seed` are mapped through the pinned `finalmask.udp` `mkcp-legacy` schema, not the KCP transport settings object. Unsupported legacy congestion/read/write buffer options must not be silently mapped. |
-| Hysteria2 outbound protocol | Hysteria2 converter emits the standalone `hysteria` outbound; URI hardening merged in PR #349 | Import-supported | UDP, QUIC and Android traffic behavior still need dedicated runtime/device fixtures. |
+| Hysteria2 outbound protocol | Hysteria2 converter emits the standalone `hysteria` outbound; URI hardening merged in PR #349; follow-up rejects invalid `force-brutal` download-only bandwidth combinations | Import-supported | Converter/JVM fixtures authored; packaged pinned-runtime config-test and UDP/device behavior remain unverified. |
 | Hysteria stream transport | Pinned Xray maps `network: hysteria` and exposes `hysteriaSettings`; raw JSON passes through the VLESS outbound session path, but URI conversion does not map this settings object | Import-supported (raw JSON only) | Do not confuse the standalone Hysteria2 outbound with VLESS-over-Hysteria transport. Dedicated golden config and device UDP test remain open. |
 | MASQUE stream transport | Pinned Xray maps `network: masque` and exposes `masqueSettings`; raw JSON can pass through the active config-test path | Import-supported (raw JSON only); share-link conversion not implemented | Dedicated golden config and Android UDP/TUN traffic evidence are still required. |
 | XDRIVE transport | Upstream pinned-core transport exists; Nexo compatibility gate rejects it | Unsupported / intentionally rejected | Keep rejected until the managed network/session lifecycle is audited and verified. |
@@ -92,7 +92,7 @@ Pinned-source findings are recorded in `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_
 |---|---|---|---|---|
 | VLESS/VMess Multiplex + XUDP | Raw Xray JSON `outbounds[].settings.multiplex`; `NativeXrayMultiplexPolicy` validates the pinned field set and rejects ignored `outbounds[].mux` | Import-supported | Static policy and JVM fixtures authored in PR #405; packaged libXray golden tests authored in PR #406 for VLESS/VMess and UDP/443 modes, not executed | No physical-device evidence |
 
-FinalMask, QUIC, sockopt, DNS and routing remain incomplete; see the audit for exact upstream fields and Nexo boundaries.
+General FinalMask/QUIC schema coverage remains incomplete. The Hysteria2 converter covers Salamander, UDP port hopping and bounded force-brutal bandwidth mapping; it now rejects download-only force-brutal configuration. These converter paths remain Import-supported until packaged libXray config-test evidence exists. Sockopt, DNS and routing remain incomplete; see the audit for exact upstream fields and Nexo boundaries.
 
 - VLESS/VMess Mux, XUDP, concurrency, padding and reuse limits.
 - FinalMask types and protocol-specific interactions.
