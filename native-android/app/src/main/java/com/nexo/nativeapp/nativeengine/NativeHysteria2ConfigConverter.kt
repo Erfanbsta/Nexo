@@ -60,6 +60,9 @@ object NativeHysteria2ConfigConverter {
         val downMbps = parseOptionalInt(query, "downmbps", "down", "download bandwidth")
         require(upMbps == null || upMbps in 0..100_000) { "Hysteria2 upload bandwidth is invalid." }
         require(downMbps == null || downMbps in 0..100_000) { "Hysteria2 download bandwidth is invalid." }
+        require(downMbps == null || downMbps == 0 || (upMbps != null && upMbps > 0)) {
+            "Hysteria2 force-brutal congestion requires a positive upload bandwidth when download bandwidth is set."
+        }
         val sni = query["sni"]?.takeIf { it.isNotBlank() } ?: query["peer"]?.takeIf { it.isNotBlank() } ?: host
         val alpn = query["alpn"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
         require(alpn == null || (alpn.isNotEmpty() && alpn.all { it.length <= 255 })) {
