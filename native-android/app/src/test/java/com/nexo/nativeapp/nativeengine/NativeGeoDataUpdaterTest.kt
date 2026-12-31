@@ -67,6 +67,30 @@ class NativeGeoDataUpdaterTest {
 
 
     @Test
+    fun rejectsReleaseMissingSavedRoutingCategories() = runBlocking {
+        val directory = temporaryFolder.newFolder("missing-required-categories")
+        val oldGeoIpBytes = validDat()
+        val oldGeoSiteBytes = validDat()
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(oldGeoIpBytes) }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(oldGeoSiteBytes) }
+        val updater = updater(
+            directory,
+            validDat(),
+            validDat(),
+            requirements = NativeGeoDataUpdater.GeoDataRequirements(
+                geoIpCategories = setOf("us"),
+                geoSiteCategories = setOf("gfw"),
+            ),
+        )
+
+        val failure = runCatching { updater.update() }.exceptionOrNull()
+
+        assertTrue(failure is java.io.IOException)
+        assertArrayEquals(oldGeoIpBytes, oldGeoIp.readBytes())
+        assertArrayEquals(oldGeoSiteBytes, oldGeoSite.readBytes())
+    }
+
+    @Test
     fun rejectsAnyExistingCategoryShrinkAndKeepsTheInstalledPair() = runBlocking {
         val directory = temporaryFolder.newFolder("category-shrink")
         val oldGeoIpBytes = validDat(memberCount = 4)
@@ -151,6 +175,7 @@ class NativeGeoDataUpdaterTest {
         geoIp: ByteArray,
         geoSite: ByteArray,
         corruptGeoSiteDigest: Boolean = false,
+        requirements: NativeGeoDataUpdater.GeoDataRequirements = NativeGeoDataUpdater.GeoDataRequirements(),
     ): NativeGeoDataUpdater {
         val ipDigest = sha256(geoIp)
         val siteDigest = if (corruptGeoSiteDigest) "0".repeat(64) else sha256(geoSite)
@@ -179,6 +204,7 @@ class NativeGeoDataUpdaterTest {
                 override fun <T> whileStopped(block: () -> T): T = block()
             },
             transactionJournal = NativeGeoDataTransactionJournal(directorySync = {}),
+            requirementsProvider = { requirements },
         )
     }
 
