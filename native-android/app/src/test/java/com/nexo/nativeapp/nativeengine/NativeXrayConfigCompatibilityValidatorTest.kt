@@ -231,7 +231,7 @@ class NativeXrayConfigCompatibilityValidatorTest {
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"extraPoll":4}}]}}}]}""",
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"domains":[{"names":["example.com"],"types":["A"]}]}}]}}}]}""",
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"resolvers":[{"addrs":["ftp://resolver.example:53"]}]}}]}}}]}""",
-            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"resolvers":[{"addrs":["resolver.example:70000"]}]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"resolvers":[{"addrs":["udp://:53"]}]}}]}}}]}""",
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xdns","settings":{"resolvers":[{"addrs":["1.1.1.1:53"],"quicConfig":{"congestion":"brutal"}}]}}]}}}]}"""
         )
         invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
