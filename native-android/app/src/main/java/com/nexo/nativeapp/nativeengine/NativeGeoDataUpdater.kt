@@ -161,7 +161,7 @@ internal class NativeGeoDataUpdater(
 
     private fun compareWithInstalled(current: File, candidate: Map<String, Int>, label: String) {
         if (!current.isFile || current.length() == 0L) return
-        val previous = readCategoryCounts(current, "installed $label")
+        val previous = readCategoryCounts(current, "installed $label", tolerateUnindexedRecords = true)
         val missing = previous.keys - candidate.keys
         if (missing.isNotEmpty()) {
             throw IOException("$label update rejected: installed categories would disappear: ${missing.sorted().joinToString()}. Existing GeoData was kept.")
@@ -176,7 +176,11 @@ internal class NativeGeoDataUpdater(
     }
 
     /** Extract category identifiers and repeated member counts from Xray protobuf records. */
-    private fun readCategoryCounts(file: File, label: String): Map<String, Int> {
+    private fun readCategoryCounts(
+        file: File,
+        label: String,
+        tolerateUnindexedRecords: Boolean = false,
+    ): Map<String, Int> {
         val input = java.io.ByteArrayInputStream(file.readBytes())
         val result = linkedMapOf<String, Int>()
         while (input.available() > 0) {
@@ -211,7 +215,13 @@ internal class NativeGeoDataUpdater(
                 }
             }
             val name = identifier?.takeIf { it.matches(CATEGORY_NAME) }
-                ?: throw IOException("$label GeoData contains a missing or invalid category identifier.")
+            if (name == null) {
+                // Older installed datasets may contain unindexed protobuf records.
+                // They cannot be referenced by routing rules, so ignore them only in
+                // the comparison baseline; downloaded candidates remain strict.
+                if (tolerateUnindexedRecords) continue
+                throw IOException("$label GeoData contains a missing or invalid category identifier.")
+            }
             if (result.put(name, members) != null) throw IOException("$label GeoData contains duplicate category '$name'.")
         }
         if (result.isEmpty()) throw IOException("$label GeoData contains no categories.")
