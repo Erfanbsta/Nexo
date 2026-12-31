@@ -9,7 +9,7 @@ import java.util.Locale
  * session-owned TUN routing rules. Xray remains authoritative for deep semantics.
  */
 internal object NativeXrayDnsRoutingPolicy {
-    private val dnsQueryStrategies = setOf("useip", "useip4", "useip6", "usesys")
+    private val dnsQueryStrategies = setOf("useip", "use_ip", "use-ip", "useip4", "useipv4", "use_ip4", "use_ipv4", "use_ip_v4", "use-ip4", "use-ipv4", "use-ip-v4", "useip6", "useipv6", "use_ip6", "use_ipv6", "use_ip_v6", "use-ip6", "use-ipv6", "use-ip-v6", "usesys", "usesystem", "use_sys", "use_system", "use-sys", "use-system")
     private val routingStrategies = setOf("asis", "ipifnonmatch", "ipondemand")
     private val balancingStrategies = setOf("random", "leastload", "leastping", "roundrobin")
 
@@ -36,6 +36,13 @@ internal object NativeXrayDnsRoutingPolicy {
         require(script == null || script is String) { "Xray DNS script must be a string." }
         val servers = dns.opt("servers")
         require(servers == null || servers is JSONArray) { "Xray DNS servers must be an array." }
+        if (script is String && script.isNotEmpty()) {
+            require(dns.opt("disableFallback") != true &&
+                dns.opt("disableFallbackIfMatch") != true &&
+                dns.opt("enableParallelQuery") != true) {
+                "Xray DNS script cannot be combined with fallback controls or parallel queries."
+            }
+        }
         if (script is String && script.isNotEmpty() && servers is JSONArray) {
             for (i in 0 until servers.length()) {
                 val server = servers.opt(i)
@@ -94,8 +101,10 @@ internal object NativeXrayDnsRoutingPolicy {
             val selectors = balancer.opt("selector")
             require(selectors is JSONArray && selectors.length() > 0) { "Xray balancer selector must be a non-empty array." }
             for (j in 0 until selectors.length()) {
-                val selector = selectors.optString(j, "")
-                require(selector.isNotBlank()) { "Xray balancer selectors must be non-empty strings." }
+                val selector = selectors.opt(j)
+                require(selector is String && selector.isNotBlank()) {
+                    "Xray balancer selectors must be non-empty strings."
+                }
             }
             val strategyObject = balancer.opt("strategy")
             require(strategyObject == null || strategyObject is JSONObject) { "Xray balancer strategy must be an object." }
@@ -115,15 +124,14 @@ internal object NativeXrayDnsRoutingPolicy {
                 ?: throw IllegalArgumentException("Xray routing rule at index $i must be an object.")
             val outboundTag = rule.opt("outboundTag")
             val balancerTag = rule.opt("balancerTag")
-            require((outboundTag is String && outboundTag.isNotBlank()) xor
-                (balancerTag is String && balancerTag.isNotBlank())) {
-                "Each Xray routing rule must select exactly one outboundTag or balancerTag."
-            }
-            if (outboundTag is String) {
-                require(outboundTag in outboundTags) { "Xray routing rule references an unknown outboundTag." }
-            }
-            if (balancerTag is String) {
-                require(balancerTag in balancerTags) { "Xray routing rule references an unknown balancerTag." }
+            // The pinned parser gives outboundTag precedence when both are present.
+            // Preserve that behavior rather than inventing a different target rule.
+            when {
+                outboundTag is String && outboundTag.isNotBlank() ->
+                    require(outboundTag in outboundTags) { "Xray routing rule references an unknown outboundTag." }
+                balancerTag is String && balancerTag.isNotBlank() ->
+                    require(balancerTag in balancerTags) { "Xray routing rule references an unknown balancerTag." }
+                else -> throw IllegalArgumentException("Xray routing rule has no valid target.")
             }
         }
     }
