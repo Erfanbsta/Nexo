@@ -116,7 +116,7 @@ internal object NativeXrayDnsRoutingPolicy {
                 }
             }
             val fallback = balancer.opt("fallbackTag")
-            require(fallback == null || fallback is String && fallback.isBlank()) { "Xray balancer fallbackTag requires an observatory, which is not integrated into the native session lifecycle." }
+            require(fallback == null || fallback is String && fallback.isEmpty()) { "Xray balancer fallbackTag requires an observatory, which is not integrated into the native session lifecycle." }
         }
 
         if (rules is JSONArray) for (i in 0 until rules.length()) {
