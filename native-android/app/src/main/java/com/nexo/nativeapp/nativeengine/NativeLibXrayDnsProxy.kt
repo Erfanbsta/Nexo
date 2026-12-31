@@ -35,7 +35,7 @@ internal class NativeLibXrayDnsProxy(
         get() = "127.0.0.1:${socket.localPort}"
 
     private fun serve() {
-        val buffer = ByteArray(MAX_DNS_MESSAGE_BYTES)
+        val buffer = ByteArray(NativeDnsWire.MAX_MESSAGE_BYTES)
         while (!closed.get()) {
             val request = DatagramPacket(buffer, buffer.size)
             try {
@@ -50,7 +50,7 @@ internal class NativeLibXrayDnsProxy(
             val query = request.data.copyOfRange(request.offset, request.offset + request.length)
             try {
                 val response = resolver.resolve(query)
-                if (response.isNotEmpty() && response.size <= MAX_DNS_MESSAGE_BYTES && !closed.get()) {
+                if (response.isNotEmpty() && response.size <= NativeDnsWire.MAX_MESSAGE_BYTES && !closed.get()) {
                     socket.send(DatagramPacket(response, response.size, request.socketAddress))
                 }
             } catch (_: Exception) {
@@ -78,7 +78,6 @@ internal class NativeLibXrayDnsProxy(
 
     private companion object {
         val LOOPBACK: InetAddress = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
-        private const val MAX_DNS_MESSAGE_BYTES = 4 * 1024
         private const val RECEIVE_TIMEOUT_MILLIS = 500
         private const val CLOSE_TIMEOUT_MILLIS = 1_500L
     }

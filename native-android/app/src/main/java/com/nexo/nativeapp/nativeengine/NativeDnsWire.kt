@@ -8,6 +8,9 @@ import java.io.IOException
  * deliberately does not resolve names or authorize returning answers by itself.
  */
 internal object NativeDnsWire {
+    internal const val MIN_MESSAGE_BYTES = 12
+    internal const val MAX_MESSAGE_BYTES = 4 * 1024
+
     data class Question(val hostname: String, val type: Int, val end: Int)
 
     /**
@@ -118,9 +121,7 @@ internal object NativeDnsWire {
     }
 
     private fun validateMessageSize(message: ByteArray) {
-        if (message.size !in NativeProtectedSocketProtocol.MIN_DNS_MESSAGE_BYTES..
-            NativeProtectedSocketProtocol.MAX_DNS_MESSAGE_BYTES
-        ) throw IOException("DNS message size is invalid.")
+        if (message.size !in MIN_MESSAGE_BYTES..MAX_MESSAGE_BYTES) throw IOException("DNS message size is invalid.")
     }
 
     private fun questionEnd(message: ByteArray): Int {

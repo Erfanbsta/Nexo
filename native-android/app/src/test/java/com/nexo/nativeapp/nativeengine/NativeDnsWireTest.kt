@@ -7,6 +7,13 @@ import org.junit.Test
 
 class NativeDnsWireTest {
     @Test
+    fun enforcesSharedDnsMessageSizeBounds() {
+        assertInvalid(ByteArray(NativeDnsWire.MIN_MESSAGE_BYTES - 1))
+        assertInvalid(ByteArray(NativeDnsWire.MAX_MESSAGE_BYTES + 1))
+        assertTrue(runCatching { NativeDnsWire.validateQuery(query()) }.isSuccess)
+    }
+
+    @Test
     fun acceptsStandardSingleQuestionInClassQuery() {
         assertTrue(runCatching { NativeDnsWire.validateQuery(query()) }.isSuccess)
     }
