@@ -36,10 +36,10 @@ class NativeTunInterfaceResourceTest {
         val release = CountDownLatch(1)
         val closed = CountDownLatch(1)
         val transfer = Thread {
-            resource.withFileDescriptor { descriptor ->
+            resource.withRawFileDescriptor { _ ->
                 entered.countDown()
                 check(release.await(3, TimeUnit.SECONDS))
-                assertTrue(descriptor.valid())
+                assertTrue(readEnd.fileDescriptor.valid())
             }
         }
         val closer = Thread {
