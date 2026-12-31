@@ -92,3 +92,29 @@ Adopt XTLS/Xray-rules-dat as the candidate upstream source, but **do not impleme
 - Producer source-bound input manifest: https://github.com/XIIIFOX/flutter_vless/blob/a56429a73d0229ffd5ac5223bfabdcd6a7c19724/android_runtime/xray_android/runtime-inputs.sha256.json
 - Producer version-specific signed AAR record: https://github.com/XIIIFOX/flutter_vless/blob/ace2452c3ede2b1d707714eb1d8bbb1686eedb1b/doc/release/xray-android-v26.11.9-protect1.md
 - Producer geodata path history: https://github.com/XIIIFOX/flutter_vless/commits/a56429a73d0229ffd5ac5223bfabdcd6a7c19724/android_runtime/xray_android/src/main/assets/
+
+## Independent legacy AAR audit result received 2026-12-31
+
+A separate audit performed against the published `xray-android-26.11.9-protect1.aar` reports:
+
+- AAR SHA-256: `bd3aaa2015e4afe4b7e8b4ac0f03cd71a0d6cce2091ef95fee35fac7a5ec6a1d`.
+- Embedded `assets/geoip.dat`: 16,587,403 bytes, SHA-256 `010bfc2e353c5e34e23156004944444ca260bae999e73171bdd7974056557959`.
+- Embedded `assets/geosite.dat`: 11,205,406 bytes, SHA-256 `8474140bc89940897ee2b629be8fc92f34a496bd32e45829605d17715f4340d6`.
+- The producer audit script passed, and the report identifies both embedded files as byte-identical to Loyalsoldier/v2ray-rules-dat release `202610162206`.
+
+This supersedes the earlier provenance uncertainty above. The independent audit used Xray v26.12.22 desktop validation; it did not perform Android device validation or a legal review. The complete category inventory was delivered separately as `categories.zip`; it is not vendored in this repository.
+
+## Migration implementation contract
+
+The Android build now bootstraps the same audited Loyalsoldier release `202610162206` from fixed release URLs and verifies both exact SHA-256 values before packaging generated app assets. The legacy AAR remains temporarily for its native executable/launcher libraries, but its GeoData entries are no longer required by the artifact verification task.
+
+The in-app updater now reads the latest Loyalsoldier release metadata, downloads the uncompressed `geoip.dat` and `geosite.dat` assets, and verifies the GitHub release SHA-256 digest before parsing or publication. Before the existing crash-recoverable pair transaction is entered, it:
+
+1. validates the protobuf record envelope and extracts category identifiers/member counts;
+2. requires Nexo's built-in routing categories and every GeoIP/GeoSite category referenced by saved custom routing rules;
+3. rejects a candidate if any category in the installed data disappears or has fewer members in the candidate;
+4. leaves the installed pair untouched on any failure.
+
+The no-shrink check is intentionally conservative. It protects arbitrary category names used by imported profiles and custom rules, and prevents silent regressions such as a major reduction in `category-ads-all`. It may reject a legitimate upstream cleanup; such a release requires an explicit compatibility review rather than silently weakening the guard.
+
+**Remaining release gates:** the independent category archive should be retained with the audit evidence; protobuf/category validation and updater tests must be run by the project owner; Xray v26.12.22 Android/device validation is still required; and the Loyalsoldier repository/data-source license and attribution obligations (including GeoLite2 provenance) remain subject to legal review. This PR does not claim those gates are complete.
