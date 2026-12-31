@@ -258,7 +258,7 @@ internal object NativeXrayFinalMaskPolicy {
                 for (nameIndex in 0 until names.length()) {
                     val name = names.opt(nameIndex) as? String
                         ?: throw IllegalArgumentException("XDNS domain name must be a string.")
-                    require(name.isNotBlank() && name.length <= 253 && name.none { it.isWhitespace() }) {
+                    require(name.isNotBlank()) {
                         "XDNS domain name is invalid."
                     }
                 }
@@ -327,7 +327,7 @@ internal object NativeXrayFinalMaskPolicy {
                     require(congestion == null || congestion is String) {
                         "XDNS QUIC congestion must be a string."
                     }
-                    require(!(congestion as? String).equals("brutal", ignoreCase = true)) {
+                    require(congestion != "brutal") {
                         "XDNS does not accept QUIC brutal congestion; use force-brutal, bbr or reno."
                     }
                 }
@@ -343,11 +343,7 @@ internal object NativeXrayFinalMaskPolicy {
             val scheme = uri.scheme?.lowercase(Locale.ROOT)
             if (scheme !in setOf("tcp", "udp", "https")) return@runCatching false
             if (uri.rawUserInfo != null || uri.host.isNullOrBlank()) return@runCatching false
-            if (scheme == "https") {
-                uri.port == -1 || uri.port in 1..65535
-            } else {
-                uri.port == -1 || uri.port in 1..65535
-            }
+            true
         }.getOrDefault(false)
     }
 
