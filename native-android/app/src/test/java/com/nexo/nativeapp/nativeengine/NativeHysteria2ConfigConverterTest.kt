@@ -62,6 +62,18 @@ class NativeHysteria2ConfigConverterTest {
     }
 
     @Test
+    fun requiresPositiveUploadBandwidthForForceBrutalDownloadLimit() {
+        assertRejected("hy2://secret@example.com?down=80")
+        assertRejected("hy2://secret@example.com?up=0&down=80")
+        val stream = JSONObject(NativeHysteria2ConfigConverter.convert(
+            "hy2://secret@example.com?up=30"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        val quic = stream.getJSONObject("finalmask").getJSONObject("quicParams")
+        assertEquals("force-brutal", quic.getString("congestion"))
+        assertEquals("30 mbps", quic.getString("brutalUp"))
+    }
+
+    @Test
     fun acceptsAlternativeBandwidthQueryNames() {
         val stream = JSONObject(NativeHysteria2ConfigConverter.convert(
             "hy2://secret@example.com?up=30&down=80&mportHopInt=20&mport=1000,2000-3000"
