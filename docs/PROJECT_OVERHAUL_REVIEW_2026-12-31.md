@@ -60,7 +60,7 @@ The existing migration path and instrumentation source are present, but exported
 
 A fresh reference scan found the old service entry point had no production caller outside its own deprecated implementation. The active adapter invokes `startRuntimeSession()` and `startLibXrayRuntimeTransport()`; it does not construct the old process launchers. The follow-up removes the unreferenced process startup, CLI validator, process resource wrappers, tun2socks FD handoff, broker/client protocol and the old Maven AAR. It preserves the active Android-owned TUN resource, `NativeLibXrayDnsProxy`, physical-network DNS resolver, in-process socket-protection resource and `libgojni.so` binding.
 
-The Gradle runtime verifier and APK verifier are updated to require the official libXray JNI library and pinned GeoData assets, and to reject legacy child-process binaries. No build, test, APK inspection or dependency resolution was run for this change.
+The config assembler now creates the Android TUN inbound directly; the obsolete temporary SOCKS ingress, credentials, port allocation and tun2socks YAML are gone. The Gradle runtime verifier and APK verifier are updated to require the official libXray JNI library and pinned GeoData assets, and to reject legacy child-process binaries. No build, test, APK inspection or dependency resolution was run for this change.
 
 ### R5 — Xray compatibility claims remain evidence-tiered
 **Status:** open roadmap work; matrix policy preserved.
