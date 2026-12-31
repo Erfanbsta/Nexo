@@ -86,6 +86,27 @@ internal object NativeDnsWire {
     }
 
     /**
+     * Builds a correlated SERVFAIL response for a syntactically valid query.
+     * The original question and transaction ID are retained; malformed requests
+     * still fail validation and are never reflected back to the sender.
+     */
+    fun serverFailureResponse(query: ByteArray): ByteArray {
+        validateQuery(query)
+        val end = questionEnd(query)
+        val output = java.io.ByteArrayOutputStream(end)
+        java.io.DataOutputStream(output).use { out ->
+            out.writeShort(u16(query, 0))
+            out.writeShort(0x8182) // QR + RD + RA + SERVFAIL
+            out.writeShort(1)
+            out.writeShort(0)
+            out.writeShort(0)
+            out.writeShort(0)
+            out.write(query, 12, end - 12)
+        }
+        return output.toByteArray().also { validateResponse(query, it) }
+    }
+
+    /**
      * Accept one well-formed EDNS0 OPT record. Android's resolver does not need
      * client EDNS options, so they are bounded and validated but never forwarded.
      * Other additional records and non-root/compressed OPT owners are rejected.
