@@ -35,7 +35,7 @@ internal class NativeXrayVpnEngineAdapter(
         prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
     ): NativeVpnEngine.StartResult {
         // Android requires foreground entry from the main thread. The expensive
-        // process/TUN/probe transaction is moved to Dispatchers.IO by the service.
+        // libXray/TUN/probe startup transaction is moved to Dispatchers.IO by the service.
         try {
             withContext(Dispatchers.Main.immediate) {
                 service.enterForegroundForNativeSession()

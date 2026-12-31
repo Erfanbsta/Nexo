@@ -7,7 +7,7 @@ import org.junit.Test
 class NativeXrayOutboundSelectionTest {
     @Test
     fun skipsDnsAndLoopbackOutboundsWhenChoosingSessionProxy() {
-        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_402 }).assemble(
+        val assembled = NativeXrayConfigAssembler().assemble(
             """{
                 "outbounds":[
                     {"tag":"dns-out","protocol":"dns"},
@@ -24,7 +24,7 @@ class NativeXrayOutboundSelectionTest {
     @Test
     fun rejectsConfigWithoutProxyCapableOutboundInsteadOfSilentlyRoutingDirect() {
         val result = runCatching {
-            NativeXrayConfigAssembler(portAllocator = { 24_403 }).assemble(
+            NativeXrayConfigAssembler().assemble(
                 """{
                     "outbounds":[
                         {"tag":"direct","protocol":"freedom"},
@@ -38,7 +38,7 @@ class NativeXrayOutboundSelectionTest {
 
     @Test
     fun outboundProtocolMatchingIsCaseInsensitive() {
-        val assembled = NativeXrayConfigAssembler(portAllocator = { 24_404 }).assemble(
+        val assembled = NativeXrayConfigAssembler().assemble(
             """{
                 "outbounds":[
                     {"tag":"direct","protocol":"FREEDOM"},
@@ -52,7 +52,7 @@ class NativeXrayOutboundSelectionTest {
     @Test
     fun rejectsOutboundWithoutProtocol() {
         val result = runCatching {
-            NativeXrayConfigAssembler(portAllocator = { 24_405 }).assemble(
+            NativeXrayConfigAssembler().assemble(
                 """{"outbounds":[{"tag":"broken"}]}"""
             )
         }
@@ -62,7 +62,7 @@ class NativeXrayOutboundSelectionTest {
     @Test
     fun rejectsDuplicateOutboundTagsBeforeBuildingSessionRoute() {
         val result = runCatching {
-            NativeXrayConfigAssembler(portAllocator = { 24_406 }).assemble(
+            NativeXrayConfigAssembler().assemble(
                 """{"outbounds":[{"tag":"same","protocol":"vless"},{"tag":"same","protocol":"freedom"}]}"""
             )
         }

@@ -48,16 +48,13 @@ class NativeXrayVpnService : VpnService() {
     private val localBinder = LocalBinder()
     @Volatile private var resourceOwner = NativeServiceResourceOwner()
     @Volatile private var sessionResourceGroup: NativeVpnSessionResourceGroup? = null
-    @Volatile private var protectedRuntimeResources: NativeProtectedRuntimeResources? = null
     @Volatile private var resourceCleanupSucceeded = true
     @Volatile private var foregroundStarted = false
     @Volatile private var activeProfileNotificationName: String? = null
     private val notificationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     @Volatile private var notificationJob: Job? = null
-    @Volatile private var runtimeTransportCommitted = false
-    @Volatile private var runtimeXrayProcess: NativeRuntimeProcessResource? = null
+    @Volatile private var runtimeSessionCommitted = false
     @Volatile private var runtimeTunResource: NativeTunInterfaceResource? = null
-    @Volatile private var runtimeForwarder: NativeTun2SocksForwarderResource? = null
     @Volatile private var runtimeLibXray: NativeLibXrayRuntimeResource? = null
     @Volatile private var serviceTerminated = false
     @Volatile private var defaultNetworkCallback: ConnectivityManager.NetworkCallback? = null
@@ -74,7 +71,7 @@ class NativeXrayVpnService : VpnService() {
             ACTION_STOP -> {
                 NativeDiagnosticsLogStore.info("Native VPN notification stop action received.")
                 serviceTerminated = true
-                val cleanupSucceeded = closeProtectedResources()
+                val cleanupSucceeded = closeSessionResources()
                 NativeDiagnosticsLogStore.info("Native VPN notification stop cleanup completed (success=$cleanupSucceeded).")
                 externalStopEvents.tryEmit(cleanupSucceeded)
                 stopSelf(startId)
@@ -84,7 +81,7 @@ class NativeXrayVpnService : VpnService() {
                 // This implicit command always fails closed. Runtime startup is permitted
                 // only through the explicit, consent-checked local binder session.
                 serviceTerminated = true
-                closeProtectedResources()
+                closeSessionResources()
                 stopSelf(startId)
             }
             else -> stopSelf(startId)
@@ -93,7 +90,7 @@ class NativeXrayVpnService : VpnService() {
     }
 
     /**
-     * Enters the required foreground lifecycle before creating the broker or TUN.
+     * Enters the required foreground lifecycle before creating session resources or the TUN.
      * Android 14+ uses the system-exempted type reserved for authorized active VPN apps.
      * Any SecurityException is intentionally propagated so startup can roll back.
      */
@@ -168,7 +165,7 @@ class NativeXrayVpnService : VpnService() {
         return true
     }
 
-    /** Add a broker, process supervisor or other resource to the active session owner. */
+    /** Add a session-owned resource, closing it immediately if the session is no longer accepting work. */
     @Synchronized
     internal fun addSessionResource(resource: java.io.Closeable): Boolean {
         val group = sessionResourceGroup
@@ -180,77 +177,7 @@ class NativeXrayVpnService : VpnService() {
         return group.add(resource)
     }
 
-    /**
-     * Creates and registers the protected broker/resolver pair before TUN creation.
-     * The caller must already have a session group and must invoke this off the main
-     * thread after consent/foreground setup. Xray must later complete the positive H
-     * protection handshake before the runtime is considered ready.
-     */
-    @Synchronized
-    internal fun createAndOwnProtectedRuntimeResources(): NativeProtectedRuntimeResources {
-        check(foregroundStarted) { "Native VPN service must be foreground before broker startup." }
-        check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
-        check(sessionResourceGroup != null) {
-            "Native VPN session resource group must be installed before the protection broker."
-        }
-        check(protectedRuntimeResources == null) {
-            "Native protection broker was already initialized for this service session."
-        }
-        val connectivity = checkNotNull(getSystemService(ConnectivityManager::class.java)) {
-            "Android connectivity service is unavailable."
-        }
-        val resources = NativeProtectedRuntimeResources.create(this, connectivity) { defaultNetwork }
-        val group = checkNotNull(sessionResourceGroup)
-        check(group.add(resources)) {
-            "Native VPN session is stopping; the protection broker was closed."
-        }
-        protectedRuntimeResources = resources
-        return resources
-    }
-
-    /**
-     * Establishes one validated TUN from the same prepared profile/MTU/app-exclusion
-     * snapshot used to assemble Xray and tun2socks configs, then immediately registers
-     * the descriptor with this service's sole session resource owner.
-     */
-    internal fun establishAndOwnTun(
-        sessionName: String,
-        sessionConfig: NativeXraySessionConfig,
-        disallowedApplications: List<String>,
-    ): NativeTunInterfaceResource {
-        check(foregroundStarted) { "Native VPN service must be foreground before TUN establishment." }
-        val configuration = createTunConfiguration(
-            sessionName = sessionName,
-            sessionConfig = sessionConfig,
-            disallowedApplications = disallowedApplications,
-        )
-        val group = checkNotNull(sessionResourceGroup) {
-            "Native VPN session resource group must be installed before TUN establishment."
-        }
-        check(VpnService.prepare(this) == null) {
-            "Native VPN consent is missing or was revoked."
-        }
-        val protection = checkNotNull(protectedRuntimeResources) {
-            "Protected Xray broker must be installed before TUN establishment."
-        }
-        check(group.owns(protection) && protection.awaitProtectionHandshake()) {
-            "Xray must positively complete the protected-socket handshake before TUN establishment."
-        }
-        val descriptor = createTunBuilder(configuration).establish()
-            ?: error("Android did not establish the Native TUN interface.")
-        val resource = NativeTunInterfaceResource(descriptor)
-        check(group.add(resource)) {
-            "Native VPN session is stopping; the new TUN descriptor was closed."
-        }
-        return resource
-    }
-
-    /**
-     * Establishes the Android-owned TUN for the in-process libXray runtime.
-     * Unlike the legacy child-process path, socket protection is registered
-     * directly with VpnService before this method is called; no broker handshake
-     * or tun2socks FD transfer is involved.
-     */
+    /** Establishes the Android-owned TUN for the in-process libXray runtime. */
     internal fun establishAndOwnTunForLibXray(
         sessionName: String,
         sessionConfig: NativeXraySessionConfig,
@@ -449,7 +376,7 @@ class NativeXrayVpnService : VpnService() {
                     group.isAccepting &&
                     tunReady &&
                     runtimeReady
-                runtimeTransportCommitted = valid
+                runtimeSessionCommitted = valid
                 if (valid) {
                     runtimeTunResource = tun
                     runtimeLibXray = runtime
@@ -466,7 +393,7 @@ class NativeXrayVpnService : VpnService() {
                 "Transport startup failed (stage=${startupStage.name}, stageDurationMs=$elapsedMs)",
                 failure,
             )
-            val cleanup = runCatching { closeProtectedResources() }
+            val cleanup = runCatching { closeSessionResources() }
             if (cleanup.isSuccess) {
                 NativeDiagnosticsLogStore.info("Startup rollback completed after failure (stage=${startupStage.name}).")
             } else {
@@ -477,109 +404,7 @@ class NativeXrayVpnService : VpnService() {
         }
     }
 
-    /**
-     * Runs the Native transport startup transaction on a background thread.
-     *
-     * The prepared profile has already passed Xray config-test validation. This
-     * method installs one resource owner, configures physical DNS and socket
-     * protection, establishes Android's TUN, and starts in-process libXray on
-     * that TUN FD. Any failure rolls the service-owned resources back.
-     *
-     * IMPORTANT: runtime startup and TUN ownership alone are not a connected state.
-     * The authenticated end-to-end packet-path probe must succeed before the UI
-     * may report Connected.
-     */
-    @Deprecated("Legacy child-process path; active VPN sessions use libXray direct TUN.")
-    internal fun startRuntimeTransport(
-        sessionName: String,
-        prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
-        xrayLauncher: NativeXrayRuntimeLauncher,
-        tun2SocksLauncher: NativeTun2SocksRuntimeLauncher,
-    ): TransportStartupResult {
-        check(foregroundStarted) { "Native VPN service must enter foreground before transport startup." }
-        var ownsSessionGroup = false
-        try {
-            check(beginSessionResourceGroup()) {
-                "Native VPN session resource ownership could not be initialized."
-            }
-            ownsSessionGroup = true
-            createAndOwnProtectedRuntimeResources()
-            val xrayConfig = writeAndOwnXrayConfig(prepared.sessionConfig)
-            val tun2SocksConfig = writeAndOwnTun2SocksConfig(prepared.sessionConfig)
-            val xrayProcess = startAndOwnXray(xrayConfig, xrayLauncher)
-            val tun = establishAndOwnTun(
-                sessionName = sessionName,
-                sessionConfig = prepared.sessionConfig,
-                disallowedApplications = prepared.disallowedApplications,
-            )
-            // Xray must pass its protected-socket handshake before TUN creation.
-            // Reorder ownership only after that gate so reverse teardown stops
-            // tun2socks, then Xray, then closes TUN, and finally releases the broker.
-            val group = checkNotNull(sessionResourceGroup)
-            check(group.moveToEnd(xrayProcess)) {
-                "Native VPN session stopped before Xray teardown ordering was finalized."
-            }
-            val forwarder = startAndOwnTun2Socks(
-                configResource = tun2SocksConfig,
-                tunResource = tun,
-                xrayProcess = xrayProcess,
-                launcher = tun2SocksLauncher,
-            )
-            check(completeTransportStartup(group, tun, xrayProcess, forwarder)) {
-                "Native VPN session stopped before transport startup could be committed."
-            }
-            return TransportStartupResult.FdHandoffCompleteAwaitingPacketProbe
-        } catch (failure: Throwable) {
-            // A duplicate/concurrent start must not tear down the session owned by
-            // the first caller. Roll back only after this invocation installed the
-            // one-shot resource group successfully.
-            if (ownsSessionGroup) {
-                runCatching { closeProtectedResources() }.onFailure(failure::addSuppressed)
-            }
-            throw failure
-        }
-    }
-
-    /**
-     * Linearizes the final startup-success decision with stop/revoke/destroy.
-     * Startup work remains off the main thread and does not hold the service
-     * monitor; only this short commit gate shares the teardown monitor.
-     */
-    @Synchronized
-    private fun completeTransportStartup(
-        group: NativeVpnSessionResourceGroup,
-        tun: NativeTunInterfaceResource,
-        xrayProcess: NativeRuntimeProcessResource,
-        forwarder: NativeTun2SocksForwarderResource,
-    ): Boolean {
-        val tunDescriptorReady = group.owns(tun) &&
-            runCatching { tun.fileDescriptor.valid() }.getOrDefault(false)
-        // The H latch is intentionally insufficient by itself: the broker may
-        // have closed after acknowledging Xray but before the final startup gate.
-        // Re-check that the same service-owned broker is still open and verified.
-        val protectionReady = protectedRuntimeResources?.let { protection ->
-            group.owns(protection) && protection.awaitProtectionHandshake(timeoutMillis = 1L)
-        } ?: false
-        val committed = foregroundStarted &&
-            VpnService.prepare(this) == null &&
-            sessionResourceGroup === group &&
-            group.isAccepting &&
-            protectionReady &&
-            tunDescriptorReady &&
-            group.owns(xrayProcess) &&
-            xrayProcess.isAlive &&
-            group.owns(forwarder) &&
-            forwarder.isAlive
-        runtimeTransportCommitted = committed
-        if (committed) {
-            runtimeXrayProcess = xrayProcess
-            runtimeTunResource = tun
-            runtimeForwarder = forwarder
-        }
-        return committed
-    }
-
-    /** Verify child processes, TUN ownership and an authenticated packet path. */
+    /** Verify the in-process libXray runtime, TUN ownership and authenticated packet path. */
     internal suspend fun verifyRuntimeHealth(
         packetPathProbe: NativeAuthenticatedPacketPathProbe,
     ): Boolean {
@@ -593,10 +418,10 @@ class NativeXrayVpnService : VpnService() {
             val runtimeAlive = runtime?.isAlive == true
             val tunOwned = tun != null && group?.owns(tun) == true
             val tunFdValid = tun?.let { runCatching { it.fileDescriptor.valid() }.getOrDefault(false) } == true
-            val ready = runtimeTransportCommitted && foregroundStarted && consentValid &&
+            val ready = runtimeSessionCommitted && foregroundStarted && consentValid &&
                 groupAccepting && runtimeOwned && runtimeAlive && tunOwned && tunFdValid
             NativeDiagnosticsLogStore.info(
-                "Runtime health snapshot (committed=$runtimeTransportCommitted, foreground=$foregroundStarted, consentValid=$consentValid, ownerAccepting=$groupAccepting, runtimeOwned=$runtimeOwned, runtimeAlive=$runtimeAlive, tunOwned=$tunOwned, tunFdValid=$tunFdValid).",
+                "Runtime health snapshot (committed=$runtimeSessionCommitted, foreground=$foregroundStarted, consentValid=$consentValid, ownerAccepting=$groupAccepting, runtimeOwned=$runtimeOwned, runtimeAlive=$runtimeAlive, tunOwned=$tunOwned, tunFdValid=$tunFdValid).",
             )
             ready
         }
@@ -607,13 +432,13 @@ class NativeXrayVpnService : VpnService() {
         val readiness = packetPathProbe.verifyEngineReadiness()
         NativeDiagnosticsLogStore.info("Engine readiness probe result=$readiness.")
         if (readiness != NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) return false
-        return isRuntimeTransportCommitted()
+        return isRuntimeSessionCommitted()
     }
 
     /** Re-checks service ownership after the HTTPS probe, which may take several seconds. */
     @Synchronized
-    private fun isRuntimeTransportCommitted(): Boolean =
-        runtimeTransportCommitted &&
+    private fun isRuntimeSessionCommitted(): Boolean =
+        runtimeSessionCommitted &&
             foregroundStarted &&
             VpnService.prepare(this) == null &&
             sessionResourceGroup?.isAccepting == true
@@ -664,9 +489,9 @@ class NativeXrayVpnService : VpnService() {
                     reason,
                 )
             }
-            if (!isRuntimeTransportCommitted()) {
+            if (!isRuntimeSessionCommitted()) {
                 withContext(NonCancellable + Dispatchers.IO) {
-                    check(closeProtectedResources()) {
+                    check(closeSessionResources()) {
                         "Native VPN resources could not be rolled back after packet-path verification failed."
                     }
                 }
@@ -681,7 +506,7 @@ class NativeXrayVpnService : VpnService() {
         } catch (failure: Throwable) {
             NativeDiagnosticsLogStore.warnFailure("VPN session startup or packet-path verification", failure)
             withContext(NonCancellable + Dispatchers.IO) {
-                val cleanup = runCatching { closeProtectedResources() }
+                val cleanup = runCatching { closeSessionResources() }
                 if (cleanup.isSuccess) {
                     NativeDiagnosticsLogStore.info("VPN session rollback completed.")
                 } else {
@@ -700,10 +525,10 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     internal fun markRuntimeDegraded() {
-        if (!foregroundStarted || !runtimeTransportCommitted) return
+        if (!foregroundStarted || !runtimeSessionCommitted) return
         notificationJob?.cancel()
         notificationJob = null
-        runtimeTransportCommitted = false
+        runtimeSessionCommitted = false
         getSystemService(NotificationManager::class.java)?.notify(
             NOTIFICATION_ID,
             buildForegroundNotification(
@@ -717,120 +542,10 @@ class NativeXrayVpnService : VpnService() {
     /** Idempotent adapter stop entry point; never leaves the foreground service running. */
     internal fun stopRuntimeSession() {
         NativeDiagnosticsLogStore.info("VPN session stop requested.")
-        val stopped = closeProtectedResources(allowNextSession = true)
+        val stopped = closeSessionResources(allowNextSession = true)
         NativeDiagnosticsLogStore.info("VPN session stop completed (cleanupSucceeded=$stopped).")
         check(stopped) {
             "Native VPN service resources could not be cleaned up."
-        }
-    }
-
-    /**
-     * Transfers the service-owned TUN FD to an already-started, session-owned
-     * tun2socks child. The descriptor lock prevents revoke/teardown from closing
-     * the PFD during SCM_RIGHTS send. A successful send is not a readiness signal;
-     * the caller must still run the authenticated packet-path probe.
-     */
-    internal fun handoffTunToTun2Socks(
-        tunResource: NativeTunInterfaceResource,
-        socketPath: java.io.File,
-        forwarder: NativeTun2SocksForwarderResource,
-    ): Boolean {
-        check(foregroundStarted) { "Native VPN service must remain foreground during TUN handoff." }
-        check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
-        val group = checkNotNull(sessionResourceGroup) {
-            "Native VPN session owner is unavailable during TUN handoff."
-        }
-        check(group.owns(tunResource) && group.owns(forwarder)) {
-            "TUN and tun2socks must both be owned by the active Native VPN session."
-        }
-        val handoff = NativeTun2SocksFdHandoff(noBackupFilesDir, socketPath)
-        return tunResource.withFileDescriptor { descriptor ->
-            handoff.send(
-                descriptor = descriptor,
-                ownsSession = {
-                    foregroundStarted && sessionResourceGroup === group && group.isAccepting &&
-                        group.owns(tunResource) && group.owns(forwarder)
-                },
-                workerAlive = forwarder::isAlive,
-            )
-        }
-    }
-
-    /** Writes the assembled Xray JSON into a private file owned by this session. */
-    internal fun writeAndOwnXrayConfig(
-        sessionConfig: NativeXraySessionConfig,
-    ): NativeRuntimeConfigFileResource {
-        check(foregroundStarted && VpnService.prepare(this) == null) {
-            "Native VPN consent/foreground state is not valid for config preparation."
-        }
-        val group = checkNotNull(sessionResourceGroup)
-        check(group.isAccepting) { "Native VPN session is stopping." }
-        val resource = NativeRuntimeConfigFile(noBackupFilesDir).writeOwned(sessionConfig.json)
-        check(group.add(resource)) { "Native VPN session stopped while registering Xray config." }
-        return resource
-    }
-
-    /** Writes tun2socks YAML separately; its lifetime is tied to the same session. */
-    internal fun writeAndOwnTun2SocksConfig(
-        sessionConfig: NativeXraySessionConfig,
-    ): NativeRuntimeConfigFileResource {
-        check(foregroundStarted && VpnService.prepare(this) == null) {
-            "Native VPN consent/foreground state is not valid for forwarder config preparation."
-        }
-        val group = checkNotNull(sessionResourceGroup)
-        check(group.isAccepting) { "Native VPN session is stopping." }
-        val resource = NativeRuntimeConfigFile(
-            privateDir = noBackupFilesDir,
-            fileName = NativeRuntimeConfigFile.TUN2SOCKS_CONFIG_FILE_NAME,
-        ).writeOwned(sessionConfig.tun2SocksYaml())
-        check(group.add(resource)) { "Native VPN session stopped while registering tun2socks config." }
-        return resource
-    }
-
-    /** Starts Xray and waits for its protected H handshake before returning. */
-    internal fun startAndOwnXray(
-        configResource: NativeRuntimeConfigFileResource,
-        launcher: NativeXrayRuntimeLauncher,
-    ): NativeRuntimeProcessResource {
-        check(foregroundStarted && VpnService.prepare(this) == null) {
-            "Native VPN consent/foreground state is not valid for Xray startup."
-        }
-        val group = checkNotNull(sessionResourceGroup)
-        val protection = checkNotNull(protectedRuntimeResources) {
-            "Protected broker must be running before Xray startup."
-        }
-        check(group.owns(configResource) && group.owns(protection)) {
-            "Xray config and protected broker must belong to this service session."
-        }
-        return launcher.startOwned(configResource, protection, group)
-    }
-
-    /**
-     * Starts the forwarder only after Xray is alive, registers it, then transfers
-     * the service-owned TUN FD using the pinned SCM_RIGHTS socket contract.
-     */
-    internal fun startAndOwnTun2Socks(
-        configResource: NativeRuntimeConfigFileResource,
-        tunResource: NativeTunInterfaceResource,
-        xrayProcess: NativeRuntimeProcessResource,
-        launcher: NativeTun2SocksRuntimeLauncher,
-    ): NativeTun2SocksForwarderResource {
-        check(foregroundStarted && VpnService.prepare(this) == null) {
-            "Native VPN consent/foreground state is not valid for tun2socks startup."
-        }
-        val group = checkNotNull(sessionResourceGroup)
-        check(group.owns(tunResource) && group.owns(xrayProcess) && xrayProcess.isAlive) {
-            "TUN and Xray must be owned and alive before tun2socks startup."
-        }
-        val forwarder = launcher.startOwned(configResource, xrayProcess, group)
-        try {
-            check(handoffTunToTun2Socks(tunResource, forwarder.socketPath, forwarder)) {
-                "tun2socks did not accept the TUN descriptor transfer."
-            }
-            return forwarder
-        } catch (failure: Throwable) {
-            runCatching { forwarder.close() }.onFailure(failure::addSuppressed)
-            throw failure
         }
     }
 
@@ -1024,7 +739,7 @@ class NativeXrayVpnService : VpnService() {
     override fun onRevoke() {
         NativeDiagnosticsLogStore.warn("Android VPN permission revoked by the system or user.")
         serviceTerminated = true
-        val cleanupSucceeded = closeProtectedResources()
+        val cleanupSucceeded = closeSessionResources()
         NativeDiagnosticsLogStore.info("VPN revoke cleanup completed (success=$cleanupSucceeded).")
         externalStopEvents.tryEmit(cleanupSucceeded)
         stopSelf()
@@ -1034,7 +749,7 @@ class NativeXrayVpnService : VpnService() {
     override fun onDestroy() {
         NativeDiagnosticsLogStore.info("Native VPN service destruction requested.")
         serviceTerminated = true
-        val cleanupSucceeded = closeProtectedResources()
+        val cleanupSucceeded = closeSessionResources()
         NativeDiagnosticsLogStore.info("Native VPN service destruction cleanup completed (success=$cleanupSucceeded).")
         notificationScope.cancel()
         super.onDestroy()
@@ -1046,19 +761,16 @@ class NativeXrayVpnService : VpnService() {
      * coordinator stop may install a fresh owner; revoke/destroy remain terminal.
      */
     @Synchronized
-    private fun closeProtectedResources(allowNextSession: Boolean = false): Boolean {
+    private fun closeSessionResources(allowNextSession: Boolean = false): Boolean {
         val networkTrackingStopped = stopUnderlyingNetworkTracking()
         val currentOwner = resourceOwner
         val ownerClosed = runCatching { currentOwner.close() }.getOrDefault(false)
         sessionResourceGroup = null
-        protectedRuntimeResources = null
-        runtimeTransportCommitted = false
+        runtimeSessionCommitted = false
         notificationJob?.cancel()
         notificationJob = null
         activeProfileNotificationName = null
-        runtimeXrayProcess = null
         runtimeTunResource = null
-        runtimeForwarder = null
         runtimeLibXray = null
 
         val foregroundStopped = if (foregroundStarted) {
@@ -1163,7 +875,7 @@ class NativeXrayVpnService : VpnService() {
      */
     @Synchronized
     private fun startConnectedNotificationUpdates() {
-        if (!foregroundStarted || !runtimeTransportCommitted) return
+        if (!foregroundStarted || !runtimeSessionCommitted) return
         notificationJob?.cancel()
         notificationJob = notificationScope.launch {
             val preferences = AppPreferencesRepository(applicationContext)
@@ -1194,7 +906,7 @@ class NativeXrayVpnService : VpnService() {
     /** Shares the teardown monitor so a late tick can never re-post a removed notification. */
     @Synchronized
     private fun postConnectedNotification(contentText: String, expandedText: String?): Boolean {
-        if (!foregroundStarted || !runtimeTransportCommitted) return false
+        if (!foregroundStarted || !runtimeSessionCommitted) return false
         getSystemService(NotificationManager::class.java)
             ?.notify(NOTIFICATION_ID, buildForegroundNotification(contentText, expandedText))
         return true

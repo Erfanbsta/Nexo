@@ -23,7 +23,7 @@ class NativeXraySessionConfigPreparerTest {
             """{"success":true,"data":{},"error":""}"""
         }
         val preparer = NativeXraySessionConfigPreparer(
-            assembler = NativeXrayConfigAssembler(portAllocator = { 24_321 }),
+            assembler = NativeXrayConfigAssembler(),
             libXray = api,
             assetInstaller = assets,
         )
@@ -52,7 +52,7 @@ class NativeXraySessionConfigPreparerTest {
             """{"success":true,"data":{},"error":""}"""
         }
         val preparer = NativeXraySessionConfigPreparer(
-            assembler = NativeXrayConfigAssembler(portAllocator = { 24_324 }),
+            assembler = NativeXrayConfigAssembler(),
             libXray = api,
             assetInstaller = assets,
         )
@@ -75,7 +75,7 @@ class NativeXraySessionConfigPreparerTest {
             """{"success":false,"data":null,"error":"engine rejected config"}"""
         }
         val preparer = NativeXraySessionConfigPreparer(
-            assembler = NativeXrayConfigAssembler(portAllocator = { 24_323 }),
+            assembler = NativeXrayConfigAssembler(),
             libXray = api,
             assetInstaller = assets,
         )
@@ -99,7 +99,7 @@ class NativeXraySessionConfigPreparerTest {
         )
         var runtimeCalled = false
         val preparer = NativeXraySessionConfigPreparer(
-            assembler = NativeXrayConfigAssembler(portAllocator = { 24_326 }),
+            assembler = NativeXrayConfigAssembler(),
             libXray = NativeLibXrayApi {
                 runtimeCalled = true
                 """{"success":true,"data":{},"error":""}"""

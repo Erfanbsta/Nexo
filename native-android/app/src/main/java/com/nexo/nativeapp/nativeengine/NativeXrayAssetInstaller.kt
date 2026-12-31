@@ -12,8 +12,8 @@ import java.io.FileInputStream
 import java.security.MessageDigest
 
 /**
- * Installs the Xray GeoIP/GeoSite assets into app-private storage without overwriting
- * caller/Core-managed data. The runtime process must receive both asset environment keys.
+ * Installs the pinned GeoIP/GeoSite assets for the in-process libXray runtime without
+ * overwriting caller/Core-managed data. The active session config receives this directory.
  */
 class NativeXrayAssetInstaller(
     private val privateDirectory: File,
@@ -42,15 +42,6 @@ class NativeXrayAssetInstaller(
         migrateKnownIncompatibleXtlsPair()
         REQUIRED_ASSETS.forEach(::installIfMissing)
         return privateDirectory
-    }
-
-    fun configureEnvironment(environment: MutableMap<String, String>): File {
-        val directory = ensureInstalled()
-        // Xray checks the dotted name before its uppercase alias; bind both to the
-        // same app-private directory and never inherit an arbitrary parent value.
-        environment[XRAY_ASSET_ENV] = directory.absolutePath
-        environment[XRAY_ASSET_ENV_ALIAS] = directory.absolutePath
-        return directory
     }
 
     /**
@@ -205,8 +196,6 @@ class NativeXrayAssetInstaller(
         const val MAX_ASSET_BYTES = 128L * 1024 * 1024
         const val GEOIP_ASSET = "geoip.dat"
         const val GEOSITE_ASSET = "geosite.dat"
-        const val XRAY_ASSET_ENV = "xray.location.asset"
-        const val XRAY_ASSET_ENV_ALIAS = "XRAY_LOCATION_ASSET"
         private const val PINNED_LOYAL_TAG = "202610162206"
         private const val LEGACY_XTLS_GEOIP_SHA256 = "5d79e6d5243745581f8fe240e0b0a07f903a860a702c323815562843186c6692"
         private const val LEGACY_XTLS_GEOSITE_SHA256 = "8da4cc014a3b38413fc72739e6a80e28a0812d795c45010a00c72167f5fffb69"

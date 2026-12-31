@@ -137,7 +137,7 @@ class NativeVlessConfigConverterTest {
         val raw = NativeVlessConfigConverter.convert(
             "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=tcp&security=tls&sni=front.example&flow=xtls-rprx-vision-udp443"
         )
-        val session = NativeXrayConfigAssembler(portAllocator = { 24_323 }).assemble(raw)
+        val session = NativeXrayConfigAssembler().assemble(raw)
         val outbounds = JSONObject(session.json).getJSONArray("outbounds")
         val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
             .single { it.optString("tag") == "proxy" }
@@ -332,7 +332,7 @@ class NativeVlessConfigConverterTest {
         val raw = NativeVlessConfigConverter.convert(
             "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?encryption=$encryption"
         )
-        val session = NativeXrayConfigAssembler(portAllocator = { 24_321 }).assemble(raw)
+        val session = NativeXrayConfigAssembler().assemble(raw)
         val outbounds = JSONObject(session.json).getJSONArray("outbounds")
         val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
             .single { it.optString("tag") == "proxy" }
@@ -345,7 +345,7 @@ class NativeVlessConfigConverterTest {
         val raw = NativeVlessConfigConverter.convert(
             "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=kcp&mtu=1350&tti=50&headerType=wechat-video&seed=secret-seed"
         )
-        val session = NativeXrayConfigAssembler(portAllocator = { 24_322 }).assemble(raw)
+        val session = NativeXrayConfigAssembler().assemble(raw)
         val outbounds = JSONObject(session.json).getJSONArray("outbounds")
         val proxy = (0 until outbounds.length()).map { outbounds.getJSONObject(it) }
             .single { it.optString("tag") == "proxy" }

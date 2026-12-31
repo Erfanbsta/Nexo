@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
  * with the same pinned libXray Core used by live sessions.
  *
  * The official in-process API is mandatory: this production path must never
- * silently fall back to the legacy child-process validator.
+ * silently fall back to an external CLI or a different Xray runtime.
  */
 class NativeXraySessionConfigPreparer internal constructor(
     private val assembler: NativeXrayConfigAssembler,

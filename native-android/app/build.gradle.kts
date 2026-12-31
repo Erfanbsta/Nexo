@@ -63,8 +63,7 @@ android {
     }
     packaging {
         jniLibs {
-            // Extract gomobile's libgojni.so for the in-process libXray binding and
-            // retain real executable paths for the transitional legacy runtime AAR.
+            // Preserve the official gomobile JNI library's extracted native-library loading behavior.
             useLegacyPackaging = true
         }
     }
@@ -203,7 +202,7 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
 }
 
 // Reproducible bootstrap GeoData: this exact Loyalsoldier release is byte-identical
-// to the audited legacy AAR assets. The AAR remains only for its transitional JNI binaries.
+// to a legacy AAR; the old process-runtime AAR is no longer a dependency.
 val pinnedGeoDataRelease = "202610162206"
 val pinnedGeoDataAssets = layout.buildDirectory.dir("generated/geodata/assets")
 val pinnedGeoData = listOf(
@@ -283,8 +282,6 @@ dependencies {
     implementation("androidx.room:room-ktx:2.8.5")
     // Native service adapter dispatches foreground entry onto Android main looper.
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    // Transitional legacy AAR: retained for native libraries used by deprecated child-process runtime classes; it is not the active VPN engine or user-facing config-validation path. GeoData is independently pinned and generated from Loyalsoldier above. Retiring this AAR still requires a complete legacy launcher/package audit. Provenance: docs/NATIVE_XRAY_RUNTIME_PROVENANCE_AUDIT.md. Strict hashes: gradle/verification-metadata.xml.
-    implementation("dev.tfox.fluttervless:xray-android:26.11.9-protect1")
     implementation(files(libXrayAar).builtBy(prepareLibXrayAar))
     ksp("androidx.room:room-compiler:2.8.5")
     testImplementation("junit:junit:4.13.2")
@@ -310,60 +307,77 @@ val nativeRuntimeClasspathNames = listOf(
 )
 
 /**
- * Fail every Android variant build if either runtime AAR is missing required ABI libraries.
- * GeoData is now generated from the independently pinned Loyalsoldier release above;
- * it is no longer sourced from or required inside the transitional legacy AAR.
- * This task validates archive contents; it does not prove a working VPN tunnel.
+ * Fail every Android variant build unless the official in-process libXray AAR
+ * and the independently pinned GeoData bootstrap files are present and verified.
+ * No legacy Xray/tun2socks executable AAR is part of the active runtime.
  */
 tasks.register("verifyNativeXrayRuntimeArtifact") {
-    dependsOn(prepareLibXrayAar)
+    dependsOn(prepareLibXrayAar, preparePinnedGeoDataAssets)
     group = "verification"
-    description = "Verify required native runtime libraries in debug/release classpaths."
+    description = "Verify the official libXray JNI binding and pinned GeoData assets."
 
-    // Provider defers configuration lookup and dependency resolution until task
-    // input snapshotting, after AGP has registered the Android variants.
     inputs.files(provider {
         nativeRuntimeClasspathNames.flatMap { configurationName ->
             configurations.getByName(configurationName).files
         }
     })
+    inputs.dir(pinnedGeoDataAssets)
 
     doLast {
-        val expectedAarName = "xray-android-26.11.9-protect1.aar"
+        val legacyAarName = "xray-android-26.11.9-protect1.aar"
+        val officialAarFile = libXrayAar.get().asFile.canonicalFile
         val classpaths = nativeRuntimeClasspathNames.map { configurationName ->
             configurationName to configurations.getByName(configurationName)
         }
-        val requiredEntries = buildList {
-            listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64").forEach { abi ->
-                add("jni/$abi/libxray.so")
-                add("jni/$abi/libtun2socks.so")
-            }
-        }
 
         classpaths.forEach { (name, configuration) ->
-            val aar = configuration.files.singleOrNull { it.name == expectedAarName }
-                ?: error("Expected exactly one $expectedAarName in $name.")
-            ZipFile(aar).use { archive ->
-                val missing = requiredEntries.filter { entry ->
-                    val item = archive.getEntry(entry)
-                    item == null || item.isDirectory || item.size <= 0L
-                }
-                check(missing.isEmpty()) {
-                    "Pinned Xray runtime AAR in $name is missing required non-empty entries: ${missing.joinToString()}"
-                }
+            check(configuration.files.none { it.name == legacyAarName }) {
+                "Deprecated Xray/tun2socks AAR unexpectedly remains in $name."
             }
-            val libXrayAarFile = configuration.files.singleOrNull { it.name == "libXray.aar" }
-                ?: error("Expected the pinned official libXray AAR in $name.")
-            ZipFile(libXrayAarFile).use { libXray ->
-                val missingLibXray = buildList {
+            val resolvedOfficial = configuration.files.singleOrNull { it.name == "libXray.aar" }
+                ?: error("Expected exactly one official libXray AAR in $name.")
+            check(resolvedOfficial.canonicalFile == officialAarFile) {
+                "$name does not use the checksum-verified official libXray AAR."
+            }
+            ZipFile(resolvedOfficial).use { archive ->
+                val missing = buildList {
                     add("classes.jar")
                     listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64").forEach { abi ->
                         add("jni/$abi/libgojni.so")
                     }
-                }.filter { libXray.getEntry(it) == null }
-                check(missingLibXray.isEmpty()) {
-                    "$name is missing official libXray entries: ${missingLibXray.joinToString()}."
+                }.filter { entry ->
+                    val item = archive.getEntry(entry)
+                    item == null || item.isDirectory || item.size <= 0L
                 }
+                check(missing.isEmpty()) {
+                    "$name is missing official libXray entries: ${missing.joinToString()}."
+                }
+            }
+        }
+
+        fun sha256(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            return digest.digest().joinToString("") {
+                (it.toInt() and 0xff).toString(16).padStart(2, '0')
+            }
+        }
+
+        val geoDataDirectory = pinnedGeoDataAssets.get().asFile
+        pinnedGeoData.forEach { (name, expectedSha256, maxBytes) ->
+            val asset = File(geoDataDirectory, name)
+            check(asset.isFile && asset.length() in 1..maxBytes) {
+                "Pinned GeoData asset $name is missing, empty or exceeds its size limit."
+            }
+            check(sha256(asset) == expectedSha256) {
+                "Pinned GeoData asset $name does not match its expected SHA-256."
             }
         }
     }
@@ -376,7 +390,7 @@ tasks.matching { it.name == "preBuild" }.configureEach {
 
 /**
  * Audits ELF PT_LOAD alignment for every native shared object shipped in the
- * active libXray AAR and the transitional legacy Xray AAR. This is deliberately
+ * active official libXray AAR. This is deliberately
  * a separate verification task until the pinned upstream binaries have been
  * audited on the release toolchain; it is not silently assumed by preBuild.
  *
@@ -446,17 +460,15 @@ tasks.register("auditNativeXrayElfAlignment") {
 
         val report = mutableListOf<String>()
         val violations = mutableListOf<String>()
-        val aarFiles = mutableListOf<Pair<String, File>>()
-        aarFiles += "official libXray" to libXrayAar.get().asFile
+        val aarFiles = listOf("official libXray" to libXrayAar.get().asFile)
 
         listOf("debugRuntimeClasspath", "releaseRuntimeClasspath").forEach { configurationName ->
             val configuration = configurations.getByName(configurationName)
-            val legacyAar = configuration.files.singleOrNull {
-                it.name == "xray-android-26.11.9-protect1.aar"
-            } ?: error("Could not resolve exactly one legacy Xray AAR in $configurationName.")
+            check(configuration.files.none { it.name == "xray-android-26.11.9-protect1.aar" }) {
+                "Deprecated Xray/tun2socks AAR unexpectedly remains in $configurationName."
+            }
             val officialAar = configuration.files.singleOrNull { it.name == "libXray.aar" }
                 ?: error("Could not resolve exactly one official libXray AAR in $configurationName.")
-            aarFiles += "$configurationName legacy Xray" to legacyAar
             check(officialAar.canonicalFile == libXrayAar.get().asFile.canonicalFile) {
                 "$configurationName does not use the checksum-verified official libXray AAR."
             }
