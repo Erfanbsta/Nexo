@@ -16,16 +16,13 @@ class NativeXrayAssetInstallerTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun installsBothBundledAssetsAndConfiguresBothXrayEnvironmentKeys() {
+    fun installsBothBundledAssetsForTheInProcessRuntime() {
         val directory = temporaryFolder.newFolder("assets")
         val installer = installer(directory)
 
-        val environment = mutableMapOf("xray.location.asset" to "untrusted", "XRAY_LOCATION_ASSET" to "untrusted")
-        val result = installer.configureEnvironment(environment)
+        val result = installer.ensureInstalled()
 
         assertEquals(directory.absolutePath, result.absolutePath)
-        assertEquals(directory.absolutePath, environment[NativeXrayAssetInstaller.XRAY_ASSET_ENV])
-        assertEquals(directory.absolutePath, environment[NativeXrayAssetInstaller.XRAY_ASSET_ENV_ALIAS])
         assertEquals("geoip-data", File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).readText())
         assertEquals("geosite-data", File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).readText())
     }
