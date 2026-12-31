@@ -121,9 +121,7 @@ internal object NativeDnsWire {
     }
 
     private fun validateMessageSize(message: ByteArray) {
-        if (message.size !in NativeProtectedSocketProtocol.MIN_DNS_MESSAGE_BYTES..
-            NativeProtectedSocketProtocol.MAX_DNS_MESSAGE_BYTES
-        ) throw IOException("DNS message size is invalid.")
+        if (message.size !in MIN_MESSAGE_BYTES..MAX_MESSAGE_BYTES) throw IOException("DNS message size is invalid.")
     }
 
     private fun questionEnd(message: ByteArray): Int {
