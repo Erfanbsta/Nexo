@@ -22,10 +22,13 @@ class NativeGeoDataUpdaterTest {
     @Test
     fun downloadsVerifiesAndReplacesBothGeoDataFilesAsOneOperation() = runBlocking {
         val directory = temporaryFolder.newFolder("geodata")
-        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(validDat()) }
-        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(validDat()) }
-        val geoIpBytes = validDat()
-        val geoSiteBytes = validDat()
+        // Uppercase identifiers normalize to the same category, but produce distinct bytes.
+        // This proves publication actually replaces the installed pair instead of passing
+        // merely because the old and downloaded fixtures happen to be identical.
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(validDat(category = "TEST")) }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(validDat(category = "TEST")) }
+        val geoIpBytes = validDat(category = "test")
+        val geoSiteBytes = validDat(category = "test")
         val updater = updater(directory, geoIpBytes, geoSiteBytes)
 
         val result = updater.update()
@@ -109,12 +112,12 @@ class NativeGeoDataUpdaterTest {
     @Test
     fun refusesPublicationIfVpnStartsDuringDownload() = runBlocking {
         val directory = temporaryFolder.newFolder("runtime-starts-during-download")
-        val oldGeoIpBytes = validDat()
-        val oldGeoSiteBytes = validDat()
+        val oldGeoIpBytes = validDat(category = "TEST")
+        val oldGeoSiteBytes = validDat(category = "TEST")
         val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(oldGeoIpBytes) }
         val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(oldGeoSiteBytes) }
-        val compressedIp = validDat()
-        val compressedSite = validDat()
+        val compressedIp = validDat(category = "test")
+        val compressedSite = validDat(category = "test")
         val metadata = JSONObject()
             .put("tag_name", "20261229231814")
             .put(
@@ -215,8 +218,8 @@ class NativeGeoDataUpdaterTest {
         .put("browser_download_url", "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/test/$name")
         .put("digest", "sha256:$digest")
 
-    private fun validDat(memberCount: Int = 1): ByteArray {
-        val category = "test".toByteArray()
+    private fun validDat(category: String = "test", memberCount: Int = 1): ByteArray {
+        val category = category.toByteArray()
         val record = ByteArrayOutputStream().apply {
             write(0x0a)
             write(category.size)
