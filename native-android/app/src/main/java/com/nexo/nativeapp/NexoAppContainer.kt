@@ -27,6 +27,7 @@ import com.nexo.nativeapp.data.NativeSubscriptionSourceRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 
 class NexoAppContainer(context: Context) {
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -45,7 +46,21 @@ class NexoAppContainer(context: Context) {
     // or start Xray traffic; the bound Native session coordinator owns runtime startup.
     val nativeXrayAssetInstaller = NativeXrayAssetInstaller(appContext)
     // Inert until explicitly invoked from the GeoData settings UI; never schedules work itself.
-    internal val nativeGeoDataUpdater = NativeGeoDataUpdater(appContext.filesDir)
+    internal val nativeGeoDataUpdater = NativeGeoDataUpdater(appContext.filesDir) {
+        val network = preferencesRepository.nativeNetworkPreferences.first()
+        check(!network.routingRulesUnreadable) {
+            "Saved routing rules could not be read; GeoData update was cancelled."
+        }
+        val customRules = NativeXrayRoutingPolicy.parse(network.routingRules)
+        NativeGeoDataUpdater.GeoDataRequirements(
+            geoIpCategories = setOf("private", "ir") + customRules
+                .filter { it.value.startsWith("geoip:") }
+                .map { it.value.removePrefix("geoip:") },
+            geoSiteCategories = setOf("category-ir", "category-ads-all") + customRules
+                .filter { it.value.startsWith("geosite:") }
+                .map { it.value.removePrefix("geosite:") },
+        )
+    }
     // One process-wide libXray binding is shared by config validation, pingBatch and VPN runtime.
     internal val nativeLibXrayApi = NativeLibXrayApi()
     val nativeProfileConfigResolver = NativeProfileConfigResolver(profileRepository, profileSecretStore)
