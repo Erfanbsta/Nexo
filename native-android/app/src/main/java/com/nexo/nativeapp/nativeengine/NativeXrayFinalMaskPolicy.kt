@@ -240,7 +240,7 @@ internal object NativeXrayFinalMaskPolicy {
         require(typeValue == null || typeValue is String) {
             "Header-Custom packet type must be a string."
         }
-        if (packet != null) validateHeaderCustomPacket(packet, (typeValue as? String).orEmpty())
+        if (packet != null) validateHeaderCustomPacket(packet, (typeValue as? String).orEmpty().lowercase(Locale.ROOT))
         val randRange = field(item, "randrange")
         if (randRange != null) {
             val range = parseIntRange(randRange, "Header-Custom randRange")
@@ -281,7 +281,7 @@ internal object NativeXrayFinalMaskPolicy {
             require(kinds == 1) { "Header-Custom transform arg must set exactly one value." }
             val type = field(arg, "type")
             require(type == null || type is String) { "Header-Custom transform arg type must be a string." }
-            if (bytes != null) validateHeaderCustomPacket(bytes, (type as? String).orEmpty())
+            if (bytes != null) validateHeaderCustomPacket(bytes, (type as? String).orEmpty().lowercase(Locale.ROOT))
             if (u64 != null) {
                 val number = exactBigInteger(u64)
                     ?: throw IllegalArgumentException("Header-Custom u64 must be an unsigned integer.")
