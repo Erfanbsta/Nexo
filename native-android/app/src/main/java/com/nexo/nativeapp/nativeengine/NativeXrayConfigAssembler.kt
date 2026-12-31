@@ -2,25 +2,11 @@ package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.InetAddress
-import java.net.ServerSocket
 import java.security.SecureRandom
 
-/**
- * Builds a session-scoped Xray config and a temporary loopback SOCKS ingress.
- *
- * The active in-process libXray path replaces this generated ingress with the
- * native Android TUN inbound through NativeXraySessionConfig's shared config
- * builder. SOCKS credentials/YAML remain only for the deprecated child-process
- * tun2socks path until its references and compatibility needs are retired.
- *
- * Generated credentials are ephemeral and must never be logged or exported.
- * The selected loopback port is checked by bind-and-release, so any legacy
- * process owner must handle a bind race by rebuilding the session config.
- */
+/** Builds the canonical session-scoped Xray config with its Android-owned TUN inbound. */
 class NativeXrayConfigAssembler(
     private val secureRandom: SecureRandom = SecureRandom(),
-    private val portAllocator: () -> Int = ::allocateLoopbackPort,
 ) {
     fun assemble(
         rawConfig: String,
@@ -37,8 +23,8 @@ class NativeXrayConfigAssembler(
             "Too many custom routing rules."
         }
         val config = JSONObject(rawConfig)
-        // Never trust profile-supplied process environment overrides. libXray runtime
-        // variables are injected later from app-owned paths and the service-owned TUN FD.
+        // Never trust profile-supplied runtime environment overrides. The app adds
+        // only its private GeoData directory and service-owned TUN descriptor.
         config.remove("env")
         removeInsecureTlsFlags(config)
         canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns"))
@@ -101,17 +87,7 @@ class NativeXrayConfigAssembler(
                 "Xray inbound at index $index has no valid listening port."
             }
         }
-        // Validate imported inbounds before allocating the local session port.
-        val port = (0 until MAX_PORT_ATTEMPTS).firstNotNullOfOrNull {
-            portAllocator().takeIf { candidate ->
-                candidate in 1..65_535 && (0 until inbounds.length()).none { index ->
-                    inboundUsesPort(inbounds.optJSONObject(index)?.opt("port"), candidate)
-                }
-            }
-        } ?: throw IllegalStateException("A free loopback SOCKS port could not be allocated.")
         val inboundTag = generateUniqueTag(inboundTags)
-        val username = randomHex(CREDENTIAL_BYTES)
-        val password = randomHex(CREDENTIAL_BYTES)
 
         // A profile may place a direct/freedom outbound first. The VPN ingress
         // must never silently fall back to a direct or block outbound: doing so can
@@ -136,24 +112,18 @@ class NativeXrayConfigAssembler(
             resolvePolicyOutbound(outbounds, protocol = "blackhole", preferredTag = "block", prefix = BLOCK_OUTBOUND_TAG_PREFIX)
         } else null
 
-        val socksInbound = JSONObject()
-            .put("tag", inboundTag)
-            .put("listen", LOOPBACK_ADDRESS)
-            .put("port", port)
-            .put("protocol", "socks")
-            .put(
-                "settings",
-                JSONObject()
-                    .put("auth", "password")
-                    .put(
-                        "accounts",
-                        JSONArray().put(JSONObject().put("user", username).put("pass", password)),
-                    )
-                    .put("udp", true)
-                    .put("ip", LOOPBACK_ADDRESS)
-                    .put("userLevel", 0),
-            )
-        inbounds.put(socksInbound)
+        val tunSettings = JSONObject()
+            .put("name", "nexo")
+            .put("mtu", mtu)
+            .put("gateway", JSONArray().put("26.26.26.1/30").put("fd26:26:26::1/126"))
+            .put("dns", JSONArray().put("10.0.85.53").put("fd26:26:26::53"))
+        inbounds.put(
+            JSONObject()
+                .put("tag", inboundTag)
+                .put("port", 0)
+                .put("protocol", "tun")
+                .put("settings", tunSettings),
+        )
 
         val routing = when {
             !config.has("routing") -> JSONObject().also { config.put("routing", it) }
@@ -170,7 +140,7 @@ class NativeXrayConfigAssembler(
         val rules = JSONArray()
         // Xray evaluates routing rules in order. The virtual-DNS exception must
         // remain first, but imported profile and user-customized rules must run before
-        // the session's SOCKS catch-all. Otherwise the catch-all would shadow every
+        // the session's TUN catch-all. Otherwise the catch-all would shadow every
         // custom domain/IP/GeoIP/GeoSite rule and silently disable split routing.
         // Keep imported rules byte-for-byte and in their original order.
         // System DNS uses the upstream Android virtual resolver address. Only A/AAAA
@@ -206,7 +176,7 @@ class NativeXrayConfigAssembler(
         for (index in 0 until existingRules.length()) {
             rules.put(existingRules.get(index))
         }
-        // Last-resort proxy fallback for the private SOCKS ingress. It must be
+        // Last-resort proxy fallback for the native TUN ingress. It must be
         // after imported routing policy so explicit user choices take precedence.
         rules.put(
             JSONObject()
@@ -232,7 +202,7 @@ class NativeXrayConfigAssembler(
                 ),
         )
 
-        return NativeXraySessionConfig(config.toString(), port, username, password, mtu, inboundTag, outboundTag)
+        return NativeXraySessionConfig(config.toString(), mtu, inboundTag, outboundTag)
     }
 
 
@@ -305,9 +275,6 @@ class NativeXrayConfigAssembler(
         }
     }
 
-    private fun inboundUsesPort(value: Any?, candidate: Int): Boolean =
-        parseInboundPortRange(value)?.contains(candidate) == true
-
     /** Null means the inbound has no port; malformed non-null values are rejected. */
     private fun parseInboundPortRange(value: Any?): IntRange? {
         if (value == null || value === JSONObject.NULL) return null
@@ -344,7 +311,7 @@ class NativeXrayConfigAssembler(
             val candidate = "$INBOUND_TAG_PREFIX${randomHex(TAG_BYTES)}"
             if (candidate !in existing) return candidate
         }
-        throw IllegalStateException("A unique local SOCKS inbound tag could not be generated.")
+        throw IllegalStateException("A unique native TUN inbound tag could not be generated.")
     }
 
     private fun resolvePolicyOutbound(
@@ -408,7 +375,6 @@ class NativeXrayConfigAssembler(
     }
 
     companion object {
-        private const val LOOPBACK_ADDRESS = "127.0.0.1"
         private const val INBOUND_TAG_PREFIX = "nexo-socks-"
         private const val OUTBOUND_TAG_PREFIX = "nexo-default-"
         private const val DNS_OUTBOUND_TAG_PREFIX = "nexo-system-dns-"
@@ -416,76 +382,44 @@ class NativeXrayConfigAssembler(
         private const val BLOCK_OUTBOUND_TAG_PREFIX = "nexo-block-"
         private const val VIRTUAL_DNS_SERVER = "10.0.85.53"
         private const val DEFAULT_PROXY_OUTBOUND_TAG = "proxy"
-        private const val CREDENTIAL_BYTES = 32
         private const val TAG_BYTES = 6
         private const val MAX_INPUT_CONFIG_BYTES = 2 * 1024 * 1024
         const val DEFAULT_TUN_MTU = 1500
         const val MIN_TUN_MTU = 1280
         const val MAX_TUN_MTU = 9000
-        private const val MAX_PORT_ATTEMPTS = 16
         private const val MAX_TAG_ATTEMPTS = 16
         private val PROXY_OUTBOUND_PROTOCOLS = setOf(
             "http", "socks", "vless", "vmess", "trojan", "shadowsocks", "hysteria", "wireguard", "masque",
         )
         private const val HEX = "0123456789abcdef"
-
-        private fun allocateLoopbackPort(): Int =
-            ServerSocket(0, 1, InetAddress.getByName(LOOPBACK_ADDRESS)).use { it.localPort }
     }
 }
 
-/** Redacted session handoff; do not log the JSON or the generated tun2socks YAML. */
+/** Redacted, immutable session config shared by config-test and the live libXray runtime. */
 class NativeXraySessionConfig internal constructor(
     val json: String,
-    val localSocksPort: Int,
-    private val localSocksUsername: String,
-    private val localSocksPassword: String,
     val mtu: Int,
-    private val localSocksInboundTag: String = "",
+    private val nativeTunInboundTag: String = "",
     private val selectedProxyOutboundTag: String = "",
 ) {
     internal val latencyProbeOutboundTag: String get() = selectedProxyOutboundTag
-    internal val tunInboundTag: String get() = localSocksInboundTag
+    internal val tunInboundTag: String get() = nativeTunInboundTag
 
-    /**
-     * Config-test input for the active libXray TUN path. It has the same inbound,
-     * routing and outbound structure as runtime JSON; only the service-owned FD
-     * is absent because Xray config-test parses/builds configuration without
-     * starting the TUN handler.
-     */
-    fun xrayTestJson(): String = buildLibXrayTunConfig(tunFd = null, assetDirectory = null)
+    /** Config-test uses the same native TUN inbound and routing as runtime, without a TUN FD. */
+    fun xrayTestJson(): String = buildLibXrayConfig(tunFd = null, assetDirectory = null)
 
     fun libXrayTestJson(assetDirectory: String): String {
         require(assetDirectory.isNotBlank()) { "Xray asset directory is invalid." }
-        return buildLibXrayTunConfig(tunFd = null, assetDirectory = assetDirectory)
+        return buildLibXrayConfig(tunFd = null, assetDirectory = assetDirectory)
     }
 
     fun libXrayTunJson(tunFd: Int, assetDirectory: String? = null): String {
         require(tunFd >= 0) { "Android TUN file descriptor is invalid." }
-        return buildLibXrayTunConfig(tunFd = tunFd, assetDirectory = assetDirectory)
+        return buildLibXrayConfig(tunFd = tunFd, assetDirectory = assetDirectory)
     }
 
-    private fun buildLibXrayTunConfig(tunFd: Int?, assetDirectory: String?): String {
+    private fun buildLibXrayConfig(tunFd: Int?, assetDirectory: String?): String {
         val config = JSONObject(json)
-        val inbounds = config.optJSONArray("inbounds")
-            ?: throw IllegalStateException("Prepared Xray config has no inbound list.")
-        val index = (0 until inbounds.length()).firstOrNull { item ->
-            inbounds.optJSONObject(item)?.optString("tag") == localSocksInboundTag
-        } ?: throw IllegalStateException("Prepared Xray TUN ingress could not be found.")
-        val tunSettings = JSONObject()
-            .put("name", "nexo")
-            .put("mtu", mtu)
-            .put("gateway", JSONArray().put("26.26.26.1/30").put("fd26:26:26::1/126"))
-            .put("dns", JSONArray().put("10.0.85.53").put("fd26:26:26::53"))
-        inbounds.put(
-            index,
-            JSONObject()
-                .put("tag", localSocksInboundTag)
-                .put("port", 0)
-                .put("protocol", "tun")
-                .put("settings", tunSettings),
-        )
-
         val environment = config.optJSONObject("env") ?: JSONObject()
         tunFd?.let { environment.put("xray.tun.fd", it.toString()) }
         assetDirectory?.let { directory ->
@@ -497,13 +431,5 @@ class NativeXraySessionConfig internal constructor(
         return config.toString()
     }
 
-    fun tun2SocksYaml(): String =
-        "proxy: 'socks5://$localSocksUsername:$localSocksPassword@127.0.0.1:$localSocksPort'\n" +
-            "mtu: $mtu\n" +
-            "loglevel: error\n"
-
-    internal fun <T> withSocksCredentials(block: (String, String) -> T): T =
-        block(localSocksUsername, localSocksPassword)
-
-    override fun toString(): String = "NativeXraySessionConfig(localSocksPort=$localSocksPort)"
+    override fun toString(): String = "NativeXraySessionConfig(mtu=$mtu)"
 }
