@@ -213,7 +213,7 @@ val pinnedGeoData = listOf(
 val preparePinnedGeoDataAssets = tasks.register("preparePinnedGeoDataAssets") {
     group = "build setup"
     description = "Download and verify the pinned Loyalsoldier GeoIP/GeoSite bootstrap assets."
-    outputs.files(pinnedGeoData.map { pinnedGeoDataAssets.map { dir -> dir.file(it.first) } })
+    outputs.files(pinnedGeoData.map { item -> pinnedGeoDataAssets.map { directory -> directory.file(item.first) } })
     doLast {
         fun sha256(file: File): String {
             val digest = MessageDigest.getInstance("SHA-256")
