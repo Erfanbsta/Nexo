@@ -126,7 +126,7 @@ internal object NativeXraySocketPolicy {
     }
 
     private fun field(value: JSONObject, name: String): Any? {
-        val matches = value.keys().filter { it.equals(name, ignoreCase = true) }
+        val matches = value.keys().asSequence().filter { it.equals(name, ignoreCase = true) }.toList()
         require(matches.size <= 1) { "Conflicting Xray sockopt field aliases." }
         return matches.singleOrNull()?.let(value::opt)?.takeUnless { it === JSONObject.NULL }
     }
