@@ -30,7 +30,7 @@ The runtime embeds Xray-core:
 - License text: https://github.com/XTLS/Xray-core/blob/b1ed35bdafa1625a8764fe8df95009fc66df0841/LICENSE
 - Pinned source must remain available to recipients of distributed executable builds as required by MPL-2.0.
 
-The libXray tag is unsigned; the release archive is verified by the pinned SHA-256 in `native-android/app/build.gradle.kts`. This focused notice does not constitute a complete transitive Go module, geodata, SBOM or vulnerability audit. See `../docs/NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md` for artifact identity, ABI checks, API contract and remaining release gates.
+The embedded Android AAR is verified by the pinned SHA-256 in `native-android/app/build.gradle.kts`; this notice makes no claim about tag-signature status. This focused notice does not constitute a complete transitive Go module, geodata, SBOM or vulnerability audit. See `../docs/NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md` for artifact identity, ABI checks, API contract and remaining release gates.
 
 
 ## Loyalsoldier GeoIP/GeoSite routing data
