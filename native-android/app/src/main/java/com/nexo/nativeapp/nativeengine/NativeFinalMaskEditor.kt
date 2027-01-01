@@ -31,7 +31,7 @@ internal object NativeFinalMaskEditor {
             val retained = JSONArray()
             for (index in 0 until tcp.length()) {
                 val mask = tcp.getJSONObject(index)
-                if (!mask.optString("type").equals("fragment", ignoreCase = true)) retained.put(mask)
+                if (!(field(mask, "type") as? String).equals("fragment", ignoreCase = true)) retained.put(mask)
             }
             if (retained.length() == 0) removeField(root, "tcp") else putCanonical(root, "tcp", retained)
         }
