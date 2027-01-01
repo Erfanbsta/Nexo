@@ -245,6 +245,28 @@ class NativeXrayPinnedConfigGoldenTest {
         )
     }
 
+    @Test
+    fun acceptsMasqueH3GoldenProfile() {
+        assertPinnedConfigAccepted(
+            NativeMasqueConfigConverter.convert(
+                "masque://masque.example:443?type=masque&security=tls&alpn=h3&sni=masque.example&fp=chrome"
+            )
+        )
+    }
+
+    @Test
+    fun acceptsStandaloneCustomOutboundGoldenProfile() {
+        val outbound = """{"tag":"custom-vless","protocol":"vless","settings":{"address":"node.example","port":443,"id":"123e4567-e89b-12d3-a456-426614174000","encryption":"none"},"streamSettings":{"network":"raw","security":"tls","tlsSettings":{"serverName":"front.example"}}}"""
+        assertPinnedConfigAccepted(NativeCustomOutboundConfigConverter.convert(outbound))
+    }
+
+    @Test
+    fun acceptsWireGuardRemoteDnsGoldenProfile() {
+        val key = Base64.getEncoder().encodeToString(ByteArray(32) { (it + 1).toByte() })
+        val link = "wireguard://$key@wg.example.com:51820?publickey=$key&address=10.0.0.2%2F32&dns=1.1.1.1,8.8.8.8"
+        assertPinnedConfigAccepted(NativeWireGuardConfigConverter.convert(link))
+    }
+
     private fun assertPinnedConfigAccepted(rawProfile: String) {
         val session = NativeXrayConfigAssembler().assemble(rawProfile)
         val testJson = session.xrayTestJson()
