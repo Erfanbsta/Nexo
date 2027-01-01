@@ -20,7 +20,7 @@ class NativeWireGuardConfigConverterTest {
     fun convertsShareLink() {
         val settings = settings(
             NativeWireGuardConfigConverter.convert(
-                "wireguard://$encoded@wg.example.com:51820?publickey=$encoded&address=10.0.0.2%2F32&reserved=1,2,3&mtu=1280#home",
+                "wireguard://$encoded@wg.example.com:51820?publickey=$encoded&address=10.0.0.2%2F32&reserved=1,2,3&mtu=1280&dns=1.1.1.1,8.8.8.8#home",
             ),
         )
 
@@ -28,6 +28,7 @@ class NativeWireGuardConfigConverterTest {
         assertEquals(1280, settings.getInt("mtu"))
         assertEquals("wg.example.com:51820", settings.getJSONArray("peers").getJSONObject(0).getString("endpoint"))
         assertEquals(3, settings.getJSONArray("reserved").length())
+        assertEquals("1.1.1.1", settings.getJSONArray("remoteDNS").getString(0))
     }
 
     @Test
@@ -37,7 +38,7 @@ class NativeWireGuardConfigConverterTest {
             PrivateKey = $key
             Address = 10.0.0.2/32
             Address = fd00::2/128
-            DNS = 1.1.1.1
+            DNS = 1.1.1.1, 8.8.8.8
 
             [Peer]
             PublicKey = $key
@@ -50,6 +51,7 @@ class NativeWireGuardConfigConverterTest {
         val settings = settings(parsed.payload)
 
         assertEquals(2, settings.getJSONArray("address").length())
+        assertEquals("8.8.8.8", settings.getJSONArray("remoteDNS").getString(1))
         assertEquals(25, settings.getJSONArray("peers").getJSONObject(0).getInt("keepAlive"))
         assertEquals(1, NativeSubscriptionParser.parse(conf).profiles.size)
         val base64Conf = Base64.getEncoder().encodeToString(conf.toByteArray(Charsets.UTF_8))
