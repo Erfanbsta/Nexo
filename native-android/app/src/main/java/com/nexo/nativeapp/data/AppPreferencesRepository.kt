@@ -198,7 +198,7 @@ class AppPreferencesRepository(
     }
 
     internal companion object {
-        private const val MAX_BLOCKED_APPLICATIONS = 256
+        private const val MAX_BLOCKED_APPLICATIONS = 2048
         private const val MAX_PACKAGE_NAME_LENGTH = 255
         private const val NEXO_APPLICATION_ID = "com.nexo.nexo_vpn"
         private val PACKAGE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+")
