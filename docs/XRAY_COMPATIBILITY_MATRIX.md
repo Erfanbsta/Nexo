@@ -125,7 +125,7 @@ FinalMask has a bounded registry/container/QUIC gate from PR #409, extended by P
 
 ## Client-only inbound boundary
 
-The session assembler rejects non-empty imported Xray `inbounds` because Nexo is an outbound VPN client and owns its only TUN inbound. Imported local proxy services are not a supported profile feature; accepting them, even on loopback, can expose ports to other apps on the same device. PR #439 adds rejection and regression fixtures; tests are not executed and runtime evidence remains pending.
+The session assembler rejects non-empty imported Xray `inbounds`, all imported `api` and `metrics` sections, and file-based `log.access`/`log.error` destinations. Nexo is an outbound VPN client and owns its only TUN inbound; pinned Xray API/metrics implementations can open direct gRPC/HTTP listeners, with metrics exposing debug/pprof handlers. PR #439 adds source-level rejection and regression fixtures; tests are not executed and runtime evidence remains pending.
 
 ## Required evidence before changing a row to Runtime-supported
 
