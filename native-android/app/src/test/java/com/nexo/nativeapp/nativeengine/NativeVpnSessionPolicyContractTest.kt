@@ -103,6 +103,21 @@ class NativeVpnSessionPolicyContractTest {
     }
 
     @Test
+    fun switchingBetweenVpnAndProxyOnlyOrChangingProxyPortRestartsTheSession() = runTest {
+        val engine = ModeAwareEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        val vpn = preparedSession("{}", 1500, emptyList())
+        val proxy = vpn.copy(proxyOnlyMode = true, proxyPort = 17890)
+
+        coordinator.connect(vpn)
+        coordinator.connect(proxy)
+
+        assertEquals(2, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(proxy, engine.lastPrepared)
+    }
+
+    @Test
     fun changedPreparedTunMtuRestartsTheExistingSession() = runTest {
         val first = preparedSession("{}", 1500, listOf("com.example.chat"))
         val replacement = preparedSession("{}", 1400, listOf("com.example.chat"))
@@ -169,6 +184,21 @@ class NativeVpnSessionPolicyContractTest {
         disallowedApplications = exclusions,
         allowedApplications = allowed,
     )
+
+    private class ModeAwareEngine : NativeVpnEngine {
+        var starts = 0
+        var stops = 0
+        var lastPrepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime? = null
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult = error("Typed session required.")
+        override suspend fun start(configJson: String, disallowedApplications: List<String>): NativeVpnEngine.StartResult = error("Typed session required.")
+        override suspend fun start(prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime): NativeVpnEngine.StartResult {
+            starts++
+            lastPrepared = prepared
+            return if (prepared.proxyOnlyMode) NativeVpnEngine.StartResult.LocalProxyReady
+            else NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+        }
+        override suspend fun stop() { stops++ }
+    }
 
     private class PreparedAwareEngine : NativeVpnEngine {
         var starts = 0
