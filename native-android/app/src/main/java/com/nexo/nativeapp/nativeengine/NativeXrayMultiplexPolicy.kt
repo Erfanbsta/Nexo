@@ -28,6 +28,17 @@ internal object NativeXrayMultiplexPolicy {
         val prefix = "nexo-mux-"
         val extension = params.filterKeys { it.startsWith(prefix) }
         if (extension.isEmpty()) return null
+        val allowedExtensionFields = setOf(
+            "nexo-mux-enabled",
+            "nexo-mux-max-inner-conns",
+            "nexo-mux-xudp-max-inner-conns",
+            "nexo-mux-max-reuse-times",
+            "nexo-mux-xudp-max-reuse-times",
+            "nexo-mux-udp443",
+        )
+        require(extension.keys.all { it in allowedExtensionFields }) {
+            "Unsupported Nexo Multiplex option."
+        }
         require(protocol.lowercase(Locale.ROOT) in protocols) {
             "Nexo Multiplex/XUDP settings are available only for VLESS and VMess."
         }

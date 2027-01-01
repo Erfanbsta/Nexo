@@ -100,6 +100,7 @@ class NativeXrayMultiplexPolicyTest {
         val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?"
         listOf(
             "nexo-mux-enabled=maybe&nexo-mux-max-inner-conns=4",
+            "nexo-mux-enabled=true&nexo-mux-max-inner-conns=4&nexo-mux-unknown=true",
             "nexo-mux-enabled=true&nexo-mux-max-inner-conns=-1",
             "nexo-mux-enabled=true&nexo-mux-max-inner-conns=32768",
             "nexo-mux-enabled=true&nexo-mux-max-inner-conns=0&nexo-mux-xudp-max-inner-conns=0",
