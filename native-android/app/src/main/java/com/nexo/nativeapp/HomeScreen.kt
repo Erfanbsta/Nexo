@@ -23,7 +23,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.plus
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -484,9 +483,9 @@ internal fun HomeScreen(
                     AnimatedVisibility(
                         visible = profileSearchExpanded || profileQuery.isNotEmpty(),
                         enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else
-                            expandHorizontally(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) + fadeIn(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
+                            expandHorizontally(animationSpec = tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) + fadeIn(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
                         exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else
-                            shrinkHorizontally(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) + fadeOut(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
+                            shrinkHorizontally(animationSpec = tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) + fadeOut(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
                         modifier = Modifier.weight(1f),
                     ) {
                         Row(
