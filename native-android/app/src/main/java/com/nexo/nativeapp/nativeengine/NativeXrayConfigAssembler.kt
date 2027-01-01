@@ -438,7 +438,13 @@ class NativeXraySessionConfig internal constructor(
             val rule = oldRules.optJSONObject(index) ?: continue
             val tags = rule.optJSONArray("inboundTag")
             val scopedToTun = tags != null && (0 until tags.length()).any { tags.optString(it) == nativeTunInboundTag }
-            if (!scopedToTun) rules.put(rule)
+            if (scopedToTun) {
+                val remapped = JSONObject(rule.toString())
+                remapped.put("inboundTag", JSONArray().put(PROXY_ONLY_INBOUND_TAG))
+                rules.put(remapped)
+            } else {
+                rules.put(rule)
+            }
         }
         rules.put(JSONObject().put("type", "field")
             .put("inboundTag", JSONArray().put(PROXY_ONLY_INBOUND_TAG))
