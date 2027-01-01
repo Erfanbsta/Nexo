@@ -37,10 +37,18 @@ internal fun NativeProfileImportScreen(
     onBack: () -> Unit,
 ) {
     var link by remember { mutableStateOf(initialLink) }
-    LaunchedEffect(initialLink) { if (initialLink.isNotBlank()) link = initialLink }
     var displayName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
+    LaunchedEffect(initialLink) {
+        if (initialLink.isNotBlank()) {
+            link = initialLink
+            displayName = ""
+            error = null
+            result = null
+        }
+    }
     val scope = rememberCoroutineScope()
 
     Column(
@@ -56,39 +64,54 @@ internal fun NativeProfileImportScreen(
                     onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null },
                     placeholder = "Link, Base64 text or Xray JSON",
                     minLines = 5,
-                    enabled = !importing,
+                    enabled = !importing && result == null,
                 )
                 Text("Name", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 NexoTextField(
                     value = displayName,
                     onValueChange = { displayName = it.take(120) },
                     placeholder = "Optional",
-                    enabled = !importing,
+                    enabled = !importing && result == null,
                 )
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        result?.let { message ->
+            GlassCard {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Import complete", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(message, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
         PrimaryButton(
-            if (importing) "Importing…" else "Import configuration",
+            when {
+                importing -> "Importing…"
+                result != null -> "Done"
+                else -> "Import configuration"
+            },
             {
-                val text = link
-                val name = displayName
-                importing = true
-                error = null
-                scope.launch {
-                    try {
-                        importConfiguration(text, name, importer, subscriptionImporter)
-                        onBack()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        error = "Could not add this config. Check the link or configuration format and try again."
-                    } finally {
-                        importing = false
+                if (result != null) {
+                    onBack()
+                } else {
+                    val text = link
+                    val name = displayName
+                    importing = true
+                    error = null
+                    scope.launch {
+                        try {
+                            result = importConfiguration(text, name, importer, subscriptionImporter)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            error = "Could not add this config. Check the link or configuration format and try again."
+                        } finally {
+                            importing = false
+                        }
                     }
                 }
             },
-            enabled = !importing && link.isNotBlank(),
+            enabled = !importing && (result != null || link.isNotBlank()),
         )
         Text(
             "Supported: VLESS, VMess, Trojan, Shadowsocks, Hysteria2, WireGuard, SOCKS and HTTP links, " +
