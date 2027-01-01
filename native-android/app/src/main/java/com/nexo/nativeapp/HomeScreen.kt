@@ -239,7 +239,7 @@ internal fun HomeScreen(
     // Ignore ids that were deleted or are on the other tab.
     val checked = checkedIds.filter { it in visibleIds }
     val selecting = checked.isNotEmpty()
-    val failedVisibleIds = if (testing) emptyList() else visibleIds.filter { ping.latencies[it] == -1L }
+    val failedCurrentTabIds = if (testing) emptyList() else visibleIds.filter { ping.latencies[it] == -1L }
     fun toggle(id: String) {
         checkedIds = if (id in checked) checked - id else checked + id
     }
@@ -479,10 +479,10 @@ internal fun HomeScreen(
                             TextButton(onClick = { profileQuery = "" }) { Text("Clear") }
                         }
                     }
-                    if (!selecting && failedVisibleIds.isNotEmpty()) {
+                    if (!selecting && failedCurrentTabIds.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = { checkedIds = failedVisibleIds }) {
-                                Text("Select failed (${failedVisibleIds.size})")
+                            TextButton(onClick = { checkedIds = failedCurrentTabIds }) {
+                                Text("Select failed (${failedCurrentTabIds.size})")
                             }
                         }
                     }
