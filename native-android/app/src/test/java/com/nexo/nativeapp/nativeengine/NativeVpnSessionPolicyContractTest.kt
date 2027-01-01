@@ -72,6 +72,37 @@ class NativeVpnSessionPolicyContractTest {
     }
 
     @Test
+    fun changingSelectedAllowListRestartsTheExistingSession() = runTest {
+        val first = preparedSession("{}", 1500, emptyList(), listOf("com.example.browser"))
+        val replacement = preparedSession("{}", 1500, emptyList(), listOf("org.example.chat"))
+        val engine = PreparedAwareEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        coordinator.connect(first)
+        coordinator.connect(replacement)
+
+        assertEquals(2, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(replacement, engine.lastPrepared)
+    }
+
+    @Test
+    fun switchingBetweenAllowListAndBypassRestartsTheExistingSession() = runTest {
+        val selected = listOf("com.example.browser")
+        val first = preparedSession("{}", 1500, emptyList(), selected)
+        val replacement = preparedSession("{}", 1500, selected, emptyList())
+        val engine = PreparedAwareEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        coordinator.connect(first)
+        coordinator.connect(replacement)
+
+        assertEquals(2, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(replacement, engine.lastPrepared)
+    }
+
+    @Test
     fun changedPreparedTunMtuRestartsTheExistingSession() = runTest {
         val first = preparedSession("{}", 1500, listOf("com.example.chat"))
         val replacement = preparedSession("{}", 1400, listOf("com.example.chat"))
@@ -132,9 +163,11 @@ class NativeVpnSessionPolicyContractTest {
         json: String,
         mtu: Int,
         exclusions: List<String>,
+        allowed: List<String> = emptyList(),
     ) = NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime(
         sessionConfig = NativeXraySessionConfig(json, mtu),
         disallowedApplications = exclusions,
+        allowedApplications = allowed,
     )
 
     private class PreparedAwareEngine : NativeVpnEngine {
