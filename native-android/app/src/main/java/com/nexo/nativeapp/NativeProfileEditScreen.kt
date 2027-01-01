@@ -199,8 +199,8 @@ internal fun NativeProfileEditScreen(
                 }
                 NexoTextField(
                     masterDnsResolvers,
-                    { masterDnsResolvers = it.take(16 * 1024); error = null },
-                    "DNS resolvers (IP, IP:port or CIDR; one per line)",
+                    { masterDnsResolvers = it.take(64 * 1024); error = null },
+                    "DNS resolvers (up to 1,024; IP, IP:port or CIDR)",
                     minLines = 4,
                     enabled = !busy,
                 )
