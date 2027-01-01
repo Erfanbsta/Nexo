@@ -16,6 +16,24 @@ This checklist is the final hand-off gate for the next installable Native Androi
 - [ ] Confirm release signing secrets exist and the permanent upload key matches the installed production app's signing identity.
 - [ ] Read the installed production app's actual `versionCode`; confirm the generated release versionCode is greater.
 
+## Beta functional smoke checks
+
+Run these focused checks on the exact beta APK before broader device acceptance. Record the profile type and sanitized outcome; never include credentials, full subscription URLs or raw profile JSON in reports.
+
+- [ ] Import one profile manually and confirm the success summary appears before leaving the import screen.
+- [ ] Import a mixed subscription and confirm added/already-present/skipped counts are understandable.
+- [ ] Refresh one subscription and use Update all; confirm partial failures and skipped entries are reported and existing profiles are preserved when entries are skipped.
+- [ ] Open a profile editor and confirm QUIC, Advanced and Multiplex/XUDP sections expand/collapse correctly; active Fragment/Multiplex state remains visible while collapsed.
+- [ ] Run a batch ping and confirm Select failed selects only unreachable profiles on the active tab; review the selection before deleting anything (there is no automatic deletion).
+- [ ] Toggle Fragment and verify unrelated TCP/UDP/QUIC FinalMask entries remain intact; inspect saved/exported profile data after editing.
+- [ ] Exercise VLESS/VMess Multiplex/XUDP and Hysteria2 QUIC options only with known compatible test servers; treat them as experimental until packaged-runtime and device evidence is recorded.
+- [ ] Confirm Settings groups are easy to navigate: Network (Routing, DNS, Per-app VPN), Profiles (sort and subscriptions), Appearance, Notifications, GeoData, Diagnostics and About.
+- [ ] Verify existing Nexo visual identity remains intact: colors, cards, typography, icons, blur, navigation and animations.
+- [ ] Try malformed DNS/routing JSON and confirm it is rejected safely without changing the saved profile or active session.
+- [ ] Check GeoData update behavior with VPN disconnected; verify failed updates retain the previously installed data.
+
+**Evidence boundary:** Import-supported does not mean Runtime-supported or Device-verified. Multiplex/XUDP, advanced FinalMask, Sockopt, DNS/routing combinations and several protocol/transport/security pairings still require the exact pinned libXray and/or physical-device evidence recorded in `XRAY_COMPATIBILITY_MATRIX.md`.
+
 ## Device acceptance
 
 - [ ] Install/update over the currently installed production app without uninstalling or clearing data.
