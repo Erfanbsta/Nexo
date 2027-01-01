@@ -419,17 +419,17 @@ class NativeXrayConfigCompatibilityValidatorTest {
     @Test
     fun validatesPinnedSockoptEnumsTypesAndIntegerRanges() {
         val valid = listOf(
-            """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"tcpFastOpen":true,"domainStrategy":"UseIPv4v6","addressPortStrategy":"srvPortAndAddress","tcpKeepAliveIdle":30,"mark":12,"tcpMptcp":false}}}]}""",
-            """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"tcpFastOpen":256,"tproxy":"redirect","happyEyeballs":{"prioritizeIPv6":true,"tryDelayMs":250,"interleave":1,"maxConcurrentTry":4}}}}]}""",
-            """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"tcpFastOpen":2147483648}}}]}""",
-            """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"tcpFastOpen":1.5}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"tfo":256,"domainStrategy":"UseIPv4v6","addressPortStrategy":"srvPortAndAddress","tcpKeepAliveIdle":30,"mark":12,"tcpMptcp":false}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"tfo":-1,"tproxy":"redirect","happyEyeballs":{"prioritizeIPv6":true,"tryDelayMs":250,"interleave":1,"maxConcurrentTry":4}}}}]}""",
             """{"inbounds":[{"protocol":"socks","streamSettings":{"sockopt":{"domainStrategy":"forceIPv6v4","trustedXForwardedFor":["127.0.0.1","::1"]}}}]}"""
         )
         valid.forEach { assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
 
         val invalid = listOf(
-            """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"tcpFastOpen":"true"}}}]}""",
-                        """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"domainStrategy":"ipv4"}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"tfo":"true"}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"tfo":2147483648}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"tfo":1.5}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"domainStrategy":"ipv4"}}}]}""",
             """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"addressPortStrategy":"srv"}}}]}""",
             """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"mark":2147483648}}}]}""",
             """{"outbounds":[{"protocol":"vless","streamSettings":{"sockopt":{"tcpMptcp":"true"}}}]}""",
