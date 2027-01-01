@@ -134,8 +134,8 @@ internal fun NativeSettingsScreen(
             NavRow(R.drawable.ic_list, "Sort order", serverSort.label, onClick = { sortOpen = !sortOpen })
             AnimatedVisibility(
                 visible = sortOpen,
-                enter = NexoMotion.revealEnter(forceReduceMotion),
-                exit = NexoMotion.revealExit(forceReduceMotion),
+                enter = NexoMotion.revealEnter(reduceMotionPreference || forceReduceMotion),
+                exit = NexoMotion.revealExit(reduceMotionPreference || forceReduceMotion),
             ) {
                 ServerSort.entries.forEach { choice ->
                     InsetDivider()
