@@ -26,6 +26,20 @@ data class NativeNetworkPreferences(
     val routingRules: String?,
     val routingRulesUnreadable: Boolean = false,
 )
+
+data class NativeProxyPreferences(
+    val enabled: Boolean = false,
+    val socksPort: Int = 10808,
+    val httpPort: Int = 10809,
+) {
+    fun validate(): NativeProxyPreferences {
+        require(socksPort in 1024..65535 && httpPort in 1024..65535) {
+            "Proxy ports must be between 1024 and 65535."
+        }
+        require(socksPort != httpPort) { "SOCKS5 and HTTP proxy ports must be different." }
+        return this
+    }
+}
 class AppPreferencesRepository(
     private val context: Context,
     private val cipher: ProfilePayloadCipher = ProfileSecretStore(),
@@ -45,6 +59,9 @@ class AppPreferencesRepository(
     private val serverSortKey = stringPreferencesKey("server_sort")
     private val notificationTrafficSpeedKey = booleanPreferencesKey("notification_traffic_speed_enabled")
     private val textScaleKey = floatPreferencesKey("text_scale_factor")
+    private val proxyModeEnabledKey = booleanPreferencesKey("proxy_mode_enabled")
+    private val socksProxyPortKey = stringPreferencesKey("proxy_socks_port")
+    private val httpProxyPortKey = stringPreferencesKey("proxy_http_port")
     /** Native metadata selection only; this does not start or change the active VPN tunnel. */
     val selectedProfileId: Flow<String?> = context.nexoPreferences.data.map { it[selectedProfileKey] }
     val theme: Flow<ThemePreference> = context.nexoPreferences.data.map { values ->
@@ -88,6 +105,13 @@ class AppPreferencesRepository(
     val notificationTrafficSpeedEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[notificationTrafficSpeedKey] ?: true }
     val serverSort: Flow<String?> = context.nexoPreferences.data.map { it[serverSortKey] }
     val textScaleFactor: Flow<Float> = context.nexoPreferences.data.map { it[textScaleKey] ?: 1f }
+    val proxyPreferences: Flow<NativeProxyPreferences> = context.nexoPreferences.data.map { values ->
+        NativeProxyPreferences(
+            enabled = values[proxyModeEnabledKey] ?: false,
+            socksPort = values[socksProxyPortKey]?.toIntOrNull() ?: 10808,
+            httpPort = values[httpProxyPortKey]?.toIntOrNull() ?: 10809,
+        ).validate()
+    }
     private suspend fun editPreferences(transform: (MutablePreferences) -> Unit) {
         // Finish a DataStore transaction even if its settings screen leaves composition.
         withContext(NonCancellable) {
@@ -110,6 +134,14 @@ class AppPreferencesRepository(
     suspend fun setTextScaleFactor(scale: Float) {
         val validated = validateTextScaleFactor(scale)
         editPreferences { it[textScaleKey] = validated }
+    }
+    suspend fun saveProxyPreferences(preferences: NativeProxyPreferences) {
+        val validated = preferences.validate()
+        editPreferences { values ->
+            values[proxyModeEnabledKey] = validated.enabled
+            values[socksProxyPortKey] = validated.socksPort.toString()
+            values[httpProxyPortKey] = validated.httpPort.toString()
+        }
     }
     suspend fun setBlockedApplications(packageNames: List<String>) {
         val validated = validateBlockedApplications(packageNames)
