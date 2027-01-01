@@ -21,6 +21,7 @@ This checklist is the final hand-off gate for the next installable Native Androi
 Run these focused checks on the exact beta APK before broader device acceptance. Record the profile type and sanitized outcome; never include credentials, full subscription URLs or raw profile JSON in reports.
 
 - [ ] Import one profile manually and confirm the success summary appears before leaving the import screen.
+- [ ] Import a list containing only already-imported profiles and confirm it reports the already-present count instead of a generic import failure.
 - [ ] Import a mixed subscription and confirm added/already-present/skipped counts are understandable.
 - [ ] Refresh one subscription and use Update all; confirm partial failures and skipped entries are reported and existing profiles are preserved when entries are skipped.
 - [ ] Open a profile editor and confirm QUIC, Advanced and Multiplex/XUDP sections expand/collapse correctly; active Fragment/Multiplex state remains visible while collapsed.
