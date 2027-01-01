@@ -14,6 +14,12 @@ internal object NativeXrayDnsRoutingPolicy {
     private val balancingStrategies = setOf("random", "roundrobin")
 
     fun validate(config: JSONObject) {
+        require(!config.has("dns") || config.opt("dns") is JSONObject) {
+            "Xray DNS section must be an object."
+        }
+        require(!config.has("routing") || config.opt("routing") is JSONObject) {
+            "Xray routing section must be an object."
+        }
         validateDns(config.optJSONObject("dns"))
         validateRouting(config.optJSONObject("routing"), config.optJSONArray("outbounds"))
     }
@@ -36,6 +42,9 @@ internal object NativeXrayDnsRoutingPolicy {
         require(script == null || script is String) { "Xray DNS script must be a string." }
         val servers = dns.opt("servers")
         require(servers == null || servers is JSONArray) { "Xray DNS servers must be an array." }
+        if (servers is JSONArray) {
+            for (i in 0 until servers.length()) validateNameServer(servers.opt(i), i)
+        }
         if (script is String && script.isNotEmpty()) {
             require(dns.opt("disableFallback") != true &&
                 dns.opt("disableFallbackIfMatch") != true &&
@@ -56,10 +65,87 @@ internal object NativeXrayDnsRoutingPolicy {
         }
         val hosts = dns.opt("hosts")
         require(hosts == null || hosts is JSONObject) { "Xray DNS hosts must be an object." }
+        if (hosts is JSONObject) validateHosts(hosts)
         val clientIp = dns.opt("clientIp")
         require(clientIp == null || clientIp is String) { "Xray DNS clientIp must be an IP string." }
         val tag = dns.opt("tag")
         require(tag == null || tag is String) { "Xray DNS tag must be a string." }
+    }
+
+
+    /**
+     * Xray accepts a nameserver as an address string or as its advanced object form.
+     * Validate the JSON envelope here; address/domain semantics remain with Xray.
+     */
+    private fun validateNameServer(value: Any?, index: Int) {
+        when (value) {
+            is String -> require(value.isNotBlank()) {
+                "Xray DNS server at index $index must not be blank."
+            }
+            is JSONObject -> {
+                val address = value.opt("address")
+                require(address is String && address.isNotBlank()) {
+                    "Xray DNS server at index $index requires a non-empty address."
+                }
+                listOf("id", "clientIp", "queryStrategy", "tag").forEach { key ->
+                    require(!value.has(key) || value.opt(key) is String) {
+                        "Xray DNS server $key must be a string."
+                    }
+                }
+                listOf("skipFallback", "finalQuery", "disableCache", "serveStale").forEach { key ->
+                    require(!value.has(key) || value.opt(key) is Boolean) {
+                        "Xray DNS server $key must be Boolean."
+                    }
+                }
+                listOf("domains", "expectedIPs", "expectIPs", "unexpectedIPs").forEach { key ->
+                    require(!value.has(key) || isStringList(value.opt(key))) {
+                        "Xray DNS server $key must be a string or an array of strings."
+                    }
+                }
+                require(!value.has("port") || isUInt16(value.opt("port"))) {
+                    "Xray DNS server port is outside uint16 bounds."
+                }
+                require(!value.has("timeoutMs") || isUInt64(value.opt("timeoutMs"))) {
+                    "Xray DNS server timeoutMs is outside uint64 bounds."
+                }
+                require(!value.has("serveExpiredTTL") || isUInt32(value.opt("serveExpiredTTL"))) {
+                    "Xray DNS server serveExpiredTTL is outside uint32 bounds."
+                }
+            }
+            else -> throw IllegalArgumentException(
+                "Xray DNS server at index $index must be an address string or object.",
+            )
+        }
+    }
+
+    private fun validateHosts(hosts: JSONObject) {
+        for (key in hosts.keys()) {
+            val value = hosts.opt(key)
+            require((value is String && value.isNotBlank()) || isStringArray(value)) {
+                "Xray DNS host mapping must be an address string or an array of strings."
+            }
+        }
+    }
+
+    private fun isStringList(value: Any?): Boolean = value is String || isStringArray(value)
+
+    private fun isStringArray(value: Any?): Boolean {
+        val array = value as? JSONArray ?: return false
+        return (0 until array.length()).all { array.opt(it) is String }
+    }
+
+    private fun isUInt16(value: Any?): Boolean {
+        val number = value as? Number ?: return false
+        val numeric = number.toDouble()
+        return numeric.isFinite() && numeric >= 0.0 && numeric <= 65_535.0 &&
+            numeric == kotlin.math.floor(numeric)
+    }
+
+    private fun isUInt64(value: Any?): Boolean {
+        val number = value as? Number ?: return false
+        val numeric = number.toDouble()
+        return numeric.isFinite() && numeric >= 0.0 &&
+            numeric <= Long.MAX_VALUE.toDouble() && numeric == kotlin.math.floor(numeric)
     }
 
     private fun validateRouting(routing: JSONObject?, outbounds: JSONArray?) {
