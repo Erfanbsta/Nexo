@@ -56,13 +56,16 @@ class NativeMasterDnsTest {
         val resolvers = NativeMasterDnsProfile.splitList(
             "# preferred resolvers\n192.0.2.0/24:5353\n2001:db8::/126\n8.8.8.8 # fallback",
         )
-        assertEquals(listOf("192.0.2.0/24:5353", "2001:db8::/64", "8.8.8.8"), resolvers)
+        assertEquals(listOf("192.0.2.0/24:5353", "2001:db8::/126", "8.8.8.8"), resolvers)
         NativeMasterDnsProfile("Ranges", listOf("v.example.com"), "key", 1, resolvers)
     }
 
     @Test
     fun encryptionMethodNoneDoesNotRequireAKey() {
-        NativeMasterDnsProfile("No encryption", listOf("v.example.com"), "", 0, listOf("192.0.2.1"))
+        val noEncryption = NativeMasterDnsProfile("No encryption", listOf("v.example.com"), "", 0, listOf("192.0.2.1"))
+        val decoded = NativeMasterDnsLink.decode(NativeMasterDnsLink.encode(noEncryption))
+        assertEquals(0, decoded.encryptionMethod)
+        assertEquals("", decoded.encryptionKey)
         assertThrows(IllegalArgumentException::class.java) {
             NativeMasterDnsProfile("Missing key", listOf("v.example.com"), "", 1, listOf("192.0.2.1"))
         }
