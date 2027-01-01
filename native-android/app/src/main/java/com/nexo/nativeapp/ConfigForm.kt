@@ -28,14 +28,11 @@ import com.nexo.nativeapp.ui.components.CheckRow
 import com.nexo.nativeapp.ui.components.DialogDismiss
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.InsetDivider
+import com.nexo.nativeapp.nativeengine.NativeFinalMaskEditor
 import com.nexo.nativeapp.ui.components.LabeledField
 import com.nexo.nativeapp.ui.components.NexoDialog
 import com.nexo.nativeapp.ui.components.SectionCaption
 import com.nexo.nativeapp.ui.components.SwitchRow
-
-/** Splits the first TLS packets, which gets past some SNI filtering. */
-private const val FRAGMENT_PRESET =
-    """{"tcp":[{"type":"fragment","settings":{"packets":"tlshello","length":"100-200","delay":"10-20"}}]}"""
 
 private val NETWORKS = listOf("tcp", "ws", "grpc", "httpupgrade", "xhttp", "kcp")
 private val FINGERPRINTS = listOf("", "chrome", "firefox", "safari", "ios", "android", "edge", "random", "randomized")
@@ -218,14 +215,52 @@ internal fun ConfigForm(draft: ConfigDraft, enabled: Boolean, onChange: (ConfigD
             SectionCaption("Advanced")
             GlassCard {
                 val mask = draft.param("fm")
+                val finalMaskValid = NativeFinalMaskEditor.isValid(mask)
+                val fragmentEnabled = NativeFinalMaskEditor.hasTcpFragment(mask)
                 SwitchRow(
                     "Fragment",
-                    mask.contains("\"fragment\""),
-                    { onChange(draft.with("fm", if (it) FRAGMENT_PRESET else "")) },
-                    enabled = enabled && (mask.isEmpty() || mask.contains("\"fragment\"")),
-                    supporting = "Splits the TLS handshake into small packets",
+                    fragmentEnabled,
+                    { checked ->
+                        onChange(draft.with("fm", NativeFinalMaskEditor.setFragmentEnabled(mask, checked)))
+                    },
+                    enabled = enabled && finalMaskValid,
+                    supporting = "Splits TLS handshake packets. Other TCP/UDP masks and QUIC settings are preserved.",
                 )
-                field("finalMask (JSON)", "fm", limit = 8192)
+                if (fragmentEnabled && finalMaskValid) {
+                    LabeledField(
+                        "Fragment packets",
+                        NativeFinalMaskEditor.fragmentField(mask, "packets").orEmpty(),
+                        { value -> onChange(draft.with("fm", NativeFinalMaskEditor.updateFragmentField(mask, "packets", value))) },
+                        enabled = enabled,
+                    )
+                    LabeledField(
+                        "Fragment length range",
+                        NativeFinalMaskEditor.fragmentField(mask, "length").orEmpty(),
+                        { value -> onChange(draft.with("fm", NativeFinalMaskEditor.updateFragmentField(mask, "length", value))) },
+                        enabled = enabled,
+                    )
+                    LabeledField(
+                        "Fragment delay range",
+                        NativeFinalMaskEditor.fragmentField(mask, "delay").orEmpty(),
+                        { value -> onChange(draft.with("fm", NativeFinalMaskEditor.updateFragmentField(mask, "delay", value))) },
+                        enabled = enabled,
+                    )
+                    LabeledField(
+                        "Fragment max split",
+                        NativeFinalMaskEditor.fragmentField(mask, "maxsplit").orEmpty(),
+                        { value -> onChange(draft.with("fm", NativeFinalMaskEditor.updateFragmentField(mask, "maxsplit", value))) },
+                        enabled = enabled,
+                    )
+                }
+                if (!finalMaskValid) {
+                    Text(
+                        "FinalMask JSON is malformed. Correct it below before editing typed Fragment settings.",
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                field("Advanced FinalMask JSON", "fm", limit = 8192)
             }
         }
 
