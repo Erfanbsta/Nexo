@@ -61,7 +61,7 @@ class NativeMasqueConfigConverterTest {
     @Test
     fun convertsWarpKeysAddressesAndAuthorizationHeader() {
         val headers = "%7B%22Authorization%22%3A%22Basic%20dXNlcjpwYXNz%22%7D"
-        val link = "masque://masque.example:443?type=masque&alpn=h2&headers=$headers" +
+        val link = "masque://private-key@masque.example:443?type=masque&alpn=h2&headers=$headers" +
             "&publickey=public-key&address=172.16.0.2%2F32%2C2606%3A4700%3A110%3A8d5a%3A%3A1%2F128#warp"
         val config = JSONObject(NativeMasqueConfigConverter.convert(link))
         val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
