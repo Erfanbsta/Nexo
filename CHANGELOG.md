@@ -8,12 +8,19 @@
 ### Fixes
 - SOCKS, HTTP and custom-outbound configs connect again; they were rejected for not disabling Xray access logs.
 
+## 6.3.0-beta.4
+
+### Home and subscriptions
+- Arrange Home actions around the centered Nexo title: Settings above Search on the left, and Add above Ping on the right.
+- Remove the redundant collapse-all subscriptions text action; each subscription keeps its own animated expand/collapse chevron.
+- Keep Update all available when multiple subscriptions are present.
+
 ## 6.3.0-beta.3
 
 ### Improvements
 - Add global search for settings and local/subscription profiles, with direct navigation to supported Network Settings sections.
 - Remove the separate Home and Settings bottom tabs; open Settings from the Home header.
-- Move Ping to the bottom-right and keep Add and Search together at the bottom-left.
+- Keep Home actions grouped around the centered Nexo title with the existing Nexo visual identity.
 - Refine shared expand/collapse motion and keep the existing Nexo visual identity consistent across expandable sections.
 
 ## 6.3.0-beta.2
