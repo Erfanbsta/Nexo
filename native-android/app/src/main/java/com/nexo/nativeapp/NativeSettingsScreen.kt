@@ -137,21 +137,23 @@ internal fun NativeSettingsScreen(
                 enter = NexoMotion.revealEnter(reduceMotionPreference || forceReduceMotion),
                 exit = NexoMotion.revealExit(reduceMotionPreference || forceReduceMotion),
             ) {
-                ServerSort.entries.forEach { choice ->
-                    InsetDivider()
-                    Box(Modifier.padding(start = 50.dp)) {
-                        CheckRow(choice.label, null, selected = choice == serverSort) {
-                            scope.launch { preferences.setServerSort(choice.key) }
+                Column {
+                    ServerSort.entries.forEach { choice ->
+                        InsetDivider()
+                        Box(Modifier.padding(start = 50.dp)) {
+                            CheckRow(choice.label, null, selected = choice == serverSort) {
+                                scope.launch { preferences.setServerSort(choice.key) }
+                            }
                         }
                     }
-                }
-                if (serverSort == ServerSort.PING) {
-                    Text(
-                        "Uses the last ping test on Home.",
-                        Modifier.padding(start = 66.dp, end = 16.dp, bottom = 10.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (serverSort == ServerSort.PING) {
+                        Text(
+                            "Uses the last ping test on Home.",
+                            Modifier.padding(start = 66.dp, end = 16.dp, bottom = 10.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             InsetDivider()
