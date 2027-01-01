@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONObject
+import com.nexo.nativeapp.data.NativeProxyPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -401,6 +402,51 @@ class NativeXrayConfigAssemblerTest {
             NativeXrayConfigAssembler().assemble(
                 """{"routing":{"rules":{}},"outbounds":[{"tag":"proxy","protocol":"vless"}]}"""
             )
+        }.isFailure)
+    }
+
+    @Test
+    fun proxyModeAddsLoopbackOnlySocksAndHttpInboundsAndRoutesThemToSelectedOutbound() {
+        val assembled = NativeXrayConfigAssembler().assemble(
+            """{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            proxyPreferences = NativeProxyPreferences(enabled = true, socksPort = 10880, httpPort = 10881),
+        )
+        val config = JSONObject(assembled.json)
+        val inbounds = config.getJSONArray("inbounds")
+        val socks = (0 until inbounds.length()).map { inbounds.getJSONObject(it) }
+            .single { it.optString("tag") == "nexo-local-socks" }
+        val http = (0 until inbounds.length()).map { inbounds.getJSONObject(it) }
+            .single { it.optString("tag") == "nexo-local-http" }
+        assertEquals("127.0.0.1", socks.getString("listen"))
+        assertEquals(10880, socks.getInt("port"))
+        assertEquals("socks", socks.getString("protocol"))
+        assertEquals("127.0.0.1", http.getString("listen"))
+        assertEquals(10881, http.getInt("port"))
+        assertEquals("http", http.getString("protocol"))
+        val rules = config.getJSONObject("routing").getJSONArray("rules")
+        for (tag in listOf("nexo-local-socks", "nexo-local-http")) {
+            val rule = (0 until rules.length()).map { rules.getJSONObject(it) }
+                .single { it.optJSONArray("inboundTag")?.optString(0) == tag }
+            assertEquals("proxy", rule.getString("outboundTag"))
+        }
+    }
+
+    @Test
+    fun disabledProxyModeDoesNotAddLocalListeners() {
+        val assembled = NativeXrayConfigAssembler().assemble(
+            """{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+        )
+        val inbounds = JSONObject(assembled.json).getJSONArray("inbounds")
+        assertEquals(1, inbounds.length())
+    }
+
+    @Test
+    fun proxyPortsMustBeValidAndDistinct() {
+        assertTrue(runCatching {
+            NativeProxyPreferences(enabled = true, socksPort = 80, httpPort = 10809).validate()
+        }.isFailure)
+        assertTrue(runCatching {
+            NativeProxyPreferences(enabled = true, socksPort = 10808, httpPort = 10808).validate()
         }.isFailure)
     }
 }
