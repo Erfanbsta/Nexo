@@ -24,6 +24,21 @@ class NativeMasqueConfigConverterTest {
     }
 
     @Test
+    fun preservesOnlyPinnedXrayMasquePathTemplateVariables() {
+        val config = JSONObject(NativeMasqueConfigConverter.convert(
+            "masque://host.example:443?type=masque&alpn=h3&path=%2Fconnect%2F%7Btarget%7D%2F%7Bipproto%7D",
+        ))
+        val path = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("masqueSettings").getString("path")
+        assertEquals("/connect/{target}/{ipproto}", path)
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasqueConfigConverter.convert(
+                "masque://host.example:443?type=masque&alpn=h3&path=%2Fconnect%2F%7Bunknown%7D",
+            )
+        }
+    }
+
+    @Test
     fun convertsWarpKeysAddressesAndAuthorizationHeader() {
         val headers = "%7B%22Authorization%22%3A%22Basic%20dXNlcjpwYXNz%22%7D"
         val link = "masque://masque.example:443?type=masque&alpn=h2&headers=$headers" +
