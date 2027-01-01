@@ -42,7 +42,7 @@ Run these focused checks on the exact `v6.3.0-beta.5` APK before broader device 
 - [ ] Use numeric resolvers, IP:port, IPv4/IPv6 CIDR and CIDR:port entries with comment lines; confirm invalid hostnames/ports are rejected.
 - [ ] On ARM64, confirm the MasterDNS startup waits for session initialization and only reports Connected after authenticated traffic succeeds.
 - [ ] While connected, interrupt resolver/server reachability and confirm the periodic authenticated health check detects the broken packet path without treating a live client process as healthy.
-- [ ] Confirm MasterDNS stop/reconnect/revoke closes the child process, protected-socket listener and temporary no-backup files.
+- [ ] Confirm MasterDNS stop/reconnect/revoke closes the child process and protected-socket listener, removes the temporary key-bearing TOML, and retains only the profile-specific resolver cache in no-backup storage.
 - [ ] Confirm the app explains that MasterDNS is TCP-only, does not support Xray batch ping, and is unavailable on x86/x86_64.
 
 **Evidence boundary:** Import-supported does not mean Runtime-supported or Device-verified. Multiplex/XUDP, advanced FinalMask, Sockopt, DNS/routing combinations and several protocol/transport/security pairings still require the exact pinned libXray and/or physical-device evidence recorded in `XRAY_COMPATIBILITY_MATRIX.md`.
