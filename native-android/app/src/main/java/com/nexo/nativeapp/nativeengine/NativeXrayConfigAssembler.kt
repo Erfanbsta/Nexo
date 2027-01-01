@@ -422,6 +422,35 @@ class NativeXraySessionConfig internal constructor(
         return buildLibXrayConfig(tunFd = tunFd, assetDirectory = assetDirectory)
     }
 
+    /** Standalone loopback proxy config; no Android TUN is created. */
+    fun libXrayProxyOnlyJson(port: Int, assetDirectory: String): String {
+        require(port in 1..65535 && assetDirectory.isNotBlank())
+        val config = JSONObject(json).also { it.remove("env") }
+        config.put("inbounds", JSONArray().put(
+            JSONObject().put("tag", PROXY_ONLY_INBOUND_TAG).put("listen", "127.0.0.1")
+                .put("port", port).put("protocol", "socks")
+                .put("settings", JSONObject().put("auth", "noauth").put("udp", true))
+        ))
+        val routing = config.optJSONObject("routing") ?: JSONObject().also { config.put("routing", it) }
+        val oldRules = routing.optJSONArray("rules") ?: JSONArray()
+        val rules = JSONArray()
+        for (index in 0 until oldRules.length()) {
+            val rule = oldRules.optJSONObject(index) ?: continue
+            val tags = rule.optJSONArray("inboundTag")
+            val scopedToTun = tags != null && (0 until tags.length()).any { tags.optString(it) == nativeTunInboundTag }
+            if (!scopedToTun) rules.put(rule)
+        }
+        rules.put(JSONObject().put("type", "field")
+            .put("inboundTag", JSONArray().put(PROXY_ONLY_INBOUND_TAG))
+            .put("outboundTag", selectedProxyOutboundTag))
+        routing.put("rules", rules)
+        config.put("env", JSONObject().put("xray.location.asset", assetDirectory)
+            .put("XRAY_LOCATION_ASSET", assetDirectory))
+        return config.toString()
+    }
+
+    companion object { private const val PROXY_ONLY_INBOUND_TAG = "nexo-local-proxy" }
+
     private fun buildLibXrayConfig(tunFd: Int?, assetDirectory: String?): String {
         val config = JSONObject(json)
         val environment = config.optJSONObject("env") ?: JSONObject()
