@@ -2,6 +2,7 @@ package com.nexo.nativeapp.data
 import android.content.Context
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -35,6 +36,8 @@ class AppPreferencesRepository(
     private val selectedProfileKey = stringPreferencesKey("selected_native_profile_id")
     private val blockedApplicationsKey = stringSetPreferencesKey("native_blocked_applications")
     private val perAppProxyEnabledKey = booleanPreferencesKey("native_per_app_proxy_enabled")
+    private val proxyOnlyModeKey = booleanPreferencesKey("proxy_only_mode")
+    private val localProxyPortKey = intPreferencesKey("local_proxy_port")
     private val bypassApplicationsKey = booleanPreferencesKey("native_bypass_applications")
     private val legacyDnsModeKey = stringPreferencesKey("legacy_dns_mode")
     private val legacyRoutingRulesKey = stringPreferencesKey("legacy_routing_rules")
@@ -60,6 +63,9 @@ class AppPreferencesRepository(
     }
     val perAppProxyEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[perAppProxyEnabledKey] ?: false }
     val bypassApplications: Flow<Boolean> = context.nexoPreferences.data.map { it[bypassApplicationsKey] ?: true }
+    val proxySettings: Flow<Pair<Boolean, Int>> = context.nexoPreferences.data.map { values ->
+        (values[proxyOnlyModeKey] ?: false) to (values[localProxyPortKey] ?: 10808)
+    }
     val migratedDnsMode: Flow<String?> = context.nexoPreferences.data.map { it[legacyDnsModeKey] }
     /** One DataStore snapshot for Native network preparation; sensitive fields are decrypted in memory. */
     val nativeNetworkPreferences: Flow<NativeNetworkPreferences> = context.nexoPreferences.data.map { values ->
@@ -118,6 +124,11 @@ class AppPreferencesRepository(
     suspend fun setBlockedApplications(packageNames: List<String>) {
         val validated = validateBlockedApplications(packageNames)
         editPreferences { values -> values[blockedApplicationsKey] = validated.toSet() }
+    }
+    suspend fun setProxyOnlyMode(enabled: Boolean) { editPreferences { it[proxyOnlyModeKey] = enabled } }
+    suspend fun setLocalProxyPort(port: Int) {
+        require(port in 1..65535) { "Local proxy port must be between 1 and 65535." }
+        editPreferences { it[localProxyPortKey] = port }
     }
     suspend fun savePerAppProxySettings(enabled: Boolean, bypassSelectedApps: Boolean) {
         editPreferences { values ->
