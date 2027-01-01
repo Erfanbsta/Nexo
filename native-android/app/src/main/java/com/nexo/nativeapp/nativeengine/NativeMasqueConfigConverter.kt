@@ -27,6 +27,12 @@ object NativeMasqueConfigConverter {
         require(alpn == "h2" || alpn == "h3") { "MASQUE ALPN must be h2 or h3." }
         val sni = params["sni"]?.takeIf { it.isNotBlank() }
         val peer = params["peer"]?.takeIf { it.isNotBlank() }
+        require(sni == null || (sni.length <= 253 && sni.none(Char::isWhitespace))) {
+            "MASQUE SNI is invalid."
+        }
+        require(peer == null || (peer.length <= 253 && peer.none(Char::isWhitespace))) {
+            "MASQUE peer is invalid."
+        }
         require(sni == null || peer == null || sni.equals(peer, true)) {
             "MASQUE sni and peer options conflict."
         }
@@ -100,7 +106,10 @@ object NativeMasqueConfigConverter {
             require(pin.matches(Regex("[0-9a-fA-F]{64}"))) { "MASQUE certificate pin must be a SHA-256 hash." }
             tls.put("pinnedPeerCertSha256", pin)
         }
-        params["vcn"]?.takeIf { it.isNotBlank() }?.let { tls.put("verifyPeerCertByName", it) }
+        params["vcn"]?.takeIf { it.isNotBlank() }?.let {
+            require(it.length <= 253 && it.none(Char::isWhitespace)) { "MASQUE certificate name is invalid." }
+            tls.put("verifyPeerCertByName", it)
+        }
         stream.put("tlsSettings", tls)
 
         val settings = JSONObject().put("address", parsed.host).put("port", parsed.port)
@@ -125,7 +134,7 @@ object NativeMasqueConfigConverter {
         for (key in input.keys()) {
             val value = input.opt(key)
             require(key.matches(Regex("[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}")) && value is String &&
-                value.length <= 4096 && value.none { it == '\r' || it == '\n' || it.code == 0 }) {
+                value.length <= 4096 && value.none { (it.code < 0x20 && it != '\t') || it.code == 0x7f }) {
                 "MASQUE contains an invalid HTTP header."
             }
             val normalized = key.lowercase()
