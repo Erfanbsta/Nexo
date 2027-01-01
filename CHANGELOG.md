@@ -1,6 +1,19 @@
 # What's new in Nexo
 
-## Unreleased
+## 6.3.0-beta.1
+
+### Improvements
+- Grouped advanced profile-editor sections and reorganized Settings using the existing Nexo design system.
+- Added a reviewable Select failed action after ping; profiles are never deleted automatically.
+
+### Imports and subscriptions
+- Import and refresh summaries distinguish added, already-present, skipped and failed entries.
+- Fixed MASQUE links being skipped in plain-text and Base64 subscriptions.
+- Fixed recognition of BOM-prefixed Base64 Xray JSON subscriptions.
+
+### Validation and reliability
+- Reject malformed DNS/routing section shapes during native config preflight.
+- Keep imported Xray listener, API, metrics and observability services outside the app-owned VPN lifecycle.
 
 ### Fixes
 - Domain routing rules (Iran bypass, ad blocking, custom `domain:` and `geosite:` rules) now apply to device traffic; the VPN reads the destination name from HTTP, TLS and QUIC.

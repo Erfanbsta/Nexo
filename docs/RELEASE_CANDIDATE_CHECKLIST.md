@@ -1,6 +1,7 @@
 # Nexo Release Candidate Checklist
 
-This checklist is the final hand-off gate for the next installable Native Android build. It does not authorize publishing a public release.
+**Prepared candidate:** `v6.3.0-beta.1`  
+This checklist is the hand-off gate for the next installable Native Android build. It does not authorize publishing a public release.
 
 ## Repository-side checks
 
@@ -18,11 +19,12 @@ This checklist is the final hand-off gate for the next installable Native Androi
 
 ## Beta functional smoke checks
 
-Run these focused checks on the exact beta APK before broader device acceptance. Record the profile type and sanitized outcome; never include credentials, full subscription URLs or raw profile JSON in reports.
+Run these focused checks on the exact `v6.3.0-beta.1` APK before broader device acceptance. Record the profile type and sanitized outcome; never include credentials, full subscription URLs or raw profile JSON in reports.
 
 - [ ] Import one profile manually and confirm the success summary appears before leaving the import screen.
 - [ ] Import a list containing only already-imported profiles and confirm it reports the already-present count instead of a generic import failure.
-- [ ] Import a mixed subscription and confirm added/already-present/skipped counts are understandable.
+- [ ] Import a mixed subscription containing MASQUE and confirm added/already-present/skipped counts are understandable.
+- [ ] Import a Base64-wrapped Xray JSON document with a UTF-8 BOM and confirm it is recognized.
 - [ ] Refresh one subscription and use Update all; confirm partial failures and skipped entries are reported and existing profiles are preserved when entries are skipped.
 - [ ] Open a profile editor and confirm QUIC, Advanced and Multiplex/XUDP sections expand/collapse correctly; active Fragment/Multiplex state remains visible while collapsed.
 - [ ] Run a batch ping and confirm Select failed selects only unreachable profiles on the active tab; review the selection before deleting anything (there is no automatic deletion).
@@ -47,11 +49,13 @@ Run these focused checks on the exact beta APK before broader device acceptance.
 - [ ] Exercise profile import/export, subscription fetch/review/import and migration backup/restore.
 - [ ] Record device model, Android version, test outcome and any failure logs.
 
-## Publish gate
+## Beta publish gate
 
-Only after all applicable checks pass and the user explicitly approves:
+Only after the exact merged revision has been built, the focused beta smoke checks have been reviewed, and the user explicitly approves beta publication:
 
 - [ ] Add the exact version section to `CHANGELOG.md`.
-- [ ] Choose Stable or Beta deliberately; Beta remains optional.
+- [ ] Choose `release_channel=beta` and tag exactly `v6.3.0-beta.1` for this candidate.
 - [ ] Run the manual workflow with `publish_release=false` first for validation.
 - [ ] Publish only after the signed APK, checksum, package ID, signing identity and versionCode have been reviewed.
+
+Stable publication has additional gates: physical-device DNS/IPv4/IPv6/routing/handover/no-leak acceptance, complete dependency/SBOM and vulnerability review, and GeoData licensing review.
