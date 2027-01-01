@@ -7,7 +7,7 @@
 
 ## Implemented
 
-- Added NativeMasqueConfigConverter for the v2rayNG masque:// URI form, including TLS-only security, exactly one supported ALPN (h2 or h3), SNI/peer, fingerprint, path/host, bounded custom headers, certificate pin/name/ECH fields, DNS list and optional WARP key/address material.
+- Added NativeMasqueConfigConverter for the v2rayNG masque:// URI form, including TLS-only security, exactly one supported ALPN (h2 or h3), SNI/peer, fingerprint, path/host, bounded custom headers, certificate pin/name fields, DNS list and optional WARP key/address material. ECH is rejected to match the upstream MASQUE client mapping.
 - Added masque:// to Android share/deep-link extraction and the manifest VIEW scheme list. URI import is routed through the same converter from stored-profile resolution.
 - Added standalone Custom Outbound JSON import. A single outbound object is validated, assigned Nexo's proxy tag only in the runtime wrapper, and combined with the existing direct fallback/routing rule. The encrypted stored payload and exported payload remain the original standalone JSON, so import/export does not rewrite user JSON.
 - Custom outbound import is intentionally limited to the pinned Xray outbound protocol allowlist and known top-level outbound fields. Unknown top-level fields, malformed settings, XDRIVE, and compatibility-policy failures are rejected rather than silently dropped.
@@ -19,7 +19,7 @@
 
 - Xray's pinned MasqueConfig schema is host, path, user, pass, headers, warp, and xmux. The share-link importer maps only fields represented by the v2rayNG URI format and deliberately rejects unknown query options. It does not infer unsupported xmux controls.
 - WARP requires a private key in URI userinfo and publickey; address defaults match v2rayNG when omitted, and partial key material is rejected. MASQUE remoteDNS defaults are aligned with the upstream client. The pinned Xray path-template variables are preserved only when they are in the official allowlist.
-- MASQUE always uses TLS and never emits allowInsecure. Reserved HTTP headers (Host, Capsule-Protocol) and malformed header names/values are rejected.
+- MASQUE always uses TLS and never emits allowInsecure. TLS fingerprint is mapped only for h2; ECH is not mapped, matching the upstream MASQUE client. Reserved HTTP headers (Host, Capsule-Protocol) and malformed header names/values are rejected.
 - XDRIVE remains unsupported and intentionally rejected by Nexo's compatibility policy. This PR does not add XDRIVE URI/JSON support or weaken that policy.
 - WireGuard and MASQUE remoteDNS are restricted to numeric IP literals without hostname resolution. DNS mapping is source-level conversion only; Android UDP/TUN reachability and runtime behavior are not certified.
 - Hysteria2 fixtures are source tests, not evidence that a packaged Android libXray runtime accepted them or that UDP traffic works.
