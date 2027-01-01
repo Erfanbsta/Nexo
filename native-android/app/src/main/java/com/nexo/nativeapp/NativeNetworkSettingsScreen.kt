@@ -82,6 +82,8 @@ fun NativeNetworkSettingsScreen(
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
     val perAppProxyEnabled by preferences.perAppProxyEnabled.collectAsState(initial = false)
     val bypassSelectedApps by preferences.bypassApplications.collectAsState(initial = true)
+    val proxySettings by preferences.proxySettings.collectAsState(initial = false to 10808)
+    var proxyPortDraft by remember { mutableStateOf<String?>(null) }
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     val reduceMotion = LocalReduceMotion.current
@@ -164,7 +166,7 @@ fun NativeNetworkSettingsScreen(
                 onClick = { appsOpen = !appsOpen },
             )
             AnimatedVisibility(
-                visible = appsOpen,
+                visible = appsOpen && !proxySettings.first,
                 enter = NexoMotion.revealEnter(reduceMotion),
                 exit = NexoMotion.revealExit(reduceMotion),
             ) {
@@ -210,6 +212,47 @@ fun NativeNetworkSettingsScreen(
             },
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        GlassCard {
+            SwitchRow(
+                "Proxy Only mode",
+                checked = proxySettings.first,
+                enabled = !busy,
+                onCheckedChange = { enabled ->
+                    scope.launch {
+                        runCatching { preferences.setProxyOnlyMode(enabled) }
+                            .onFailure { error = it.message ?: "Could not save connection mode." }
+                    }
+                },
+            )
+            Text(
+                if (proxySettings.first)
+                    "No VPN or TUN is created. Configure apps manually to use 127.0.0.1:${proxyPortDraft ?: proxySettings.second} as their SOCKS/HTTP proxy."
+                else
+                    "VPN mode routes device traffic through Android VPN. Per-app proxy selection is available in VPN mode.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (proxySettings.first) {
+                val portText = proxyPortDraft ?: proxySettings.second.toString()
+                NexoTextField(portText, { proxyPortDraft = it.filter(Char::isDigit).take(5) }, "Local proxy port")
+                TextButton(
+                    enabled = !busy && proxyPortDraft != null,
+                    onClick = {
+                        val port = proxyPortDraft?.toIntOrNull()
+                        if (port == null || port !in 1..65535) {
+                            error = "Port must be between 1 and 65535."
+                        } else {
+                            scope.launch {
+                                runCatching {
+                                    preferences.setLocalProxyPort(port)
+                                    proxyPortDraft = null
+                                }.onFailure { error = it.message ?: "Could not save proxy port." }
+                            }
+                        }
+                    },
+                ) { Text("Save proxy port") }
+            }
+        }
         if (unreadable) {
             Text(
                 "Saved routing rules could not be decrypted. Open Routing → Custom rules and replace or clear them; connecting is blocked until then.",
