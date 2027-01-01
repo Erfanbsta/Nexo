@@ -138,6 +138,27 @@ class NativeProfilePayloadParserTest {
         assertEquals("https", (NativeProfilePayloadParser.parse("https://proxy.example:443") as ParsedNativeProfilePayload.GenericShareLink).protocol)
     }
 
+    @Test
+    fun acceptsMasqueShareLinkThroughPinnedConverter() {
+        val parsed = NativeProfilePayloadParser.parse("masque://host.example:443?type=masque&alpn=h3#warp")
+        assertEquals("warp", parsed.displayName)
+        assertEquals("masque", (parsed as ParsedNativeProfilePayload.GenericShareLink).protocol)
+    }
+
+    @Test
+    fun acceptsStandaloneCustomOutboundJsonAndKeepsOriginalPayload() {
+        val raw = """{"tag":"custom-edge","protocol":"socks","settings":{"servers":[{"address":"proxy.example","port":1080}]}}"""
+        val parsed = NativeProfilePayloadParser.parse(raw)
+        assertTrue(parsed is ParsedNativeProfilePayload.CustomOutbound)
+        assertEquals(raw, parsed.payload)
+        assertEquals("custom-edge", parsed.displayName)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsStandaloneCustomOutboundUsingXdriveTransport() {
+        NativeProfilePayloadParser.parse("""{"protocol":"vless","settings":{},"streamSettings":{"network":"xdrive"}}""")
+    }
+
     @Test fun acceptsRawXrayJsonWithProxyOutbound() {
         val json = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[]}}],"remarks":"Imported"}"""
         val parsed = NativeProfilePayloadParser.parse(json)
