@@ -127,6 +127,28 @@ class NativeSubscriptionParserTest {
     }
 
     @Test
+    fun parsesMasqueLinksInPlainSubscriptions() {
+        val masque = "masque://masque.example:443?type=masque&security=tls&alpn=h3&sni=masque.example&path=%2Fconnect#MASQUE"
+        val parsed = NativeSubscriptionParser.parse("$first\n$masque")
+
+        assertEquals(listOf(first, masque), parsed.profiles.map { it.payload })
+        assertEquals("MASQUE", parsed.profiles.last().displayName)
+        assertEquals(0, parsed.skippedCount)
+    }
+
+    @Test
+    fun parsesMasqueLinksInBase64Subscriptions() {
+        val masque = "masque://masque.example:443?type=masque&security=tls&alpn=h3&sni=masque.example&path=%2Fconnect#MASQUE"
+        val encoded = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("$first\n$masque".toByteArray())
+
+        val parsed = NativeSubscriptionParser.parse(encoded)
+
+        assertEquals(listOf(first, masque), parsed.profiles.map { it.payload })
+        assertEquals(0, parsed.skippedCount)
+    }
+
+    @Test
     fun skipsUnsupportedEntriesAndKeepsValidProfiles() {
         val parsed = NativeSubscriptionParser.parse("$first\nunsupported-protocol://entry")
         assertEquals(listOf(first), parsed.profiles.map { it.payload })
