@@ -114,7 +114,7 @@ internal fun NativeProfileImportScreen(
             enabled = !importing && (result != null || link.isNotBlank()),
         )
         Text(
-            "Supported: VLESS, VMess, Trojan, Shadowsocks, Hysteria2, WireGuard, SOCKS and HTTP links, " +
+            "Supported: VLESS, VMess, Trojan, Shadowsocks, Hysteria2, MASQUE, WireGuard, SOCKS and HTTP links, " +
                 "Base64 lists, WireGuard .conf and Xray JSON. " +
                 "Only import from sources you trust; links can contain private credentials.",
             Modifier.padding(horizontal = 6.dp),

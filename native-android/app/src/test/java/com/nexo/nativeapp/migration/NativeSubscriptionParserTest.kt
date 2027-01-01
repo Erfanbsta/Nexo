@@ -84,6 +84,18 @@ class NativeSubscriptionParserTest {
     }
 
     @Test
+    fun parsesBase64WrappedRawXrayJsonWithUtf8Bom() {
+        val json = "\uFEFF" + """{"remarks":"BOM JSON","outbounds":[{"protocol":"vless"}]}"""
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+
+        val parsed = NativeSubscriptionParser.parse(encoded)
+
+        assertEquals(1, parsed.profiles.size)
+        assertEquals(json.removePrefix("\uFEFF"), parsed.profiles.single().payload)
+        assertEquals("BOM JSON", parsed.profiles.single().displayName)
+    }
+
+    @Test
     fun rejectsBase64SubscriptionWithMalformedUtf8() {
         val encoded = Base64.getEncoder().encodeToString(byteArrayOf(0xC3.toByte(), 0x28))
         val failure = assertThrows(IllegalArgumentException::class.java) {
@@ -124,6 +136,28 @@ class NativeSubscriptionParserTest {
         val socks5 = "socks5://user:pass@proxy.example:1080#SOCKS5"
         val parsed = NativeSubscriptionParser.parse("$first\n$socks5")
         assertEquals(listOf(first, socks5), parsed.profiles.map { it.payload })
+    }
+
+    @Test
+    fun parsesMasqueLinksInPlainSubscriptions() {
+        val masque = "masque://masque.example:443?type=masque&security=tls&alpn=h3&sni=masque.example&path=%2Fconnect#MASQUE"
+        val parsed = NativeSubscriptionParser.parse("$first\n$masque")
+
+        assertEquals(listOf(first, masque), parsed.profiles.map { it.payload })
+        assertEquals("MASQUE", parsed.profiles.last().displayName)
+        assertEquals(0, parsed.skippedCount)
+    }
+
+    @Test
+    fun parsesMasqueLinksInBase64Subscriptions() {
+        val masque = "masque://masque.example:443?type=masque&security=tls&alpn=h3&sni=masque.example&path=%2Fconnect#MASQUE"
+        val encoded = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("$first\n$masque".toByteArray())
+
+        val parsed = NativeSubscriptionParser.parse(encoded)
+
+        assertEquals(listOf(first, masque), parsed.profiles.map { it.payload })
+        assertEquals(0, parsed.skippedCount)
     }
 
     @Test

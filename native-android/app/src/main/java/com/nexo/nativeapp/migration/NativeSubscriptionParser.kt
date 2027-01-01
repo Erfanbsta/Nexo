@@ -101,15 +101,18 @@ object NativeSubscriptionParser {
         }
 
         return decoded.takeIf { decodedText ->
-            decodedText.trimStart().let {
-                it.startsWith("{") || it.startsWith("[") || NativeWireGuardConfigConverter.isQuickConfig(it)
-            } || SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) }
+            // Match the plain-text path: a UTF-8 BOM may precede a Base64-wrapped
+            // JSON document and must not make an otherwise valid payload look opaque.
+            val normalized = decodedText.trimStart().removePrefix("\uFEFF").trimStart()
+            normalized.startsWith("{") || normalized.startsWith("[") ||
+                NativeWireGuardConfigConverter.isQuickConfig(normalized) ||
+                SUPPORTED_SCHEMES.any { normalized.contains("$it://", ignoreCase = true) }
         } ?: value
     }
 
     // socks5 is accepted by NativeProfilePayloadParser and must not be dropped here.
     // Hysteria 1 is recognized for decoding/list splitting, then skipped by the profile parser.
-    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "http", "https", "hysteria", "hysteria2", "hy2", "wireguard", "wg")
+    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "http", "https", "hysteria", "hysteria2", "hy2", "wireguard", "wg", "masque")
     private const val MAX_CONTENT_BYTES = NativeSubscriptionContentParser.MAX_CONTENT_BYTES
     private const val MAX_PROFILE_COUNT = 2000
     private const val BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-"
