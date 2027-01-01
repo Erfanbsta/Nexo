@@ -8,8 +8,8 @@ This directory contains maintained technical references, compatibility evidence,
 | --- | --- | --- |
 | [Project README](../README.md) | Product overview, supported Android baseline, installation and source build | User-facing |
 | [Master Development Plan](MASTER_DEVELOPMENT_PLAN.md) | Architecture goals, Xray capability audit and staged maturity roadmap | Living roadmap |
-| [Full Client Audit](NEXO_FULL_CLIENT_AUDIT.md) | Gap analysis, v2rayNG parity and prioritized tasks | Dated review |
-| [Xray Compatibility Matrix](XRAY_COMPATIBILITY_MATRIX.md) | Import, conversion, runtime and device evidence kept distinct | Living capability ledger |
+| [Full Client Audit](NEXO_FULL_CLIENT_AUDIT.md) | Nexo source/screen audit, v2rayNG stable/pre-release comparison and prioritized gaps | Updated 2027-01-01 |
+| [Xray Compatibility Matrix](XRAY_COMPATIBILITY_MATRIX.md) | Import, conversion, runtime and device evidence kept distinct | Living capability ledger · libXray 26.12.31 |
 | [Development Workflow](DEVELOPMENT_WORKFLOW.md) | Branching, review, validation and release safeguards | Maintainer workflow |
 | [Release Guide](RELEASING.md) | Beta/stable publishing, signing and acceptance requirements | Operational guide |
 | [Release Candidate Checklist](RELEASE_CANDIDATE_CHECKLIST.md) | Pre-release handoff and risk review | Operational checklist |

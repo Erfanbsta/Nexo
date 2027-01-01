@@ -4,15 +4,57 @@
 
 | Item | Reviewed |
 |---|---|
-| Nexo baseline | `main` at `bb8f1ed` (after PR #426, release `v6.2.0`) |
-| Engine before Phase 1 | libXray `v26.12.22`, Xray-core `cb0b20ee` |
-| Phase 1 target | libXray `v26.12.31`, Xray-core `b1ed35bdafa1` |
-| v2rayNG | default branch at `e20a08a` (2026-12-31, 2.4.x line). The stable 2.3.15 tag was not compared separately |
+| Nexo baseline | `main` at `7c44f8e0f3ecdf150cf72864e05429300c699cce` (PR #427 merged; stable `v6.2.0`) |
+| Pinned engine | official libXray `v26.12.31`; embedded Xray-core `b1ed35bdafa1625a8764fe8df95009fc66df0841` |
+| Xray latest stable | `v26.12.31`, published 2026-12-31; GitHub marks it non-prerelease |
+| v2rayNG stable | `2.3.15`, commit `57907cf354d9769200ed4717b4430d605abe0952`, published 2026-11-01 |
+| v2rayNG pre-release | `2.4.10`, commit `e20a08af60cdf2fe6675421ddc7991f94b23e8e6`, published 2026-12-31; GitHub marks it prerelease |
 
 This is a **static source review**. Nothing was built, tested, run on a device or measured for this document.
 
-Read in detail: config assembler, DNS policy, subscription fetcher/importer/repository, share-intent handling, latency tester, GeoData, manifest, Home and subscription actions, and the upstream sources cited below.
-Not reviewed line by line: FinalMask and Socket policy rules, the VPN service lifecycle beyond startup, and most Compose screens. Happ, Hiddify and NekoBox were not reviewed. No performance, battery, accessibility, dependency-vulnerability or license audit was done.
+This is a **source-level audit**, not runtime or device acceptance. The post-merge review additionally inspected `MainActivity`, `HomeScreen`, `NativeProfileEditScreen`, `NativeProfileImportScreen`, `NativeNewConfigScreen`, `NativeSettingsScreen`, `NativeNetworkSettingsScreen`, `NativeLogsScreen`, `NativeAboutScreen`, `NativeXrayVpnService`, `ConnectionController`, `NativeXrayConfigAssembler`, the DNS/routing, FinalMask and socket policies, subscription fetch/import/repository paths, and the libXray provenance. No build or test was run during this review. The owner reports a green post-merge build after PR #427; the exact task/run identifier was not provided. No GitHub Actions run is associated with merge commit `7c44f8e`, and the packaged-runtime instrumentation suite and physical-device traffic tests remain unverified.
+
+Happ, Hiddify and NekoBox were not source-audited in this pass; use them as targeted references during the relevant feature PRs rather than treating them as completed parity reviews. Performance/battery measurements, full accessibility review, dependency vulnerability/SBOM work and complete licensing review belong to Phase Eight and remain open.
+
+## Current Nexo screen and lifecycle audit
+
+| Area | Source reviewed | Current capability / finding |
+|---|---|---|
+| Navigation and app shell | `MainActivity.kt` | Home, new config, import profile, edit profile, Settings, Network settings, Logs and About routes; animated navigation and existing Nexo bottom bar remain the product shell. |
+| Home and profiles | `HomeScreen.kt`, `MainActivity.kt` | Profile list/selection, subscription grouping/collapse, local and subscription profile sorting, ping batch/cancel, import entry points (clipboard, QR, file, manual), single-source and update-all actions, edit/export/duplicate/delete flows. Profile search and invalid-profile removal after a test are absent. |
+| Profile editor/import | `NativeProfileEditScreen.kt`, `NativeProfileImportScreen.kt`, `NativeNewConfigScreen.kt`, `NativeProfilePayloadParser.kt`, `NativeProfileExporter.kt` | Guided share-link editor with raw JSON advanced input, validation/test action, QR/copy export, name/group editing, duplicate/delete and import from link/Base64/WireGuard text/JSON. It is not yet a schema-aware editor for every Xray advanced setting; unsupported import entries are counted but detailed per-entry reasons are not surfaced in the Home completion message. |
+| Connection and service lifecycle | `ConnectionController.kt`, `NativeXrayVpnService.kt`, `NativeVpnSessionCoordinator.kt`, `NativeVpnSessionResourceGroup.kt` | One explicit consent-checked bound-service startup path; implicit `ACTION_START` fails closed; foreground state precedes TUN/resource setup; one resource owner serializes cleanup; authenticated packet-path readiness is required before Connected; startup failures roll back. A degraded session retains its TUN until explicit stop/reconnect. |
+| Network handover | `NativeXrayVpnService.kt`, `NativeLibXrayRuntimeResource.kt` | Android underlying-network metadata is tracked and selected physical DNS resolution is session-scoped. Existing Xray sockets are not migrated when the underlying network changes; recovery is a separate reconnect/probe-gated operation. Physical handover and no-leak behavior are not device-verified. |
+| Network settings | `NativeNetworkSettingsScreen.kt`, `NativeXrayDnsPolicy.kt`, `NativeXrayRoutingPolicy.kt` | DNS profile presets/custom DoH endpoint + bootstrap, routing presets/custom text rules, per-app exclusion list and subscription User-Agent. No include-only app mode, user-selectable IPv6 policy or MTU control is exposed. |
+| Settings | `NativeSettingsScreen.kt`, `AppPreferencesRepository.kt` | Routing/DNS/per-app navigation, sorting, subscriptions/User-Agent, theme, text scale, animation and haptic preferences, notification profile/traffic options, GeoData manager, logs and About. |
+| Diagnostics and About | `NativeLogsScreen.kt`, `NativeDiagnosticsLogStore.kt`, `NativeAboutScreen.kt` | In-memory redacted logs can be copied or cleared; copied report includes app and Android version. About shows app version and queries the Xray runtime version, and hosts the update center. No complete structured runtime/ABI/TUN/DNS diagnostic bundle is currently recorded in the report. |
+| GeoData | `NativeGeoDataManagementCard.kt`, `NativeGeoDataUpdater.kt`, `NativeGeoDataMetadataStore.kt` | Manual Loyalsoldier pair update with pinned bootstrap data, validation, rollback/journal and runtime-session gate. Device routing acceptance and legal review remain open. |
+
+### Engine-policy source review
+
+- `NativeXrayFinalMaskPolicy.kt` now uses the v26.12.31 TCP/UDP registries and typed bounded checks for the implemented mask settings, including Header-Custom, Filter, Proxy Protocol, Fragment, Noise, Salamander, Tsudoku, XDNS, Xicmp, TURN, XMC, Realm and UDPHop. QUIC parameter bounds and selected transport incompatibilities are checked. This is a preflight policy; it is not a generic editor or runtime/device evidence.
+- `NativeXraySocketPolicy.kt` restricts the pinned sockopt key set, validates TCP Fast Open representations, custom sockopts, Happy Eyeballs and bounded scalar/enum fields. Android socket ownership and `VpnService.protect` remain authoritative. Imported custom socket settings still require packaged-runtime and device behavior evidence.
+- `NativeXrayDnsRoutingPolicy.kt` checks bounded DNS fields, query strategies, rule targets/references, balancer types/selectors and `userLevel`. The native TUN path rejects routing script and balancer health strategies that require an Observatory lifecycle Nexo does not own.
+- The raw JSON assembler rewrites imported inbounds to loopback and removes TLS certificate-bypass flags. Loopback services remain reachable by other apps on the same device; imported inbounds are not a supported profile feature and should be removed or explicitly disabled in a later hardening change. The effects of imported `log`, `api` and `metrics` sections still need a dedicated source/runtime review.
+
+## v2rayNG stable versus pre-release comparison
+
+The prior parity table described v2rayNG generically and therefore hid important differences between its stable and pre-release channels. The official GitHub release metadata was checked separately for `2.3.15` (stable) and `2.4.10` (pre-release).
+
+| Capability | v2rayNG 2.3.15 stable | v2rayNG 2.4.10 pre-release | Nexo at this audit |
+|---|---|---|---|
+| Subscription workflow | Update, test after update, remove invalid after test, sort after test; custom HTTP headers | Adds per-subscription update and selectable update actions; subscription usage display moved into groups | Single/update-all and optional ping after update exist; no scheduled auto-update, arbitrary custom headers, traffic/expiry parsing or remove-invalid-after-test option |
+| Ping and latency | TCP ping with bounded concurrency | Adds real connection latency test timeout (default 12s), auto-scroll after sort | Batch ping and cancellation exist; no equivalent active-proxy real connection latency test |
+| Custom outbound JSON | Existing custom JSON configuration flow | Explicit custom outbound JSON import | Raw Xray JSON is accepted; standalone custom-outbound import/edit round-trip is not established as complete |
+| MASQUE / WARP | Not in the stable release notes | MASQUE (+WARP) share-link support | Raw JSON candidate only; no MASQUE URI importer or verified UDP/TUN traffic |
+| Routing rule sets | Existing routing rules | Import rule sets from network URL, clipboard and QR | GeoIP/GeoSite updater and text rules exist; no general remote rule-set URL/QR importer |
+| Hysteria2 port hopping | Existing Hysteria2 support | Adds global port-hopping interval setting | Per-config Hysteria2/UDPHop mapping and validation exist; no global interval preference/editor |
+| XDRIVE | Not listed in stable release notes | XDRIVE transport editor support | Intentionally rejected pending Android storage/network lifecycle and security design |
+| Multiplex | Mux available in server settings | Mux settings moved to per-profile controls | Raw JSON VLESS/VMess only; no guided editor controls and no passing packaged config-test recorded |
+| WireGuard | Adds `remoteDNS` field | No new WireGuard change called out | WireGuard link/.conf import exists; exact remoteDNS mapping and runtime behavior need a dedicated fixture/review |
+| Platform UI | Compose migration and phone UI | Android TV screens and UI updates | Native Compose phone UI with Nexo identity; Android TV is not a current target |
+
+This comparison is feature-oriented, not a line-by-line audit of every v2rayNG screen or every upstream class. Release notes are cross-checked against source for MASQUE parsing, custom outbound parsing, XDRIVE transport fields, subscription usage metadata and the profile editor. Do not infer that a v2rayNG feature is safe or directly portable to Nexo.
 
 ## Findings fixed with this audit
 
@@ -68,7 +110,7 @@ Nexo-specific strengths to keep: encrypted profile storage, fail-closed config a
 
 ## Xray `v26.12.31` upgrade assessment
 
-Phase 1 now pins the official libXray `v26.12.31` Android release and its Xray-core dependency `b1ed35bdafa1625a8764fe8df95009fc66df0841`. The libXray tag commit is `3f1c73736080fa14e483725f863cb11ff28effac`.
+Phase 1 is merged in PR #427. The current `main` pin is official libXray `v26.12.31` and Xray-core `b1ed35bdafa1625a8764fe8df95009fc66df0841`. The libXray tag commit is `3f1c73736080fa14e483725f863cb11ff28effac`.
 
 The upstream libXray build workflow run `52933619714` completed successfully, including the Android AAR build, all four Android ABIs, and the release job. The packaged AAR was inspected independently:
 - SHA-256: `7a598b78d872576d9ce41cf0e5ec8ed5a7f10084328bef83cd55abe5d8ffc0da`.
@@ -84,21 +126,21 @@ Relevant Xray-core changes across the 27 commits from `v26.12.22` to `v26.12.31`
 
 The libXray Invoke API remains version 3. Nexo's reflection-based boundary still targets the same methods and the runtime version expectation is updated to `26.12.31`.
 
-**Validation boundary:** upstream libXray CI/build passed, and the downloaded official AAR was inspected. No Nexo Gradle build, JVM tests, packaged Nexo config-test, Nexo CI, emulator or physical-device test was run for this upgrade. Existing feature statuses must not be promoted to Runtime-supported or Device-verified until the corresponding packaged-runtime and device evidence exists.
+**Validation boundary:** upstream libXray CI/build passed and the official AAR was inspected. PR #427 did not run a Nexo build or test. The owner subsequently reports a green post-merge build; no exact task/run ID was provided, and no GitHub Actions run is associated with merge commit `7c44f8e`. Packaged Nexo config-test/instrumentation and physical-device tests remain unverified. Existing feature statuses must not be promoted to Runtime-supported or Device-verified until the corresponding evidence exists.
 
 ## Prioritized tasks
 
 | # | Task | Depends on |
 |---|---|---|
-| 1 | Run Nexo build, JVM tests and packaged-libXray config tests; verify routing on a device | Phase 1 PR merge / owner validation |
-| 2 | Pin libXray `v26.12.31`, migrate `sudoku` to `tsudoku`, and cover the new `userLevel` matcher | Implemented in Phase 1 PR; runtime/device validation remains pending |
-| 3 | Drop imported inbounds; review what else imported JSON may control (`log` file paths, `api`, `metrics`, `stats`) | 1 |
+| 1 | Record the exact green post-merge build task/run; execute packaged-libXray instrumentation golden tests when a device is available | PR #427 merged; owner reports build green, packaged runtime/device gates remain open |
+| 2 | Pin libXray `v26.12.31`, migrate `sudoku` to `tsudoku`, and cover the new `userLevel` matcher | Complete in merged PR #427; runtime/device validation remains pending |
+| 3 | Remove or explicitly disable unsupported imported inbounds; audit imported `log`, `api`, `metrics` and `stats` controls | Security hardening PR; source/runtime review required |
 | 4 | Subscription traffic/expiry info and optional auto update | |
 | 5 | Profile search | |
 | 6 | Latency test for the active connection | |
 | 7 | Quick Settings tile, then real Always-on support (system start path) | 1 |
 | 8 | Include-only per-app mode; MTU and IPv6 settings | |
-| 9 | Multiplex/XUDP controls in the editor; MASQUE share links | 2 |
+| 9 | Multiplex/XUDP controls in the editor; MASQUE URI import and custom-outbound format | Phase 2 protocol/editor work |
 | 10 | Packaged-runtime golden tests and device acceptance per matrix row | device |
 
 ## Open security and architecture blockers

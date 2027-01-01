@@ -3,9 +3,9 @@
 **Engine pin:** official libXray `v26.12.31`  
 **Embedded Xray-core:** `b1ed35bdafa1625a8764fe8df95009fc66df0841`  
 **Last source review:** 2027-01-01  
-**Repository baseline before Phase 1:** `bb8f1ed555089071da11a3aa1252a88b588ec504` (PR #426 fix included; user reports a green build before this engine update)  
+**Current repository baseline:** `7c44f8e0f3ecdf150cf72864e05429300c699cce` (PR #427 merged; owner reports a green post-merge build; packaged-runtime and device acceptance remain pending)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
-**Phase 1 note:** The engine pin and schema preflight now target libXray/Xray `v26.12.31`. Only the source-level Tsudoku and `userLevel` schema gates were updated in this PR; existing capability states remain conservative until Nexo's packaged-runtime tests and device checks are run.
+**Phase 1 note:** The v26.12.31 engine pin and source-level Tsudoku/`userLevel` schema updates are merged in PR #427. The owner reports a green post-merge build; no packaged-runtime or device evidence is recorded, so capability states remain conservative.
 
 
 ## Audit update (2027-01-01)
