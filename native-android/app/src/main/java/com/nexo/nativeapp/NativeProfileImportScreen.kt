@@ -40,6 +40,7 @@ internal fun NativeProfileImportScreen(
     LaunchedEffect(initialLink) { if (initialLink.isNotBlank()) link = initialLink }
     var displayName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -68,27 +69,42 @@ internal fun NativeProfileImportScreen(
             }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        result?.let { message ->
+            GlassCard {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Import complete", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    Text(message, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
         PrimaryButton(
-            if (importing) "Importing…" else "Import configuration",
+            when {
+                importing -> "Importing…"
+                result != null -> "Done"
+                else -> "Import configuration"
+            },
             {
-                val text = link
-                val name = displayName
-                importing = true
-                error = null
-                scope.launch {
-                    try {
-                        importConfiguration(text, name, importer, subscriptionImporter)
-                        onBack()
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        error = "Could not add this config. Check the link or configuration format and try again."
-                    } finally {
-                        importing = false
+                if (result != null) {
+                    onBack()
+                } else {
+                    val text = link
+                    val name = displayName
+                    importing = true
+                    error = null
+                    scope.launch {
+                        try {
+                            result = importConfiguration(text, name, importer, subscriptionImporter)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            error = "Could not add this config. Check the link or configuration format and try again."
+                        } finally {
+                            importing = false
+                        }
                     }
                 }
             },
-            enabled = !importing && link.isNotBlank(),
+            enabled = !importing && (result != null || link.isNotBlank()),
         )
         Text(
             "Supported: VLESS, VMess, Trojan, Shadowsocks, Hysteria2, WireGuard, SOCKS and HTTP links, " +
