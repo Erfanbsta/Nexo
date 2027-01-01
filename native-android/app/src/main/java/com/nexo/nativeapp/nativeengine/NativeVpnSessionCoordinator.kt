@@ -63,15 +63,17 @@ class NativeVpnSessionCoordinator(
         connectInternal(
             configJson = prepared.sessionConfig.json,
             disallowedApplications = prepared.disallowedApplications,
+            allowedApplications = prepared.allowedApplications,
             preparedSession = prepared,
         )
 
     suspend fun connect(configJson: String, disallowedApplications: List<String>) =
-        connectInternal(configJson, disallowedApplications, preparedSession = null)
+        connectInternal(configJson, disallowedApplications, emptyList(), preparedSession = null)
 
     private suspend fun connectInternal(
         configJson: String,
         disallowedApplications: List<String>,
+        allowedApplications: List<String>,
         preparedSession: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime?,
     ) {
         require(configJson.isNotBlank()) { "Xray config is empty." }
@@ -81,10 +83,18 @@ class NativeVpnSessionCoordinator(
         val configBytes = configJson.toByteArray(Charsets.UTF_8)
         require(configBytes.size <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
         val requestedPolicy = disallowedApplications.toList()
-        NativeDiagnosticsLogStore.info("VPN coordinator connect requested (configChars=${configJson.length}, excludedApps=${requestedPolicy.size}, preparedSession=${preparedSession != null}).")
-        // Exclusion order has no VPN semantics; canonicalize only the fingerprint so
-        // a reordered preference list does not tear down an otherwise identical session.
-        val policyBytes = requestedPolicy.sorted().joinToString("\u0000").toByteArray(Charsets.UTF_8)
+        val requestedAllowList = allowedApplications.toList()
+        require(requestedPolicy.isEmpty() || requestedAllowList.isEmpty()) {
+            "Per-app allow-list and bypass policies cannot be active together."
+        }
+        NativeDiagnosticsLogStore.info("VPN coordinator connect requested (configChars=${configJson.length}, excludedApps=${requestedPolicy.size}, allowedApps=${requestedAllowList.size}, preparedSession=${preparedSession != null}).")
+        // App order has no VPN semantics; include the policy kind and canonicalized
+        // packages so switching allow-list/bypass or changing selected apps restarts TUN.
+        val policyBytes = (
+            (if (requestedAllowList.isNotEmpty()) "allow" else "bypass") + "\u0001" +
+                requestedPolicy.sorted().joinToString("\u0000") + "\u0002" +
+                requestedAllowList.sorted().joinToString("\u0000")
+            ).toByteArray(Charsets.UTF_8)
         val digest = MessageDigest.getInstance("SHA-256")
         val sessionMetadataBytes = preparedSession?.sessionConfig?.mtu
             ?.toString()?.toByteArray(Charsets.UTF_8) ?: byteArrayOf()
@@ -139,6 +149,8 @@ class NativeVpnSessionCoordinator(
                         configJson = configJson,
                         disallowedApplications = requestedPolicy,
                         preparedSession = preparedSession,
+                        // The typed snapshot also retains the allow-list for recovery/reconnect.
+
                         fingerprint = requestedFingerprint.copyOf(),
                     )
                     mutableState.value = SessionState.Connected
