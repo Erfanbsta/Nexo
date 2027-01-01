@@ -125,6 +125,7 @@ class NativeSubscriptionImporter(
         is ParsedNativeProfilePayload.ShareLink -> "VLESS"
         is ParsedNativeProfilePayload.GenericShareLink -> protocol.uppercase()
         is ParsedNativeProfilePayload.XrayJson -> "Xray JSON"
+        is ParsedNativeProfilePayload.CustomOutbound -> "CUSTOM"
     }
 
     private data class ImportOutcome(
