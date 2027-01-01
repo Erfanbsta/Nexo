@@ -460,7 +460,9 @@ internal fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    IconButton(
+                    CircleIconButton(
+                        icon = R.drawable.ic_search,
+                        description = if (profileSearchExpanded) "Close profile search" else "Search profiles",
                         onClick = {
                             if (profileSearchExpanded || profileQuery.isNotEmpty()) {
                                 profileSearchExpanded = false
@@ -469,17 +471,9 @@ internal fun HomeScreen(
                                 profileSearchExpanded = true
                             }
                         },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f), CircleShape),
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_search),
-                            contentDescription = if (profileSearchExpanded) "Close profile search" else "Search profiles",
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                        modifier = Modifier.size(44.dp),
+                        reduceMotion = reduceMotion,
+                    )
                     AnimatedVisibility(
                         visible = profileSearchExpanded || profileQuery.isNotEmpty(),
                         enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else
