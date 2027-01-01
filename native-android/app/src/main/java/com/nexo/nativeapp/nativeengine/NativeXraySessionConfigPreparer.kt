@@ -3,6 +3,7 @@ package com.nexo.nativeapp.nativeengine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.nexo.nativeapp.data.NativeProxyPreferences
 
 /**
  * Owns Xray session assembly and validates the canonical native-TUN config
@@ -21,11 +22,12 @@ class NativeXraySessionConfigPreparer internal constructor(
         mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU,
         dnsPolicy: NativeXrayDnsPolicy = NativeXrayDnsPolicy.ProfileDefault,
         customRoutingRules: List<NativeXrayRoutingRule> = emptyList(),
+        proxyPreferences: NativeProxyPreferences = NativeProxyPreferences(),
     ): Result {
         val assemblyStartedNanos = System.nanoTime()
         NativeDiagnosticsLogStore.info("Xray session config assembly started (mtu=$mtu, customRoutingRules=${customRoutingRules.size}).")
         val sessionConfig = try {
-            withContext(Dispatchers.Default) { assembler.assemble(rawConfig, mtu, dnsPolicy, customRoutingRules) }
+            withContext(Dispatchers.Default) { assembler.assemble(rawConfig, mtu, dnsPolicy, customRoutingRules, proxyPreferences) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: IllegalArgumentException) {
