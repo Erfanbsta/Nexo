@@ -4,7 +4,7 @@
 
 | Item | Reviewed |
 |---|---|
-| Nexo baseline | `main` at `7c44f8e0f3ecdf150cf72864e05429300c699cce` (PR #427 merged; stable `v6.2.0`) |
+| Nexo baseline | `main` at `30032694f47e6263fce41e5a2f0bd47e05409060` (PRs #427, #432, #433 and #434 merged; stable `v6.2.0`) |
 | Pinned engine | official libXray `v26.12.31`; embedded Xray-core `b1ed35bdafa1625a8764fe8df95009fc66df0841` |
 | Xray latest stable | `v26.12.31`, published 2026-12-31; GitHub marks it non-prerelease |
 | v2rayNG stable | `2.3.15`, commit `57907cf354d9769200ed4717b4430d605abe0952`, published 2026-11-01 |
@@ -33,7 +33,7 @@ Happ, Hiddify and NekoBox were not source-audited in this pass; use them as targ
 ### Engine-policy source review
 
 - `NativeXrayFinalMaskPolicy.kt` now uses the v26.12.31 TCP/UDP registries and typed bounded checks for the implemented mask settings, including Header-Custom, Filter, Proxy Protocol, Fragment, Noise, Salamander, Tsudoku, XDNS, Xicmp, TURN, XMC, Realm and UDPHop. QUIC parameter bounds and selected transport incompatibilities are checked. This is a preflight policy; it is not a generic editor or runtime/device evidence.
-- `NativeXraySocketPolicy.kt` restricts the pinned sockopt key set, validates TCP Fast Open representations, custom sockopts, Happy Eyeballs and bounded scalar/enum fields. Android socket ownership and `VpnService.protect` remain authoritative. Imported custom socket settings still require packaged-runtime and device behavior evidence.
+- `NativeXraySocketPolicy.kt` restricts the pinned sockopt key set and validates custom sockopts, Happy Eyeballs and bounded scalar/enum fields. A source cross-check against Xray-core `transport/internet/config.pb.go` found that the preflight accepted a non-existent `tcpFastOpen` key instead of the actual int32 `tfo` field, and omitted `receiveOriginalDestAddress`; PR #442 corrects the schema mismatch and adds rejection/acceptance fixtures. Android socket ownership and `VpnService.protect` remain authoritative. Imported custom socket settings still require packaged-runtime and device behavior evidence.
 - `NativeXrayDnsRoutingPolicy.kt` checks bounded DNS fields, query strategies, rule targets/references, balancer types/selectors and `userLevel`. The native TUN path rejects routing script and balancer health strategies that require an Observatory lifecycle Nexo does not own.
 - The raw JSON assembler rewrites imported inbounds to loopback and removes TLS certificate-bypass flags. Loopback services remain reachable by other apps on the same device; imported inbounds are not a supported profile feature and should be removed or explicitly disabled in a later hardening change. The effects of imported `log`, `api` and `metrics` sections still need a dedicated source/runtime review.
 
