@@ -1,5 +1,7 @@
 # Nexo project-wide reliability overhaul — 2026-12-31
 
+> **Historical baseline:** this review predates the current main baseline and is retained as a dated decision record. Its open findings must be rechecked against current source before implementation; use the living Master Development Plan and Compatibility Matrix for current status.
+
 **Reviewed baseline:** `main` at `4c9700dc0a08ef244d859b280b91bb4ac7fce2a6`  
 **Review type:** static source, repository and documentation review  
 **Validation performed:** source inspection only; no Gradle build, unit/instrumentation test, CI workflow, emulator, physical-device test, packet capture or release was run  
