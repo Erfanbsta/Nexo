@@ -151,10 +151,10 @@ class NativeVmessConfigConverterTest {
         assertEquals("fragment", finalMask.getJSONArray("tcp").getJSONObject(0).getString("type"))
         val udp = finalMask.getJSONArray("udp")
         assertEquals(2, udp.length())
-        assertEquals("noise", udp.getJSONObject(0).getString("type"))
-        assertEquals("mkcp-legacy", udp.getJSONObject(1).getString("type"))
-        assertEquals("wechat", udp.getJSONObject(1).getJSONObject("settings").getString("header"))
-        assertEquals("session-seed", udp.getJSONObject(1).getJSONObject("settings").getString("value"))
+        assertEquals("mkcp-legacy", udp.getJSONObject(0).getString("type"))
+        assertEquals("wechat", udp.getJSONObject(0).getJSONObject("settings").getString("header"))
+        assertEquals("session-seed", udp.getJSONObject(0).getJSONObject("settings").getString("value"))
+        assertEquals("noise", udp.getJSONObject(1).getString("type"))
     }
 
     @Test
