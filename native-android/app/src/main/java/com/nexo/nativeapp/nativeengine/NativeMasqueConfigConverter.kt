@@ -38,9 +38,8 @@ object NativeMasqueConfigConverter {
         val privateKey = parsed.userInfo.takeIf { it.isNotBlank() }?.let(NativeShareLink::decode)
         val publicKey = params["publickey"]?.takeIf { it.isNotBlank() }
         val suppliedAddresses = params["address"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
-        val hasWarpMaterial = privateKey != null || publicKey != null || suppliedAddresses != null
-        val addresses = suppliedAddresses?.ifEmpty { null }
-            ?: if (hasWarpMaterial) DEFAULT_WARP_ADDRESSES else null
+        val hasWarpMaterial = privateKey != null || publicKey != null
+        val addresses = if (hasWarpMaterial) suppliedAddresses?.ifEmpty { null } ?: DEFAULT_WARP_ADDRESSES else null
         val masqueSettings = JSONObject()
         params["host"]?.takeIf { it.isNotBlank() }?.let {
             require(it.length <= 253 && it.none(Char::isWhitespace) && '/' !in it && ':' !in it) {
