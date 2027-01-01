@@ -6,6 +6,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.util.Properties
+import java.util.zip.GZIPInputStream
 import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 
@@ -296,6 +297,16 @@ val prepareMasterDnsBinaries = tasks.register("prepareMasterDnsBinaries") {
     description = "Download and verify the pinned MasterDnsVPN Android client executables."
     outputs.dir(masterDnsJniLibs)
     doLast {
+        fun readTarHeader(input: InputStream, header: ByteArray): Boolean {
+            var offset = 0
+            while (offset < header.size) {
+                val count = input.read(header, offset, header.size - offset)
+                if (count < 0) return false
+                if (count > 0) offset += count
+            }
+            return true
+        }
+
         fun digest(file: File): String = file.inputStream().buffered().use { input ->
             val sha = MessageDigest.getInstance("SHA-256")
             val buffer = ByteArray(64 * 1024)
@@ -320,10 +331,11 @@ val prepareMasterDnsBinaries = tasks.register("prepareMasterDnsBinaries") {
             }
             try {
                 var found = false
-                java.util.zip.GZIPInputStream(connection.getInputStream().buffered()).use { tar ->
+                GZIPInputStream(connection.getInputStream().buffered()).use { tar ->
                     val header = ByteArray(512)
                     val buffer = ByteArray(64 * 1024)
-                    while (!found && tar.readNBytes(header, 0, header.size) == header.size && header[0] != 0.toByte()) {
+                    while (!found) {
+                        if (!readTarHeader(tar, header) || header[0] == 0.toByte()) break
                         val name = String(header, 0, 100, Charsets.US_ASCII).substringBefore('\u0000')
                         val size = String(header, 124, 12, Charsets.US_ASCII).trim { it <= ' ' }.toLong(8)
                         check(size in 0..64L * 1024L * 1024L) { "MasterDnsVPN archive entry is too large." }
