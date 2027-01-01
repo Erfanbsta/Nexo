@@ -1,6 +1,6 @@
 # Nexo Release Candidate Checklist
 
-**Prepared candidate:** `v6.3.0-beta.3`  
+**Prepared candidate:** `v6.3.0-beta.4`  
 This checklist is the hand-off gate for the next installable Native Android build. It does not authorize publishing a public release.
 
 ## Repository-side checks
@@ -19,7 +19,7 @@ This checklist is the hand-off gate for the next installable Native Android buil
 
 ## Beta functional smoke checks
 
-Run these focused checks on the exact `v6.3.0-beta.3` APK before broader device acceptance. Record the profile type and sanitized outcome; never include credentials, full subscription URLs or raw profile JSON in reports.
+Run these focused checks on the exact `v6.3.0-beta.4` APK before broader device acceptance. Record the profile type and sanitized outcome; never include credentials, full subscription URLs or raw profile JSON in reports.
 
 - [ ] Import one profile manually and confirm the success summary appears before leaving the import screen.
 - [ ] Import a list containing only already-imported profiles and confirm it reports the already-present count instead of a generic import failure.
@@ -33,7 +33,7 @@ Run these focused checks on the exact `v6.3.0-beta.3` APK before broader device 
 - [ ] Confirm Settings groups are easy to navigate: Network (Routing, DNS, Per-app VPN), Profiles (sort and subscriptions), Appearance, Notifications, GeoData, Diagnostics and About.
 - [ ] Verify existing Nexo visual identity remains intact: colors, cards, typography, icons, blur and animations.
 - [ ] Verify global search finds settings and profiles, opens Settings, and deep-links to Routing, DNS, Per-app VPN and Subscriptions.
-- [ ] Verify the Home screen has no Home/Settings bottom tab bar; Settings opens from the header, Ping is bottom-right, and Add/Search are bottom-left.
+- [ ] Verify the Home screen has no Home/Settings bottom tab bar; Settings is above Search on the left side of the Home header; Add is above Ping on the right, with the Nexo title centered.
 - [ ] Try malformed DNS/routing JSON and confirm it is rejected safely without changing the saved profile or active session.
 - [ ] Check GeoData update behavior with VPN disconnected; verify failed updates retain the previously installed data.
 
@@ -56,7 +56,7 @@ Run these focused checks on the exact `v6.3.0-beta.3` APK before broader device 
 Only after the exact merged revision has been built, the focused beta smoke checks have been reviewed, and the user explicitly approves beta publication:
 
 - [ ] Add the exact version section to `CHANGELOG.md`.
-- [ ] Choose `release_channel=beta` and tag exactly `v6.3.0-beta.3` for this candidate.
+- [ ] Choose `release_channel=beta` and tag exactly `v6.3.0-beta.4` for this candidate.
 - [ ] Run the manual workflow with `publish_release=false` first for validation.
 - [ ] Publish only after the signed APK, checksum, package ID, signing identity and versionCode have been reviewed.
 
