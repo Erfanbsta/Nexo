@@ -24,9 +24,10 @@ internal class NativeMasterDnsResource(
     private val service: VpnService,
     private val session: NativeMasterDnsSession,
 ) : Closeable {
-    private val directory = File(service.filesDir, DIRECTORY)
+    private val directory = File(service.noBackupFilesDir, DIRECTORY)
     private val socketName = "nexo-masterdns-" + UUID.randomUUID()
     @Volatile private var closed = false
+    @Volatile private var sessionInitialized = false
     private var protectServer: LocalServerSocket? = null
     private var process: Process? = null
 
@@ -60,7 +61,7 @@ internal class NativeMasterDnsResource(
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(READY_TIMEOUT_MILLIS)
         while (System.nanoTime() < deadline) {
             check(isAlive) { "The MasterDNS client stopped. Check the domain, key and encryption method." }
-            if (portAccepts()) {
+            if (sessionInitialized && portAccepts()) {
                 // The settings file contains the key and is no longer needed.
                 File(directory, "client_config.toml").delete()
                 NativeDiagnosticsLogStore.info("MasterDNS server session is ready.")
@@ -117,7 +118,10 @@ internal class NativeMasterDnsResource(
                 started.inputStream.bufferedReader().forEachLine { line ->
                     when {
                         "MTU tests failed" in line -> NativeDiagnosticsLogStore.warn("MasterDNS resolver tests failed.")
-                        "Session Initialized" in line -> NativeDiagnosticsLogStore.info("MasterDNS session initialized.")
+                        "Session Initialized" in line -> {
+                            sessionInitialized = true
+                            NativeDiagnosticsLogStore.info("MasterDNS session initialized.")
+                        }
                         "Client startup failed" in line -> NativeDiagnosticsLogStore.warn("MasterDNS rejected its settings.")
                     }
                 }
