@@ -453,7 +453,7 @@ private fun SplitTunnellingEditor(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        NexoTextField(value, { onValueChange(it.takeUtf8Bytes(64 * 1024)) }, "Excluded package names", minLines = 3, enabled = enabled)
+        NexoTextField(value, { onValueChange(it.takeUtf8Bytes(64 * 1024)) }, if (bypassSelectedApps) "Apps to bypass" else "Apps to proxy", minLines = 3, enabled = enabled)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(enabled = enabled, onClick = { query = ""; pickerOpen = true }) { Text("Choose installed apps") }
             TextButton(enabled = enabled, onClick = onSave) { Text("Save apps") }
