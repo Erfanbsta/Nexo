@@ -45,6 +45,7 @@ import com.nexo.nativeapp.ui.components.InsetDivider
 import com.nexo.nativeapp.ui.components.NavRow
 import com.nexo.nativeapp.ui.components.NexoTextField
 import com.nexo.nativeapp.ui.components.NexoMotion
+import com.nexo.nativeapp.ui.components.LocalReduceMotion
 import com.nexo.nativeapp.ui.components.SwitchRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -81,6 +82,7 @@ fun NativeNetworkSettingsScreen(
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
+    val reduceMotion = LocalReduceMotion.current
 
     // A null draft means "not edited": the field shows the stored value.
     var endpointDraft by remember { mutableStateOf<String?>(null) }
@@ -161,8 +163,8 @@ fun NativeNetworkSettingsScreen(
             )
             AnimatedVisibility(
                 visible = appsOpen,
-                enter = NexoMotion.revealEnter(false),
-                exit = NexoMotion.revealExit(false),
+                enter = NexoMotion.revealEnter(reduceMotion),
+                exit = NexoMotion.revealExit(reduceMotion),
             ) {
                 SplitTunnellingEditor(
                     value = blocked,
@@ -217,8 +219,8 @@ fun NativeNetworkSettingsScreen(
                     NavRow(R.drawable.ic_route, "Custom rules", RoutingPreset.summary(savedRules), onClick = { rulesOpen = !rulesOpen })
                     AnimatedVisibility(
                 visible = rulesOpen,
-                enter = NexoMotion.revealEnter(false),
-                exit = NexoMotion.revealExit(false),
+                enter = NexoMotion.revealEnter(reduceMotion),
+                exit = NexoMotion.revealExit(reduceMotion),
             ) {
                         Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
@@ -249,8 +251,8 @@ fun NativeNetworkSettingsScreen(
                 )
                 AnimatedVisibility(
                 visible = userAgentOpen,
-                enter = NexoMotion.revealEnter(false),
-                exit = NexoMotion.revealExit(false),
+                enter = NexoMotion.revealEnter(reduceMotion),
+                exit = NexoMotion.revealExit(reduceMotion),
             ) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NexoTextField(agent, { userAgentDraft = it.take(512) }, "User-Agent", enabled = !busy)
@@ -286,8 +288,8 @@ fun NativeNetworkSettingsScreen(
                     ) { customOpen = !customOpen }
                     AnimatedVisibility(
                 visible = customOpen,
-                enter = NexoMotion.revealEnter(false),
-                exit = NexoMotion.revealExit(false),
+                enter = NexoMotion.revealEnter(reduceMotion),
+                exit = NexoMotion.revealExit(reduceMotion),
             ) {
                         Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
