@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Current roadmap baseline:** `main` at `bb8f1ed555089071da11a3aa1252a88b588ec504` after PR #426; stable release `v6.2.0`. Phase 1 engine update to libXray/Xray `v26.12.31` is prepared on a dedicated PR branch; Nexo build/JVM tests, packaged-runtime acceptance and physical-device verification remain pending. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
+**Current roadmap baseline:** `main` at `7c44f8e0f3ecdf150cf72864e05429300c699cce` after PR #427; stable release `v6.2.0`. The owner reports a green post-merge build; exact task/run ID was not provided. The v26.12.31 engine pin and provenance are merged. Packaged-runtime config-test/instrumentation and physical-device acceptance remain pending. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
 **Pinned engine:** official libXray `v26.12.31`, embedding Xray-core commit `b1ed35bdafa1625a8764fe8df95009fc66df0841`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
@@ -10,7 +10,16 @@
 
 ## Current execution order (2027-01-01)
 
-The Phase Zero audit, parity matrix, blockers and prioritized tasks are in [NEXO_FULL_CLIENT_AUDIT.md](NEXO_FULL_CLIENT_AUDIT.md). Where the baseline details below differ from it, the audit is newer.
+The current source review, stable/pre-release v2rayNG comparison, blockers and prioritized tasks are in [NEXO_FULL_CLIENT_AUDIT.md](NEXO_FULL_CLIENT_AUDIT.md). The roadmap phase status is tracked below; runtime/device evidence remains in [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md).
+
+## Current roadmap phase status (owner-approved roadmap, 2027-01-01)
+
+| Phase | Status | Exit evidence / remaining gate |
+|---|---|---|
+| 0 — Full repository and competitor audit | Audit baseline complete; targeted reviews remain iterative | Nexo screens/navigation, service lifecycle, FinalMask/Sockopt/DNS-routing policies, v2rayNG 2.3.15 stable vs 2.4.10 pre-release, pinned Xray and gap ledger documented. Happ/Hiddify/NekoBox, performance, battery, accessibility, vulnerability/SBOM and full licensing reviews are deferred to the relevant later phases. |
+| 1 — Xray engine/version maturity | Engine pin and provenance complete | PR #427 merged: official libXray/Xray 26.12.31, AAR checksum, ABI/API inspection and schema updates. Owner reports a green post-merge build. Packaged-runtime golden tests and physical-device acceptance remain pending; do not infer them from a build. |
+| 2 — Protocol completeness | Next implementation phase | Begin with MASQUE URI import, custom outbound JSON import/export semantics and per-protocol round-trip/negative fixtures. Keep XDRIVE explicitly rejected pending its own Android lifecycle/security design. |
+| 3–9 | Not started as complete phases | Continue in dependency order after protocol audit and implementation. |
 
 ## 1. Product objective
 
