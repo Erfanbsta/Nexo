@@ -224,9 +224,9 @@ internal fun HomeScreen(
     // Long-press selection; it is active while at least one server is checked.
     var checkedIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     val visibleIds = if (tab == 0) {
-        filteredLocal.map { it.id }
+        local.map { it.id }
     } else {
-        sourceList.flatMap { filteredMembersBySource[it.id].orEmpty() }.map { it.id }.distinct()
+        sourceList.flatMap { membersBySource[it.id].orEmpty() }.map { it.id }.distinct()
     }
     // Ignore ids that were deleted or are on the other tab.
     val checked = checkedIds.filter { it in visibleIds }
