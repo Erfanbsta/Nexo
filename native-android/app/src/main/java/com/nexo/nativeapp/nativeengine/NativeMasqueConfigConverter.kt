@@ -1,0 +1,132 @@
+package com.nexo.nativeapp.nativeengine
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Converts v2rayNG-compatible MASQUE/WARP share links into the pinned Xray outbound schema. */
+object NativeMasqueConfigConverter {
+    fun convert(link: String): String {
+        val parsed = NativeShareLink.parse(link, "MASQUE", defaultPort = 443)
+        require(parsed.scheme == "masque") { "Only MASQUE share links are supported." }
+        require(parsed.params.isNotEmpty()) { "MASQUE link is missing its query parameters." }
+        val params = parsed.params
+        val allowed = setOf(
+            "type", "security", "alpn", "sni", "peer", "fp", "path", "host",
+            "headers", "publickey", "address", "dns", "pcs", "vcn", "ech",
+        )
+        require(params.keys.all { it in allowed }) {
+            "Unsupported MASQUE options cannot be represented safely."
+        }
+        require(params["type"].isNullOrBlank() || params["type"] == "masque") {
+            "MASQUE link type is invalid."
+        }
+        require(params["security"].isNullOrBlank() || params["security"].equals("tls", true)) {
+            "MASQUE requires TLS security."
+        }
+        val alpn = params["alpn"]?.trim()?.ifEmpty { null } ?: "h3"
+        require(alpn == "h2" || alpn == "h3") { "MASQUE ALPN must be h2 or h3." }
+        val sni = params["sni"]?.takeIf { it.isNotBlank() }
+        val peer = params["peer"]?.takeIf { it.isNotBlank() }
+        require(sni == null || peer == null || sni.equals(peer, true)) {
+            "MASQUE sni and peer options conflict."
+        }
+        val fingerprint = params["fp"]?.takeIf { it.isNotBlank() }
+        require(fingerprint == null || fingerprint.lowercase() in FINGERPRINTS) {
+            "Unsupported MASQUE TLS fingerprint."
+        }
+        val headers = parseHeaders(params["headers"])
+        val privateKey = parsed.userInfo.takeIf { it.isNotBlank() }?.let(NativeShareLink::decode)
+        val publicKey = params["publickey"]?.takeIf { it.isNotBlank() }
+        val addresses = params["address"]?.split(',')?.map(String::trim)?.filter(String::isNotEmpty)
+        val hasWarpMaterial = privateKey != null || publicKey != null || addresses != null
+        val masqueSettings = JSONObject()
+        params["host"]?.takeIf { it.isNotBlank() }?.let {
+            require(it.length <= 253 && it.none(Char::isWhitespace) && '/' !in it && ':' !in it) {
+                "MASQUE host is invalid."
+            }
+            masqueSettings.put("host", it)
+        }
+        params["path"]?.takeIf { it.isNotBlank() }?.let {
+            require(it.length <= 4096 && it.startsWith('/') && !it.contains('{') && !it.contains('}')) {
+                "MASQUE path is invalid."
+            }
+            masqueSettings.put("path", it)
+        }
+        if (headers.isNotEmpty()) masqueSettings.put("headers", headers)
+        if (hasWarpMaterial) {
+            require(!privateKey.isNullOrBlank() && !publicKey.isNullOrBlank() && !addresses.isNullOrEmpty()) {
+                "MASQUE WARP requires private key, public key and address."
+            }
+            require(privateKey.length <= 8192 && publicKey.length <= 8192 && addresses.size <= 2) {
+                "MASQUE WARP key or address data is too large."
+            }
+            addresses.forEach { address ->
+                require(address.length <= 64 && address.matches(Regex("[0-9a-fA-F:.]+/[0-9]{1,3}"))) {
+                    "MASQUE WARP address must be an IP prefix."
+                }
+            }
+            masqueSettings.put(
+                "warp",
+                JSONObject()
+                    .put("privateKey", privateKey)
+                    .put("publicKey", publicKey)
+                    .put("address", JSONArray(addresses)),
+            )
+        }
+        val stream = JSONObject()
+            .put("method", "masque")
+            .put("security", "tls")
+            .put("masqueSettings", masqueSettings)
+        val tls = JSONObject().put("alpn", JSONArray().put(alpn))
+        (sni ?: peer)?.let { tls.put("serverName", it) }
+        fingerprint?.let { tls.put("fingerprint", it) }
+        params["pcs"]?.takeIf { it.isNotBlank() }?.let {
+            val pin = it.replace(":", "")
+            require(pin.matches(Regex("[0-9a-fA-F]{64}"))) { "MASQUE certificate pin must be a SHA-256 hash." }
+            tls.put("pinnedPeerCertSha256", pin)
+        }
+        params["vcn"]?.takeIf { it.isNotBlank() }?.let { tls.put("verifyPeerCertByName", it) }
+        params["ech"]?.takeIf { it.isNotBlank() }?.let { tls.put("echConfigList", it) }
+        stream.put("tlsSettings", tls)
+
+        val settings = JSONObject().put("address", parsed.host).put("port", parsed.port)
+        params["dns"]?.takeIf { it.isNotBlank() }?.let { raw ->
+            val servers = raw.split(',').map(String::trim)
+            require(servers.size <= 8 && servers.all { it.isNotBlank() && it.length <= 253 }) {
+                "MASQUE DNS list is invalid."
+            }
+            settings.put("remoteDNS", JSONArray(servers))
+        }
+        return NativeStreamSettings.config("masque", settings, stream)
+    }
+
+    private fun parseHeaders(raw: String?): JSONObject {
+        if (raw.isNullOrBlank()) return JSONObject()
+        require(raw.length <= 8192) { "MASQUE headers are too large." }
+        val input = try { JSONObject(raw) } catch (_: Exception) {
+            throw IllegalArgumentException("MASQUE headers must be a JSON object.")
+        }
+        require(input.length() <= 32) { "MASQUE has too many custom headers." }
+        val result = JSONObject()
+        val seen = mutableSetOf<String>()
+        for (key in input.keys()) {
+            val value = input.opt(key)
+            require(key.matches(Regex("[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}")) && value is String &&
+                value.length <= 4096 && value.none { it == '\r' || it == '\n' || it.code == 0 }) {
+                "MASQUE contains an invalid HTTP header."
+            }
+            val normalized = key.lowercase()
+            require(normalized !in RESERVED_HEADERS && seen.add(normalized)) {
+                "MASQUE header '$key' is reserved or duplicated."
+            }
+            result.put(key, value)
+        }
+        return result
+    }
+
+    private val RESERVED_HEADERS = setOf("host", "capsule-protocol")
+    private val FINGERPRINTS = setOf(
+        "chrome", "firefox", "safari", "ios", "android", "edge", "360", "qq",
+        "random", "randomized", "randomizednoalpn", "unsafe",
+    )
+}
