@@ -237,7 +237,7 @@ internal object NativeStreamSettings {
     fun config(protocol: String, settings: JSONObject, stream: JSONObject?): String {
         val outbound = JSONObject().put("tag", "proxy").put("protocol", protocol).put("settings", settings)
         stream?.let { outbound.put("streamSettings", it) }
-        return JSONObject().put("log", JSONObject().put("loglevel", "warning"))
+        return JSONObject().put("log", JSONObject().put("access", "none").put("loglevel", "warning"))
             .put("outbounds", JSONArray().put(outbound).put(JSONObject().put("protocol", "freedom").put("tag", "direct")))
             .put("routing", JSONObject().put("domainStrategy", "AsIs")
                 .put("rules", JSONArray().put(JSONObject().put("type", "field").put("outboundTag", "proxy").put("network", "tcp,udp"))))
