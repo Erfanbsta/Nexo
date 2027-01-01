@@ -48,7 +48,7 @@ class NativeVpnSessionPreparationUseCase(
         }
         val (selection, storedSelectedApps, storedNetwork, perAppEnabled, bypassSelected) = preferenceSnapshot
         NativeDiagnosticsLogStore.info("Preference snapshot ready (selectedApps=${storedSelectedApps.size}, perAppEnabled=$perAppEnabled, dnsMode=${storedNetwork.dnsMode}, customDnsConfigured=${!storedNetwork.customDnsEndpoint.isNullOrBlank()}, routingRulesUnreadable=${storedNetwork.routingRulesUnreadable}).")
-        if (preferenceSnapshot.proxyPort !in 1..65535) return Outcome.PreferenceReadFailed
+        if (preferenceSnapshot.proxyPort !in 1024..65535) return Outcome.PreferenceReadFailed
         if (selection.isNullOrBlank()) {
             NativeDiagnosticsLogStore.warn("VPN preparation stopped: no profile is selected.")
             return Outcome.NoProfileSelected
