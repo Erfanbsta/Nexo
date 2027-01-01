@@ -239,6 +239,7 @@ internal fun HomeScreen(
     // Ignore ids that were deleted or are on the other tab.
     val checked = checkedIds.filter { it in visibleIds }
     val selecting = checked.isNotEmpty()
+    val failedVisibleIds = if (testing) emptyList() else visibleIds.filter { ping.latencies[it] == -1L }
     fun toggle(id: String) {
         checkedIds = if (id in checked) checked - id else checked + id
     }
@@ -451,31 +452,39 @@ internal fun HomeScreen(
         }
         item(key = "profile-search") {
             GlassCard {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        if (profileQuery.isEmpty()) {
-                            Text(
-                                "Search profiles by name, group or protocol",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodyMedium,
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(Modifier.weight(1f)) {
+                            if (profileQuery.isEmpty()) {
+                                Text(
+                                    "Search profiles by name, group or protocol",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                            BasicTextField(
+                                value = profileQuery,
+                                onValueChange = { profileQuery = it.take(120) },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                ),
                             )
                         }
-                        BasicTextField(
-                            value = profileQuery,
-                            onValueChange = { profileQuery = it.take(120) },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                            ),
-                        )
+                        if (profileQuery.isNotEmpty()) {
+                            TextButton(onClick = { profileQuery = "" }) { Text("Clear") }
+                        }
                     }
-                    if (profileQuery.isNotEmpty()) {
-                        TextButton(onClick = { profileQuery = "" }) { Text("Clear") }
+                    if (!selecting && failedVisibleIds.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { checkedIds = failedVisibleIds }) {
+                                Text("Select failed (${failedVisibleIds.size})")
+                            }
+                        }
                     }
                 }
             }
