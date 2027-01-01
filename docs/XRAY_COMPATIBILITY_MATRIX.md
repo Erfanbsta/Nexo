@@ -3,9 +3,9 @@
 **Engine pin:** official libXray `v26.12.31`  
 **Embedded Xray-core:** `b1ed35bdafa1625a8764fe8df95009fc66df0841`  
 **Last source review:** 2027-01-01  
-**Current repository baseline:** `7c44f8e0f3ecdf150cf72864e05429300c699cce` (PR #427 merged; owner reports a green post-merge build; packaged-runtime and device acceptance remain pending)  
+**Current repository baseline:** `823dbc423ffd70fa1ae070077f624cc76fd27ae5` (PR #427 merged; owner reports a green post-merge build; packaged-runtime and device acceptance remain pending)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
-**Phase 1 note:** The v26.12.31 engine pin and source-level Tsudoku/`userLevel` schema updates are merged in PR #427. The owner reports a green post-merge build; no packaged-runtime or device evidence is recorded, so capability states remain conservative.
+**Phase 1 note:** The v26.12.31 engine pin and source-level Tsudoku/`userLevel` schema updates are merged in PR #427. The owner reports a green post-merge build; no packaged-runtime or device evidence is recorded, so capability states remain conservative.\n\n**Phase 2 source update:** MASQUE/WARP URI conversion and Android deep-link dispatch, standalone Custom Outbound JSON preservation/resolution, and WireGuard remoteDNS mapping are implemented in the Phase 2 PR. These remain Import-supported until packaged libXray config-test evidence exists; no physical-device verification is claimed.
 
 
 ## Audit update (2027-01-01)
@@ -36,13 +36,13 @@ A check in one column never implies a check in another. A resolver unit test is 
 | HTTP proxy | `NativeHttpConfigConverter`, resolver dispatch | Import-supported | PR #353 baseline fixture; golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
 | HTTPS proxy | TLS-capable HTTP converter and resolver dispatch (PR #344) | Import-supported | PR #353 baseline fixture; golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
 | Hysteria2 / hy2 | `NativeHysteria2ConfigConverter`, resolver dispatch (PR #344); URI hardening in PR #349; the share-link compatibility follow-up accepts legacy `insecure=1` without emitting removed `allowInsecure` | Import-supported; TLS certificate verification remains enabled even when the legacy bypass flag is present | New `insecure=1` pinned-runtime golden fixture golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
-| Raw Xray JSON | bounded payload parser and resolver pass-through | Import-supported only; pass-through is not schema validation | Runtime validator exists in app path; per-feature results not recorded | Not recorded |
-| WireGuard link / wg-quick `.conf` | `NativeWireGuardConfigConverter`, resolver dispatch | Import-supported | Desktop Xray `run -test` of a generated config passed; packaged Android runtime not verified | No physical-device evidence |
+| Raw Xray JSON | bounded payload parser and resolver pass-through | Import-supported only; pass-through is not schema validation | Runtime validator exists in app path; per-feature results not recorded | Not recorded |\n| Standalone Custom Outbound JSON | `NativeCustomOutboundConfigConverter`; one outbound object is wrapped at resolve time, while the original JSON remains encrypted/stored/exported unchanged | Import-supported; protocol allowlist and compatibility-policy checks apply | Positive/negative parser, converter and resolver fixtures authored; not executed | No physical-device evidence |
+| WireGuard link / wg-quick `.conf` | `NativeWireGuardConfigConverter`, resolver dispatch; share-link dns and wg-quick Interface DNS map to Xray settings.remoteDNS | Import-supported | Desktop Xray `run -test` of a generated config passed; remoteDNS regression fixtures authored, packaged Android runtime not verified | No physical-device evidence |
 | WireGuard outbound in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `wireguard` | Import-supported | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
 | MASQUE outbound/transport in raw Xray JSON | outbound protocol allow-list and proxy-outbound selection include `masque`; stream config passes through | Import-supported (raw JSON only); no MASQUE URI importer | libXray config-test runs during session preparation; no dedicated golden result recorded | Not recorded |
 | SOCKS4 / SOCKS4a | no converter; deliberately rejected | Unsupported / intentionally rejected | N/A | N/A |
 | WireGuard URI / wg-quick `.conf` | `NativeWireGuardConfigConverter`, `NativeProfilePayloadParser`, `NativeProfileConfigResolver` | Import-supported; URI and wg-quick text are converted to Xray WireGuard outbound JSON. wg-quick DNS, firewall hooks and OS routing directives are not represented by this converter. | Unit fixtures added for URI and `.conf` conversion; packaged pinned-runtime config-test not yet verified | No physical-device evidence |
-| MASQUE URI | no complete Nexo share-link converter | Not audited | Not recorded | Not recorded |
+| MASQUE URI | `NativeMasqueConfigConverter`, `NativeProfilePayloadParser`, `NativeProfileConfigResolver`, Android VIEW intent/manifest | Import-supported; supports h2/h3 and optional WARP fields in v2rayNG URI format | Converter/parser/resolver fixtures authored; packaged-runtime test not executed | No physical-device evidence |
 
 ## Transport inventory
 
