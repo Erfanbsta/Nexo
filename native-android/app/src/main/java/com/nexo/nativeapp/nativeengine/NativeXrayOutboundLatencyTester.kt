@@ -9,9 +9,10 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
 /**
- * Measures outbound latency with the upstream libXray pingBatch API.
+ * Measures profile latency using the appropriate probe for each supported profile type.
  *
- * libXray explicitly forbids pingBatch while its managed VPN instance is running.
+ * Native Xray profiles use libXray pingBatch, which is only available while disconnected.
+ * MasterDNS profiles use a separate bounded DNS resolver round-trip probe.
  * The Home screen therefore exposes this tester only in the disconnected state.
  * libXray accepts up to five configs per native call; two such calls run concurrently,
  * allowing up to ten configs to be measured at once without violating its batch limit.
