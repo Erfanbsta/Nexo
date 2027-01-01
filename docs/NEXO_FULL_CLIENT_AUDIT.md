@@ -4,7 +4,7 @@
 
 | Item | Reviewed |
 |---|---|
-| Nexo baseline | `main` at `7c44f8e0f3ecdf150cf72864e05429300c699cce` (PR #427 merged; stable `v6.2.0`) |
+| Nexo baseline | `main` at `30032694f47e6263fce41e5a2f0bd47e05409060` (PRs #427, #432, #433 and #434 merged; stable `v6.2.0`) |
 | Pinned engine | official libXray `v26.12.31`; embedded Xray-core `b1ed35bdafa1625a8764fe8df95009fc66df0841` |
 | Xray latest stable | `v26.12.31`, published 2026-12-31; GitHub marks it non-prerelease |
 | v2rayNG stable | `2.3.15`, commit `57907cf354d9769200ed4717b4430d605abe0952`, published 2026-11-01 |
@@ -138,7 +138,7 @@ The Phase 2 implementation PR now adds MASQUE/WARP URI import and Android VIEW r
 |---|---|---|
 | 1 | Record the exact green post-merge build task/run; execute packaged-libXray instrumentation golden tests when a device is available | PR #427 merged; owner reports build green, packaged runtime/device gates remain open |
 | 2 | Pin libXray `v26.12.31`, migrate `sudoku` to `tsudoku`, and cover the new `userLevel` matcher | Complete in merged PR #427; runtime/device validation remains pending |
-| 3 | Remove or explicitly disable unsupported imported inbounds; audit imported `log`, `api`, `metrics` and `stats` controls | Security hardening PR; source/runtime review required |
+| 3 | Reject imported inbounds (this PR; source-only until tests run); audit imported `log`, `api`, `metrics` and `stats` controls | Inbound exposure rejection proposed; root-level runtime controls still need source/runtime review |
 | 4 | Subscription traffic/expiry info and optional auto update | |
 | 5 | Profile search | |
 | 6 | Latency test for the active connection | |
