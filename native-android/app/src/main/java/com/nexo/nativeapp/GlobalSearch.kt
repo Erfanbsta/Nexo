@@ -17,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.text.BasicTextField
@@ -38,18 +37,18 @@ private data class GlobalSearchEntry(
 )
 
 private val globalSearchEntries = listOf(
-    GlobalSearchEntry("Routing", "Network traffic rules and presets", "network route geoip geosite iran bypass proxy direct block", R.drawable.ic_route, "network:routing"),
-    GlobalSearchEntry("DNS", "DNS provider and custom DoH", "resolver cloudflare google quad9 doh dns", R.drawable.ic_globe, "network:dns"),
-    GlobalSearchEntry("Per-app VPN", "Choose apps that bypass the VPN", "application package split tunnelling apps", R.drawable.ic_apps, "network:apps"),
-    GlobalSearchEntry("Subscriptions", "Manage subscription sources and User-Agent", "cloud update refresh user agent", R.drawable.ic_cloud, "network:subscriptions"),
-    GlobalSearchEntry("Sort order", "Change how configurations are arranged", "profiles configs name ping order", R.drawable.ic_list, "settings"),
-    GlobalSearchEntry("Theme", "Light, dark and system appearance", "appearance color light dark system", R.drawable.ic_moon, "settings"),
-    GlobalSearchEntry("Text size", "Adjust interface text scale", "font typography scale accessibility", R.drawable.ic_text_size, "settings"),
-    GlobalSearchEntry("Animations", "Enable or reduce interface motion", "motion transition animation", R.drawable.ic_motion, "settings"),
-    GlobalSearchEntry("Haptic feedback", "Vibration feedback preferences", "vibration tactile feedback", R.drawable.ic_vibrate, "settings"),
-    GlobalSearchEntry("Config name", "Show the active configuration in notifications", "notification connected profile name", R.drawable.ic_info, "settings"),
-    GlobalSearchEntry("Traffic speed", "Show live traffic speed in notifications", "notification download upload traffic", R.drawable.ic_download, "settings"),
-    GlobalSearchEntry("Asset files", "Manage GeoIP and GeoSite data", "assets geodata geoip geosite routing data update", R.drawable.ic_file, "settings"),
+    GlobalSearchEntry("Routing", "Network traffic rules and presets", "settings network route geoip geosite iran bypass proxy direct block", R.drawable.ic_route, "network:routing"),
+    GlobalSearchEntry("DNS", "DNS provider and custom DoH", "settings resolver cloudflare google quad9 doh dns", R.drawable.ic_globe, "network:dns"),
+    GlobalSearchEntry("Per-app VPN", "Choose apps that bypass the VPN", "settings application package split tunnelling apps", R.drawable.ic_apps, "network:apps"),
+    GlobalSearchEntry("Subscriptions", "Manage subscription sources and User-Agent", "settings cloud update refresh user agent", R.drawable.ic_cloud, "network:subscriptions"),
+    GlobalSearchEntry("Sort order", "Change how configurations are arranged", "settings profiles configs name ping order", R.drawable.ic_list, "settings"),
+    GlobalSearchEntry("Theme", "Light, dark and system appearance", "settings appearance color light dark system", R.drawable.ic_moon, "settings"),
+    GlobalSearchEntry("Text size", "Adjust interface text scale", "settings font typography scale accessibility appearance", R.drawable.ic_text_size, "settings"),
+    GlobalSearchEntry("Animations", "Enable or reduce interface motion", "settings motion transition animation appearance", R.drawable.ic_motion, "settings"),
+    GlobalSearchEntry("Haptic feedback", "Vibration feedback preferences", "settings vibration tactile feedback", R.drawable.ic_vibrate, "settings"),
+    GlobalSearchEntry("Config name", "Show the active configuration in notifications", "settings notification connected profile name notifications", R.drawable.ic_info, "settings"),
+    GlobalSearchEntry("Traffic speed", "Show live traffic speed in notifications", "settings notification download upload traffic notifications", R.drawable.ic_download, "settings"),
+    GlobalSearchEntry("Asset files", "Manage GeoIP and GeoSite data", "settings assets file files geodata geoip geosite routing data update", R.drawable.ic_file, "settings"),
     GlobalSearchEntry("Logs", "Connection events and diagnostics", "diagnostics errors debug events", R.drawable.ic_log, "logs"),
     GlobalSearchEntry("Info", "Application version and update information", "about version updates release", R.drawable.ic_info, "about"),
     GlobalSearchEntry("Add configuration", "Import or create a configuration", "add import paste qr file manual config", R.drawable.ic_plus, "config:add"),
@@ -66,7 +65,7 @@ internal fun GlobalSearchDialog(
     val normalized = query.trim()
     val results = remember(normalized, profiles) {
         val settings = globalSearchEntries.filter { entry ->
-            normalized.isEmpty() || listOf(entry.title, entry.description, entry.keywords)
+            normalized.isEmpty() || normalized.equals("settings", ignoreCase = true) || listOf(entry.title, entry.description, entry.keywords)
                 .any { it.contains(normalized, ignoreCase = true) }
         }
         val configs = profiles.filter { profile ->
