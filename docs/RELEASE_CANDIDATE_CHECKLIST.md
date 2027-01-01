@@ -1,6 +1,6 @@
 # Nexo Release Candidate Checklist
 
-**Prepared candidate:** `v6.3.0-beta.1`  
+**Prepared candidate:** `v6.3.0-beta.2`  
 This checklist is the hand-off gate for the next installable Native Android build. It does not authorize publishing a public release.
 
 ## Repository-side checks
@@ -19,7 +19,7 @@ This checklist is the hand-off gate for the next installable Native Android buil
 
 ## Beta functional smoke checks
 
-Run these focused checks on the exact `v6.3.0-beta.1` APK before broader device acceptance. Record the profile type and sanitized outcome; never include credentials, full subscription URLs or raw profile JSON in reports.
+Run these focused checks on the exact `v6.3.0-beta.2` APK before broader device acceptance. Record the profile type and sanitized outcome; never include credentials, full subscription URLs or raw profile JSON in reports.
 
 - [ ] Import one profile manually and confirm the success summary appears before leaving the import screen.
 - [ ] Import a list containing only already-imported profiles and confirm it reports the already-present count instead of a generic import failure.
@@ -54,7 +54,7 @@ Run these focused checks on the exact `v6.3.0-beta.1` APK before broader device 
 Only after the exact merged revision has been built, the focused beta smoke checks have been reviewed, and the user explicitly approves beta publication:
 
 - [ ] Add the exact version section to `CHANGELOG.md`.
-- [ ] Choose `release_channel=beta` and tag exactly `v6.3.0-beta.1` for this candidate.
+- [ ] Choose `release_channel=beta` and tag exactly `v6.3.0-beta.2` for this candidate.
 - [ ] Run the manual workflow with `publish_release=false` first for validation.
 - [ ] Publish only after the signed APK, checksum, package ID, signing identity and versionCode have been reviewed.
 
