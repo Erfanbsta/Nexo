@@ -969,7 +969,7 @@ internal object NativeXrayFinalMaskPolicy {
     private fun normalize(value: String): String =
         value.replace('ſ', 's').replace('K', 'k').lowercase(Locale.ROOT)
 
-    private val TSUDOKU_UUID_PATTERN = Regex("""(?i)^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}|\\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\}|urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$""")
+    private val TSUDOKU_UUID_PATTERN = Regex("""(?i)^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}|\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}|urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$""")
     private val RANGE_PATTERN = Regex("""^(-?\d+)(?:-(-?\d+))?$""")
     private val BANDWIDTH_PATTERN = Regex("""^([0-9]+(?:\.[0-9]*)?|\.[0-9]+)\s*(b|bps|k|kb|kbps|m|mb|mbps|g|gb|gbps|t|tb|tbps)?$""", RegexOption.IGNORE_CASE)
     private val INT32_RANGE = Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()
