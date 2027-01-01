@@ -13,7 +13,7 @@
 - Custom outbound import is intentionally limited to the pinned Xray outbound protocol allowlist and known top-level outbound fields. Unknown top-level fields, malformed settings, XDRIVE, and compatibility-policy failures are rejected rather than silently dropped.
 - Audited WireGuard conversion and closed the identified remoteDNS loss: dns from share links and DNS from wg-quick [Interface] are now mapped to Xray WireGuard settings.remoteDNS with bounds. Conflicting aliases, blank values, unknown share-link query keys and unsupported wg-quick options (including OS routing/firewall hooks) are rejected rather than silently discarded.
 - Reviewed the existing Hysteria2 converter and regression suite: v2/hy2, TLS verification, Salamander, UDPHop port ranges/interval, QUIC force-brutal bandwidth semantics, aliases and invalid values already have explicit positive/negative fixtures. No global Hysteria2 interval preference is added because that is an app-wide behavior/editor feature outside safe URI conversion.
-- Added converter, parser, resolver and Android share-intent fixtures for MASQUE and standalone custom outbound; extended WireGuard fixtures to assert DNS preservation.
+- Added converter, parser, resolver and Android share-intent fixtures for MASQUE and standalone custom outbound; extended WireGuard fixtures to assert DNS preservation. Added optional Android instrumentation golden cases that invoke the packaged libXray testXray API for MASQUE h3, custom VLESS outbound and WireGuard remoteDNS. They are authored but intentionally not executed.
 
 ## Compatibility and security boundaries
 
@@ -21,7 +21,7 @@
 - WARP requires a private key in URI userinfo and publickey; address defaults match v2rayNG when omitted, and partial key material is rejected. MASQUE remoteDNS defaults are aligned with the upstream client. The pinned Xray path-template variables are preserved only when they are in the official allowlist.
 - MASQUE always uses TLS and never emits allowInsecure. Reserved HTTP headers (Host, Capsule-Protocol) and malformed header names/values are rejected.
 - XDRIVE remains unsupported and intentionally rejected by Nexo's compatibility policy. This PR does not add XDRIVE URI/JSON support or weaken that policy.
-- WireGuard DNS mapping is source-level conversion only; Android UDP/TUN reachability and runtime behavior are not certified.
+- WireGuard and MASQUE remoteDNS are restricted to numeric IP literals without hostname resolution. DNS mapping is source-level conversion only; Android UDP/TUN reachability and runtime behavior are not certified.
 - Hysteria2 fixtures are source tests, not evidence that a packaged Android libXray runtime accepted them or that UDP traffic works.
 
 ## Evidence still required
