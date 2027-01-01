@@ -73,7 +73,6 @@ internal object NativeXrayDnsRoutingPolicy {
         require(tag == null || tag is String) { "Xray DNS tag must be a string." }
     }
 
-
     /**
      * Xray accepts a nameserver as an address string or as its advanced object form.
      * Validate the JSON envelope here; address/domain semantics remain with Xray.
@@ -92,6 +91,11 @@ internal object NativeXrayDnsRoutingPolicy {
                     require(!value.has(key) || value.opt(key) is String) {
                         "Xray DNS server $key must be a string."
                     }
+                }
+                val queryStrategy = value.opt("queryStrategy")
+                require(queryStrategy == null || queryStrategy is String &&
+                    (queryStrategy.isEmpty() || queryStrategy.lowercase(Locale.ROOT) in dnsQueryStrategies)) {
+                    "Xray DNS server queryStrategy is unsupported."
                 }
                 listOf("skipFallback", "finalQuery", "disableCache", "serveStale").forEach { key ->
                     require(!value.has(key) || value.opt(key) is Boolean) {
