@@ -53,16 +53,23 @@ class NativeVpnSessionPreparationUseCase(
             NativeDiagnosticsLogStore.warn("VPN preparation stopped: no profile is selected.")
             return Outcome.NoProfileSelected
         }
+        // Preserve the existing split-tunneling behavior: saved app exclusions
+        // remain active by default. The new per-app toggle adds allow-list mode;
+        // it must not silently disable previously configured bypass entries.
         val selectedApplications = try {
-            if (perAppEnabled && !preferenceSnapshot.proxyOnlyMode) {
+            if (!preferenceSnapshot.proxyOnlyMode) {
                 AppPreferencesRepository.validateBlockedApplications(storedSelectedApps)
             } else emptyList()
         } catch (failure: IllegalArgumentException) {
             NativeDiagnosticsLogStore.warnFailure("Per-app proxy policy validation", failure)
             return Outcome.InvalidSplitTunnelPolicy
         }
-        val excludedApplications = selectedApplications.takeIf { bypassSelected }.orEmpty()
-        val allowedApplications = selectedApplications.takeUnless { bypassSelected }.orEmpty()
+        val excludedApplications = selectedApplications
+            .takeIf { !perAppEnabled || bypassSelected }
+            .orEmpty()
+        val allowedApplications = selectedApplications
+            .takeIf { perAppEnabled && !bypassSelected }
+            .orEmpty()
         NativeDiagnosticsLogStore.info(
             "Per-app policy validated (enabled=$perAppEnabled, mode=${if (bypassSelected) "bypass" else "allow_list"}, selectedApps=${selectedApplications.size}).",
         )
