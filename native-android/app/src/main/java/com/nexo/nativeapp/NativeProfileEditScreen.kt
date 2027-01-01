@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.domain.QrCode
 import com.nexo.nativeapp.migration.NativeProfilePayloadParser
 import com.nexo.nativeapp.migration.ConfigDraft
+import com.nexo.nativeapp.nativeengine.NativeMasterDnsLink
+import com.nexo.nativeapp.nativeengine.NativeMasterDnsProfile
+import com.nexo.nativeapp.ui.components.CheckRow
 import com.nexo.nativeapp.ui.components.ActionBar
 import com.nexo.nativeapp.ui.components.BackHeader
 import com.nexo.nativeapp.ui.components.BarAction
@@ -53,6 +56,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private class Notice(val title: String, val text: String)
+
+private val MASTER_DNS_ENCRYPTION_METHODS = listOf("None", "XOR", "ChaCha20", "AES-128-GCM", "AES-192-GCM", "AES-256-GCM")
 
 /**
  * Field editor for a share link, with the raw config behind "Advanced". The plaintext payload
@@ -75,7 +80,16 @@ internal fun NativeProfileEditScreen(
     // [base] is the raw text; [fields] holds what the user typed on top of it.
     var base by remember(initialPayload) { mutableStateOf(initialPayload) }
     var fields by remember(initialPayload) { mutableStateOf(ConfigDraft.fromLink(initialPayload)?.copy(name = profileName)) }
-    var advancedOpen by remember { mutableStateOf(fields == null) }
+    val initialMasterDns = remember(initialPayload) {
+        runCatching {
+            if (NativeMasterDnsLink.isLink(initialPayload)) NativeMasterDnsLink.decode(initialPayload) else null
+        }.getOrNull()
+    }
+    var masterDnsDomains by remember(initialPayload) { mutableStateOf(initialMasterDns?.domains?.joinToString("\n").orEmpty()) }
+    var masterDnsKey by remember(initialPayload) { mutableStateOf(initialMasterDns?.encryptionKey.orEmpty()) }
+    var masterDnsMethod by remember(initialPayload) { mutableStateOf(initialMasterDns?.encryptionMethod ?: 1) }
+    var masterDnsResolvers by remember(initialPayload) { mutableStateOf(initialMasterDns?.resolvers?.joinToString("\n").orEmpty()) }
+    var advancedOpen by remember { mutableStateOf(fields == null && initialMasterDns == null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
@@ -88,10 +102,30 @@ internal fun NativeProfileEditScreen(
     val clipboard = LocalClipboardManager.current
 
     // An untouched form keeps the stored link byte for byte.
+    val masterDnsDirty = initialMasterDns != null && (
+        masterDnsDomains != initialMasterDns.domains.joinToString("\n") ||
+            masterDnsKey != initialMasterDns.encryptionKey ||
+            masterDnsMethod != initialMasterDns.encryptionMethod ||
+            masterDnsResolvers != initialMasterDns.resolvers.joinToString("\n")
+        )
     fun parsed(): ConfigDraft? = ConfigDraft.fromLink(base)?.copy(name = fields?.name.orEmpty())
-    fun payload(): String = fields?.takeIf { it != parsed() }?.toLink() ?: base
+    fun payload(): String {
+        if (initialMasterDns != null) {
+            if (!masterDnsDirty && name == profileName) return initialPayload
+            return NativeMasterDnsLink.encode(
+                NativeMasterDnsProfile(
+                    name = name.trim(),
+                    domains = NativeMasterDnsProfile.splitList(masterDnsDomains).map { it.trimEnd('.').lowercase() },
+                    encryptionKey = masterDnsKey.trim(),
+                    encryptionMethod = masterDnsMethod,
+                    resolvers = NativeMasterDnsProfile.splitList(masterDnsResolvers),
+                ),
+            )
+        }
+        return fields?.takeIf { it != parsed() }?.toLink() ?: base
+    }
     val rawText = runCatching { payload() }.getOrDefault(base)
-    val dirty = name != profileName || rawText != initialPayload ||
+    val dirty = name != profileName || rawText != initialPayload || masterDnsDirty ||
         fields?.let { it != parsed() } == true
 
     fun attempt(failureTitle: String, block: suspend CoroutineScope.() -> Unit) {
@@ -140,27 +174,67 @@ internal fun NativeProfileEditScreen(
                 LabeledField("Name", name, { name = it.take(120); error = null }, enabled = !busy)
             }
         }
+        if (initialMasterDns != null) {
+            GlassCard {
+                Text("MasterDNS settings", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.titleMedium)
+                NexoTextField(
+                    masterDnsDomains,
+                    { masterDnsDomains = it.take(4096); error = null },
+                    "Tunnel domains",
+                    minLines = 2,
+                    enabled = !busy,
+                )
+                NexoTextField(
+                    masterDnsKey,
+                    { masterDnsKey = it.take(256); error = null },
+                    "Encryption key (not required for None)",
+                    enabled = !busy,
+                )
+                Text("Encryption method", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
+                MASTER_DNS_ENCRYPTION_METHODS.forEachIndexed { index, label ->
+                    CheckRow(label, null, selected = masterDnsMethod == index, enabled = !busy) {
+                        masterDnsMethod = index
+                        error = null
+                    }
+                }
+                NexoTextField(
+                    masterDnsResolvers,
+                    { masterDnsResolvers = it.take(16 * 1024); error = null },
+                    "DNS resolvers (IP, IP:port or CIDR; one per line)",
+                    minLines = 4,
+                    enabled = !busy,
+                )
+                Text(
+                    "Resolver comments starting with # are ignored. DNS-over-HTTPS and DNS-over-TLS resolver URLs are not supported by this client integration yet.",
+                    Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         GlassCard {
-            NavRow(
-                R.drawable.ic_chip,
-                if (testing) "Testing…" else "Test config",
-                if (dirty) "Save first" else null,
-                onClick = {
-                    if (!dirty) {
-                        attempt("Config test failed") {
-                            testing = true
-                            try {
-                                notice = Notice("Xray config test", onTest())
-                            } finally {
-                                testing = false
+            if (initialMasterDns == null) {
+                NavRow(
+                    R.drawable.ic_chip,
+                    if (testing) "Testing…" else "Test config",
+                    if (dirty) "Save first" else null,
+                    onClick = {
+                        if (!dirty) {
+                            attempt("Config test failed") {
+                                testing = true
+                                try {
+                                    notice = Notice("Xray config test", onTest())
+                                } finally {
+                                    testing = false
+                                }
                             }
                         }
-                    }
-                },
-            )
-            InsetDivider()
-            NavRow(R.drawable.ic_file, "Advanced (raw config)", if (advancedOpen) "Hide" else null, onClick = { advancedOpen = !advancedOpen })
-            if (advancedOpen) {
+                    },
+                )
+                InsetDivider()
+                NavRow(R.drawable.ic_file, "Advanced (raw config)", if (advancedOpen) "Hide" else null, onClick = { advancedOpen = !advancedOpen })
+            }
+            if (advancedOpen && initialMasterDns == null) {
                 Text(
                     "Keep the full configuration intact when changing one value. Removing transport, TLS or authentication fields can stop the config from connecting.",
                     Modifier.padding(horizontal = 16.dp),

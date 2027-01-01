@@ -24,9 +24,11 @@ internal class NativeMasterDnsResource(
     private val service: VpnService,
     private val session: NativeMasterDnsSession,
 ) : Closeable {
-    private val directory = File(service.filesDir, DIRECTORY)
+    private val directory = File(service.noBackupFilesDir, DIRECTORY)
+    private val resolverDirectory = File(service.noBackupFilesDir, RESOLVER_DIRECTORY)
     private val socketName = "nexo-masterdns-" + UUID.randomUUID()
     @Volatile private var closed = false
+    @Volatile private var sessionInitialized = false
     private var protectServer: LocalServerSocket? = null
     private var process: Process? = null
 
@@ -44,9 +46,14 @@ internal class NativeMasterDnsResource(
             directory.deleteRecursively()
             check(directory.mkdirs()) { "MasterDNS private directory could not be created." }
             val config = File(directory, "client_config.toml")
-            val resolvers = File(directory, "client_resolvers.txt")
+            check(resolverDirectory.isDirectory || resolverDirectory.mkdirs()) {
+                "MasterDNS resolver cache directory could not be created."
+            }
+            val resolvers = File(resolverDirectory, session.resolverCacheFileName())
+            if (!resolvers.isFile || resolvers.length() !in 1..MAX_RESOLVER_CACHE_BYTES) {
+                resolvers.writeText(session.resolversFile())
+            }
             config.writeText(session.clientToml(socketName))
-            resolvers.writeText(session.resolversFile())
             startProtectServer()
             val started = ProcessBuilder(
                 binary.absolutePath,
@@ -60,7 +67,7 @@ internal class NativeMasterDnsResource(
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(READY_TIMEOUT_MILLIS)
         while (System.nanoTime() < deadline) {
             check(isAlive) { "The MasterDNS client stopped. Check the domain, key and encryption method." }
-            if (portAccepts()) {
+            if (sessionInitialized && portAccepts()) {
                 // The settings file contains the key and is no longer needed.
                 File(directory, "client_config.toml").delete()
                 NativeDiagnosticsLogStore.info("MasterDNS server session is ready.")
@@ -117,7 +124,10 @@ internal class NativeMasterDnsResource(
                 started.inputStream.bufferedReader().forEachLine { line ->
                     when {
                         "MTU tests failed" in line -> NativeDiagnosticsLogStore.warn("MasterDNS resolver tests failed.")
-                        "Session Initialized" in line -> NativeDiagnosticsLogStore.info("MasterDNS session initialized.")
+                        "Session Initialized" in line -> {
+                            sessionInitialized = true
+                            NativeDiagnosticsLogStore.info("MasterDNS session initialized.")
+                        }
                         "Client startup failed" in line -> NativeDiagnosticsLogStore.warn("MasterDNS rejected its settings.")
                     }
                 }
@@ -149,6 +159,8 @@ internal class NativeMasterDnsResource(
     companion object {
         const val BINARY = "libmasterdnsvpn.so"
         private const val DIRECTORY = "masterdns-session"
+        private const val RESOLVER_DIRECTORY = "masterdns-resolvers"
+        private const val MAX_RESOLVER_CACHE_BYTES = 1024L * 1024L
         private const val READY_TIMEOUT_MILLIS = 75_000L
     }
 }

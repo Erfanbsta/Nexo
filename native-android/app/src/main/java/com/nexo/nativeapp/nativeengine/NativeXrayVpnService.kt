@@ -414,6 +414,9 @@ class NativeXrayVpnService : VpnService() {
     }
 
     /** Verify the in-process libXray runtime, TUN ownership and authenticated packet path. */
+    internal val hasMasterDnsSession: Boolean
+        get() = runtimeMasterDns != null
+
     internal suspend fun verifyRuntimeHealth(
         packetPathProbe: NativeAuthenticatedPacketPathProbe,
     ): Boolean {
@@ -438,8 +441,19 @@ class NativeXrayVpnService : VpnService() {
             NativeDiagnosticsLogStore.warn("Runtime health check failed before packet-path verification.")
             return false
         }
-        // Periodic HTTPS probes would drop a slow but working DNS tunnel; watch its client instead.
-        runtimeMasterDns?.let { return it.isAlive && isRuntimeSessionCommitted() }
+        // MasterDNS needs a longer, less frequent end-to-end check; process liveness alone
+        // cannot prove that its DNS resolvers still carry traffic.
+        runtimeMasterDns?.let { tunnel ->
+            if (!tunnel.isAlive || !isRuntimeSessionCommitted()) return false
+            val dnsProbe = NativeAuthenticatedPacketPathProbe(
+                NativeAuthenticatedPacketPathProbe.MAX_TIMEOUT_MILLIS,
+                NativeAuthenticatedPacketPathProbe.MAX_TIMEOUT_MILLIS,
+            )
+            val dnsReadiness = dnsProbe.verifyEngineReadiness()
+            NativeDiagnosticsLogStore.info("MasterDNS packet-path health probe result=$dnsReadiness.")
+            return dnsReadiness == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady &&
+                isRuntimeSessionCommitted()
+        }
         val readiness = packetPathProbe.verifyEngineReadiness()
         NativeDiagnosticsLogStore.info("Engine readiness probe result=$readiness.")
         if (readiness != NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) return false

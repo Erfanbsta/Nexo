@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -30,6 +31,21 @@ class NativeMasterDnsTest {
         assertThrows(IllegalArgumentException::class.java) {
             NativeMasterDnsProfile("x", listOf("v.example.com"), "k", 1, listOf("dns.example.com"))
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasterDnsProfile("x", listOf("v.example.com"), "k", 1, listOf("192.0.2.0/16"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasterDnsProfile("x", listOf("v.example.com"), "k", 1, listOf("192.0.2.0/24"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasterDnsProfile(
+                "Too many MTU probes",
+                (1..16).map { "d$it.example.com" },
+                "k",
+                1,
+                (1..9).map { "192.0.2.$it" },
+            )
+        }
     }
 
     @Test
@@ -46,4 +62,46 @@ class NativeMasterDnsTest {
         NativeXrayConfigAssembler().assemble(NativeSocksConfigConverter.convert("socks://192.0.2.1:1080"))
         NativeXrayConfigAssembler().assemble(NativeHttpConfigConverter.convert("http://192.0.2.1:8080"))
     }
+
+    @Test
+    fun supportsUpstreamResolverRangesAndCommentLines() {
+        val resolvers = NativeMasterDnsProfile.splitList(
+            "# preferred resolvers\n192.0.2.0/26:5353\n2001:db8::/126\n8.8.8.8 # fallback",
+        )
+        assertEquals(listOf("192.0.2.0/26:5353", "2001:db8::/126", "8.8.8.8"), resolvers)
+        NativeMasterDnsProfile("Ranges", listOf("v.example.com"), "key", 1, resolvers)
+    }
+
+    @Test
+    fun encryptionMethodNoneDoesNotRequireAKey() {
+        val noEncryption = NativeMasterDnsProfile("No encryption", listOf("v.example.com"), "", 0, listOf("192.0.2.1"))
+        val decoded = NativeMasterDnsLink.decode(NativeMasterDnsLink.encode(noEncryption))
+        assertEquals(0, decoded.encryptionMethod)
+        assertEquals("", decoded.encryptionKey)
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasterDnsProfile("Missing key", listOf("v.example.com"), "", 1, listOf("192.0.2.1"))
+        }
+    }
+
+    @Test
+    fun generatedClientConfigUsesCurrentUpstreamResolverDefaults() {
+        val session = NativeMasterDnsSession(profile, 18000, "user", "pass")
+        val config = session.clientToml("name")
+        assertTrue(config.contains("RESOLVER_BALANCING_STRATEGY = 9"))
+        assertTrue(config.contains("PACKET_DUPLICATION_COUNT = 3"))
+        assertTrue(config.contains("SETUP_PACKET_DUPLICATION_COUNT = 4"))
+        assertTrue(config.contains("AUTO_SAVE_RANKED_RESOLVERS = true"))
+        assertTrue(config.contains("MIN_DOWNLOAD_MTU = 100"))
+        assertTrue(config.contains("MTU_TEST_PARALLELISM = 8"))
+        val same = NativeMasterDnsSession(profile, 18001, "different-user", "different-pass")
+        assertEquals(session.resolverCacheFileName(), same.resolverCacheFileName())
+        val other = NativeMasterDnsSession(
+            NativeMasterDnsProfile("Test", listOf("v.example.com"), "different-key", 1, profile.resolvers),
+            18001,
+            "other-user",
+            "other-pass",
+        )
+        assertNotEquals(session.resolverCacheFileName(), other.resolverCacheFileName())
+    }
+
 }

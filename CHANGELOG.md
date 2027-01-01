@@ -2,8 +2,17 @@
 
 ## Unreleased
 
+## 6.3.0-beta.5
+
 ### New features
-- MasterDnsVPN (DNS tunnel) configs: add them by hand or import `masterdns://` links. ARM devices only.
+- Add MasterDnsVPN (DNS tunnel) profiles through manual creation and `masterdns://` import on ARM devices.
+
+### MasterDNS improvements
+- Add structured editing for saved MasterDNS profiles.
+- Support upstream resolver CIDR ranges, optional resolver ports and comment lines.
+- Allow the no-encryption mode without requiring an unused key.
+- Wait for the upstream tunnel session before completing startup and use periodic authenticated packet-path health checks.
+- Keep temporary MasterDNS credentials/configuration outside Android backup and align resolver-balancing defaults with upstream.
 
 ### Fixes
 - SOCKS, HTTP and custom-outbound configs connect again; they were rejected for not disabling Xray access logs.
