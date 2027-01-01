@@ -60,7 +60,7 @@ object NativeMasqueConfigConverter {
             }
             masqueSettings.put("path", it)
         }
-        if (headers.isNotEmpty()) masqueSettings.put("headers", headers)
+        if (headers.length() > 0) masqueSettings.put("headers", headers)
         if (hasWarpMaterial) {
             val warpPrivateKey = requireNotNull(privateKey?.takeIf { it.isNotBlank() }) {
                 "MASQUE WARP requires a private key."
