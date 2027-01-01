@@ -24,6 +24,7 @@ Run these focused checks on the exact beta APK before broader device acceptance.
 - [ ] Import a mixed subscription and confirm added/already-present/skipped counts are understandable.
 - [ ] Refresh one subscription and use Update all; confirm partial failures and skipped entries are reported and existing profiles are preserved when entries are skipped.
 - [ ] Open a profile editor and confirm QUIC, Advanced and Multiplex/XUDP sections expand/collapse correctly; active Fragment/Multiplex state remains visible while collapsed.
+- [ ] Run a batch ping and confirm Select failed selects only unreachable visible profiles; review the selection before deleting anything (there is no automatic deletion).
 - [ ] Toggle Fragment and verify unrelated TCP/UDP/QUIC FinalMask entries remain intact; inspect saved/exported profile data after editing.
 - [ ] Exercise VLESS/VMess Multiplex/XUDP and Hysteria2 QUIC options only with known compatible test servers; treat them as experimental until packaged-runtime and device evidence is recorded.
 - [ ] Confirm Settings groups are easy to navigate: Network (Routing, DNS, Per-app VPN), Profiles (sort and subscriptions), Appearance, Notifications, GeoData, Diagnostics and About.
