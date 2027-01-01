@@ -27,7 +27,37 @@ class NativeXrayConfigAssembler(
         // only its private GeoData directory and service-owned TUN descriptor.
         config.remove("env")
         removeInsecureTlsFlags(config)
-        canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns"))
+        canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns", "api", "metrics", "log"))
+        require(!config.has("api")) {
+            "Imported Xray API services are not supported; Nexo does not own an API listener."
+        }
+        require(!config.has("metrics")) {
+            "Imported Xray metrics services are not supported; Nexo does not own a metrics listener."
+        }
+        if (config.has("log")) {
+            val log = config.optJSONObject("log")
+                ?: throw IllegalArgumentException("Xray log configuration must be an object.")
+            canonicalize(log, setOf("access", "error", "logLevel", "dnsLog", "maskAddress"))
+            for (destination in listOf("access", "error")) {
+                val value = log.opt(destination)
+                require(value == null || value is String && (value.isEmpty() || value == "none")) {
+                    "File-based Xray $destination logs are not supported by Nexo."
+                }
+            }
+            val level = log.opt("logLevel")
+            require(level == null || level is String &&
+                level.lowercase() in setOf("debug", "info", "warning", "error", "none")) {
+                "Xray logLevel is unsupported."
+            }
+            val dnsLog = log.opt("dnsLog")
+            require(dnsLog == null || dnsLog is Boolean) {
+                "Xray dnsLog must be Boolean."
+            }
+            val maskAddress = log.opt("maskAddress")
+            require(maskAddress == null || maskAddress is String) {
+                "Xray maskAddress must be a string."
+            }
+        }
         val importedInbounds = config.opt("inbounds")
         require(importedInbounds == null || importedInbounds is JSONArray && importedInbounds.length() == 0) {
             "Imported Xray inbounds are not supported; Nexo owns the only VPN TUN inbound."
