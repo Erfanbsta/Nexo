@@ -339,14 +339,68 @@ internal fun HomeScreen(
                 .padding(horizontal = 18.dp)
                 .padding(top = insets.top)
         ) {
-            Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp)) {
-                Text("Nexo", Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Box(Modifier.align(Alignment.CenterStart)) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     CircleIconButton(
                         R.drawable.ic_settings,
                         "Settings",
                         onOpenSettings,
                         Modifier.size(44.dp),
+                        reduceMotion = reduceMotion,
+                    )
+                    CircleIconButton(
+                        R.drawable.ic_search,
+                        "Search Nexo",
+                        { globalSearchOpen = true },
+                        Modifier.size(44.dp),
+                        reduceMotion = reduceMotion,
+                    )
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(
+                        "Nexo",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        Modifier.onGloballyPositioned {
+                            addAnchor = Rect(it.positionOnScreen(), it.size.toSize())
+                        },
+                    ) {
+                        CircleIconButton(
+                            R.drawable.ic_plus,
+                            if (menuOpen) "Close add menu" else "Add",
+                            { menuOpen = !menuOpen },
+                            rotationDegrees = if (menuOpen) 45f else 0f,
+                            reduceMotion = reduceMotion,
+                        )
+                    }
+                    PingTestButton(
+                        onClick = {
+                            if (testing) {
+                                if (!ping.cancelling) {
+                                    pingCancelledByUser = true
+                                    if (haptics) NexoHaptics.tick(hapticContext)
+                                    runPingTest()
+                                }
+                            } else if (state == State.Disconnected && summaries.isNotEmpty()) {
+                                runPingTest()
+                            }
+                        },
+                        enabled = (!ping.cancelling && (testing || state == State.Disconnected)) &&
+                            summaries.isNotEmpty(),
+                        loading = testing && !ping.cancelling,
                         reduceMotion = reduceMotion,
                     )
                 }
@@ -441,17 +495,10 @@ internal fun HomeScreen(
             }
         }
         item { Box(Modifier.size(12.dp)) }
-        if (tab == 1 && sourceList.isNotEmpty()) item(key = "subscription-collapse-all") {
+        if (tab == 1 && sourceList.size > 1) item(key = "subscription-update-all") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
-                if (sourceList.size > 1) {
-                    TextButton(enabled = !subscriptions.busy, onClick = { subscriptions.refreshAll(sourceList) }) {
-                        Text("Update all")
-                    }
-                }
-                TextButton(onClick = {
-                    collapsedSourceIds = if (collapsedSourceIds.containsAll(sourceList.map { it.id })) emptySet() else sourceList.map { it.id }.toSet()
-                }) {
-                    Text(if (collapsedSourceIds.containsAll(sourceList.map { it.id })) "Expand all subscriptions" else "Collapse all subscriptions")
+                TextButton(enabled = !subscriptions.busy, onClick = { subscriptions.refreshAll(sourceList) }) {
+                    Text("Update all")
                 }
             }
         }
@@ -498,56 +545,6 @@ internal fun HomeScreen(
         }
         item { Box(Modifier.size(8.dp)) }
     }
-            }
-            if (!selecting) {
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = insets.bottom + 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.onGloballyPositioned {
-                                addAnchor = Rect(it.positionOnScreen(), it.size.toSize())
-                            },
-                        ) {
-                            CircleIconButton(
-                                R.drawable.ic_plus,
-                                if (menuOpen) "Close add menu" else "Add",
-                                { menuOpen = !menuOpen },
-                                rotationDegrees = if (menuOpen) 45f else 0f,
-                                reduceMotion = reduceMotion,
-                            )
-                        }
-                        CircleIconButton(
-                            R.drawable.ic_search,
-                            "Search Nexo",
-                            { globalSearchOpen = true },
-                            Modifier.size(44.dp),
-                            reduceMotion = reduceMotion,
-                        )
-                    }
-                    Box(Modifier.weight(1f))
-                    PingTestButton(
-                        onClick = {
-                            if (testing) {
-                                if (!ping.cancelling) {
-                                    pingCancelledByUser = true
-                                    if (haptics) NexoHaptics.tick(hapticContext)
-                                    runPingTest()
-                                }
-                            } else if (state == State.Disconnected && summaries.isNotEmpty()) {
-                                runPingTest()
-                            }
-                        },
-                        enabled = (!ping.cancelling && (testing || state == State.Disconnected)) &&
-                            summaries.isNotEmpty(),
-                        loading = testing && !ping.cancelling,
-                        reduceMotion = reduceMotion,
-                    )
-                }
             }
         }
 
