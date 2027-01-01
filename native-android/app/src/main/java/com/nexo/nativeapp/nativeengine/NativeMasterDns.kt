@@ -54,7 +54,7 @@ class NativeMasterDnsProfile(
             val port = cidr.groupValues[3].takeIf(String::isNotEmpty)?.toIntOrNull()
             val maxPrefix = if (':' in address) 128 else 32
             return NativeIpLiteral.isValid(address) &&
-                prefix in 0..maxPrefix &&
+                prefix in (maxPrefix - MAX_CIDR_HOST_BITS)..maxPrefix &&
                 (port == null || port in 1..65535)
         }
 
@@ -68,8 +68,18 @@ class NativeMasterDnsProfile(
         }
     }
 
+    private fun expandedResolverCount(value: String): Long {
+        val cidr = CIDR_RESOLVER.matchEntire(value) ?: return 1L
+        val address = cidr.groupValues[1].removePrefix("[").removeSuffix("]")
+        val prefix = cidr.groupValues[2].toInt()
+        val addressBits = if (':' in address) 128 else 32
+        return 1L shl (addressBits - prefix)
+    }
+
     companion object {
         const val MAX_RESOLVERS = 1024
+        const val MAX_EXPANDED_RESOLVERS = 4096
+        private const val MAX_CIDR_HOST_BITS = 12
         private val CIDR_RESOLVER = Regex("^(.+)/(\\d{1,3})(?::(\\d{1,5}))?$")
         val DEFAULT_RESOLVERS = listOf("8.8.8.8", "1.1.1.1")
 
