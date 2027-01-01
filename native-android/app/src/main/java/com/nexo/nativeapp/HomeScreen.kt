@@ -16,6 +16,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateFloatAsState
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -572,8 +574,8 @@ internal fun HomeScreen(
                 itemsIndexed(members, key = { _, it -> "${source.id}-${it.id}" }) { index, profile ->
                     AnimatedVisibility(
                         visible = expanded,
-                        enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else expandVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
-                        exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else shrinkVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
+                        enter = NexoMotion.revealEnter(reduceMotion),
+                        exit = NexoMotion.revealExit(reduceMotion),
                     ) {
                         row(profile, index + 1, members.size + 1, Modifier.animateItem().alive(life, "${source.id}-${profile.id}"))
                     }
@@ -634,11 +636,16 @@ private fun SourceHeader(
                 color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        val chevronRotation by animateFloatAsState(
+            targetValue = if (expanded) 90f else 0f,
+            animationSpec = if (reduceMotion) tween(0) else tween(220, easing = NexoMotion.Easing),
+            label = "subscription-chevron",
+        )
         IconButton(onClick = onToggleExpanded, modifier = Modifier.size(42.dp)) {
             Icon(
                 painterResource(R.drawable.ic_chevron),
                 if (expanded) "Collapse ${source.displayName}" else "Expand ${source.displayName}",
-                Modifier.size(20.dp).graphicsLayer { rotationZ = if (expanded) 90f else 0f },
+                Modifier.size(20.dp).graphicsLayer { rotationZ = chevronRotation },
             )
         }
         SyncButton(

@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,8 @@ import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.InsetDivider
 import com.nexo.nativeapp.ui.components.NavRow
 import com.nexo.nativeapp.ui.components.NexoTextField
+import com.nexo.nativeapp.ui.components.NexoMotion
+import com.nexo.nativeapp.ui.components.LocalReduceMotion
 import com.nexo.nativeapp.ui.components.SwitchRow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +82,7 @@ fun NativeNetworkSettingsScreen(
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
+    val reduceMotion = LocalReduceMotion.current
 
     // A null draft means "not edited": the field shows the stored value.
     var endpointDraft by remember { mutableStateOf<String?>(null) }
@@ -157,7 +161,11 @@ fun NativeNetworkSettingsScreen(
                 blocked.lineSequence().count { it.isNotBlank() }.let { if (it == 1) "1 app" else "$it apps" },
                 onClick = { appsOpen = !appsOpen },
             )
-            if (appsOpen) {
+            AnimatedVisibility(
+                visible = appsOpen,
+                enter = NexoMotion.revealEnter(reduceMotion),
+                exit = NexoMotion.revealExit(reduceMotion),
+            ) {
                 SplitTunnellingEditor(
                     value = blocked,
                     onValueChange = { blockedDraft = it },
@@ -209,7 +217,11 @@ fun NativeNetworkSettingsScreen(
                         InsetDivider(16.dp)
                     }
                     NavRow(R.drawable.ic_route, "Custom rules", RoutingPreset.summary(savedRules), onClick = { rulesOpen = !rulesOpen })
-                    if (rulesOpen) {
+                    AnimatedVisibility(
+                visible = rulesOpen,
+                enter = NexoMotion.revealEnter(reduceMotion),
+                exit = NexoMotion.revealExit(reduceMotion),
+            ) {
                         Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 "One rule per line, for example: domain:example.com => direct. Matchers: domain, ip, cidr, geoip, geosite. " +
@@ -237,7 +249,11 @@ fun NativeNetworkSettingsScreen(
                     if (userAgent.isNullOrBlank()) "Default" else "Custom",
                     onClick = { userAgentOpen = !userAgentOpen },
                 )
-                if (userAgentOpen) {
+                AnimatedVisibility(
+                visible = userAgentOpen,
+                enter = NexoMotion.revealEnter(reduceMotion),
+                exit = NexoMotion.revealExit(reduceMotion),
+            ) {
                     Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NexoTextField(agent, { userAgentDraft = it.take(512) }, "User-Agent", enabled = !busy)
                         TextButton(
@@ -270,7 +286,11 @@ fun NativeNetworkSettingsScreen(
                         selected = selectedDns == "custom",
                         enabled = !busy,
                     ) { customOpen = !customOpen }
-                    if (customOpen) {
+                    AnimatedVisibility(
+                visible = customOpen,
+                enter = NexoMotion.revealEnter(reduceMotion),
+                exit = NexoMotion.revealExit(reduceMotion),
+            ) {
                         Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 "HTTPS resolver URL, plus a numeric IP that pins the resolver hostname before Xray starts.",

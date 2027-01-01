@@ -23,6 +23,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.AnimatedVisibility
+import com.nexo.nativeapp.ui.components.NexoMotion
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -130,22 +132,28 @@ internal fun NativeSettingsScreen(
         SectionCaption("Profiles")
         GlassCard {
             NavRow(R.drawable.ic_list, "Sort order", serverSort.label, onClick = { sortOpen = !sortOpen })
-            if (sortOpen) {
-                ServerSort.entries.forEach { choice ->
-                    InsetDivider()
-                    Box(Modifier.padding(start = 50.dp)) {
-                        CheckRow(choice.label, null, selected = choice == serverSort) {
-                            scope.launch { preferences.setServerSort(choice.key) }
+            AnimatedVisibility(
+                visible = sortOpen,
+                enter = NexoMotion.revealEnter(reduceMotionPreference || forceReduceMotion),
+                exit = NexoMotion.revealExit(reduceMotionPreference || forceReduceMotion),
+            ) {
+                Column {
+                    ServerSort.entries.forEach { choice ->
+                        InsetDivider()
+                        Box(Modifier.padding(start = 50.dp)) {
+                            CheckRow(choice.label, null, selected = choice == serverSort) {
+                                scope.launch { preferences.setServerSort(choice.key) }
+                            }
                         }
                     }
-                }
-                if (serverSort == ServerSort.PING) {
-                    Text(
-                        "Uses the last ping test on Home.",
-                        Modifier.padding(start = 66.dp, end = 16.dp, bottom = 10.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (serverSort == ServerSort.PING) {
+                        Text(
+                            "Uses the last ping test on Home.",
+                            Modifier.padding(start = 66.dp, end = 16.dp, bottom = 10.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             InsetDivider()
