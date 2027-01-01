@@ -400,7 +400,7 @@ internal fun HomeScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxWidth().weight(1f).nestedScroll(life.scrollConnection),
-                contentPadding = PaddingValues(bottom = insets.bottom + if (selecting) 180.dp else 28.dp),
+                contentPadding = PaddingValues(bottom = if (selecting) insets.bottom + 180.dp else 16.dp),
             ) {
         val row: @Composable (ProfileReference, Int, Int, Modifier) -> Unit = { profile, index, count, itemModifier ->
             GroupedRow(index, count, itemModifier.then(slideIn)) {
@@ -499,6 +499,7 @@ internal fun HomeScreen(
         item { Box(Modifier.size(8.dp)) }
     }
             }
+            if (!selecting) {
             Row(
                 Modifier.fillMaxWidth().padding(top = 8.dp, bottom = insets.bottom + 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -530,6 +531,7 @@ internal fun HomeScreen(
                     loading = testing && !ping.cancelling,
                     reduceMotion = reduceMotion,
                 )
+            }
             }
         }
 
