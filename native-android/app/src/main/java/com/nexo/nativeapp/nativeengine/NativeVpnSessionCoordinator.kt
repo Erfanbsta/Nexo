@@ -153,7 +153,7 @@ class NativeVpnSessionCoordinator(
                         fingerprint = requestedFingerprint.copyOf(),
                     )
                     mutableState.value = SessionState.Connected
-                    NativeDiagnosticsLogStore.info("VPN coordinator entered Connected state after authenticated packet-path verification.")
+                    NativeDiagnosticsLogStore.info("Native session entered Connected state after mode-specific readiness verification.")
                     startHealthMonitor()
                 } catch (failure: Throwable) {
                     NativeDiagnosticsLogStore.warnFailure("VPN coordinator engine startup", failure)
