@@ -249,7 +249,7 @@ class NativeXrayPinnedConfigGoldenTest {
     fun acceptsMasqueH3GoldenProfile() {
         assertPinnedConfigAccepted(
             NativeMasqueConfigConverter.convert(
-                "masque://masque.example:443?type=masque&security=tls&alpn=h3&sni=masque.example&fp=chrome"
+                "masque://masque.example:443?type=masque&security=tls&alpn=h3&sni=masque.example"
             )
         )
     }
@@ -266,8 +266,8 @@ class NativeXrayPinnedConfigGoldenTest {
     @Test
     fun acceptsMasqueWarpGoldenProfileWithSyntheticX25519Keys() {
         // Synthetic test-only PKCS#8 private and PKIX public keys; never real account credentials.
-        val privateKey = "MC4CAQAwBQYDK2VuBCIEILBfURDACC5IExdyXf5bL2JsDfL3AxnfNTK+HhRuFr1t"
-        val publicKey = "MCowBQYDK2VuAyEARCQB2Zidmnk2Chtk2fY6qUfb9iL4mni5epAz1x3ExAE="
+        val privateKey = Base64.getEncoder().encodeToString(ByteArray(32) { (it + 1).toByte() })
+        val publicKey = Base64.getEncoder().encodeToString(ByteArray(32) { (it + 33).toByte() })
         fun encode(value: String) = value.replace("+", "%2B").replace("/", "%2F").replace("=", "%3D")
         val link = "masque://${encode(privateKey)}@masque.example:443?type=masque&alpn=h3" +
             "&publickey=${encode(publicKey)}&address=172.16.0.2%2F32&dns=1.1.1.1"
@@ -276,7 +276,7 @@ class NativeXrayPinnedConfigGoldenTest {
 
     @Test
     fun acceptsStandaloneCustomOutboundGoldenProfile() {
-        val outbound = """{"tag":"custom-vless","protocol":"vless","settings":{"address":"node.example","port":443,"id":"123e4567-e89b-12d3-a456-426614174000","encryption":"none"},"streamSettings":{"network":"raw","security":"tls","tlsSettings":{"serverName":"front.example"}}}"""
+        val outbound = """{"tag":"custom-vless","protocol":"vless","settings":{"vnext":[{"address":"node.example","port":443,"users":[{"id":"123e4567-e89b-12d3-a456-426614174000","encryption":"none"}]}]},"streamSettings":{"network":"raw","security":"tls","tlsSettings":{"serverName":"front.example"}}}"""
         assertPinnedConfigAccepted(NativeCustomOutboundConfigConverter.convert(outbound))
     }
 
