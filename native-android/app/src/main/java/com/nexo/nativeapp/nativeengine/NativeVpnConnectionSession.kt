@@ -78,28 +78,25 @@ class NativeVpnConnectionSession(
         mutableState.value = State.Connecting
 
         try {
-            val consentIntent = VpnService.prepare(appContext)
-            NativeDiagnosticsLogStore.info("Android VPN consent state checked (required=${consentIntent != null}).")
-            if (consentIntent != null) {
-                val accepted = awaitConsentOrClose(
-                    requestConsent = { requestConsent(consentIntent) },
-                    closeSignal = closeSignal,
-                ) ?: run {
-                    mutableState.value = State.Disconnected
-                    return@withLock ConnectResult.SessionClosed
-                }
-                if (closed) {
-                    mutableState.value = State.Disconnected
-                    return@withLock ConnectResult.SessionClosed
-                }
-                NativeDiagnosticsLogStore.info("Android VPN consent activity returned (accepted=$accepted).")
-                if (!accepted || VpnService.prepare(appContext) != null) {
-                    NativeDiagnosticsLogStore.warn("Connection stopped because Android VPN consent was not granted or is no longer valid.")
-                    mutableState.value = State.Disconnected
-                    return@withLock ConnectResult.ConsentRequired
+            val prepared = when (val outcome = preparation.prepare()) {
+                is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime -> outcome
+                else -> {
+                    mutableState.value = State.Failed(outcome.safeMessage())
+                    return@withLock ConnectResult.PreparationFailed(outcome)
                 }
             }
-
+            if (!prepared.proxyOnlyMode) {
+                val consentIntent = VpnService.prepare(appContext)
+                if (consentIntent != null) {
+                    val accepted = awaitConsentOrClose({ requestConsent(consentIntent) }, closeSignal)
+                        ?: return@withLock ConnectResult.SessionClosed
+                    if (closed) return@withLock ConnectResult.SessionClosed
+                    if (!accepted || VpnService.prepare(appContext) != null) {
+                        mutableState.value = State.Disconnected
+                        return@withLock ConnectResult.ConsentRequired
+                    }
+                }
+            }
             if (closed) return@withLock ConnectResult.SessionClosed
             // Android normally delivers ServiceConnection callbacks promptly, but
             // a missing callback must not hold the lifecycle transition lock forever.
@@ -113,18 +110,8 @@ class NativeVpnConnectionSession(
             NativeDiagnosticsLogStore.info("Native VPN service binding completed.")
             if (closed) return@withLock ConnectResult.SessionClosed
             check(serviceAvailable) { "Native VPN service disconnected during startup." }
-            NativeDiagnosticsLogStore.info("Native VPN profile preparation phase started.")
-            val prepared = when (val outcome = preparation.prepare()) {
-                is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime -> outcome
-                else -> {
-                    NativeDiagnosticsLogStore.warn("Native VPN profile preparation rejected (outcome=${outcome::class.simpleName ?: "Unknown"}).")
-                    mutableState.value = State.Failed(outcome.safeMessage())
-                    return@withLock ConnectResult.PreparationFailed(outcome)
-                }
-            }
-
             if (closed) return@withLock ConnectResult.SessionClosed
-            check(serviceAvailable) { "Native VPN service disconnected during profile preparation." }
+            check(serviceAvailable) { "Native service disconnected during profile preparation." }
             val activeCoordinator = coordinator ?: coordinatorFactory(service).also { coordinator = it }
             NativeDiagnosticsLogStore.info("Native VPN coordinator startup transaction started.")
             activeCoordinator.connect(prepared)
@@ -356,6 +343,8 @@ class NativeVpnConnectionSession(
             "Select a Native profile before connecting."
         NativeVpnSessionPreparationUseCase.Outcome.InvalidSplitTunnelPolicy ->
             "The saved split-tunnel policy is invalid."
+        NativeVpnSessionPreparationUseCase.Outcome.ProxyOnlyUnsupportedProfile ->
+            "Proxy Only cannot be used with MasterDNS profiles."
         NativeVpnSessionPreparationUseCase.Outcome.InvalidDnsPolicy ->
             "The saved DNS resolver settings are invalid."
         NativeVpnSessionPreparationUseCase.Outcome.InvalidRoutingPolicy ->
