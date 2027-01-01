@@ -75,8 +75,8 @@ class NativeMasterDnsProfile(
         fun splitList(text: String): List<String> =
             text.lineSequence()
                 .map { it.substringBefore('#') }
-                .joinToString("\\n")
-                .split(',', ';', '\\n', '\\r', ' ', '\\t')
+                .joinToString("\n")
+                .split(',', ';', '\n', '\r', ' ', '\t')
                 .map(String::trim)
                 .filter(String::isNotEmpty)
                 .distinct()
