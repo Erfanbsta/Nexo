@@ -201,7 +201,10 @@ internal class NativeGeoDataUpdater(
                 val wire = (recordKey and 7L).toInt()
                 if (field == 1 && wire == 2) {
                     val valueLength = readVarint(recordInput) ?: throw IOException("$label category identifier is truncated.")
-                    if (valueLength < 1L || valueLength > recordInput.available().toLong()) throw IOException("$label category identifier is invalid.")
+                    // A zero-length protobuf string is structurally valid, but it is not a usable
+                    // category identifier. Let the baseline-only tolerance below decide
+                    // whether this legacy record may be skipped; candidates stay strict.
+                    if (valueLength < 0L || valueLength > recordInput.available().toLong()) throw IOException("$label category identifier is invalid.")
                     val value = ByteArray(valueLength.toInt())
                     if (recordInput.read(value) != value.size) throw IOException("$label category identifier is truncated.")
                     if (identifier == null) identifier = value.toString(Charsets.UTF_8).lowercase()
