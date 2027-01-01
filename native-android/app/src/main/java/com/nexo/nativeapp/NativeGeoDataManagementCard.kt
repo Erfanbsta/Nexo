@@ -51,14 +51,14 @@ internal fun NativeGeoDataManagementCard(updater: NativeGeoDataUpdater) {
         installedAt = metadata?.installedAt
     }
 
-    SectionCaption("GeoData")
+    SectionCaption("Asset files")
     GlassCard {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Loyalsoldier routing data", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("GeoIP + GeoSite", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("GeoIP & GeoSite", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("Loyalsoldier routing assets", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             InsetDivider()
             Text(installedTag?.let { "Installed release: $it" } ?: "Installed release: bundled data (version not recorded)")
             installedAt?.let {
