@@ -109,9 +109,7 @@ class NativeVpnConnectionSession(
             }
             NativeDiagnosticsLogStore.info("Native VPN service binding completed.")
             if (closed) return@withLock ConnectResult.SessionClosed
-            check(serviceAvailable) { "Native VPN service disconnected during startup." }
-            if (closed) return@withLock ConnectResult.SessionClosed
-            check(serviceAvailable) { "Native service disconnected during profile preparation." }
+            check(serviceAvailable) { "Native service disconnected during startup." }
             val activeCoordinator = coordinator ?: coordinatorFactory(service).also { coordinator = it }
             NativeDiagnosticsLogStore.info("Native VPN coordinator startup transaction started.")
             activeCoordinator.connect(prepared)
