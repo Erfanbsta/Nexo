@@ -27,7 +27,7 @@ The Gradle preparation task currently verifies that the extracted AAR contains:
 - `classes.jar` with `libXray/LibXray.class`, `libXray/DialerController.class` and `go/Seq.class`.
 - `jni/<abi>/libgojni.so` for `armeabi-v7a`, `arm64-v8a`, `x86` and `x86_64`.
 
-The Android APK ABI split configuration includes the same four ABIs and also builds a universal APK. The exact packaged gomobile surface and JNI load are covered by `NativeLibXrayRuntimeAbiTest`, including an assertion that the generated binding reports Invoke API version 3. The test is authored but has **not** been executed.
+The Android APK ABI split configuration includes the same four ABIs and also builds a universal APK. A direct `readelf -l` inspection of the four extracted `libgojni.so` files in the v26.12.31 AAR found every `PT_LOAD` segment aligned to `0x4000` (16 KiB). This is static evidence for the upstream AAR only; it does not verify final APK packaging, the app's other native libraries or runtime loading. The exact packaged gomobile surface and JNI load are covered by `NativeLibXrayRuntimeAbiTest`, including an assertion that the generated binding reports Invoke API version 3. The test is authored but has **not** been executed.
 
 The Gradle task `:app:auditNativeXrayElfAlignment` now parses ELF program headers and checks every JNI `.so` in the official libXray AAR and legacy Xray AAR resolved by both debug and release classpaths. It writes `app/build/reports/native-xray-elf-alignment.txt` and fails on any PT_LOAD segment alignment below 16 KiB. This audit task has been added but deliberately has not been run. Per-ABI install/launch on physical devices and real TUN traffic remain unestablished. Archive-entry presence is not equivalent to an ABI runtime smoke test.
 
@@ -66,7 +66,7 @@ Completed at source/binary inspection level:
 
 Still required:
 1. Execute JVM tests and the ABI instrumentation test on supported Android ABIs.
-2. Inspect ELF load-segment alignment for every packaged ABI, including the 16 KiB page-size requirement.
+2. Run the Gradle ELF audit and inspect the final APK's native libraries; the four libXray AAR binaries already show 16 KiB PT_LOAD alignment, but APK packaging and other native libraries remain unverified.
 3. Run real-device connect/disconnect, TUN traffic, DNS and socket-protection tests against the exact archive.
 4. Complete transitive license/SBOM and vulnerability review. Current direct dependencies and the two Xray artifacts are inventoried in `docs/DEPENDENCIES.md`; Gradle's broad trusted-artifact exception means the complete resolved graph is not yet hash-verified.
 5. Decide separately when the legacy child-process dependency and its geodata/config-validation consumers can be removed. Do not delete that path piecemeal.
