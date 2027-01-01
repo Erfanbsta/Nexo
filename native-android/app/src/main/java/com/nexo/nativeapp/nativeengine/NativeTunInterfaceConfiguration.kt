@@ -144,7 +144,7 @@ internal data class NativeTunInterfaceConfiguration(
         const val MAX_ADDRESSES = 8
         const val MAX_ROUTES = 128
         const val MAX_DNS_SERVERS = 8
-        const val MAX_DISALLOWED_APPLICATIONS = 256
+        const val MAX_DISALLOWED_APPLICATIONS = 2048
         private const val NEXO_APPLICATION_ID = "com.nexo.nexo_vpn"
         private val PACKAGE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+")
 
