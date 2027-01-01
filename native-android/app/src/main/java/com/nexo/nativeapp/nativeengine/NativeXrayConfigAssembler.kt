@@ -216,6 +216,16 @@ class NativeXrayConfigAssembler(
                 .put("network", "tcp,udp")
                 .put("outboundTag", dnsOutboundTag),
         )
+        // Explicit local proxy listeners always use the selected proxy outbound.
+        // They are loopback-only and cannot be reached by other devices on the LAN.
+        localProxyInboundTags.forEach { tag ->
+            rules.put(
+                JSONObject()
+                    .put("type", "field")
+                    .put("inboundTag", JSONArray().put(tag))
+                    .put("outboundTag", outboundTag),
+            )
+        }
         // Explicit Native user policy is scoped to the generated TUN ingress and
         // precedes imported profile rules. Imported rules remain untouched and ordered.
         customRoutingRules.forEach { customRule ->
@@ -234,16 +244,6 @@ class NativeXrayConfigAssembler(
         }
         for (index in 0 until existingRules.length()) {
             rules.put(existingRules.get(index))
-        }
-        // Explicit local proxy listeners always use the selected proxy outbound.
-        // They are loopback-only and cannot be reached by other devices on the LAN.
-        localProxyInboundTags.forEach { tag ->
-            rules.put(
-                JSONObject()
-                    .put("type", "field")
-                    .put("inboundTag", JSONArray().put(tag))
-                    .put("outboundTag", outboundTag),
-            )
         }
         // Last-resort proxy fallback for the native TUN ingress. It must be
         // after imported routing policy so explicit user choices take precedence.
