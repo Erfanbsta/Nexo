@@ -23,6 +23,8 @@ class NativeVpnSessionPreparationUseCase(
     private val resolver: NativeProfileConfigResolver,
     private val xrayConfigPreparer: NativeXraySessionConfigPreparer,
     private val networkPreferences: Flow<NativeNetworkPreferences> = flowOf(NativeNetworkPreferences(null, null, null, null)),
+    private val perAppProxyEnabled: Flow<Boolean> = flowOf(false),
+    private val bypassSelectedApps: Flow<Boolean> = flowOf(true),
     /** Display name shown in the VPN notification; never affects the tunnel itself. */
     private val profileDisplayName: suspend (String) -> String? = { null },
 ) {
@@ -31,8 +33,9 @@ class NativeVpnSessionPreparationUseCase(
         NativeDiagnosticsLogStore.info("VPN session preparation started (mtu=$mtu).")
         NativeDiagnosticsLogStore.info("Reading selected profile and network preference snapshot.")
         val preferenceSnapshot = try {
-            combine(selectedProfileId, blockedApplications, networkPreferences) { selected, excluded, network ->
-                PreferenceSnapshot(selected, excluded, network)
+            combine(selectedProfileId, blockedApplications, networkPreferences, perAppProxyEnabled, bypassSelectedApps) {
+                    selected, selectedApps, network, perAppEnabled, bypass ->
+                PreferenceSnapshot(selected, selectedApps, network, perAppEnabled, bypass)
             }.first()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -40,19 +43,24 @@ class NativeVpnSessionPreparationUseCase(
             NativeDiagnosticsLogStore.warnFailure("VPN preference snapshot read", failure)
             return Outcome.PreferenceReadFailed
         }
-        val (selection, storedExclusions, storedNetwork) = preferenceSnapshot
+        val (selection, storedSelectedApps, storedNetwork, perAppEnabled, bypassSelected) = preferenceSnapshot
         NativeDiagnosticsLogStore.info("Preference snapshot ready (excludedApps=${storedExclusions.size}, dnsMode=${storedNetwork.dnsMode}, customDnsConfigured=${!storedNetwork.customDnsEndpoint.isNullOrBlank()}, routingRulesUnreadable=${storedNetwork.routingRulesUnreadable}).")
         if (selection.isNullOrBlank()) {
             NativeDiagnosticsLogStore.warn("VPN preparation stopped: no profile is selected.")
             return Outcome.NoProfileSelected
         }
-        val excludedApplications = try {
-            AppPreferencesRepository.validateBlockedApplications(storedExclusions)
+        val selectedApplications = try {
+            if (perAppEnabled) AppPreferencesRepository.validateBlockedApplications(storedSelectedApps)
+            else emptyList()
         } catch (failure: IllegalArgumentException) {
-            NativeDiagnosticsLogStore.warnFailure("Split-tunnel policy validation", failure)
+            NativeDiagnosticsLogStore.warnFailure("Per-app proxy policy validation", failure)
             return Outcome.InvalidSplitTunnelPolicy
         }
-        NativeDiagnosticsLogStore.info("Split-tunnel policy validated (excludedApps=${excludedApplications.size}).")
+        val excludedApplications = selectedApplications.takeIf { bypassSelected }.orEmpty()
+        val allowedApplications = selectedApplications.takeUnless { bypassSelected }.orEmpty()
+        NativeDiagnosticsLogStore.info(
+            "Per-app policy validated (enabled=$perAppEnabled, mode=${if (bypassSelected) "bypass" else "allow_list"}, selectedApps=${selectedApplications.size}).",
+        )
 
         val dnsPolicy = try {
             NativeXrayDnsPolicy.fromPreferences(
@@ -104,7 +112,13 @@ class NativeVpnSessionPreparationUseCase(
 
         val outcome = when (val result = xrayConfigPreparer.prepare(rawConfig, mtu, dnsPolicy, customRoutingRules)) {
             is NativeXraySessionConfigPreparer.Result.Ready ->
-                Outcome.ReadyForRuntime(result.sessionConfig, excludedApplications, profileName, resolved.masterDns)
+                Outcome.ReadyForRuntime(
+                    sessionConfig = result.sessionConfig,
+                    disallowedApplications = excludedApplications,
+                    profileName = profileName,
+                    masterDns = resolved.masterDns,
+                    allowedApplications = allowedApplications,
+                )
             NativeXraySessionConfigPreparer.Result.InvalidProfileConfig -> Outcome.InvalidProfileConfig
             NativeXraySessionConfigPreparer.Result.SessionAssemblyFailed -> Outcome.SessionAssemblyFailed
             NativeXraySessionConfigPreparer.Result.EngineValidationFailed -> Outcome.EngineValidationFailed
@@ -121,7 +135,7 @@ class NativeVpnSessionPreparationUseCase(
         }
         val elapsedMs = (System.nanoTime() - preparationStartedNanos) / 1_000_000L
         if (outcome is Outcome.ReadyForRuntime) {
-            NativeDiagnosticsLogStore.info("VPN session preparation accepted (durationMs=$elapsedMs, excludedApps=${outcome.disallowedApplications.size}).")
+            NativeDiagnosticsLogStore.info("VPN session preparation accepted (durationMs=$elapsedMs, excludedApps=${outcome.disallowedApplications.size}, allowedApps=${outcome.allowedApplications.size}).")
         } else {
             NativeDiagnosticsLogStore.warn("VPN session preparation rejected (outcome=$outcomeName, durationMs=$elapsedMs).")
         }
@@ -132,6 +146,8 @@ class NativeVpnSessionPreparationUseCase(
         val selectedProfileId: String?,
         val blockedApplications: List<String>,
         val network: NativeNetworkPreferences,
+        val perAppProxyEnabled: Boolean,
+        val bypassSelectedApps: Boolean,
     )
 
     sealed interface Outcome {
@@ -140,6 +156,7 @@ class NativeVpnSessionPreparationUseCase(
             val disallowedApplications: List<String>,
             val profileName: String? = null,
             val masterDns: NativeMasterDnsSession? = null,
+            val allowedApplications: List<String> = emptyList(),
         ) : Outcome
         data object PreferenceReadFailed : Outcome
         data object NoProfileSelected : Outcome
