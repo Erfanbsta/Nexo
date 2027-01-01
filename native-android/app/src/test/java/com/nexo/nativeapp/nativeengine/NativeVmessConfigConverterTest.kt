@@ -134,6 +134,30 @@ class NativeVmessConfigConverterTest {
     }
 
     @Test
+    fun mergesCustomFinalMaskWithGeneratedMkcpLegacyMask() {
+        val customMask = """{"tcp":[{"type":"fragment","settings":{"packets":"tlshello","length":"100-200","delay":"10-20"}}],"udp":[{"type":"noise","settings":{"reset":"1"}}]}"""
+        val profile = JSONObject()
+            .put("add", "node.example")
+            .put("port", "443")
+            .put("id", "123e4567-e89b-12d3-a456-426614174000")
+            .put("net", "mkcp")
+            .put("type", "wechat-video")
+            .put("seed", "session-seed")
+            .put("fm", customMask)
+            .toString()
+        val stream = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        val finalMask = stream.getJSONObject("finalmask")
+        assertEquals("fragment", finalMask.getJSONArray("tcp").getJSONObject(0).getString("type"))
+        val udp = finalMask.getJSONArray("udp")
+        assertEquals(2, udp.length())
+        assertEquals("mkcp-legacy", udp.getJSONObject(0).getString("type"))
+        assertEquals("wechat", udp.getJSONObject(0).getJSONObject("settings").getString("header"))
+        assertEquals("session-seed", udp.getJSONObject(0).getJSONObject("settings").getString("value"))
+        assertEquals("noise", udp.getJSONObject(1).getString("type"))
+    }
+
+    @Test
     fun rejectsInvalidMtuTtiAndUnknownKcpHeader() {
         assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","mtu":"20"}"""))
         assertRejected("vmess://" + encoded("""{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"kcp","tti":"6000"}"""))
