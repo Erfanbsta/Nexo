@@ -129,7 +129,7 @@ object NativeHysteria2ConfigConverter {
         if (finalmask.length() > 0) stream.put("finalmask", finalmask)
         val outbound = JSONObject().put("tag", "proxy").put("protocol", "hysteria")
             .put("settings", settings).put("streamSettings", stream)
-        return JSONObject().put("log", JSONObject().put("loglevel", "warning"))
+        return JSONObject().put("log", JSONObject().put("access", "none").put("loglevel", "warning"))
             .put("outbounds", JSONArray().put(outbound).put(JSONObject().put("protocol", "freedom").put("tag", "direct")))
             .put("routing", JSONObject().put("domainStrategy", "AsIs")
                 .put("rules", JSONArray().put(JSONObject().put("type", "field").put("outboundTag", "proxy").put("network", "tcp,udp"))))
