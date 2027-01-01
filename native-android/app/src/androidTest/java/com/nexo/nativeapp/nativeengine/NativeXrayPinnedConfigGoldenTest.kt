@@ -255,6 +255,15 @@ class NativeXrayPinnedConfigGoldenTest {
     }
 
     @Test
+    fun acceptsMasqueH2GoldenProfile() {
+        assertPinnedConfigAccepted(
+            NativeMasqueConfigConverter.convert(
+                "masque://masque.example:443?type=masque&security=tls&alpn=h2&sni=masque.example&fp=chrome"
+            )
+        )
+    }
+
+    @Test
     fun acceptsStandaloneCustomOutboundGoldenProfile() {
         val outbound = """{"tag":"custom-vless","protocol":"vless","settings":{"address":"node.example","port":443,"id":"123e4567-e89b-12d3-a456-426614174000","encryption":"none"},"streamSettings":{"network":"raw","security":"tls","tlsSettings":{"serverName":"front.example"}}}"""
         assertPinnedConfigAccepted(NativeCustomOutboundConfigConverter.convert(outbound))
