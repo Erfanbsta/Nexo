@@ -78,11 +78,13 @@ class NativeVpnConnectionSession(
         mutableState.value = State.Connecting
 
         try {
-            val prepared = when (val outcome = preparation.prepare()) {
-                is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime -> outcome
+            val preparedOutcome = awaitBindingOrClose(closeSignal) { preparation.prepare() }
+                ?: return@withLock ConnectResult.SessionClosed
+            val prepared = when (preparedOutcome) {
+                is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime -> preparedOutcome
                 else -> {
-                    mutableState.value = State.Failed(outcome.safeMessage())
-                    return@withLock ConnectResult.PreparationFailed(outcome)
+                    mutableState.value = State.Failed(preparedOutcome.safeMessage())
+                    return@withLock ConnectResult.PreparationFailed(preparedOutcome)
                 }
             }
             if (!prepared.proxyOnlyMode) {
