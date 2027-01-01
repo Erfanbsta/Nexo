@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.31`  
 **Embedded Xray-core:** `b1ed35bdafa1625a8764fe8df95009fc66df0841`  
 **Last source review:** 2027-01-01  
-**Reviewed repository baseline:** `39d26df3d598d178ce0863b9accd989f3c08d62e` (main after PRs #432–#434, #439–#442 and #444–#445; owner reported a successful build after PR #431, but no build/test evidence for this later baseline was supplied or run in this review)  
+**Reviewed repository baseline:** `5c67cc004b0290ab8d5981cb2fb63966b66c525a` (main after PR #450; GitHub Actions validation run [#718](https://github.com/Erfanbsta/Nexo/actions/runs/53163441439) passed APK assembly, APK/manifest/runtime verification and Native JVM unit tests; Android instrumentation and physical-device acceptance were not run)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 **Phase 1 note:** The v26.12.31 engine pin and source-level Tsudoku/`userLevel` schema updates are merged in PR #427. The owner reported a successful post-merge build (later reaffirmed after PR #431); no packaged-runtime or device evidence is recorded, so capability states remain conservative.
 
@@ -11,6 +11,8 @@
 
 
 ## Audit update (2027-01-01)
+
+Repository baseline: `5c67cc004b0290ab8d5981cb2fb63966b66c525a`. Validation run [#718](https://github.com/Erfanbsta/Nexo/actions/runs/53163441439) passed the standard APK/manifest/runtime and Native JVM checks after PR #450. PR #450 prevents absent VMess `nexo-mux-*` extensions from being materialized as empty params; explicit non-empty Multiplex/XUDP options remain preserved. This green workflow does not run the optional packaged-libXray instrumentation suite and does not provide device traffic evidence.
 
 Static review at `a2aefd01`; details in [NEXO_FULL_CLIENT_AUDIT.md](NEXO_FULL_CLIENT_AUDIT.md). The TUN inbound now sniffs HTTP/TLS/QUIC (`routeOnly`) so domain rules can match, imported inbounds are bound to loopback, and a disabled legacy `mux` block is accepted. None of this is runtime- or device-verified, and no row below changes status.
 
@@ -31,7 +33,7 @@ A check in one column never implies a check in another. A resolver unit test is 
 | Protocol / input | Import and resolver implementation | Current evidence status | Runtime config-test evidence | Physical-device evidence |
 |---|---|---|---|---|
 | VLESS | `ProfileLinkParser`, `NativeVlessConfigConverter`, `NativeProfileConfigResolver` | Import-supported: ML-KEM (PR #346) and mKCP/transport fixes (PR #354) are merged; legacy `allowInsecure=1` is accepted without disabling TLS verification | PR #353 covers baseline TCP/TLS; the share-link compatibility follow-up adds ML-KEM/mKCP and legacy-flag fixtures, golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
-| VMess | `NativeVmessConfigConverter`, resolver dispatch | Import-supported; emits pinned Xray's flat `settings.address/port/id/security` schema (not removed `vnext/users`); PR #350 extends Xray mKCP ranges/aliases and rejects non-zero `alterId`; the share-link compatibility follow-up accepts gRPC `mode=gun`, maps legacy `none/zero` cipher aliases to Xray `auto`, and handles `allowInsecure=1` without disabling TLS verification | New gRPC-gun + strict-TLS golden fixture golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
+| VMess | `NativeVmessConfigConverter`, resolver dispatch | Import-supported; emits pinned Xray's flat `settings.address/port/id/security` schema (not removed `vnext/users`); PR #350 extends Xray mKCP ranges/aliases and rejects non-zero `alterId`; the share-link compatibility follow-up accepts gRPC `mode=gun`, maps legacy `none/zero` cipher aliases to Xray `auto`, and handles `allowInsecure=1` without disabling TLS verification | New gRPC-gun + strict-TLS golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
 | Trojan | `NativeTrojanConfigConverter`, resolver dispatch | Import-supported; PR #352 hardens query aliases and WebSocket alias; legacy `allowInsecure=1/true` is accepted without disabling TLS verification | PR #353 covers TLS baseline; the share-link compatibility follow-up adds a legacy-flag fixture, golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
 | Shadowsocks | `NativeShadowsocksConfigConverter`, resolver dispatch | Import-supported; PR #351 adds XChaCha20 and Shadowsocks 2022 cipher/key validation | PR #353 covers AEAD; the share-link compatibility follow-up adds XChaCha and 2022 AES-128 fixtures, golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
 | SOCKS5 | `NativeSocksConfigConverter`, resolver dispatch | Import-supported | PR #353 baseline fixture; golden fixture authored; packaged-runtime execution not yet verified | No physical-device evidence |
