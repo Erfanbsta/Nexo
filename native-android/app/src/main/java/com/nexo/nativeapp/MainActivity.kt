@@ -276,6 +276,18 @@ class MainActivity : ComponentActivity() {
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
                                 onExportProfiles = exportProfiles,
                                 onDeleteProfiles = deleteProfiles,
+                                onOpenGlobalSearch = { destination ->
+                                    when (destination) {
+                                        "network:routing" -> navController.navigate("network-settings?section=routing")
+                                        "network:dns" -> navController.navigate("network-settings?section=dns")
+                                        "network:apps" -> navController.navigate("network-settings?section=apps")
+                                        "network:subscriptions" -> navController.navigate("network-settings?section=subscriptions")
+                                        "logs" -> navController.navigate("logs")
+                                        "about" -> navController.navigate("about")
+                                        "config:add" -> navController.navigate("new-config")
+                                        else -> navController.navigate("settings") { launchSingleTop = true }
+                                    }
+                                },
                             )
                             LaunchedEffect(Unit) {
                                 if (pendingSharedProfileLink != null) navController.navigate("import-profile")
