@@ -132,7 +132,7 @@ object NativeWireGuardConfigConverter {
             settings.put("mtu", number)
         }
         if (remoteDns.isNotEmpty()) {
-            require(remoteDns.size <= 8 && remoteDns.all { it.isNotBlank() && it.length <= 253 && it.none(Char::isWhitespace) }) {
+            require(remoteDns.size <= 8 && remoteDns.all(NativeIpLiteral::isValid)) {
                 "WireGuard DNS list is invalid."
             }
             settings.put("remoteDNS", JSONArray(remoteDns))
