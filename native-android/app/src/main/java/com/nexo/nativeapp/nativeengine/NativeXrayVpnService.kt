@@ -448,7 +448,7 @@ class NativeXrayVpnService : VpnService() {
     ): NativeVpnEngine.StartResult {
         require(prepared.proxyOnlyMode && prepared.masterDns == null)
         val port = prepared.proxyPort
-        require(port in 1..65535)
+        require(port in 1024..65535)
         try {
             withContext(Dispatchers.IO) {
                 val group = beginProxyOnlyResourceGroup()
