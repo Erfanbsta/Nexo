@@ -500,38 +500,54 @@ internal fun HomeScreen(
     }
             }
             if (!selecting) {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = insets.bottom + 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.onGloballyPositioned { addAnchor = Rect(it.positionOnScreen(), it.size.toSize()) }) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = insets.bottom + 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.onGloballyPositioned {
+                                addAnchor = Rect(it.positionOnScreen(), it.size.toSize())
+                            },
+                        ) {
+                            CircleIconButton(
+                                R.drawable.ic_plus,
+                                if (menuOpen) "Close add menu" else "Add",
+                                { menuOpen = !menuOpen },
+                                rotationDegrees = if (menuOpen) 45f else 0f,
+                                reduceMotion = reduceMotion,
+                            )
+                        }
                         CircleIconButton(
-                            R.drawable.ic_plus,
-                            if (menuOpen) "Close add menu" else "Add",
-                            { menuOpen = !menuOpen },
-                            rotationDegrees = if (menuOpen) 45f else 0f,
+                            R.drawable.ic_search,
+                            "Search Nexo",
+                            { globalSearchOpen = true },
+                            Modifier.size(44.dp),
                             reduceMotion = reduceMotion,
                         )
                     }
-                    CircleIconButton(R.drawable.ic_search, "Search Nexo", { globalSearchOpen = true }, Modifier.size(44.dp), reduceMotion = reduceMotion)
-                }
-                Box(Modifier.weight(1f))
-                PingTestButton(
-                    onClick = {
-                        if (testing) {
-                            if (!ping.cancelling) {
-                                pingCancelledByUser = true
-                                if (haptics) NexoHaptics.tick(hapticContext)
+                    Box(Modifier.weight(1f))
+                    PingTestButton(
+                        onClick = {
+                            if (testing) {
+                                if (!ping.cancelling) {
+                                    pingCancelledByUser = true
+                                    if (haptics) NexoHaptics.tick(hapticContext)
+                                    runPingTest()
+                                }
+                            } else if (state == State.Disconnected && summaries.isNotEmpty()) {
                                 runPingTest()
                             }
-                        } else if (state == State.Disconnected && summaries.isNotEmpty()) runPingTest()
-                    },
-                    enabled = (!ping.cancelling && (testing || state == State.Disconnected)) && summaries.isNotEmpty(),
-                    loading = testing && !ping.cancelling,
-                    reduceMotion = reduceMotion,
-                )
-            }
+                        },
+                        enabled = (!ping.cancelling && (testing || state == State.Disconnected)) &&
+                            summaries.isNotEmpty(),
+                        loading = testing && !ping.cancelling,
+                        reduceMotion = reduceMotion,
+                    )
+                }
             }
         }
 
