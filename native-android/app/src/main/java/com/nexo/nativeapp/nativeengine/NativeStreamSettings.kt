@@ -124,7 +124,15 @@ internal object NativeStreamSettings {
                 }
             }
         }
-        value("fm")?.let { stream.put("finalmask", json(it, "$label finalmask")) }
+        value("fm")?.let { customFinalMask ->
+            val parsed = json(customFinalMask, "$label finalmask")
+            val generated = stream.optJSONObject("finalmask")
+            if (generated == null) {
+                stream.put("finalmask", parsed)
+            } else {
+                mergeFinalMask(generated, parsed, label)
+            }
+        }
 
         val fingerprint = value("fp")?.also {
             require(it.lowercase() in FINGERPRINTS || it.lowercase().startsWith("hello")) { "Unsupported TLS fingerprint." }
@@ -162,6 +170,67 @@ internal object NativeStreamSettings {
             stream.put("realitySettings", reality)
         }
         return stream
+    }
+
+    /**
+     * mKCP's legacy header/seed mapping and user-supplied FinalMask both occupy
+     * streamSettings.finalmask. Merge the independent TCP/UDP mask lists instead
+     * of replacing one with the other; reject malformed/conflicting fields rather
+     * than silently dropping an imported setting.
+     */
+    private fun mergeFinalMask(existing: JSONObject, incoming: JSONObject, label: String) {
+        val seen = mutableSetOf<String>()
+        for (key in incoming.keys()) {
+            val canonical = when (key.lowercase()) {
+                "tcp" -> "tcp"
+                "udp" -> "udp"
+                "quicparams" -> "quicParams"
+                else -> throw IllegalArgumentException("$label finalmask contains an unsupported field.")
+            }
+            require(seen.add(canonical.lowercase())) {
+                "$label finalmask contains conflicting field aliases."
+            }
+            val incomingValue = incoming.opt(key)
+            val existingKey = existing.keys().asSequence()
+                .firstOrNull { it.equals(canonical, ignoreCase = true) }
+            val existingValue = existingKey?.let(existing::opt)
+                ?.takeUnless { it === JSONObject.NULL }
+            when (canonical) {
+                "tcp", "udp" -> {
+                    require(incomingValue is JSONArray) {
+                        "$label finalmask $canonical masks must be an array."
+                    }
+                    if (existingValue == null) {
+                        existing.put(canonical, incomingValue)
+                    } else {
+                        require(existingValue is JSONArray) {
+                            "$label finalmask $canonical masks conflict with generated settings."
+                        }
+                        for (index in 0 until incomingValue.length()) {
+                            existingValue.put(incomingValue.opt(index))
+                        }
+                    }
+                }
+                "quicParams" -> {
+                    require(incomingValue is JSONObject) {
+                        "$label finalmask quicParams must be an object."
+                    }
+                    if (existingValue == null) {
+                        existing.put(canonical, incomingValue)
+                    } else {
+                        require(existingValue is JSONObject) {
+                            "$label finalmask quicParams conflict with generated settings."
+                        }
+                        for (parameter in incomingValue.keys()) {
+                            require(existingValue.keys().none { it.equals(parameter, ignoreCase = true) }) {
+                                "$label finalmask has conflicting QUIC parameter values."
+                            }
+                            existingValue.put(parameter, incomingValue.opt(parameter))
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /** The config every share-link converter returns: the proxy plus a direct outbound. */
