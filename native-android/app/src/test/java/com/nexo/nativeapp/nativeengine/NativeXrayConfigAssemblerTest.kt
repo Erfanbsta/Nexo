@@ -157,12 +157,14 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
-    fun rejectsUnownedApiAndMetricsListeners() {
+    fun rejectsUnownedApiMetricsAndObservatoryServices() {
         val configs = listOf(
             """{"api":{"tag":"api","listen":"0.0.0.0:10085","services":["StatsService"]},"outbounds":[{"protocol":"vless"}]}""",
             """{"api":{"tag":"api","services":["StatsService"]},"outbounds":[{"protocol":"vless"}]}""",
             """{"metrics":{"listen":"0.0.0.0:1111"},"outbounds":[{"protocol":"vless"}]}""",
             """{"metrics":{"tag":"metrics"},"outbounds":[{"protocol":"vless"}]}""",
+            """{"observatory":{"subjectSelector":["proxy"]},"outbounds":[{"protocol":"vless"}]}""",
+            """{"burstObservatory":{"pingConfig":{"destination":"example.com"}},"outbounds":[{"protocol":"vless"}]}""",
         )
         configs.forEach { raw ->
             assertTrue(runCatching { NativeXrayConfigAssembler().assemble(raw) }.isFailure)
