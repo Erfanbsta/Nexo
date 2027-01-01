@@ -320,11 +320,14 @@ class NativeVpnSessionCoordinator(
                         .onFailure { NativeDiagnosticsLogStore.warnFailure("Marking VPN session unhealthy", it) }
                     clearActiveConfigFingerprint()
                     clearActiveStartRequest()
+                    val proxyOnly = activeStartRequest?.preparedSession?.proxyOnlyMode == true
                     mutableState.value = SessionState.Failed(
-                        "VPN connection was interrupted. Reconnect to restore service.",
+                        if (proxyOnly) "Local proxy was interrupted. Reconnect to restore the listener."
+                        else "VPN connection was interrupted. Reconnect to restore service.",
                     )
                     NativeDiagnosticsLogStore.warn(
-                        "VPN session entered fail-closed state; Android TUN retained until explicit cleanup.",
+                        if (proxyOnly) "Proxy Only session entered failed state; local listener resources remain owned until explicit cleanup."
+                        else "VPN session entered fail-closed state; Android TUN retained until explicit cleanup.",
                     )
                 }
                 if (mutableState.value != SessionState.Connected) break
