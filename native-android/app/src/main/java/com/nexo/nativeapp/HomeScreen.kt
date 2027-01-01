@@ -120,6 +120,7 @@ internal fun HomeScreen(
     onEditProfile: (String) -> Unit,
     onExportProfiles: suspend (List<String>) -> List<String>,
     onDeleteProfiles: suspend (List<String>) -> Unit,
+    onOpenGlobalSearch: (String) -> Unit,
     forceReduceMotion: Boolean = false,
     onTabBarScrollingChanged: (Boolean) -> Unit = {},
 ) {
@@ -142,8 +143,7 @@ internal fun HomeScreen(
     val insets = LocalScreenInsets.current
     var requestingNotificationPermission by remember { mutableStateOf(false) }
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
-    var profileQuery by rememberSaveable { mutableStateOf("") }
-    var profileSearchExpanded by rememberSaveable { mutableStateOf(false) }
+    var globalSearchOpen by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val hapticContext = LocalContext.current.applicationContext
     val latestHaptics = rememberUpdatedState(haptics)
@@ -221,19 +221,6 @@ internal fun HomeScreen(
     val membersBySource = remember(profileList, links, sort, ping.completed) {
         links.mapValues { (_, ids) -> sortServers(profileList.filter { it.id in ids }, sort, ping.completed) }
     }
-    val normalizedProfileQuery = profileQuery.trim()
-    fun matchesProfile(profile: ProfileReference): Boolean = normalizedProfileQuery.isEmpty() ||
-        profile.displayName.contains(normalizedProfileQuery, ignoreCase = true) ||
-        profile.groupName.orEmpty().contains(normalizedProfileQuery, ignoreCase = true) ||
-        profile.protocol.contains(normalizedProfileQuery, ignoreCase = true)
-    val filteredLocal = remember(local, normalizedProfileQuery) {
-        if (normalizedProfileQuery.isEmpty()) local else local.filter(::matchesProfile)
-    }
-    val filteredMembersBySource = remember(membersBySource, normalizedProfileQuery) {
-        if (normalizedProfileQuery.isEmpty()) membersBySource
-        else membersBySource.mapValues { (_, members) -> members.filter(::matchesProfile) }
-    }
-
     // Long-press selection; it is active while at least one server is checked.
     var checkedIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     val visibleIds = if (tab == 0) {
@@ -277,6 +264,23 @@ internal fun HomeScreen(
             title = { Text("Could not select config") },
             text = { Text("Nexo could not update the selected configuration. Please try again.") },
             confirmButton = { DialogConfirm(onClick = { profileSelectionError = false }) { Text("OK") } },
+        )
+    }
+
+    if (globalSearchOpen) {
+        GlobalSearchDialog(
+            profiles = profileList,
+            onDismiss = { globalSearchOpen = false },
+            onSelectProfile = { id ->
+                globalSearchOpen = false
+                if (connected || busy) NexoMessages.show("Disconnect to switch configs")
+                else scope.launch {
+                    try { onSelectProfile(id) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { profileSelectionError = true }
+                }
+            },
+            onNavigate = onOpenGlobalSearch,
         )
     }
 
@@ -340,37 +344,40 @@ internal fun HomeScreen(
                 .padding(horizontal = 18.dp)
                 .padding(top = insets.top)
         ) {
-            Box(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                Text("Nexo", Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Box(Modifier.align(Alignment.CenterStart)) {
-                    PingTestButton(
-                        onClick = {
-                            if (testing) {
-                                if (!ping.cancelling) {
-                                    pingCancelledByUser = true
-                                    if (haptics) NexoHaptics.tick(hapticContext)
-                                    runPingTest()
-                                }
-                            } else if (state == State.Disconnected && summaries.isNotEmpty()) {
-                                runPingTest()
-                            }
-                        },
-                        enabled = (!ping.cancelling && (testing || state == State.Disconnected)) && summaries.isNotEmpty(),
-                        loading = testing && !ping.cancelling,
-                        reduceMotion = reduceMotion,
-                    )
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
+                Box(Modifier.fillMaxWidth()) {
+                    Text("Nexo", Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Box(Modifier.align(Alignment.CenterStart)) {
+                        PingTestButton(
+                            onClick = {
+                                if (testing) {
+                                    if (!ping.cancelling) {
+                                        pingCancelledByUser = true
+                                        if (haptics) NexoHaptics.tick(hapticContext)
+                                        runPingTest()
+                                    }
+                                } else if (state == State.Disconnected && summaries.isNotEmpty()) runPingTest()
+                            },
+                            enabled = (!ping.cancelling && (testing || state == State.Disconnected)) && summaries.isNotEmpty(),
+                            loading = testing && !ping.cancelling,
+                            reduceMotion = reduceMotion,
+                        )
+                    }
+                    Box(
+                        Modifier.align(Alignment.CenterEnd)
+                            .onGloballyPositioned { addAnchor = Rect(it.positionOnScreen(), it.size.toSize()) },
+                    ) {
+                        CircleIconButton(
+                            R.drawable.ic_plus,
+                            if (menuOpen) "Close add menu" else "Add",
+                            { menuOpen = !menuOpen },
+                            rotationDegrees = if (menuOpen) 45f else 0f,
+                            reduceMotion = reduceMotion,
+                        )
+                    }
                 }
-                Box(
-                    Modifier.align(Alignment.CenterEnd)
-                        .onGloballyPositioned { addAnchor = Rect(it.positionOnScreen(), it.size.toSize()) },
-                ) {
-                    CircleIconButton(
-                        R.drawable.ic_plus,
-                        if (menuOpen) "Close add menu" else "Add",
-                        { menuOpen = !menuOpen },
-                        rotationDegrees = if (menuOpen) 45f else 0f,
-                        reduceMotion = reduceMotion,
-                    )
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Start) {
+                    CircleIconButton(R.drawable.ic_search, "Search Nexo", { globalSearchOpen = true }, Modifier.size(44.dp), reduceMotion = reduceMotion)
                 }
             }
             Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -455,67 +462,10 @@ internal fun HomeScreen(
                 )
             }
         }
-        item(key = "profile-search") {
-            GlassCard {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CircleIconButton(
-                        icon = R.drawable.ic_search,
-                        description = if (profileSearchExpanded) "Close profile search" else "Search profiles",
-                        onClick = {
-                            if (profileSearchExpanded || profileQuery.isNotEmpty()) {
-                                profileSearchExpanded = false
-                                profileQuery = ""
-                            } else {
-                                profileSearchExpanded = true
-                            }
-                        },
-                        modifier = Modifier.size(44.dp),
-                        reduceMotion = reduceMotion,
-                    )
-                    AnimatedVisibility(
-                        visible = profileSearchExpanded || profileQuery.isNotEmpty(),
-                        enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else
-                            expandHorizontally(animationSpec = tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) + fadeIn(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
-                        exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else
-                            shrinkHorizontally(animationSpec = tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) + fadeOut(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Box(Modifier.weight(1f)) {
-                                if (profileQuery.isEmpty()) {
-                                    Text(
-                                        "Search profiles by name, group or protocol",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                }
-                                BasicTextField(
-                                    value = profileQuery,
-                                    onValueChange = { profileQuery = it.take(120) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    ),
-                                )
-                            }
-                            if (profileQuery.isNotEmpty()) {
-                                TextButton(onClick = { profileQuery = "" }) { Text("Clear") }
-                            }
-                        }
-                    }
-                    if (!selecting && failedCurrentTabIds.isNotEmpty()) {
-                        TextButton(onClick = { checkedIds = failedCurrentTabIds }) {
-                            Text("Select failed (${failedCurrentTabIds.size})")
-                        }
-                    }
+        if (!selecting && failedCurrentTabIds.isNotEmpty()) item(key = "failed-selection") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { checkedIds = failedCurrentTabIds }) {
+                    Text("Select failed (${failedCurrentTabIds.size})")
                 }
             }
         }
@@ -535,34 +485,29 @@ internal fun HomeScreen(
             }
         }
         if (tab == 0) {
-            if (filteredLocal.isEmpty()) item {
+            if (local.isEmpty()) item {
                 GlassCard {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            if (normalizedProfileQuery.isEmpty()) "No local configs yet" else "No matching local configs",
+                            "No local configs yet",
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            if (normalizedProfileQuery.isEmpty())
-                                "Import a link, scan a QR code, paste from clipboard or open a file using the + menu."
-                            else "Try another name, group or protocol.",
+                            "Import a link, scan a QR code, paste from clipboard or open a file using the + menu.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (normalizedProfileQuery.isEmpty()) {
+                        {
                             TextButton(onClick = onImportManually) { Text("Add config manually") }
                         }
                     }
                 }
             }
-            itemsIndexed(filteredLocal, key = { _, it -> it.id }) { index, profile -> row(profile, index, filteredLocal.size, Modifier.animateItem().alive(life, profile.id)) }
+            itemsIndexed(local, key = { _, it -> it.id }) { index, profile -> row(profile, index, local.size, Modifier.animateItem().alive(life, profile.id)) }
         } else {
             if (sourceList.isEmpty()) item { EmptyHint("No subscriptions yet. Tap Add subscription.") }
-            else if (normalizedProfileQuery.isNotEmpty() && filteredMembersBySource.values.all { it.isEmpty() }) {
-                item { EmptyHint("No matching subscription profiles. Try another name, group or protocol.") }
-            }
-            sourceList.filter { normalizedProfileQuery.isEmpty() || filteredMembersBySource[it.id].orEmpty().isNotEmpty() }.forEach { source ->
-                val members = filteredMembersBySource[source.id].orEmpty()
+            else sourceList.forEach { source ->
+                val members = membersBySource[source.id].orEmpty()
                 val expanded = source.id !in collapsedSourceIds
                 item(key = "source-${source.id}") {
                     GroupedRow(0, members.size + 1, Modifier.alive(life, "source-${source.id}").then(slideIn)) {
