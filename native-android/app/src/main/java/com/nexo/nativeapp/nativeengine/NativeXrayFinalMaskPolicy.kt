@@ -7,18 +7,18 @@ import java.util.Base64
 import java.util.Locale
 
 /**
- * Applies the pinned Xray v26.12.22 FinalMask registries and QUIC parameter bounds.
+ * Applies the pinned Xray v26.12.31 FinalMask registries and QUIC parameter bounds.
  *
  * This is intentionally a schema gate, not a claim that every mask settings object or
  * transport pairing is supported by Nexo. Those require separate source/runtime evidence.
  */
 internal object NativeXrayFinalMaskPolicy {
     private val tcpMasks = setOf(
-        "filter", "header-custom", "proxy-protocol", "fragment", "sudoku", "xmc",
+        "filter", "header-custom", "proxy-protocol", "fragment", "tsudoku", "xmc",
     )
     private val udpMasks = setOf(
         "filter", "header-custom", "mkcp-legacy", "noise", "salamander",
-        "sudoku", "xdns", "xicmp", "realm", "udphop", "turn",
+        "tsudoku", "xdns", "xicmp", "realm", "udphop", "turn",
     )
     private val finalMaskFields = setOf("tcp", "udp", "quicparams")
     private val quicFields = setOf(
@@ -90,7 +90,7 @@ internal object NativeXrayFinalMaskPolicy {
                 "fragment" -> validateFragment(settingsObject)
                 "noise" -> validateNoise(settingsObject)
                 "salamander" -> validateSalamander(settingsObject)
-                "sudoku" -> validateSudoku(settingsObject)
+                "tsudoku" -> validateTsudoku(settingsObject)
                 "xicmp" -> validateXicmp(settingsObject)
                 "xdns" -> validateXdns(settingsObject)
                 "turn" -> validateTurn(settingsObject)
@@ -358,27 +358,31 @@ internal object NativeXrayFinalMaskPolicy {
         if (r.second > 0) require(r.first > 0 && r.second <= 2048)
     }
 
-    private fun validateSudoku(s: JSONObject) {
-        val strings = setOf("password", "ascii", "customtable", "custom_table")
-        val arrays = setOf("customtables", "custom_tables")
-        val numbers = setOf("paddingmin", "padding_min", "paddingmax", "padding_max")
-        val allowed = strings + arrays + numbers
-        for (k in s.keys()) require(normalize(k) in allowed)
-        for (k in strings) { val v = field(s, k) ?: continue; require(v is String) }
-        for (k in arrays) {
-            val v = field(s, k) ?: continue
-            val a = v as? JSONArray ?: throw IllegalArgumentException("Sudoku tables must be arrays.")
-            for (i in 0 until a.length()) require(a.opt(i) is String)
+    private fun validateTsudoku(s: JSONObject) {
+        val allowed = setOf("password", "paddingrate", "lowentropy")
+        for (key in s.keys()) require(normalize(key) in allowed) {
+            "Unsupported Xray Tsudoku setting."
         }
-        for (k in numbers) {
-            val v = field(s, k) ?: continue
-            val n = exactLong(v) ?: throw IllegalArgumentException("Sudoku padding must be uint32.")
-            require(n in 0L..4294967295L)
+
+        val password = field(s, "password") as? String
+            ?: throw IllegalArgumentException("Xray Tsudoku password must be a UUID.")
+        require(TSUDOKU_UUID_PATTERN.matches(password)) {
+            "Xray Tsudoku password must be a UUID."
         }
-        require(!(field(s, "customtable") != null && field(s, "custom_table") != null))
-        require(!(field(s, "customtables") != null && field(s, "custom_tables") != null))
-        require(!(field(s, "paddingmin") != null && field(s, "padding_min") != null))
-        require(!(field(s, "paddingmax") != null && field(s, "padding_max") != null))
+
+        val paddingRate = field(s, "paddingrate")
+        if (paddingRate != null) {
+            require(paddingRate is Number) { "Xray Tsudoku paddingRate must be numeric." }
+            val rate = (paddingRate as Number).toDouble()
+            require(rate.isFinite() && rate in 0.0..1.0) {
+                "Xray Tsudoku paddingRate must be between 0 and 1."
+            }
+        }
+
+        val lowEntropy = field(s, "lowentropy")
+        require(lowEntropy == null || lowEntropy is Boolean) {
+            "Xray Tsudoku lowEntropy must be a boolean."
+        }
     }
 
     private fun validateXicmp(s: JSONObject) {
@@ -965,6 +969,7 @@ internal object NativeXrayFinalMaskPolicy {
     private fun normalize(value: String): String =
         value.replace('ſ', 's').replace('K', 'k').lowercase(Locale.ROOT)
 
+    private val TSUDOKU_UUID_PATTERN = Regex("""(?i)^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}|\\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\}|urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$""")
     private val RANGE_PATTERN = Regex("""^(-?\d+)(?:-(-?\d+))?$""")
     private val BANDWIDTH_PATTERN = Regex("""^([0-9]+(?:\.[0-9]*)?|\.[0-9]+)\s*(b|bps|k|kb|kbps|m|mb|mbps|g|gb|gbps|t|tb|tbps)?$""", RegexOption.IGNORE_CASE)
     private val INT32_RANGE = Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()
