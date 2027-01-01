@@ -265,7 +265,7 @@ class NativeXrayPinnedConfigGoldenTest {
 
     @Test
     fun acceptsMasqueWarpGoldenProfileWithSyntheticX25519Keys() {
-        // Synthetic test-only PKCS#8 private and PKIX public keys; never real account credentials.
+        // Synthetic test-only 32-byte X25519 keys; never real account credentials.
         val privateKey = Base64.getEncoder().encodeToString(ByteArray(32) { (it + 1).toByte() })
         val publicKey = Base64.getEncoder().encodeToString(ByteArray(32) { (it + 33).toByte() })
         fun encode(value: String) = value.replace("+", "%2B").replace("/", "%2F").replace("=", "%3D")
