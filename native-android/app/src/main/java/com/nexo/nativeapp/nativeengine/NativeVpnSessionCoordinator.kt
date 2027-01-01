@@ -262,7 +262,7 @@ class NativeVpnSessionCoordinator(
             NativeDiagnosticsLogStore.info("Engine health monitoring is not supported by the active adapter.")
             return
         }
-        NativeDiagnosticsLogStore.info("Engine health monitoring started (intervalMs=${engine.healthCheckIntervalMillis}).")
+        NativeDiagnosticsLogStore.info("Engine health monitoring started (intervalMs=${engine.healthCheckIntervalMillis.takeIf { it > 0L } ?: healthCheckIntervalMillis}).")
         healthMonitorJob = healthScope.launch {
             var consecutiveHealthFailures = 0
             while (isActive) {
