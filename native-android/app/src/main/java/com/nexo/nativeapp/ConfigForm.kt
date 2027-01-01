@@ -381,7 +381,8 @@ private fun ExpandableSectionCaption(title: String, expanded: Boolean, onClick: 
     Row(
         Modifier.fillMaxWidth()
             .clickable(enabled = true, role = Role.Button, onClick = onClick)
-            .padding(start = 6.dp, end = 6.dp, vertical = 2.dp),
+            .padding(start = 6.dp, end = 6.dp)
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
