@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.NativeNetworkPreferences
+import com.nexo.nativeapp.data.NativeProxyPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -23,6 +24,7 @@ class NativeVpnSessionPreparationUseCase(
     private val resolver: NativeProfileConfigResolver,
     private val xrayConfigPreparer: NativeXraySessionConfigPreparer,
     private val networkPreferences: Flow<NativeNetworkPreferences> = flowOf(NativeNetworkPreferences(null, null, null, null)),
+    private val proxyPreferences: Flow<NativeProxyPreferences> = flowOf(NativeProxyPreferences()),
     /** Display name shown in the VPN notification; never affects the tunnel itself. */
     private val profileDisplayName: suspend (String) -> String? = { null },
 ) {
@@ -31,8 +33,8 @@ class NativeVpnSessionPreparationUseCase(
         NativeDiagnosticsLogStore.info("VPN session preparation started (mtu=$mtu).")
         NativeDiagnosticsLogStore.info("Reading selected profile and network preference snapshot.")
         val preferenceSnapshot = try {
-            combine(selectedProfileId, blockedApplications, networkPreferences) { selected, excluded, network ->
-                PreferenceSnapshot(selected, excluded, network)
+            combine(selectedProfileId, blockedApplications, networkPreferences, proxyPreferences) { selected, excluded, network, proxy ->
+                PreferenceSnapshot(selected, excluded, network, proxy)
             }.first()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -40,7 +42,7 @@ class NativeVpnSessionPreparationUseCase(
             NativeDiagnosticsLogStore.warnFailure("VPN preference snapshot read", failure)
             return Outcome.PreferenceReadFailed
         }
-        val (selection, storedExclusions, storedNetwork) = preferenceSnapshot
+        val (selection, storedExclusions, storedNetwork, storedProxy) = preferenceSnapshot
         NativeDiagnosticsLogStore.info("Preference snapshot ready (excludedApps=${storedExclusions.size}, dnsMode=${storedNetwork.dnsMode}, customDnsConfigured=${!storedNetwork.customDnsEndpoint.isNullOrBlank()}, routingRulesUnreadable=${storedNetwork.routingRulesUnreadable}).")
         if (selection.isNullOrBlank()) {
             NativeDiagnosticsLogStore.warn("VPN preparation stopped: no profile is selected.")
@@ -102,7 +104,15 @@ class NativeVpnSessionPreparationUseCase(
             null
         }
 
-        val outcome = when (val result = xrayConfigPreparer.prepare(rawConfig, mtu, dnsPolicy, customRoutingRules)) {
+        val proxySettings = try {
+            storedProxy.validate()
+        } catch (failure: IllegalArgumentException) {
+            NativeDiagnosticsLogStore.warnFailure("Local proxy preference validation", failure)
+            return Outcome.InvalidProxyPolicy
+        }
+        val outcome = when (val result = xrayConfigPreparer.prepare(
+            rawConfig, mtu, dnsPolicy, customRoutingRules, proxySettings,
+        )) {
             is NativeXraySessionConfigPreparer.Result.Ready ->
                 Outcome.ReadyForRuntime(result.sessionConfig, excludedApplications, profileName, resolved.masterDns)
             NativeXraySessionConfigPreparer.Result.InvalidProfileConfig -> Outcome.InvalidProfileConfig
@@ -132,6 +142,7 @@ class NativeVpnSessionPreparationUseCase(
         val selectedProfileId: String?,
         val blockedApplications: List<String>,
         val network: NativeNetworkPreferences,
+        val proxy: NativeProxyPreferences,
     )
 
     sealed interface Outcome {
@@ -146,6 +157,7 @@ class NativeVpnSessionPreparationUseCase(
         data object InvalidSplitTunnelPolicy : Outcome
         data object InvalidDnsPolicy : Outcome
         data object InvalidRoutingPolicy : Outcome
+        data object InvalidProxyPolicy : Outcome
         data class ProfileResolutionFailed(val failure: NativeProfileResolutionFailure) : Outcome
         data object UnsupportedProfileProtocol : Outcome
         data object InvalidProfileConfig : Outcome
