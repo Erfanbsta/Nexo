@@ -17,6 +17,7 @@ class NativeLibXrayRuntimeAbiTest {
         val binding = Class.forName("libXray.LibXray")
         val dialerController = Class.forName("libXray.DialerController")
 
+        assertEquals(3L, binding.getField("LibXrayAPIVersion").getLong(null))
         assertNotNull(binding.getMethod("invoke", String::class.java))
         assertNotNull(binding.getMethod("registerDialerController", dialerController))
         assertNotNull(binding.getMethod("registerListenerController", dialerController))
