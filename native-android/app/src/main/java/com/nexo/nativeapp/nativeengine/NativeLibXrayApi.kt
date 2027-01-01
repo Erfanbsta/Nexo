@@ -206,9 +206,16 @@ private object NativeLibXraySocketProtector {
                 when (method.name) {
                     "protectFd" -> {
                         val fd = (args?.firstOrNull() as? Number)?.toInt()
-                        fd != null && protectLibXraySocket(fd, null, allowUnprotectedWhenDisconnected = true)
+                        if (fd == null) false else {
+                            val owner = activeService.get()
+                            protectLibXraySocket(
+                                fd = fd,
+                                protect = owner?.let { service -> { socketFd: Int -> service.protect(socketFd) } },
+                                allowUnprotectedWhenDisconnected = owner == null && standaloneSocketsAllowed,
+                            )
+                        }
                     }
-                    "toString" -> "NexoLibXrayStandaloneDialerController"
+                    "toString" -> "NexoLibXrayDialerController"
                     "hashCode" -> System.identityHashCode(instance)
                     "equals" -> instance === args?.firstOrNull()
                     else -> error("Unsupported libXray controller callback.")
