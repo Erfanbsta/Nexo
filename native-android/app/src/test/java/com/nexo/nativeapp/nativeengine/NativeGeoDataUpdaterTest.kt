@@ -109,7 +109,7 @@ class NativeGeoDataUpdaterTest {
         val oldGeoIpBytes = legacyCategories.fold(validDat(category = "test")) { bytes, category ->
             bytes + validDat(category = category, memberCount = 1_200)
         }
-        val oldGeoSiteBytes = oldGeoIpBytes
+        val oldGeoSiteBytes = validDat(category = "test", memberCount = 1_200)
         val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(oldGeoIpBytes) }
         val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(oldGeoSiteBytes) }
         val candidate = validDat(category = "test", memberCount = 1_100)
