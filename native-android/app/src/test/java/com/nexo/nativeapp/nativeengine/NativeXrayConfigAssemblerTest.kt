@@ -82,6 +82,7 @@ class NativeXrayConfigAssemblerTest {
         assertEquals("127.0.0.1", inbound.getString("listen"))
         assertEquals(10808, inbound.getInt("port"))
         assertTrue(inbound.getJSONObject("settings").getBoolean("udp"))
+        assertTrue(inbound.getJSONObject("sniffing").getBoolean("enabled"))
         assertEquals(2, rules.length())
         assertEquals("nexo-local-proxy", rules.getJSONObject(0).getJSONArray("inboundTag").getString(0))
         assertEquals("nexo-local-proxy", rules.getJSONObject(1).getJSONArray("inboundTag").getString(0))
