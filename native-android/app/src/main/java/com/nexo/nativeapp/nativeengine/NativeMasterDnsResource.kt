@@ -50,7 +50,9 @@ internal class NativeMasterDnsResource(
                 "MasterDNS resolver cache directory could not be created."
             }
             val resolvers = File(resolverDirectory, session.resolverCacheFileName())
-            if (!resolvers.isFile) resolvers.writeText(session.resolversFile())
+            if (!resolvers.isFile || resolvers.length() !in 1..MAX_RESOLVER_CACHE_BYTES) {
+                resolvers.writeText(session.resolversFile())
+            }
             config.writeText(session.clientToml(socketName))
             startProtectServer()
             val started = ProcessBuilder(
@@ -158,6 +160,7 @@ internal class NativeMasterDnsResource(
         const val BINARY = "libmasterdnsvpn.so"
         private const val DIRECTORY = "masterdns-session"
         private const val RESOLVER_DIRECTORY = "masterdns-resolvers"
+        private const val MAX_RESOLVER_CACHE_BYTES = 1024L * 1024L
         private const val READY_TIMEOUT_MILLIS = 75_000L
     }
 }
