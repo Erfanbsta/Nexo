@@ -35,7 +35,7 @@ class NativeMasterDnsTest {
             NativeMasterDnsProfile("x", listOf("v.example.com"), "k", 1, listOf("192.0.2.0/16"))
         }
         assertThrows(IllegalArgumentException::class.java) {
-            NativeMasterDnsProfile("x", listOf("v.example.com"), "k", 1, listOf("192.0.2.0/24"))
+            NativeMasterDnsProfile("x", listOf("v.example.com"), "k", 1, listOf("192.0.2.0/21"))
         }
         assertThrows(IllegalArgumentException::class.java) {
             NativeMasterDnsProfile(
@@ -45,6 +45,23 @@ class NativeMasterDnsTest {
                 1,
                 (1..9).map { "192.0.2.$it" },
             )
+        }
+    }
+
+    @Test
+    fun acceptsOneThousandExplicitResolversAndAThousandAddressRange() {
+        val resolvers = (0 until 1000).map { index -> "198.51.${index / 256}.${index % 256}" }
+        val profile = NativeMasterDnsProfile("Large resolver set", listOf("v.example.com"), "key", 1, resolvers)
+        assertEquals(1000, profile.resolvers.size)
+        assertEquals(1000, NativeMasterDnsLink.decode(NativeMasterDnsLink.encode(profile)).resolvers.size)
+        NativeMasterDnsProfile("Large CIDR", listOf("v.example.com"), "key", 1, listOf("198.51.100.0/22"))
+    }
+
+    @Test
+    fun rejectsResolverListsAboveThe1024EntryLimit() {
+        val resolvers = (0 until 1025).map { index -> "198.51.${index / 256}.${index % 256}" }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasterDnsProfile("Too many resolvers", listOf("v.example.com"), "key", 1, resolvers)
         }
     }
 
