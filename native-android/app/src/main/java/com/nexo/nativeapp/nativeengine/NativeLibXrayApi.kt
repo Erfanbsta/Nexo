@@ -199,7 +199,7 @@ private object NativeLibXraySocketProtector {
 
     fun attachStandalone(invokeStatic: (String, Array<Class<*>>, Array<Any>) -> Unit) {
         synchronized(lock) {
-            activeService.set(null)
+            check(activeService.get() == null) { "Proxy Only cannot start while Nexo VPN socket protection is active." }
             standaloneSocketsAllowed = true
             val api = Class.forName("libXray.DialerController")
             val proxy = controller ?: Proxy.newProxyInstance(api.classLoader, arrayOf(api)) { instance, method, args ->
