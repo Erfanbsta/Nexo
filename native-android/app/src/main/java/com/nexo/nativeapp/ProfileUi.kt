@@ -89,6 +89,7 @@ internal fun ProfileRow(
     summary: ProfileSummary?,
     selected: Boolean,
     latencyMillis: Long?,
+    latencyLabel: String = "Ping",
     onClick: () -> Unit,
     onEdit: () -> Unit,
     pending: Boolean = false,
@@ -163,7 +164,7 @@ internal fun ProfileRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (pending || latencyMillis != null) SignalBars(if (pending) null else latencyMillis, reduceMotion)
+        if (pending || latencyMillis != null) SignalBars(if (pending) null else latencyMillis, reduceMotion, latencyLabel)
         if (!selectionMode) {
             if (trailing != null) trailing() else IconButton(onClick = onEdit) {
                 Icon(painterResource(R.drawable.ic_edit), "Edit ${profile.displayName}", Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -183,7 +184,7 @@ private val SignalFailed = Color(0xFFE5484D)
  * one after another; a result fills them green or yellow by delay, and gray crossed-out bars mean timeout.
  */
 @Composable
-private fun SignalBars(latencyMillis: Long?, reduceMotion: Boolean) {
+private fun SignalBars(latencyMillis: Long?, reduceMotion: Boolean, latencyLabel: String) {
     val quality = latencyMillis?.let(::signalQuality)
     val color = when (quality?.tone) {
         SignalTone.GOOD -> SignalGood
@@ -210,7 +211,7 @@ private fun SignalBars(latencyMillis: Long?, reduceMotion: Boolean) {
     val description = when {
         latencyMillis == null -> "Testing ping"
         latencyMillis < 0 -> "Ping timed out"
-        else -> "Ping $latencyMillis milliseconds"
+        else -> "$latencyLabel $latencyMillis milliseconds"
     }
     Box(Modifier.height(16.dp).semantics { contentDescription = description }) {
         Row(
