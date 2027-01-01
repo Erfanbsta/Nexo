@@ -4,7 +4,7 @@
 
 | Item | Reviewed |
 |---|---|
-| Nexo baseline | `main` at `30032694f47e6263fce41e5a2f0bd47e05409060` (PRs #427, #432, #433 and #434 merged; stable `v6.2.0`) |
+| Nexo baseline | `main` at `7c44f8e0f3ecdf150cf72864e05429300c699cce` (PR #427 merged; stable `v6.2.0`) |
 | Pinned engine | official libXray `v26.12.31`; embedded Xray-core `b1ed35bdafa1625a8764fe8df95009fc66df0841` |
 | Xray latest stable | `v26.12.31`, published 2026-12-31; GitHub marks it non-prerelease |
 | v2rayNG stable | `2.3.15`, commit `57907cf354d9769200ed4717b4430d605abe0952`, published 2026-11-01 |
@@ -21,7 +21,7 @@ Happ, Hiddify and NekoBox were not source-audited in this pass; use them as targ
 | Area | Source reviewed | Current capability / finding |
 |---|---|---|
 | Navigation and app shell | `MainActivity.kt` | Home, new config, import profile, edit profile, Settings, Network settings, Logs and About routes; animated navigation and existing Nexo bottom bar remain the product shell. |
-| Home and profiles | `HomeScreen.kt`, `MainActivity.kt` | Profile list/selection, subscription grouping/collapse, local and subscription profile sorting, ping batch/cancel, import entry points (clipboard, QR, file, manual), single-source and update-all actions, edit/export/duplicate/delete flows. PR #438 adds search across local and subscription profile display name, group and protocol; invalid-profile removal after a test remains absent. |
+| Home and profiles | `HomeScreen.kt`, `MainActivity.kt` | Profile list/selection, subscription grouping/collapse, local and subscription profile sorting, ping batch/cancel, import entry points (clipboard, QR, file, manual), single-source and update-all actions, edit/export/duplicate/delete flows. Profile search and invalid-profile removal after a test are absent. |
 | Profile editor/import | `NativeProfileEditScreen.kt`, `NativeProfileImportScreen.kt`, `NativeNewConfigScreen.kt`, `NativeProfilePayloadParser.kt`, `NativeProfileExporter.kt` | Guided share-link editor with raw JSON advanced input, validation/test action, QR/copy export, name/group editing, duplicate/delete and import from link/Base64/WireGuard text/JSON. It is not yet a schema-aware editor for every Xray advanced setting; unsupported import entries are counted but detailed per-entry reasons are not surfaced in the Home completion message. |
 | Connection and service lifecycle | `ConnectionController.kt`, `NativeXrayVpnService.kt`, `NativeVpnSessionCoordinator.kt`, `NativeVpnSessionResourceGroup.kt` | One explicit consent-checked bound-service startup path; implicit `ACTION_START` fails closed; foreground state precedes TUN/resource setup; one resource owner serializes cleanup; authenticated packet-path readiness is required before Connected; startup failures roll back. A degraded session retains its TUN until explicit stop/reconnect. |
 | Network handover | `NativeXrayVpnService.kt`, `NativeLibXrayRuntimeResource.kt` | Android underlying-network metadata is tracked and selected physical DNS resolution is session-scoped. Existing Xray sockets are not migrated when the underlying network changes; recovery is a separate reconnect/probe-gated operation. Physical handover and no-leak behavior are not device-verified. |
