@@ -10,7 +10,7 @@
 
 ## Current execution order (2027-01-01)
 
-The current source review, stable/pre-release v2rayNG comparison, blockers and prioritized tasks are in [NEXO_FULL_CLIENT_AUDIT.md](NEXO_FULL_CLIENT_AUDIT.md). The roadmap phase status is tracked below; runtime/device evidence remains in [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md).
+The current source review, stable/pre-release v2rayNG comparison, blockers and prioritized tasks are in [NEXO_FULL_CLIENT_AUDIT.md](NEXO_FULL_CLIENT_AUDIT.md). Phase 2 source implementation details are in [PHASE_2_PROTOCOL_COMPLETENESS.md](PHASE_2_PROTOCOL_COMPLETENESS.md); runtime/device evidence remains in [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md).
 
 ## Current roadmap phase status (owner-approved roadmap, 2027-01-01)
 
@@ -18,7 +18,7 @@ The current source review, stable/pre-release v2rayNG comparison, blockers and p
 |---|---|---|
 | 0 — Full repository and competitor audit | Audit baseline complete; targeted reviews remain iterative | Nexo screens/navigation, service lifecycle, FinalMask/Sockopt/DNS-routing policies, v2rayNG 2.3.15 stable vs 2.4.10 pre-release, pinned Xray and gap ledger documented. Happ/Hiddify/NekoBox, performance, battery, accessibility, vulnerability/SBOM and full licensing reviews are deferred to the relevant later phases. |
 | 1 — Xray engine/version maturity | Engine pin and provenance complete | PR #427 merged: official libXray/Xray 26.12.31, AAR checksum, ABI/API inspection and schema updates. Owner reports a green post-merge build. Packaged-runtime golden tests and physical-device acceptance remain pending; do not infer them from a build. |
-| 2 — Protocol completeness | Next implementation phase | Begin with MASQUE URI import, custom outbound JSON import/export semantics and per-protocol round-trip/negative fixtures. Keep XDRIVE explicitly rejected pending its own Android lifecycle/security design. |
+| 2 — Protocol completeness | Source implementation slice complete; runtime/device evidence pending | PR in progress adds MASQUE/WARP URI import, standalone Custom Outbound JSON preservation/wrapping, WireGuard remoteDNS mapping and positive/negative parser/resolver fixtures. See PHASE_2_PROTOCOL_COMPLETENESS.md. Exhaustive cross-product/fuzz coverage, packaged-runtime tests and physical-device acceptance remain gates; XDRIVE stays rejected. |
 | 3–9 | Not started as complete phases | Continue in dependency order after protocol audit and implementation. |
 
 ## 1. Product objective
