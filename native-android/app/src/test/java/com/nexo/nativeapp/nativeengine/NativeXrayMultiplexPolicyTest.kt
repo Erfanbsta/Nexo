@@ -112,6 +112,13 @@ class NativeXrayMultiplexPolicyTest {
                 "nexo-mux-max-inner-conns" to "4",
             ))
         }.isFailure)
+        val invalidVmess = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","nexo-mux-enabled":"true","nexo-mux-max-inner-conns":"-1"}"""
+        assertTrue(runCatching {
+            NativeVmessConfigConverter.convert(
+                "vmess://" + java.util.Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(invalidVmess.toByteArray()),
+            )
+        }.isFailure)
     }
 
     @Test

@@ -54,7 +54,11 @@ object NativeVmessConfigConverter {
                 params[key.lowercase()] = profile.optString(key)
             }
         }
-        for (key in listOf("sni", "fp", "alpn", "pbk", "sid", "spx", "pcs", "vcn", "ech", "extra", "fm")) {
+        for (key in listOf(
+            "sni", "fp", "alpn", "pbk", "sid", "spx", "pcs", "vcn", "ech", "extra", "fm",
+            "nexo-mux-enabled", "nexo-mux-max-inner-conns", "nexo-mux-xudp-max-inner-conns",
+            "nexo-mux-max-reuse-times", "nexo-mux-xudp-max-reuse-times", "nexo-mux-udp443",
+        )) {
             params[key] = profile.optString(key)
         }
         return build(
