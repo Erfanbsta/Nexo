@@ -48,7 +48,7 @@ private val globalSearchEntries = listOf(
     GlobalSearchEntry("Haptic feedback", "Vibration feedback preferences", "settings vibration tactile feedback", R.drawable.ic_vibrate, "settings"),
     GlobalSearchEntry("Config name", "Show the active configuration in notifications", "settings notification connected profile name notifications", R.drawable.ic_info, "settings"),
     GlobalSearchEntry("Traffic speed", "Show live traffic speed in notifications", "settings notification download upload traffic notifications", R.drawable.ic_download, "settings"),
-    GlobalSearchEntry("Asset files", "Manage GeoIP and GeoSite data", "settings assets file files geodata geoip geosite routing data update", R.drawable.ic_file, "settings"),
+    GlobalSearchEntry("Assets file", "Manage GeoIP and GeoSite data", "settings assets file files geodata geoip geosite routing data update", R.drawable.ic_file, "settings"),
     GlobalSearchEntry("Logs", "Connection events and diagnostics", "diagnostics errors debug events", R.drawable.ic_log, "logs"),
     GlobalSearchEntry("Info", "Application version and update information", "about version updates release", R.drawable.ic_info, "about"),
     GlobalSearchEntry("Add configuration", "Import or create a configuration", "add import paste qr file manual config", R.drawable.ic_plus, "config:add"),
