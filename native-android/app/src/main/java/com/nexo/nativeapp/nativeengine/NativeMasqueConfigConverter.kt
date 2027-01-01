@@ -76,7 +76,8 @@ object NativeMasqueConfigConverter {
                 val prefix = address.substringAfterLast('/').toIntOrNull()
                 val isV6 = ':' in address
                 require(address.length <= 64 && address.matches(Regex("[0-9a-fA-F:.]+/[0-9]{1,3}")) &&
-                    prefix != null && prefix in 0..(if (isV6) 128 else 32)) {
+                    prefix != null && prefix in 0..(if (isV6) 128 else 32) &&
+                    NativeIpLiteral.isValid(address.substringBeforeLast('/'))) {
                     "MASQUE WARP address must be a valid IP prefix."
                 }
             }
@@ -107,7 +108,7 @@ object NativeMasqueConfigConverter {
         val settings = JSONObject().put("address", parsed.host).put("port", parsed.port)
         val dnsServers = params["dns"]?.takeIf { it.isNotBlank() }?.split(',')?.map { it.trim() }
             ?: DEFAULT_REMOTE_DNS
-        require(dnsServers.size in 1..8 && dnsServers.all { it.isNotBlank() && it.length <= 253 && it.none(Char::isWhitespace) }) {
+        require(dnsServers.size in 1..8 && dnsServers.all { NativeIpLiteral.isValid(it) }) {
             "MASQUE DNS list is invalid."
         }
         settings.put("remoteDNS", JSONArray(dnsServers))
