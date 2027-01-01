@@ -128,6 +128,10 @@ The libXray Invoke API remains version 3. Nexo's reflection-based boundary still
 
 **Validation boundary:** upstream libXray CI/build passed and the official AAR was inspected. PR #427 did not run a Nexo build or test. The owner subsequently reports a green post-merge build; no exact task/run ID was provided, and no GitHub Actions run is associated with merge commit `7c44f8e`. Packaged Nexo config-test/instrumentation and physical-device tests remain unverified. Existing feature statuses must not be promoted to Runtime-supported or Device-verified until the corresponding evidence exists.
 
+## Phase 2 implementation update (source review, 2027-01-01)
+
+The Phase 2 implementation PR now adds MASQUE/WARP URI import and Android VIEW routing, standalone Custom Outbound JSON preservation and runtime wrapping, and WireGuard remoteDNS mapping for both share-link dns and wg-quick DNS entries. Hysteria2 port-hopping, Salamander and QUIC force-brutal validation already have positive/negative source fixtures. See PHASE_2_PROTOCOL_COMPLETENESS.md and the compatibility matrix. This is not packaged-runtime or device acceptance; all new capabilities remain Import-supported.
+
 ## Prioritized tasks
 
 | # | Task | Depends on |
