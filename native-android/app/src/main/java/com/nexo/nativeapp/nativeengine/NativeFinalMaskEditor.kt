@@ -13,10 +13,10 @@ internal object NativeFinalMaskEditor {
         findFragment(parse(raw)) != null
     }.getOrDefault(false)
 
-    fun fragmentField(raw: String, field: String): String? {
-        require(field in fragmentFields) { "Unsupported Fragment editor field." }
-        val settings = findFragment(parse(raw))?.let { field(it, "settings") as? JSONObject } ?: return null
-        return field(settings, field)?.toString()
+    fun fragmentField(raw: String, settingName: String): String? {
+        require(settingName in fragmentFields) { "Unsupported Fragment editor field." }
+        val settings = findFragment(parse(raw))?.let { readField(it, "settings") as? JSONObject } ?: return null
+        return readField(settings, settingName)?.toString()
     }
 
     fun setFragmentEnabled(raw: String, enabled: Boolean): String {
@@ -31,26 +31,26 @@ internal object NativeFinalMaskEditor {
             val retained = JSONArray()
             for (index in 0 until tcp.length()) {
                 val mask = tcp.getJSONObject(index)
-                if (!(field(mask, "type") as? String).equals("fragment", ignoreCase = true)) retained.put(mask)
+                if (!(readField(mask, "type") as? String).equals("fragment", ignoreCase = true)) retained.put(mask)
             }
             if (retained.length() == 0) removeField(root, "tcp") else putCanonical(root, "tcp", retained)
         }
         return if (root.length() == 0) "" else root.toString()
     }
 
-    fun updateFragmentField(raw: String, field: String, value: String): String {
-        require(field in fragmentFields) { "Unsupported Fragment editor field." }
+    fun updateFragmentField(raw: String, settingName: String, value: String): String {
+        require(settingName in fragmentFields) { "Unsupported Fragment editor field." }
         val root = parse(raw)
         validateContainers(root)
-        val tcp = field(root, "tcp") as? JSONArray ?: JSONArray().also { putCanonical(root, "tcp", it) }
+        val tcp = readField(root, "tcp") as? JSONArray ?: JSONArray().also { putCanonical(root, "tcp", it) }
         var fragment = findFragment(root)
         if (fragment == null) {
             fragment = defaultFragment()
             tcp.put(fragment)
         }
-        val settings = field(fragment, "settings") as? JSONObject
+        val settings = readField(fragment, "settings") as? JSONObject
             ?: JSONObject().also { putCanonical(fragment, "settings", it) }
-        if (value.isBlank()) removeField(settings, field) else putCanonical(settings, field, value)
+        if (value.isBlank()) removeField(settings, settingName) else putCanonical(settings, settingName, value)
         if (settings.length() == 0) removeField(fragment, "settings")
         return root.toString()
     }
@@ -58,9 +58,9 @@ internal object NativeFinalMaskEditor {
     private fun parse(raw: String): JSONObject = if (raw.isBlank()) JSONObject() else JSONObject(raw)
 
     private fun validateContainers(root: JSONObject) {
-        val tcp = field(root, "tcp")
-        val udp = field(root, "udp")
-        val quic = field(root, "quicParams")
+        val tcp = readField(root, "tcp")
+        val udp = readField(root, "udp")
+        val quic = readField(root, "quicParams")
         require(tcp == null || tcp is JSONArray) { "FinalMask tcp must be an array." }
         require(udp == null || udp is JSONArray) { "FinalMask udp must be an array." }
         require(quic == null || quic is JSONObject) { "FinalMask quicParams must be an object." }
@@ -68,8 +68,8 @@ internal object NativeFinalMaskEditor {
             for (index in 0 until array.length()) {
                 val mask = array.opt(index) as? JSONObject
                     ?: throw IllegalArgumentException("FinalMask entries must be objects.")
-                require(field(mask, "type") is String) { "FinalMask entries require a type." }
-                val settings = field(mask, "settings")
+                require(readField(mask, "type") is String) { "FinalMask entries require a type." }
+                val settings = readField(mask, "settings")
                 require(settings == null || settings === JSONObject.NULL || settings is JSONObject) {
                     "FinalMask settings must be an object."
                 }
@@ -78,9 +78,9 @@ internal object NativeFinalMaskEditor {
     }
 
     private fun findFragment(root: JSONObject): JSONObject? {
-        val tcp = field(root, "tcp") as? JSONArray ?: return null
+        val tcp = readField(root, "tcp") as? JSONArray ?: return null
         return (0 until tcp.length()).mapNotNull { tcp.optJSONObject(it) }
-            .firstOrNull { (field(it, "type") as? String).equals("fragment", ignoreCase = true) }
+            .firstOrNull { (readField(it, "type") as? String).equals("fragment", ignoreCase = true) }
     }
 
     private fun putCanonical(root: JSONObject, name: String, value: Any) {
@@ -94,7 +94,7 @@ internal object NativeFinalMaskEditor {
         matches.firstOrNull()?.let(root::remove)
     }
 
-    private fun field(root: JSONObject, name: String): Any? {
+    private fun readField(root: JSONObject, name: String): Any? {
         val matches = root.keys().asSequence().filter { it.equals(name, ignoreCase = true) }.toList()
         require(matches.size <= 1) { "Conflicting FinalMask field aliases." }
         return matches.firstOrNull()?.let(root::opt)?.takeUnless { it === JSONObject.NULL }
