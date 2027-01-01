@@ -45,6 +45,18 @@ class NativeFinalMaskEditorTest {
     }
 
     @Test
+    fun canonicalizesExistingCaseInsensitiveFieldsWhenEditing() {
+        val original = """{"TCP":[{"TYPE":"fragment","SETTINGS":{"PACKETS":"tlshello","LENGTH":"100-200"}},{"type":"filter"}]}"""
+        val edited = NativeFinalMaskEditor.updateFragmentField(original, "length", "200-300")
+        val root = JSONObject(edited)
+        assertTrue(root.has("tcp"))
+        assertFalse(root.has("TCP"))
+        assertEquals("200-300", NativeFinalMaskEditor.fragmentField(edited, "length"))
+        val disabled = JSONObject(NativeFinalMaskEditor.setFragmentEnabled(edited, false))
+        assertEquals("filter", disabled.getJSONArray("tcp").getJSONObject(0).getString("type"))
+    }
+
+    @Test
     fun rejectsMalformedFinalMaskContainersWithoutEnablingTypedEditor() {
         listOf(
             """{"tcp":{}}""",
