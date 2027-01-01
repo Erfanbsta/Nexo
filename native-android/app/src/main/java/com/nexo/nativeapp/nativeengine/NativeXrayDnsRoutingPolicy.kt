@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.math.BigDecimal
 import java.util.Locale
 
 /**
@@ -143,9 +144,9 @@ internal object NativeXrayDnsRoutingPolicy {
 
     private fun isUInt64(value: Any?): Boolean {
         val number = value as? Number ?: return false
-        val numeric = number.toDouble()
-        return numeric.isFinite() && numeric >= 0.0 &&
-            numeric <= Long.MAX_VALUE.toDouble() && numeric == kotlin.math.floor(numeric)
+        val decimal = runCatching { BigDecimal(number.toString()) }.getOrNull() ?: return false
+        return decimal.scale() <= 0 && decimal >= BigDecimal.ZERO &&
+            decimal <= BigDecimal("18446744073709551615")
     }
 
     private fun validateRouting(routing: JSONObject?, outbounds: JSONArray?) {
