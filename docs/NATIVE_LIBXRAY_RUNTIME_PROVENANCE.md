@@ -1,6 +1,6 @@
 # Official libXray Android runtime provenance
 
-**Status:** source-level provenance and contract review completed; binary/device acceptance remains pending.  
+**Status:** upstream source and AAR inspection completed; Nexo packaged-runtime and device acceptance remain pending.  
 **Reviewed:** 2027-01-01
 
 ## Pinned artifact and source identity
@@ -27,7 +27,7 @@ The Gradle preparation task currently verifies that the extracted AAR contains:
 - `classes.jar` with `libXray/LibXray.class`, `libXray/DialerController.class` and `go/Seq.class`.
 - `jni/<abi>/libgojni.so` for `armeabi-v7a`, `arm64-v8a`, `x86` and `x86_64`.
 
-The Android APK ABI split configuration includes the same four ABIs and also builds a universal APK. The exact packaged gomobile surface and JNI load are covered by the new `NativeLibXrayRuntimeAbiTest` instrumentation test. The test is authored but has **not** been executed.
+The Android APK ABI split configuration includes the same four ABIs and also builds a universal APK. The exact packaged gomobile surface and JNI load are covered by `NativeLibXrayRuntimeAbiTest`, including an assertion that the generated binding reports Invoke API version 3. The test is authored but has **not** been executed.
 
 The Gradle task `:app:auditNativeXrayElfAlignment` now parses ELF program headers and checks every JNI `.so` in the official libXray AAR and legacy Xray AAR resolved by both debug and release classpaths. It writes `app/build/reports/native-xray-elf-alignment.txt` and fails on any PT_LOAD segment alignment below 16 KiB. This audit task has been added but deliberately has not been run. Per-ABI install/launch on physical devices and real TUN traffic remain unestablished. Archive-entry presence is not equivalent to an ABI runtime smoke test.
 
@@ -56,8 +56,9 @@ Nexo now requires an exact `xrayVersion() == 26.12.31` match at both the service
 
 ## Validation evidence and remaining exit gates
 
-Completed at source level:
-- Release archive SHA-256 pin and AAR class/ABI-entry checks reviewed.
+Completed at source/binary inspection level:
+- Official upstream Android build run verified successful; the extracted AAR SHA-256, required gomobile classes and all four ABI entries were inspected.
+- The Gradle release bootstrap now validates the embedded AAR SHA-256 and AAR class/ABI entries before it is added to the app.
 - Pinned libXray API and Xray-core TUN FD behavior reviewed from tagged upstream source.
 - Kotlin Invoke request/response size bounds added.
 - Exact runtime version comparison added.
@@ -70,4 +71,4 @@ Still required:
 4. Complete transitive license/SBOM and vulnerability review. Current direct dependencies and the two Xray artifacts are inventoried in `docs/DEPENDENCIES.md`; Gradle's broad trusted-artifact exception means the complete resolved graph is not yet hash-verified.
 5. Decide separately when the legacy child-process dependency and its geodata/config-validation consumers can be removed. Do not delete that path piecemeal.
 
-No build, unit test, instrumentation test or device test was run as part of this source review.
+No Nexo build, unit test, instrumentation test or device test was run as part of this Phase 1 update.
