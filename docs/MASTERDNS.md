@@ -15,7 +15,7 @@ apps -> Android TUN -> Xray -> authenticated SOCKS5 (127.0.0.1) -> MasterDnsVPN 
 - `masterdns://` links can be added from clipboard, QR/share intents and supported text subscriptions; manual creation and structured editing are available.
 - Resolvers support numeric IP addresses, IP:port, CIDR ranges and CIDR:port, including comment lines in the resolver list. CIDR expansion is capped at 4,096 addresses per profile to prevent oversized resolver lists.
 - Encryption methods 0–5 are accepted; method 0 does not require a key.
-- Resolver selection uses upstream strategy 9, with upstream sample duplication defaults. The per-profile ranked resolver cache is retained between connections in Android's no-backup private storage to make subsequent FastStart sessions faster. MTU scan parallelism is capped at 8 on Android to reduce burst load. MTU scan parallelism is capped at 8 on Android to reduce burst load. The per-profile ranked resolver cache is retained between connections in Android's no-backup private storage to make subsequent FastStart sessions faster.
+- Resolver selection uses upstream strategy 9, with upstream sample duplication defaults. The per-profile ranked resolver cache is retained between connections in Android's no-backup private storage to make subsequent FastStart sessions faster. MTU scan parallelism is capped at 8 on Android to reduce burst load.
 - Nexo waits for the upstream session-initialized signal and then requires an authenticated HTTPS packet-path probe before showing Connected.
 - During an active session, Nexo rechecks the authenticated packet path every 60 seconds with a longer deadline; process liveness alone is not considered sufficient.
 
@@ -29,7 +29,7 @@ apps -> Android TUN -> Xray -> authenticated SOCKS5 (127.0.0.1) -> MasterDnsVPN 
 
 `prepareMasterDnsBinaries` downloads the official release and verifies the exact SHA-256 for `arm64-v8a` and `armeabi-v7a`. There is no upstream x86 or x86_64 client executable, so MasterDNS profiles cannot connect on those ABIs. Other Nexo protocols continue to use the supported Xray ABIs.
 
-Temporary client TOML (which contains the shared key) and resolver files are stored under Android's no-backup app-private directory and removed when the session closes.
+Temporary client TOML (which contains the shared key) is stored under Android's no-backup app-private directory and deleted after session initialization; the per-profile ranked resolver cache is retained there between connections.
 
 ## Known limitations (not parity claims)
 
