@@ -23,7 +23,7 @@ object NativeMasqueConfigConverter {
         require(params["security"].isNullOrBlank() || params["security"].equals("tls", true)) {
             "MASQUE requires TLS security."
         }
-        val alpn = params["alpn"]?.trim()?.ifEmpty { null } ?: "h3"
+        val alpn = params["alpn"]?.trim()?.takeIf { it.isNotEmpty() } ?: "h3"
         require(alpn == "h2" || alpn == "h3") { "MASQUE ALPN must be h2 or h3." }
         val sni = params["sni"]?.takeIf { it.isNotBlank() }
         val peer = params["peer"]?.takeIf { it.isNotBlank() }
@@ -39,7 +39,7 @@ object NativeMasqueConfigConverter {
         val publicKey = params["publickey"]?.takeIf { it.isNotBlank() }
         val suppliedAddresses = params["address"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
         val hasWarpMaterial = privateKey != null || publicKey != null
-        val addresses = if (hasWarpMaterial) suppliedAddresses?.ifEmpty { null } ?: DEFAULT_WARP_ADDRESSES else null
+        val addresses = if (hasWarpMaterial) suppliedAddresses?.takeIf { it.isNotEmpty() } ?: DEFAULT_WARP_ADDRESSES else null
         val masqueSettings = JSONObject()
         params["host"]?.takeIf { it.isNotBlank() }?.let {
             require(it.length <= 253 && it.none(Char::isWhitespace) && '/' !in it && ':' !in it) {
