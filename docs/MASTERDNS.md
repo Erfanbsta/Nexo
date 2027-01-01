@@ -13,7 +13,7 @@ apps -> Android TUN -> Xray -> authenticated SOCKS5 (127.0.0.1) -> MasterDnsVPN 
 - The upstream UDP resolver sockets are passed to Nexo through `FD_CONTROL_UNIX_SOCKET`; Nexo calls `VpnService.protect(fd)` before those sockets connect, preventing DNS tunnel recursion into the VPN.
 - The local SOCKS listener binds to loopback with random per-session credentials.
 - `masterdns://` links can be added from clipboard, QR/share intents and supported text subscriptions; manual creation and structured editing are available.
-- Resolvers support numeric IP addresses, IP:port, CIDR ranges and CIDR:port, including comment lines in the resolver list. CIDR expansion is capped at 4,096 addresses per profile to prevent oversized resolver lists.
+- Resolvers support numeric IP addresses, IP:port, CIDR ranges and CIDR:port, including comment lines in the resolver list. CIDR expansion and domain/resolver combinations are capped at 128 MTU-probe targets per profile to keep Android startup within a bounded workload.
 - Encryption methods 0–5 are accepted; method 0 does not require a key.
 - Resolver selection uses upstream strategy 9, with upstream sample duplication defaults. The per-profile ranked resolver cache is retained between connections in Android's no-backup private storage to make subsequent FastStart sessions faster. MTU scan parallelism is capped at 8 on Android to reduce burst load.
 - Nexo waits for the upstream session-initialized signal and then requires an authenticated HTTPS packet-path probe before showing Connected.
