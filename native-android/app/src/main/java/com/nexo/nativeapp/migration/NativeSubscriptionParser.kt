@@ -101,9 +101,12 @@ object NativeSubscriptionParser {
         }
 
         return decoded.takeIf { decodedText ->
-            decodedText.trimStart().let {
-                it.startsWith("{") || it.startsWith("[") || NativeWireGuardConfigConverter.isQuickConfig(it)
-            } || SUPPORTED_SCHEMES.any { decodedText.contains("$it://", ignoreCase = true) }
+            // Match the plain-text path: a UTF-8 BOM may precede a Base64-wrapped
+            // JSON document and must not make an otherwise valid payload look opaque.
+            val normalized = decodedText.trimStart().removePrefix("\uFEFF").trimStart()
+            normalized.startsWith("{") || normalized.startsWith("[") ||
+                NativeWireGuardConfigConverter.isQuickConfig(normalized) ||
+                SUPPORTED_SCHEMES.any { normalized.contains("$it://", ignoreCase = true) }
         } ?: value
     }
 
