@@ -639,14 +639,21 @@ class NativeXrayVpnService : VpnService() {
         notificationJob?.cancel()
         notificationJob = null
         runtimeSessionCommitted = false
+        val proxyOnly = runtimeProxyOnlyPort != null
         getSystemService(NotificationManager::class.java)?.notify(
             NOTIFICATION_ID,
             buildForegroundNotification(
-                contentText = "Connection interrupted — reconnect required",
-                expandedText = "The VPN tunnel is being retained to prevent traffic from falling back outside the VPN. Reconnect to restore service.",
+                contentText = if (proxyOnly) "Local proxy interrupted — reconnect required" else "Connection interrupted — reconnect required",
+                expandedText = if (proxyOnly)
+                    "The local proxy listener stopped responding. Reconnect to restore the listener."
+                else
+                    "The VPN tunnel is being retained to prevent traffic from falling back outside the VPN. Reconnect to restore service.",
             ),
         )
-        NativeDiagnosticsLogStore.warn("VPN session marked degraded; TUN and session resources remain owned until explicit stop/reconnect.")
+        NativeDiagnosticsLogStore.warn(if (proxyOnly)
+            "Proxy Only runtime marked degraded; service resources remain owned until explicit stop/reconnect."
+        else
+            "VPN session marked degraded; TUN and session resources remain owned until explicit stop/reconnect.")
     }
 
     /** Idempotent adapter stop entry point; never leaves the foreground service running. */
