@@ -4,14 +4,14 @@ Nexo is a Native Android Kotlin + Jetpack Compose application. Releases are crea
 
 ## Current release baseline
 
-The latest published stable release is **v6.2.0**. The next prepared candidate is **v6.3.0-beta.1** (`v6.3.0-beta.1` tag). It is a pre-release for focused compatibility and physical-device acceptance, not a stable-readiness claim.
+The latest published stable release is **v6.2.0**. The next prepared candidate is **v6.3.0-beta.3**; its tag has not been created or published. It is a pre-release for focused compatibility and physical-device acceptance, not a stable-readiness claim.
 
 For the prepared beta candidate:
 
-1. Merge the focused `6.3.0-beta.1` preparation PR into `main`.
+1. Merge the focused `6.3.0-beta.3` preparation PR into `main`.
 2. Build and install that exact merged revision manually; run the beta smoke checks in `RELEASE_CANDIDATE_CHECKLIST.md`.
 3. Exercise the changed import, subscription, editor and Settings paths, then record device/runtime limitations rather than promoting unverified compatibility claims.
-4. When explicitly approved, open **Actions → Nexo Android Release → Run workflow** on `main`, select `release_channel=beta`, and use the unique tag `v6.3.0-beta.1`. Use `publish_release=false` for a validation-only workflow run; this does not publish a GitHub Release.
+4. When explicitly approved, open **Actions → Nexo Android Release → Run workflow** on `main`, select `release_channel=beta`, and use the unique tag `v6.3.0-beta.3`. Use `publish_release=false` for a validation-only workflow run; this does not publish a GitHub Release.
 5. Publish the beta only after reviewing the signed APKs, package identity, signing identity, versionCode and checksums. Beta publication does not waive the remaining stable-release gates.
 
 For a future stable release, complete the full device acceptance, dependency/SBOM, security and licensing gates before selecting `release_channel=stable`. The release workflow is not a dry run when `publish_release=true`.
