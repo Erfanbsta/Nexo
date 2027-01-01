@@ -90,8 +90,8 @@ The libXray Invoke API remains version 3. Nexo's reflection-based boundary still
 
 | # | Task | Depends on |
 |---|---|---|
-| 1 | Build, run JVM tests and verify domain routing on a device | this change |
-| 2 | Pin libXray `v26.12.31`, migrate `sudoku` to `tsudoku`, and cover the new `userLevel` matcher | Phase 1 PR; Nexo build/test validation remains pending |
+| 1 | Run Nexo build, JVM tests and packaged-libXray config tests; verify routing on a device | Phase 1 PR merge / owner validation |
+| 2 | Pin libXray `v26.12.31`, migrate `sudoku` to `tsudoku`, and cover the new `userLevel` matcher | Implemented in Phase 1 PR; runtime/device validation remains pending |
 | 3 | Drop imported inbounds; review what else imported JSON may control (`log` file paths, `api`, `metrics`, `stats`) | 1 |
 | 4 | Subscription traffic/expiry info and optional auto update | |
 | 5 | Profile search | |
