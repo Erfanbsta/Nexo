@@ -76,6 +76,8 @@ class NativeMasterDnsTest {
         assertTrue(config.contains("PACKET_DUPLICATION_COUNT = 3"))
         assertTrue(config.contains("SETUP_PACKET_DUPLICATION_COUNT = 4"))
         assertTrue(config.contains("AUTO_SAVE_RANKED_RESOLVERS = true"))
+        assertTrue(config.contains("MIN_DOWNLOAD_MTU = 100"))
+        assertTrue(config.contains("MTU_TEST_PARALLELISM = 8"))
         val same = NativeMasterDnsSession(profile, 18001, "different-user", "different-pass")
         assertEquals(session.resolverCacheFileName(), same.resolverCacheFileName())
         val other = NativeMasterDnsSession(
