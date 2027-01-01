@@ -14,14 +14,19 @@ object NativeWireGuardConfigConverter {
         val params = parsed.params
         val allowed = setOf("privatekey", "secretkey", "address", "ip", "mtu", "reserved", "publickey", "public_key", "presharedkey", "pre_shared_key", "psk", "keepalive", "persistentkeepalive", "allowedips", "dns")
         require(params.keys.all { it in allowed }) { "Unsupported WireGuard link options cannot be represented safely." }
-        fun value(vararg keys: String) = keys.firstNotNullOfOrNull { params[it]?.takeIf(String::isNotBlank) }
+        require(params.values.all { it.isNotBlank() }) { "WireGuard link options must not be blank." }
+        fun value(vararg keys: String): String? {
+            val values = keys.mapNotNull { params[it]?.takeIf(String::isNotBlank) }.distinct()
+            require(values.size <= 1) { "Conflicting WireGuard option aliases." }
+            return values.singleOrNull()
+        }
         val host = if (':' in parsed.host) "[${parsed.host}]" else parsed.host
         return build(
             secretKey = NativeShareLink.decode(parsed.userInfo).ifBlank { value("privatekey", "secretkey").orEmpty() },
             addresses = list(value("address", "ip")),
             mtu = value("mtu"),
             reserved = value("reserved"),
-            remoteDns = list(value("dns")),
+            remoteDns = value("dns")?.split(",")?.map { it.trim() }.orEmpty(),
             peers = listOf(
                 Peer(
                     endpoint = "$host:${parsed.port}",
@@ -54,18 +59,27 @@ object NativeWireGuardConfigConverter {
                     require('=' in line) { "WireGuard config has a line without '='." }
                     val key = line.substringBefore('=').trim().lowercase()
                     val value = line.substringAfter('=').trim()
-                    // Address and AllowedIPs may be repeated.
+                    val repeatable = key in setOf("address", "dns", "allowedips")
+                    require(target[key] == null || repeatable) { "WireGuard option is duplicated: $key." }
                     target[key] = target[key]?.let { "$it,$value" } ?: value
                 }
             }
         }
         require(peers.isNotEmpty()) { "WireGuard config has no [Peer] section." }
+        val allowedInterfaceKeys = setOf("privatekey", "address", "dns", "mtu")
+        val allowedPeerKeys = setOf("publickey", "presharedkey", "allowedips", "endpoint", "persistentkeepalive")
+        require(interfaceKeys.keys.all { it in allowedInterfaceKeys }) {
+            "wg-quick Interface contains options Nexo cannot safely represent."
+        }
+        require(peers.all { peer -> peer.keys.all { it in allowedPeerKeys } }) {
+            "wg-quick Peer contains options Nexo cannot safely represent."
+        }
         return build(
             secretKey = interfaceKeys["privatekey"].orEmpty(),
             addresses = list(interfaceKeys["address"]),
             mtu = interfaceKeys["mtu"],
             reserved = interfaceKeys["reserved"],
-            remoteDns = list(interfaceKeys["dns"]),
+            remoteDns = interfaceKeys["dns"]?.split(",")?.map { it.trim() }.orEmpty(),
             peers = peers.map {
                 Peer(
                     endpoint = it["endpoint"].orEmpty(),
@@ -117,7 +131,7 @@ object NativeWireGuardConfigConverter {
             settings.put("mtu", number)
         }
         if (remoteDns.isNotEmpty()) {
-            require(remoteDns.size <= 8 && remoteDns.all { it.length <= 253 && it.none(Char::isWhitespace) }) {
+            require(remoteDns.size <= 8 && remoteDns.all { it.isNotBlank() && it.length <= 253 && it.none(Char::isWhitespace) }) {
                 "WireGuard DNS list is invalid."
             }
             settings.put("remoteDNS", JSONArray(remoteDns))
