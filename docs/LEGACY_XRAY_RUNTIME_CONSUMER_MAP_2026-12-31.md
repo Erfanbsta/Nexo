@@ -35,7 +35,7 @@ The APK verification script now requires only official `libgojni.so` for each su
 ## Preserved active components
 
 These are not legacy process-runtime code and remain in place:
-- `NativeLibXrayApi` and the pinned official libXray `v26.12.22` AAR.
+- `NativeLibXrayApi` and the pinned official libXray `v26.12.31` AAR.
 - `NativeLibXrayRuntimeResource`, `NativeLibXraySocketProtectionResource` and direct `VpnService.protect()` callback integration.
 - `NativeTunInterfaceResource` and the Android-owned TUN FD lifecycle.
 - `NativeLibXrayDnsProxy`, `AndroidPhysicalNetworkDnsResolver` and `NativeDnsWire`.
