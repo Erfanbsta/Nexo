@@ -54,8 +54,9 @@ class NativeVpnSessionPreparationUseCase(
             return Outcome.NoProfileSelected
         }
         val selectedApplications = try {
-            if (perAppEnabled) AppPreferencesRepository.validateBlockedApplications(storedSelectedApps)
-            else emptyList()
+            if (perAppEnabled && !preferenceSnapshot.proxyOnlyMode) {
+                AppPreferencesRepository.validateBlockedApplications(storedSelectedApps)
+            } else emptyList()
         } catch (failure: IllegalArgumentException) {
             NativeDiagnosticsLogStore.warnFailure("Per-app proxy policy validation", failure)
             return Outcome.InvalidSplitTunnelPolicy
