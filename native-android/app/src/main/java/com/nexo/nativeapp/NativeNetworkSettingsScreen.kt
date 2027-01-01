@@ -239,7 +239,7 @@ fun NativeNetworkSettingsScreen(
                     enabled = !busy && proxyPortDraft != null,
                     onClick = {
                         val port = proxyPortDraft?.toIntOrNull()
-                        if (port == null || port !in 1..65535) {
+                        if (port == null || port !in 1024..65535) {
                             error = "Port must be between 1 and 65535."
                         } else {
                             scope.launch {
