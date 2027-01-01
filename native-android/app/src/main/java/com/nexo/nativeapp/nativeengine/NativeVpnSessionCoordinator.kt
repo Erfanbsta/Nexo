@@ -96,8 +96,9 @@ class NativeVpnSessionCoordinator(
                 requestedAllowList.sorted().joinToString("\u0000")
             ).toByteArray(Charsets.UTF_8)
         val digest = MessageDigest.getInstance("SHA-256")
-        val sessionMetadataBytes = preparedSession?.sessionConfig?.mtu
-            ?.toString()?.toByteArray(Charsets.UTF_8) ?: byteArrayOf()
+        val sessionMetadataBytes = preparedSession?.let {
+            "${it.sessionConfig.mtu}|${it.proxyOnlyMode}|${it.proxyPort}".toByteArray(Charsets.UTF_8)
+        } ?: byteArrayOf()
         digest.update(configBytes)
         digest.update(0.toByte())
         digest.update(policyBytes)
