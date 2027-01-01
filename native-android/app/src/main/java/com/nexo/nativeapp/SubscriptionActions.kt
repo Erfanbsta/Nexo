@@ -55,6 +55,7 @@ internal fun rememberSubscriptionActions(
     val selectedId by rememberUpdatedState(selectedProfileId)
     val clipboard = LocalClipboardManager.current
     var failure by remember { mutableStateOf<String?>(null) }
+    var notice by remember { mutableStateOf<String?>(null) }
     var refreshingId by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     // null = closed; empty id = new source.
@@ -80,12 +81,12 @@ internal fun rememberSubscriptionActions(
         }
     }
 
-    suspend fun refreshSource(source: NativeSubscriptionSource, pingAfter: Boolean = true) {
+    suspend fun refreshSource(source: NativeSubscriptionSource, pingAfter: Boolean = true): com.nexo.nativeapp.migration.SubscriptionRefreshResult {
         refreshingId = source.id
         try {
             val content = fetcher.fetch(sources.getUrl(source.id), userAgent)
             // Leaving the screen must not separate imported profiles from their source.
-            withContext(NonCancellable + Dispatchers.Default) {
+            val result = withContext(NonCancellable + Dispatchers.Default) {
                 importer.refreshContent(content, source.id).also {
                     sources.replaceLinkedProfiles(
                         source.id,
@@ -98,6 +99,7 @@ internal fun rememberSubscriptionActions(
                 }
             }
             if (pingAfter) onRefreshed(source.id)
+            return result
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -107,6 +109,23 @@ internal fun rememberSubscriptionActions(
             refreshingId = null
         }
     }
+
+    notice?.let { message ->
+        NexoDialog(
+            onDismissRequest = { notice = null },
+            title = { Text("Subscription updated") },
+            text = { Text(message) },
+            confirmButton = { DialogConfirm(onClick = { notice = null }) { Text("OK") } },
+        )
+    }
+
+    fun refreshSummary(name: String, result: com.nexo.nativeapp.migration.SubscriptionRefreshResult): String =
+        buildString {
+            append("${name}: ${result.addedProfiles.size} added, ${result.alreadyPresentCount} already present.")
+            if (result.skippedCount > 0) {
+                append(" ${result.skippedCount} invalid or unsupported entries skipped; existing profiles were preserved.")
+            }
+        }
 
     editTarget?.let { id ->
         NexoDialog(
@@ -147,7 +166,8 @@ internal fun rememberSubscriptionActions(
                             val created = sources.add(editUrl, editName)
                             saved = true
                             editTarget = null
-                            refreshSource(created)
+                            val result = refreshSource(created)
+                            notice = refreshSummary(created.displayName, result)
                         } else {
                             sources.update(id, editName, editUrl)
                             editTarget = null
@@ -201,22 +221,40 @@ internal fun rememberSubscriptionActions(
             editError = null
             editTarget = ""
         },
-        refresh = { source -> runBusy { refreshSource(source) } },
+        refresh = { source ->
+            runBusy {
+                val result = refreshSource(source)
+                notice = refreshSummary(source.displayName, result)
+            }
+        },
         refreshAll = { all ->
             runBusy {
                 var failed = 0
+                var succeeded = 0
+                var added = 0
+                var present = 0
+                var skipped = 0
                 // One at a time: each import checks the whole list for duplicates.
                 for (source in all) {
                     try {
                         // The automatic ping follows a single source, so it is left to the user here.
-                        refreshSource(source, pingAfter = false)
+                        val result = refreshSource(source, pingAfter = false)
+                        succeeded++
+                        added += result.addedProfiles.size
+                        present += result.alreadyPresentCount
+                        skipped += result.skippedCount
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
                         failed++
                     }
                 }
-                check(failed == 0) { "$failed of ${all.size} subscriptions could not be updated." }
+                check(succeeded > 0) { "Could not update any of the ${all.size} subscriptions." }
+                notice = buildString {
+                    append("Updated $succeeded of ${all.size} subscriptions: $added added, $present already present.")
+                    if (skipped > 0) append(" $skipped invalid or unsupported entries skipped; existing profiles were preserved.")
+                    if (failed > 0) append(" $failed subscriptions could not be updated.")
+                }
             }
         },
         edit = { source ->
