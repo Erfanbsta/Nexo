@@ -18,6 +18,8 @@ internal class NativeLibXrayApi(
     fun registerSocketProtection(service: VpnService) {
         NativeLibXraySocketProtector.attach(service, ::invokeStatic)
     }
+    fun registerStandaloneSocketProtection() = NativeLibXraySocketProtector.attachStandalone(::invokeStatic)
+    fun detachStandaloneSocketProtection() = NativeLibXraySocketProtector.detachStandalone()
 
     fun detachSocketProtection(service: VpnService) {
         NativeLibXraySocketProtector.detach(service)
@@ -194,6 +196,44 @@ private object NativeLibXraySocketProtector {
     @Volatile private var dialerControllerRegistered = false
     @Volatile private var listenerControllerRegistered = false
     private val lock = Any()
+
+    fun attachStandalone(invokeStatic: (String, Array<Class<*>>, Array<Any>) -> Unit) {
+        synchronized(lock) {
+            check(activeService.get() == null) { "Proxy Only cannot start while Nexo VPN socket protection is active." }
+            standaloneSocketsAllowed = true
+            val api = Class.forName("libXray.DialerController")
+            val proxy = controller ?: Proxy.newProxyInstance(api.classLoader, arrayOf(api)) { instance, method, args ->
+                when (method.name) {
+                    "protectFd" -> {
+                        val fd = (args?.firstOrNull() as? Number)?.toInt()
+                        if (fd == null) false else {
+                            val owner = activeService.get()
+                            protectLibXraySocket(
+                                fd = fd,
+                                protect = owner?.let { service -> { socketFd: Int -> service.protect(socketFd) } },
+                                allowUnprotectedWhenDisconnected = owner == null && standaloneSocketsAllowed,
+                            )
+                        }
+                    }
+                    "toString" -> "NexoLibXrayDialerController"
+                    "hashCode" -> System.identityHashCode(instance)
+                    "equals" -> instance === args?.firstOrNull()
+                    else -> error("Unsupported libXray controller callback.")
+                }
+            }.also { controller = it }
+            if (!dialerControllerRegistered) {
+                invokeStatic("registerDialerController", arrayOf(api), arrayOf(proxy))
+                dialerControllerRegistered = true
+            }
+            if (!listenerControllerRegistered) {
+                invokeStatic("registerListenerController", arrayOf(api), arrayOf(proxy))
+                listenerControllerRegistered = true
+            }
+        }
+    }
+    fun detachStandalone() {
+        synchronized(lock) { if (activeService.get() == null) standaloneSocketsAllowed = true }
+    }
 
     fun attach(
         service: VpnService,

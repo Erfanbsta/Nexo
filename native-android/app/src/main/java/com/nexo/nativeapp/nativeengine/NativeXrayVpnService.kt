@@ -17,6 +17,10 @@ import android.os.Binder
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.Process
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
@@ -35,7 +39,7 @@ import com.nexo.nativeapp.data.AppPreferencesRepository
 import kotlinx.coroutines.flow.first
 
 /**
- * Sole Native VPN service owner for the in-process upstream libXray runtime.
+ * Sole Native VPN and Proxy Only service owner for the in-process upstream libXray runtime.
  *
  * Activity-owned VPN consent, explicit binding, coordinator and Native connect/disconnect
  * controls are now wired through NativeVpnConnectionSession. The implicit ACTION_START
@@ -57,6 +61,8 @@ class NativeXrayVpnService : VpnService() {
     @Volatile private var runtimeTunResource: NativeTunInterfaceResource? = null
     @Volatile private var runtimeLibXray: NativeLibXrayRuntimeResource? = null
     @Volatile private var runtimeMasterDns: NativeMasterDnsResource? = null
+    @Volatile private var runtimeStandalone: NativeLibXrayStandaloneRuntimeResource? = null
+    @Volatile private var runtimeProxyOnlyPort: Int? = null
     @Volatile private var serviceTerminated = false
     @Volatile private var defaultNetworkCallback: ConnectivityManager.NetworkCallback? = null
     @Volatile private var defaultNetwork: Network? = null
@@ -96,6 +102,15 @@ class NativeXrayVpnService : VpnService() {
      * Any SecurityException is intentionally propagated so startup can roll back.
      */
     @Synchronized
+    internal fun enterForegroundForProxyOnlySession() {
+        check(!serviceTerminated && !foregroundStarted)
+        val notification = buildForegroundNotification("Starting local proxy…",
+            "Proxy Only runs without a VPN tunnel. Configure apps to use 127.0.0.1 on the selected port.")
+        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        else startForeground(NOTIFICATION_ID, notification)
+        foregroundStarted = true
+    }
+
     internal fun enterForegroundForNativeSession() {
         NativeDiagnosticsLogStore.info("Entering Android foreground-service state for VPN session.")
         check(!serviceTerminated) { "Native VPN service is no longer available." }
@@ -134,19 +149,32 @@ class NativeXrayVpnService : VpnService() {
         sessionName: String,
         sessionConfig: NativeXraySessionConfig,
         disallowedApplications: List<String>,
+        allowedApplications: List<String> = emptyList(),
     ): NativeTunInterfaceConfiguration = NativeTunInterfaceConfiguration.forXrayFullTunnel(
         sessionName = sessionName,
         mtu = sessionConfig.mtu,
         disallowedApplications = disallowedApplications,
+        allowedApplications = allowedApplications,
     )
 
     internal fun createTunBuilder(
         sessionName: String,
         sessionConfig: NativeXraySessionConfig,
         disallowedApplications: List<String>,
+        allowedApplications: List<String> = emptyList(),
     ): VpnService.Builder = createTunBuilder(
-        createTunConfiguration(sessionName, sessionConfig, disallowedApplications),
+        createTunConfiguration(sessionName, sessionConfig, disallowedApplications, allowedApplications),
     )
+
+    @Synchronized
+    private fun beginProxyOnlyResourceGroup(): NativeVpnSessionResourceGroup {
+        check(foregroundStarted && sessionResourceGroup == null)
+        val group = NativeVpnSessionResourceGroup()
+        check(resourceOwner.install(group))
+        sessionResourceGroup = group
+        NativeVpnGeoDataRuntimeGate.markActive()
+        return group
+    }
 
     /**
      * Installs the sole resource group before any runtime resource is created.
@@ -183,6 +211,7 @@ class NativeXrayVpnService : VpnService() {
         sessionName: String,
         sessionConfig: NativeXraySessionConfig,
         disallowedApplications: List<String>,
+        allowedApplications: List<String> = emptyList(),
     ): NativeTunInterfaceResource {
         check(foregroundStarted) { "Native VPN service must be foreground before TUN establishment." }
         check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
@@ -194,6 +223,7 @@ class NativeXrayVpnService : VpnService() {
             sessionName = sessionName,
             sessionConfig = sessionConfig,
             disallowedApplications = disallowedApplications,
+            allowedApplications = allowedApplications,
         ).establish() ?: error("Android did not establish the Native TUN interface.")
         val resource = NativeTunInterfaceResource(descriptor)
         check(group.add(resource)) {
@@ -359,6 +389,7 @@ class NativeXrayVpnService : VpnService() {
                 sessionName = sessionName,
                 sessionConfig = prepared.sessionConfig,
                 disallowedApplications = prepared.disallowedApplications,
+                allowedApplications = prepared.allowedApplications,
             )
             NativeDiagnosticsLogStore.info("Android TUN interface established (mtu=${prepared.sessionConfig.mtu}, excludedApps=${prepared.disallowedApplications.size}).")
             enterStage(NativeVpnStartupFailure.Stage.LIBXRAY_START)
@@ -413,6 +444,73 @@ class NativeXrayVpnService : VpnService() {
         }
     }
 
+    internal suspend fun startProxyOnlyRuntimeSession(
+        prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
+        libXray: NativeLibXrayApi,
+    ): NativeVpnEngine.StartResult {
+        require(prepared.proxyOnlyMode && prepared.masterDns == null)
+        val port = prepared.proxyPort
+        require(port in 1024..65535)
+        try {
+            withContext(Dispatchers.IO) {
+                val group = beginProxyOnlyResourceGroup()
+                check(group.add(NativeLibXrayStandaloneSocketProtectionResource(libXray)))
+                val assets = NativeXrayAssetInstaller(this@NativeXrayVpnService, filesDir).ensureInstalled().absolutePath
+                val config = prepared.sessionConfig.libXrayProxyOnlyJson(port, assets)
+                libXray.testXray(config)
+                val runtime = NativeLibXrayStandaloneRuntimeResource(libXray, config)
+                check(group.add(runtime))
+                runtime.start()
+                check(verifyProxyOnlyPath(port)) {
+                    "The local proxy listener could not establish an outbound connection."
+                }
+                synchronized(this@NativeXrayVpnService) {
+                    check(foregroundStarted && sessionResourceGroup === group && group.isAccepting && runtime.isAlive)
+                    runtimeStandalone = runtime
+                    runtimeProxyOnlyPort = port
+                    runtimeSessionCommitted = true
+                    activeProfileNotificationName = prepared.profileName?.take(100)
+                }
+            }
+            startConnectedNotificationUpdates()
+            NativeDiagnosticsLogStore.info("Proxy Only listener ready at 127.0.0.1:$port; no VPN/TUN established.")
+            return NativeVpnEngine.StartResult.LocalProxyReady
+        } catch (failure: Throwable) {
+            withContext(NonCancellable + Dispatchers.IO) {
+                runCatching { closeSessionResources() }.onFailure(failure::addSuppressed)
+            }
+            throw failure
+        }
+    }
+
+    /** Prove a real outbound TCP connection through the loopback SOCKS/HTTP listener. */
+    private fun verifyProxyOnlyPath(port: Int): Boolean = runCatching {
+        Socket().use { socket ->
+            socket.soTimeout = PROXY_PATH_PROBE_TIMEOUT_MILLIS
+            socket.connect(InetSocketAddress("127.0.0.1", port), PROXY_PATH_PROBE_TIMEOUT_MILLIS)
+            val input = DataInputStream(socket.getInputStream())
+            val output = DataOutputStream(socket.getOutputStream())
+            output.write(byteArrayOf(5, 1, 0))
+            output.flush()
+            check(input.readUnsignedByte() == 5 && input.readUnsignedByte() == 0)
+            val host = PROXY_PATH_PROBE_HOST.toByteArray(Charsets.US_ASCII)
+            output.write(byteArrayOf(5, 1, 0, 3, host.size.toByte()))
+            output.write(host)
+            output.writeShort(PROXY_PATH_PROBE_PORT)
+            output.flush()
+            check(input.readUnsignedByte() == 5 && input.readUnsignedByte() == 0)
+            input.readUnsignedByte()
+            when (input.readUnsignedByte()) {
+                1 -> repeat(4) { input.readUnsignedByte() }
+                3 -> repeat(input.readUnsignedByte()) { input.readUnsignedByte() }
+                4 -> repeat(16) { input.readUnsignedByte() }
+                else -> error("Local proxy returned an invalid SOCKS address type.")
+            }
+            input.readUnsignedShort()
+        }
+        true
+    }.getOrDefault(false)
+
     /** Verify the in-process libXray runtime, TUN ownership and authenticated packet path. */
     internal val hasMasterDnsSession: Boolean
         get() = runtimeMasterDns != null
@@ -420,6 +518,16 @@ class NativeXrayVpnService : VpnService() {
     internal suspend fun verifyRuntimeHealth(
         packetPathProbe: NativeAuthenticatedPacketPathProbe,
     ): Boolean {
+        val proxyPort = runtimeProxyOnlyPort
+        if (proxyPort != null) {
+            val owned = synchronized(this) {
+                val group = sessionResourceGroup
+                runtimeSessionCommitted && foregroundStarted && group?.isAccepting == true &&
+                    runtimeStandalone?.let { group.owns(it) && it.isAlive } == true
+            }
+            if (!owned) return false
+            return verifyProxyOnlyPath(proxyPort)
+        }
         val resourcesReady = synchronized(this) {
             val group = sessionResourceGroup
             val runtime = runtimeLibXray
@@ -488,6 +596,7 @@ class NativeXrayVpnService : VpnService() {
         libXray: NativeLibXrayApi,
         packetPathProbe: NativeAuthenticatedPacketPathProbe,
     ): NativeVpnEngine.StartResult {
+        check(!prepared.proxyOnlyMode) { "Proxy Only uses the standalone runtime path." }
         try {
             withContext(Dispatchers.IO) {
                 startLibXrayRuntimeTransport(
@@ -559,14 +668,21 @@ class NativeXrayVpnService : VpnService() {
         notificationJob?.cancel()
         notificationJob = null
         runtimeSessionCommitted = false
+        val proxyOnly = runtimeProxyOnlyPort != null
         getSystemService(NotificationManager::class.java)?.notify(
             NOTIFICATION_ID,
             buildForegroundNotification(
-                contentText = "Connection interrupted — reconnect required",
-                expandedText = "The VPN tunnel is being retained to prevent traffic from falling back outside the VPN. Reconnect to restore service.",
+                contentText = if (proxyOnly) "Local proxy interrupted — reconnect required" else "Connection interrupted — reconnect required",
+                expandedText = if (proxyOnly)
+                    "The local proxy listener stopped responding. Reconnect to restore the listener."
+                else
+                    "The VPN tunnel is being retained to prevent traffic from falling back outside the VPN. Reconnect to restore service.",
             ),
         )
-        NativeDiagnosticsLogStore.warn("VPN session marked degraded; TUN and session resources remain owned until explicit stop/reconnect.")
+        NativeDiagnosticsLogStore.warn(if (proxyOnly)
+            "Proxy Only runtime marked degraded; service resources remain owned until explicit stop/reconnect."
+        else
+            "VPN session marked degraded; TUN and session resources remain owned until explicit stop/reconnect.")
     }
 
     /** Idempotent adapter stop entry point; never leaves the foreground service running. */
@@ -803,6 +919,8 @@ class NativeXrayVpnService : VpnService() {
         runtimeTunResource = null
         runtimeLibXray = null
         runtimeMasterDns = null
+        runtimeStandalone = null
+        runtimeProxyOnlyPort = null
 
         val foregroundStopped = if (foregroundStarted) {
             runCatching { stopForeground(true) }.isSuccess.also { stopped ->
@@ -854,7 +972,7 @@ class NativeXrayVpnService : VpnService() {
                     "Connection status",
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ).apply {
-                    description = "Shown only while the VPN is active."
+                    description = "Shown only while Nexo is connected."
                     setShowBadge(false)
                     setSound(null, null)
                     enableVibration(false)
@@ -955,6 +1073,9 @@ class NativeXrayVpnService : VpnService() {
         private const val PHYSICAL_UNDERLAY_WAIT_MILLIS = 10_000L
         private const val PHYSICAL_UNDERLAY_POLL_INTERVAL_MILLIS = 250L
         private const val NOTIFICATION_ID = 4_201
+        private const val PROXY_PATH_PROBE_TIMEOUT_MILLIS = 5_000
+        private const val PROXY_PATH_PROBE_HOST = "www.google.com"
+        private const val PROXY_PATH_PROBE_PORT = 443
     }
 }
 

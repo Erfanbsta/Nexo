@@ -2,6 +2,7 @@ package com.nexo.nativeapp.data
 import android.content.Context
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -34,6 +35,10 @@ class AppPreferencesRepository(
     private val hapticsKey = booleanPreferencesKey("haptics_enabled")
     private val selectedProfileKey = stringPreferencesKey("selected_native_profile_id")
     private val blockedApplicationsKey = stringSetPreferencesKey("native_blocked_applications")
+    private val perAppProxyEnabledKey = booleanPreferencesKey("native_per_app_proxy_enabled")
+    private val proxyOnlyModeKey = booleanPreferencesKey("proxy_only_mode")
+    private val localProxyPortKey = intPreferencesKey("local_proxy_port")
+    private val bypassApplicationsKey = booleanPreferencesKey("native_bypass_applications")
     private val legacyDnsModeKey = stringPreferencesKey("legacy_dns_mode")
     private val legacyRoutingRulesKey = stringPreferencesKey("legacy_routing_rules")
     private val legacySubscriptionUserAgentKey = stringPreferencesKey("legacy_subscription_user_agent")
@@ -52,9 +57,14 @@ class AppPreferencesRepository(
             .getOrDefault(ThemePreference.SYSTEM)
     }
     val hapticsEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[hapticsKey] ?: true }
-    /** Apps excluded from the VPN; these are the Native equivalent of legacy blockedApps. */
+    /** Selected app package names; interpreted as bypass or allow-list according to per-app mode. */
     val blockedApplications: Flow<List<String>> = context.nexoPreferences.data.map { values ->
         values[blockedApplicationsKey].orEmpty().sorted()
+    }
+    val perAppProxyEnabled: Flow<Boolean> = context.nexoPreferences.data.map { it[perAppProxyEnabledKey] ?: false }
+    val bypassApplications: Flow<Boolean> = context.nexoPreferences.data.map { it[bypassApplicationsKey] ?: true }
+    val proxySettings: Flow<Pair<Boolean, Int>> = context.nexoPreferences.data.map { values ->
+        (values[proxyOnlyModeKey] ?: false) to (values[localProxyPortKey] ?: 10808)
     }
     val migratedDnsMode: Flow<String?> = context.nexoPreferences.data.map { it[legacyDnsModeKey] }
     /** One DataStore snapshot for Native network preparation; sensitive fields are decrypted in memory. */
@@ -115,8 +125,19 @@ class AppPreferencesRepository(
         val validated = validateBlockedApplications(packageNames)
         editPreferences { values -> values[blockedApplicationsKey] = validated.toSet() }
     }
+    suspend fun setProxyOnlyMode(enabled: Boolean) { editPreferences { it[proxyOnlyModeKey] = enabled } }
+    suspend fun setLocalProxyPort(port: Int) {
+        require(port in 1024..65535) { "Local proxy port must be between 1024 and 65535." }
+        editPreferences { it[localProxyPortKey] = port }
+    }
+    suspend fun savePerAppProxySettings(enabled: Boolean, bypassSelectedApps: Boolean) {
+        editPreferences { values ->
+            values[perAppProxyEnabledKey] = enabled
+            values[bypassApplicationsKey] = bypassSelectedApps
+        }
+    }
     /**
-     * Persist editable Native DNS/routing/split-tunnel and subscription settings in one
+     * Persist editable Native DNS/routing/per-app and subscription settings in one
      * DataStore transaction. Sensitive rule text, Custom DoH endpoint and User-Agent
      * are encrypted at rest. DNS and typed Proxy/Direct/Block routing policies are
      * consumed by Native session preparation; imported profile rules are preserved.
@@ -188,7 +209,7 @@ class AppPreferencesRepository(
     }
 
     internal companion object {
-        private const val MAX_BLOCKED_APPLICATIONS = 256
+        private const val MAX_BLOCKED_APPLICATIONS = 2048
         private const val MAX_PACKAGE_NAME_LENGTH = 255
         private const val NEXO_APPLICATION_ID = "com.nexo.nexo_vpn"
         private val PACKAGE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)+")

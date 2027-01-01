@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.flowOf
 import org.json.JSONObject
 
 /**
- * Prepares one selected Native profile for a future VPN session.
+ * Prepares one selected Native profile for a future VPN or Proxy Only session.
  *
  * This is intentionally a preparation boundary only: it resolves the encrypted
- * selected profile, assembles the canonical Xray session config for the direct libXray TUN runtime and asks
+ * selected profile, assembles the canonical Xray session config for the direct libXray runtime and asks
  * the pinned engine to validate it. It does not start a service or claim traffic
  * readiness. Callers must still own consent, foreground, rollback and packet probes.
  */
@@ -23,6 +23,9 @@ class NativeVpnSessionPreparationUseCase(
     private val resolver: NativeProfileConfigResolver,
     private val xrayConfigPreparer: NativeXraySessionConfigPreparer,
     private val networkPreferences: Flow<NativeNetworkPreferences> = flowOf(NativeNetworkPreferences(null, null, null, null)),
+    private val perAppProxyEnabled: Flow<Boolean> = flowOf(false),
+    private val bypassSelectedApps: Flow<Boolean> = flowOf(true),
+    private val proxySettings: Flow<Pair<Boolean, Int>> = flowOf(false to 10808),
     /** Display name shown in the VPN notification; never affects the tunnel itself. */
     private val profileDisplayName: suspend (String) -> String? = { null },
 ) {
@@ -31,8 +34,11 @@ class NativeVpnSessionPreparationUseCase(
         NativeDiagnosticsLogStore.info("VPN session preparation started (mtu=$mtu).")
         NativeDiagnosticsLogStore.info("Reading selected profile and network preference snapshot.")
         val preferenceSnapshot = try {
-            combine(selectedProfileId, blockedApplications, networkPreferences) { selected, excluded, network ->
-                PreferenceSnapshot(selected, excluded, network)
+            combine(selectedProfileId, blockedApplications, networkPreferences, perAppProxyEnabled, bypassSelectedApps) {
+                    selected, selectedApps, network, perAppEnabled, bypass ->
+                PreferenceSnapshot(selected, selectedApps, network, perAppEnabled, bypass)
+            }.combine(proxySettings) { snapshot, proxy ->
+                snapshot.copy(proxyOnlyMode = proxy.first, proxyPort = proxy.second)
             }.first()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -40,19 +46,26 @@ class NativeVpnSessionPreparationUseCase(
             NativeDiagnosticsLogStore.warnFailure("VPN preference snapshot read", failure)
             return Outcome.PreferenceReadFailed
         }
-        val (selection, storedExclusions, storedNetwork) = preferenceSnapshot
-        NativeDiagnosticsLogStore.info("Preference snapshot ready (excludedApps=${storedExclusions.size}, dnsMode=${storedNetwork.dnsMode}, customDnsConfigured=${!storedNetwork.customDnsEndpoint.isNullOrBlank()}, routingRulesUnreadable=${storedNetwork.routingRulesUnreadable}).")
+        val (selection, storedSelectedApps, storedNetwork, perAppEnabled, bypassSelected) = preferenceSnapshot
+        NativeDiagnosticsLogStore.info("Preference snapshot ready (selectedApps=${storedSelectedApps.size}, perAppEnabled=$perAppEnabled, dnsMode=${storedNetwork.dnsMode}, customDnsConfigured=${!storedNetwork.customDnsEndpoint.isNullOrBlank()}, routingRulesUnreadable=${storedNetwork.routingRulesUnreadable}).")
+        if (preferenceSnapshot.proxyPort !in 1024..65535) return Outcome.PreferenceReadFailed
         if (selection.isNullOrBlank()) {
             NativeDiagnosticsLogStore.warn("VPN preparation stopped: no profile is selected.")
             return Outcome.NoProfileSelected
         }
-        val excludedApplications = try {
-            AppPreferencesRepository.validateBlockedApplications(storedExclusions)
+        val selectedApplications = try {
+            if (perAppEnabled && !preferenceSnapshot.proxyOnlyMode) {
+                AppPreferencesRepository.validateBlockedApplications(storedSelectedApps)
+            } else emptyList()
         } catch (failure: IllegalArgumentException) {
-            NativeDiagnosticsLogStore.warnFailure("Split-tunnel policy validation", failure)
+            NativeDiagnosticsLogStore.warnFailure("Per-app proxy policy validation", failure)
             return Outcome.InvalidSplitTunnelPolicy
         }
-        NativeDiagnosticsLogStore.info("Split-tunnel policy validated (excludedApps=${excludedApplications.size}).")
+        val excludedApplications = selectedApplications.takeIf { bypassSelected }.orEmpty()
+        val allowedApplications = selectedApplications.takeUnless { bypassSelected }.orEmpty()
+        NativeDiagnosticsLogStore.info(
+            "Per-app policy validated (enabled=$perAppEnabled, mode=${if (bypassSelected) "bypass" else "allow_list"}, selectedApps=${selectedApplications.size}).",
+        )
 
         val dnsPolicy = try {
             NativeXrayDnsPolicy.fromPreferences(
@@ -91,6 +104,7 @@ class NativeVpnSessionPreparationUseCase(
             NativeDiagnosticsLogStore.warnFailure("Selected profile resolution", failure)
             return Outcome.ProfileResolutionFailed(NativeProfileResolutionFailure.INTERNAL_ERROR)
         }
+        if (preferenceSnapshot.proxyOnlyMode && resolved.masterDns != null) return Outcome.ProxyOnlyUnsupportedProfile
         val rawConfig = resolved.configJson
         NativeDiagnosticsLogStore.info("Selected profile resolved (configBytes=${rawConfig.toByteArray(Charsets.UTF_8).size}, outboundProtocols=${safeOutboundProtocolSummary(rawConfig)}).")
 
@@ -104,7 +118,15 @@ class NativeVpnSessionPreparationUseCase(
 
         val outcome = when (val result = xrayConfigPreparer.prepare(rawConfig, mtu, dnsPolicy, customRoutingRules)) {
             is NativeXraySessionConfigPreparer.Result.Ready ->
-                Outcome.ReadyForRuntime(result.sessionConfig, excludedApplications, profileName, resolved.masterDns)
+                Outcome.ReadyForRuntime(
+                    sessionConfig = result.sessionConfig,
+                    disallowedApplications = excludedApplications,
+                    profileName = profileName,
+                    masterDns = resolved.masterDns,
+                    allowedApplications = allowedApplications,
+                    proxyOnlyMode = preferenceSnapshot.proxyOnlyMode,
+                    proxyPort = preferenceSnapshot.proxyPort,
+                )
             NativeXraySessionConfigPreparer.Result.InvalidProfileConfig -> Outcome.InvalidProfileConfig
             NativeXraySessionConfigPreparer.Result.SessionAssemblyFailed -> Outcome.SessionAssemblyFailed
             NativeXraySessionConfigPreparer.Result.EngineValidationFailed -> Outcome.EngineValidationFailed
@@ -121,7 +143,7 @@ class NativeVpnSessionPreparationUseCase(
         }
         val elapsedMs = (System.nanoTime() - preparationStartedNanos) / 1_000_000L
         if (outcome is Outcome.ReadyForRuntime) {
-            NativeDiagnosticsLogStore.info("VPN session preparation accepted (durationMs=$elapsedMs, excludedApps=${outcome.disallowedApplications.size}).")
+            NativeDiagnosticsLogStore.info("VPN session preparation accepted (durationMs=$elapsedMs, excludedApps=${outcome.disallowedApplications.size}, allowedApps=${outcome.allowedApplications.size}).")
         } else {
             NativeDiagnosticsLogStore.warn("VPN session preparation rejected (outcome=$outcomeName, durationMs=$elapsedMs).")
         }
@@ -132,6 +154,10 @@ class NativeVpnSessionPreparationUseCase(
         val selectedProfileId: String?,
         val blockedApplications: List<String>,
         val network: NativeNetworkPreferences,
+        val perAppProxyEnabled: Boolean,
+        val bypassSelectedApps: Boolean,
+        val proxyOnlyMode: Boolean = false,
+        val proxyPort: Int = 10808,
     )
 
     sealed interface Outcome {
@@ -140,10 +166,14 @@ class NativeVpnSessionPreparationUseCase(
             val disallowedApplications: List<String>,
             val profileName: String? = null,
             val masterDns: NativeMasterDnsSession? = null,
+            val allowedApplications: List<String> = emptyList(),
+            val proxyOnlyMode: Boolean = false,
+            val proxyPort: Int = 10808,
         ) : Outcome
         data object PreferenceReadFailed : Outcome
         data object NoProfileSelected : Outcome
         data object InvalidSplitTunnelPolicy : Outcome
+        data object ProxyOnlyUnsupportedProfile : Outcome
         data object InvalidDnsPolicy : Outcome
         data object InvalidRoutingPolicy : Outcome
         data class ProfileResolutionFailed(val failure: NativeProfileResolutionFailure) : Outcome

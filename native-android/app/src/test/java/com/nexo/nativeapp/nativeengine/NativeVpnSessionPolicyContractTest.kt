@@ -2,10 +2,23 @@ package com.nexo.nativeapp.nativeengine
 
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
 class NativeVpnSessionPolicyContractTest {
+    @Test
+    fun preparedAllowListIsRetainedAsASeparateAndroidVpnPolicy() {
+        val allowed = listOf("com.example.browser", "org.example.chat")
+        val prepared = NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime(
+            sessionConfig = NativeXraySessionConfig("{}", 1500),
+            disallowedApplications = emptyList(),
+            allowedApplications = allowed,
+        )
+        assertEquals(allowed, prepared.allowedApplications)
+        assertTrue(prepared.disallowedApplications.isEmpty())
+    }
+
     @Test
     fun legacyAdapterCannotSilentlyDropNonEmptySplitTunnelPolicy() = runTest {
         val engine = LegacyEngine()
@@ -56,6 +69,52 @@ class NativeVpnSessionPolicyContractTest {
         assertEquals(config.json, engine.lastConfig)
         assertEquals(exclusions, engine.lastPolicy)
         assertEquals(NativeVpnSessionCoordinator.SessionState.Connected, coordinator.state.value)
+    }
+
+    @Test
+    fun changingSelectedAllowListRestartsTheExistingSession() = runTest {
+        val first = preparedSession("{}", 1500, emptyList(), listOf("com.example.browser"))
+        val replacement = preparedSession("{}", 1500, emptyList(), listOf("org.example.chat"))
+        val engine = PreparedAwareEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        coordinator.connect(first)
+        coordinator.connect(replacement)
+
+        assertEquals(2, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(replacement, engine.lastPrepared)
+    }
+
+    @Test
+    fun switchingBetweenAllowListAndBypassRestartsTheExistingSession() = runTest {
+        val selected = listOf("com.example.browser")
+        val first = preparedSession("{}", 1500, emptyList(), selected)
+        val replacement = preparedSession("{}", 1500, selected, emptyList())
+        val engine = PreparedAwareEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+
+        coordinator.connect(first)
+        coordinator.connect(replacement)
+
+        assertEquals(2, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(replacement, engine.lastPrepared)
+    }
+
+    @Test
+    fun switchingBetweenVpnAndProxyOnlyOrChangingProxyPortRestartsTheSession() = runTest {
+        val engine = ModeAwareEngine()
+        val coordinator = NativeVpnSessionCoordinator(engine)
+        val vpn = preparedSession("{}", 1500, emptyList())
+        val proxy = vpn.copy(proxyOnlyMode = true, proxyPort = 17890)
+
+        coordinator.connect(vpn)
+        coordinator.connect(proxy)
+
+        assertEquals(2, engine.starts)
+        assertEquals(1, engine.stops)
+        assertEquals(proxy, engine.lastPrepared)
     }
 
     @Test
@@ -119,10 +178,27 @@ class NativeVpnSessionPolicyContractTest {
         json: String,
         mtu: Int,
         exclusions: List<String>,
+        allowed: List<String> = emptyList(),
     ) = NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime(
         sessionConfig = NativeXraySessionConfig(json, mtu),
         disallowedApplications = exclusions,
+        allowedApplications = allowed,
     )
+
+    private class ModeAwareEngine : NativeVpnEngine {
+        var starts = 0
+        var stops = 0
+        var lastPrepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime? = null
+        override suspend fun start(configJson: String): NativeVpnEngine.StartResult = error("Typed session required.")
+        override suspend fun start(configJson: String, disallowedApplications: List<String>): NativeVpnEngine.StartResult = error("Typed session required.")
+        override suspend fun start(prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime): NativeVpnEngine.StartResult {
+            starts++
+            lastPrepared = prepared
+            return if (prepared.proxyOnlyMode) NativeVpnEngine.StartResult.LocalProxyReady
+            else NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+        }
+        override suspend fun stop() { stops++ }
+    }
 
     private class PreparedAwareEngine : NativeVpnEngine {
         var starts = 0

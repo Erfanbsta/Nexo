@@ -80,6 +80,10 @@ fun NativeNetworkSettingsScreen(
         initial = NativeNetworkPreferences(null, null, null, null),
     )
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
+    val perAppProxyEnabled by preferences.perAppProxyEnabled.collectAsState(initial = false)
+    val bypassSelectedApps by preferences.bypassApplications.collectAsState(initial = true)
+    val proxySettings by preferences.proxySettings.collectAsState(initial = false to 10808)
+    var proxyPortDraft by remember { mutableStateOf<String?>(null) }
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     val reduceMotion = LocalReduceMotion.current
@@ -162,7 +166,7 @@ fun NativeNetworkSettingsScreen(
                 onClick = { appsOpen = !appsOpen },
             )
             AnimatedVisibility(
-                visible = appsOpen,
+                visible = appsOpen && !proxySettings.first,
                 enter = NexoMotion.revealEnter(reduceMotion),
                 exit = NexoMotion.revealExit(reduceMotion),
             ) {
@@ -170,6 +174,20 @@ fun NativeNetworkSettingsScreen(
                     value = blocked,
                     onValueChange = { blockedDraft = it },
                     enabled = !busy,
+                    perAppProxyEnabled = perAppProxyEnabled,
+                    bypassSelectedApps = bypassSelectedApps,
+                    onPerAppProxyEnabledChange = { enabled ->
+                        scope.launch {
+                            runCatching { preferences.savePerAppProxySettings(enabled, bypassSelectedApps) }
+                                .onFailure { error = it.message ?: "Could not save per-app settings." }
+                        }
+                    },
+                    onBypassSelectedAppsChange = { bypass ->
+                        scope.launch {
+                            runCatching { preferences.savePerAppProxySettings(perAppProxyEnabled, bypass) }
+                                .onFailure { error = it.message ?: "Could not save per-app settings." }
+                        }
+                    },
                     onSave = {
                         val packages = blocked.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
                         save(onSaved = { blockedDraft = null }) { it.copy(blocked = packages) }
@@ -194,6 +212,47 @@ fun NativeNetworkSettingsScreen(
             },
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        GlassCard {
+            SwitchRow(
+                "Proxy Only mode",
+                checked = proxySettings.first,
+                enabled = !busy,
+                onCheckedChange = { enabled ->
+                    scope.launch {
+                        runCatching { preferences.setProxyOnlyMode(enabled) }
+                            .onFailure { error = it.message ?: "Could not save connection mode." }
+                    }
+                },
+            )
+            Text(
+                if (proxySettings.first)
+                    "No VPN or TUN is created. Configure apps manually to use 127.0.0.1:${proxyPortDraft ?: proxySettings.second} as their SOCKS/HTTP proxy."
+                else
+                    "VPN mode routes device traffic through Android VPN. Per-app proxy selection is available in VPN mode.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (proxySettings.first) {
+                val portText = proxyPortDraft ?: proxySettings.second.toString()
+                NexoTextField(portText, { proxyPortDraft = it.filter(Char::isDigit).take(5) }, "Local proxy port")
+                TextButton(
+                    enabled = !busy && proxyPortDraft != null,
+                    onClick = {
+                        val port = proxyPortDraft?.toIntOrNull()
+                        if (port == null || port !in 1024..65535) {
+                            error = "Port must be between 1024 and 65535."
+                        } else {
+                            scope.launch {
+                                runCatching {
+                                    preferences.setLocalProxyPort(port)
+                                    proxyPortDraft = null
+                                }.onFailure { error = it.message ?: "Could not save proxy port." }
+                            }
+                        }
+                    },
+                ) { Text("Save proxy port") }
+            }
+        }
         if (unreadable) {
             Text(
                 "Saved routing rules could not be decrypted. Open Routing → Custom rules and replace or clear them; connecting is blocked until then.",
@@ -241,7 +300,15 @@ fun NativeNetworkSettingsScreen(
                     }
                 }
             }
-            "apps" -> splitTunnelling()
+            "apps" -> if (proxySettings.first) {
+                GlassCard {
+                    Text(
+                        "Per-app selection is available only in VPN mode. Proxy Only exposes a local listener that apps must configure manually.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else splitTunnelling()
             "subscriptions" -> GlassCard {
                 NavRow(
                     R.drawable.ic_cloud,
@@ -331,6 +398,10 @@ private fun SplitTunnellingEditor(
     value: String,
     onValueChange: (String) -> Unit,
     enabled: Boolean,
+    perAppProxyEnabled: Boolean,
+    bypassSelectedApps: Boolean,
+    onPerAppProxyEnabledChange: (Boolean) -> Unit,
+    onBypassSelectedAppsChange: (Boolean) -> Unit,
     onSave: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -353,20 +424,37 @@ private fun SplitTunnellingEditor(
 
     if (pickerOpen) {
         val selected = value.lineSequence().map(String::trim).filter(String::isNotEmpty).toSet()
+        val filteredApps = launchableApps.filter { (packageName, label) ->
+            query.isBlank() || label.contains(query, ignoreCase = true) ||
+                packageName.contains(query, ignoreCase = true)
+        }
+        val selectAllPackages = selected + filteredApps.map { it.first }
+        val canSelectAll = filteredApps.any { it.first !in selected } && selectAllPackages.size <= 2048
         NexoDialog(
             onDismissRequest = { pickerOpen = false },
-            title = { Text("Exclude installed apps") },
+            title = { Text("Select installed apps") },
             text = {
                 if (launchableApps.isEmpty()) {
                     Text("No launchable apps could be listed. You can still enter package names manually.")
                 } else {
                     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                         NexoTextField(query, { query = it.take(100) }, "Search apps")
-                        if (selected.size >= 256) Text("Maximum of 256 excluded apps reached.", style = MaterialTheme.typography.bodySmall)
-                        launchableApps.filter { (packageName, label) ->
-                            query.isBlank() || label.contains(query, ignoreCase = true) ||
-                                packageName.contains(query, ignoreCase = true)
-                        }.forEach { (packageName, label) ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(
+                                enabled = canSelectAll,
+                                onClick = {
+                                    onValueChange(selectAllPackages.toSortedSet().joinToString("\n"))
+                                },
+                            ) { Text("Select all") }
+                            TextButton(
+                                enabled = selected.isNotEmpty(),
+                                onClick = { onValueChange("") },
+                            ) { Text("Clear all") }
+                        }
+                        if (selectAllPackages.size > 2048 || selected.size >= 2048) {
+                            Text("The app selection limit is 2048. Clear some selections to add more.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        filteredApps.forEach { (packageName, label) ->
                             Row(
                                 Modifier.fillMaxWidth()
                                     .toggleable(
@@ -394,12 +482,32 @@ private fun SplitTunnellingEditor(
     }
 
     Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SwitchRow(
+            "Enable per-app proxy",
+            checked = perAppProxyEnabled,
+            enabled = enabled,
+            onCheckedChange = onPerAppProxyEnabledChange,
+        )
+        AnimatedVisibility(
+            visible = perAppProxyEnabled,
+            enter = NexoMotion.revealEnter(LocalReduceMotion.current),
+            exit = NexoMotion.revealExit(LocalReduceMotion.current),
+        ) {
+            SwitchRow(
+                "Bypass mode",
+                checked = bypassSelectedApps,
+                enabled = enabled,
+                onCheckedChange = onBypassSelectedAppsChange,
+            )
+        }
         Text(
-            "Apps listed here bypass the VPN, one package name per line.",
+            if (!perAppProxyEnabled) "All apps use the VPN. Enable per-app proxy to choose apps."
+            else if (bypassSelectedApps) "Selected apps bypass the VPN; all other apps use the proxy."
+            else "Only selected apps use the VPN; all other apps connect directly.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        NexoTextField(value, { onValueChange(it.takeUtf8Bytes(64 * 1024)) }, "Excluded package names", minLines = 3, enabled = enabled)
+        NexoTextField(value, { onValueChange(it.takeUtf8Bytes(64 * 1024)) }, if (bypassSelectedApps) "Apps to bypass" else "Apps to proxy", minLines = 3, enabled = enabled)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(enabled = enabled, onClick = { query = ""; pickerOpen = true }) { Text("Choose installed apps") }
             TextButton(enabled = enabled, onClick = onSave) { Text("Save apps") }
@@ -430,7 +538,7 @@ internal fun String.takeUtf8Bytes(maxBytes: Int): String {
 
 
 /** Add or remove one package from the editable split-tunnel selection. */
-internal fun updateExcludedPackageNames(currentText: String, packageName: String, checked: Boolean, maxCount: Int = 256): String {
+internal fun updateExcludedPackageNames(currentText: String, packageName: String, checked: Boolean, maxCount: Int = 2048): String {
     require(maxCount >= 0)
     val packages = currentText.lineSequence().map(String::trim).filter(String::isNotEmpty).toMutableSet()
     if (checked) {

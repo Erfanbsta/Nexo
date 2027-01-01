@@ -68,6 +68,38 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
+    fun buildsLoopbackOnlyProxyConfigWithoutTunAndRetainsSessionFallback() {
+        val assembled = NativeXrayConfigAssembler().assemble(
+            """{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+        )
+        val config = JSONObject(assembled.libXrayProxyOnlyJson(10808, "/private/xray-assets"))
+        val inbounds = config.getJSONArray("inbounds")
+        val inbound = inbounds.getJSONObject(0)
+        val rules = config.getJSONObject("routing").getJSONArray("rules")
+
+        assertEquals(1, inbounds.length())
+        assertEquals("socks", inbound.getString("protocol"))
+        assertEquals("127.0.0.1", inbound.getString("listen"))
+        assertEquals(10808, inbound.getInt("port"))
+        assertTrue(inbound.getJSONObject("settings").getBoolean("udp"))
+        assertTrue(inbound.getJSONObject("sniffing").getBoolean("enabled"))
+        assertEquals(2, rules.length())
+        assertEquals("nexo-local-proxy", rules.getJSONObject(0).getJSONArray("inboundTag").getString(0))
+        assertEquals("nexo-local-proxy", rules.getJSONObject(1).getJSONArray("inboundTag").getString(0))
+        assertEquals("proxy", rules.getJSONObject(1).getString("outboundTag"))
+        assertEquals("/private/xray-assets", config.getJSONObject("env").getString("XRAY_LOCATION_ASSET"))
+    }
+
+    @Test
+    fun rejectsInvalidProxyOnlyPorts() {
+        val assembled = NativeXrayConfigAssembler().assemble(
+            """{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+        )
+        assertTrue(runCatching { assembled.libXrayProxyOnlyJson(0, "/assets") }.isFailure)
+        assertTrue(runCatching { assembled.libXrayProxyOnlyJson(65536, "/assets") }.isFailure)
+    }
+
+    @Test
     fun rejectsInvalidAndroidTunDescriptorsForLibXray() {
         val assembled = NativeXrayConfigAssembler()
             .assemble("""{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""")

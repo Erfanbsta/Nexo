@@ -63,15 +63,17 @@ class NativeVpnSessionCoordinator(
         connectInternal(
             configJson = prepared.sessionConfig.json,
             disallowedApplications = prepared.disallowedApplications,
+            allowedApplications = prepared.allowedApplications,
             preparedSession = prepared,
         )
 
     suspend fun connect(configJson: String, disallowedApplications: List<String>) =
-        connectInternal(configJson, disallowedApplications, preparedSession = null)
+        connectInternal(configJson, disallowedApplications, emptyList(), preparedSession = null)
 
     private suspend fun connectInternal(
         configJson: String,
         disallowedApplications: List<String>,
+        allowedApplications: List<String>,
         preparedSession: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime?,
     ) {
         require(configJson.isNotBlank()) { "Xray config is empty." }
@@ -81,13 +83,22 @@ class NativeVpnSessionCoordinator(
         val configBytes = configJson.toByteArray(Charsets.UTF_8)
         require(configBytes.size <= MAX_CONFIG_BYTES) { "Xray config exceeds the Native engine limit." }
         val requestedPolicy = disallowedApplications.toList()
-        NativeDiagnosticsLogStore.info("VPN coordinator connect requested (configChars=${configJson.length}, excludedApps=${requestedPolicy.size}, preparedSession=${preparedSession != null}).")
-        // Exclusion order has no VPN semantics; canonicalize only the fingerprint so
-        // a reordered preference list does not tear down an otherwise identical session.
-        val policyBytes = requestedPolicy.sorted().joinToString("\u0000").toByteArray(Charsets.UTF_8)
+        val requestedAllowList = allowedApplications.toList()
+        require(requestedPolicy.isEmpty() || requestedAllowList.isEmpty()) {
+            "Per-app allow-list and bypass policies cannot be active together."
+        }
+        NativeDiagnosticsLogStore.info("VPN coordinator connect requested (configChars=${configJson.length}, excludedApps=${requestedPolicy.size}, allowedApps=${requestedAllowList.size}, preparedSession=${preparedSession != null}).")
+        // App order has no VPN semantics; include the policy kind and canonicalized
+        // packages so switching allow-list/bypass or changing selected apps restarts TUN.
+        val policyBytes = (
+            (if (requestedAllowList.isNotEmpty()) "allow" else "bypass") + "\u0001" +
+                requestedPolicy.sorted().joinToString("\u0000") + "\u0002" +
+                requestedAllowList.sorted().joinToString("\u0000")
+            ).toByteArray(Charsets.UTF_8)
         val digest = MessageDigest.getInstance("SHA-256")
-        val sessionMetadataBytes = preparedSession?.sessionConfig?.mtu
-            ?.toString()?.toByteArray(Charsets.UTF_8) ?: byteArrayOf()
+        val sessionMetadataBytes = preparedSession?.let {
+            "${it.sessionConfig.mtu}|${it.proxyOnlyMode}|${it.proxyPort}".toByteArray(Charsets.UTF_8)
+        } ?: byteArrayOf()
         digest.update(configBytes)
         digest.update(0.toByte())
         digest.update(policyBytes)
@@ -130,9 +141,9 @@ class NativeVpnSessionCoordinator(
                         else engine.start(configJson, requestedPolicy)
                     }
                     NativeDiagnosticsLogStore.info("VPN engine start returned (result=$startResult, durationMs=${(System.nanoTime() - engineStartNanos) / 1_000_000L}).")
-                    check(startResult == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
-                        "Native transport started but authenticated packet-path readiness was not proven."
-                    }
+                    val expected = if (preparedSession?.proxyOnlyMode == true) NativeVpnEngine.StartResult.LocalProxyReady
+                        else NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+                    check(startResult == expected) { "Native transport did not prove readiness for the selected mode." }
                     clearActiveConfigFingerprint()
                     activeConfigFingerprint = requestedFingerprint.copyOf()
                     activeStartRequest = StartRequest(
@@ -142,7 +153,7 @@ class NativeVpnSessionCoordinator(
                         fingerprint = requestedFingerprint.copyOf(),
                     )
                     mutableState.value = SessionState.Connected
-                    NativeDiagnosticsLogStore.info("VPN coordinator entered Connected state after authenticated packet-path verification.")
+                    NativeDiagnosticsLogStore.info("Native session entered Connected state after mode-specific readiness verification.")
                     startHealthMonitor()
                 } catch (failure: Throwable) {
                     NativeDiagnosticsLogStore.warnFailure("VPN coordinator engine startup", failure)
@@ -309,11 +320,14 @@ class NativeVpnSessionCoordinator(
                         .onFailure { NativeDiagnosticsLogStore.warnFailure("Marking VPN session unhealthy", it) }
                     clearActiveConfigFingerprint()
                     clearActiveStartRequest()
+                    val proxyOnly = activeStartRequest?.preparedSession?.proxyOnlyMode == true
                     mutableState.value = SessionState.Failed(
-                        "VPN connection was interrupted. Reconnect to restore service.",
+                        if (proxyOnly) "Local proxy was interrupted. Reconnect to restore the listener."
+                        else "VPN connection was interrupted. Reconnect to restore service.",
                     )
                     NativeDiagnosticsLogStore.warn(
-                        "VPN session entered fail-closed state; Android TUN retained until explicit cleanup.",
+                        if (proxyOnly) "Proxy Only session entered failed state; local listener resources remain owned until explicit cleanup."
+                        else "VPN session entered fail-closed state; Android TUN retained until explicit cleanup.",
                     )
                 }
                 if (mutableState.value != SessionState.Connected) break
@@ -415,6 +429,7 @@ interface NativeVpnEngine {
     sealed interface StartResult {
         /** The full packet path was verified using an authenticated end-to-end probe. */
         data object AuthenticatedPacketPathReady : StartResult
+        data object LocalProxyReady : StartResult
 
         /** Config/process/FD setup completed, but real traffic is not yet verified. */
         data object AwaitingPacketPathProbe : StartResult
