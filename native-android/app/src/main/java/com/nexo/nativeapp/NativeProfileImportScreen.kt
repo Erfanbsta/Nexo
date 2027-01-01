@@ -57,7 +57,7 @@ internal fun NativeProfileImportScreen(
                     onValueChange = { link = it.takeUtf8Bytes(NativeProfilePayloadParser.MAX_PAYLOAD_BYTES); error = null },
                     placeholder = "Link, Base64 text or Xray JSON",
                     minLines = 5,
-                    enabled = !importing,
+                    enabled = !importing && result == null,
                 )
                 Text("Name", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 NexoTextField(
