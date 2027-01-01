@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import com.nexo.nativeapp.nativeengine.NativeGeoDataUpdater
 import com.nexo.nativeapp.data.AppPreferencesRepository
 import com.nexo.nativeapp.data.ThemePreference
+import com.nexo.nativeapp.data.NativeProxyPreferences
 import com.nexo.nativeapp.domain.RoutingPreset
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.InsetDivider
@@ -50,6 +51,7 @@ import com.nexo.nativeapp.ui.components.NavRow
 import com.nexo.nativeapp.ui.components.RowIcon
 import com.nexo.nativeapp.ui.components.SectionCaption
 import com.nexo.nativeapp.ui.components.SwitchRow
+import com.nexo.nativeapp.ui.components.NexoTextField
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -76,6 +78,10 @@ internal fun NativeSettingsScreen(
     val sortKey by preferences.serverSort.collectAsState(initial = null)
     val serverSort = ServerSort.fromKey(sortKey)
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
+    val proxyPreferences by preferences.proxyPreferences.collectAsState(initial = NativeProxyPreferences())
+    var socksPortDraft by rememberSaveable { mutableStateOf<String?>(null) }
+    var httpPortDraft by rememberSaveable { mutableStateOf<String?>(null) }
+    var proxySaveError by remember { mutableStateOf<String?>(null) }
     var sortOpen by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
@@ -127,6 +133,93 @@ internal fun NativeSettingsScreen(
                 },
                 { onOpenNetworkSection("apps") },
             )
+        }
+
+        SectionCaption("Connection")
+        GlassCard {
+            CheckRow(
+                "VPN mode",
+                "Standard full-device Nexo tunnel",
+                selected = !proxyPreferences.enabled,
+            ) {
+                proxySaveError = null
+                scope.launch {
+                    runCatching {
+                        preferences.saveProxyPreferences(proxyPreferences.copy(enabled = false))
+                    }.onFailure { proxySaveError = it.message ?: "Could not save connection mode." }
+                }
+            }
+            InsetDivider()
+            CheckRow(
+                "Proxy mode",
+                "Full-device tunnel plus local SOCKS5 and HTTP ports",
+                selected = proxyPreferences.enabled,
+            ) {
+                proxySaveError = null
+                scope.launch {
+                    runCatching {
+                        preferences.saveProxyPreferences(proxyPreferences.copy(enabled = true))
+                    }.onFailure { proxySaveError = it.message ?: "Could not save connection mode." }
+                }
+            }
+            AnimatedVisibility(
+                visible = proxyPreferences.enabled,
+                enter = NexoMotion.revealEnter(reduceMotionPreference || forceReduceMotion),
+                exit = NexoMotion.revealExit(reduceMotionPreference || forceReduceMotion),
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        "All device traffic continues through Nexo. Other apps can also connect to these local proxy ports.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    NexoTextField(
+                        socksPortDraft ?: proxyPreferences.socksPort.toString(),
+                        { socksPortDraft = it.filter(Char::isDigit).take(5) },
+                        "SOCKS5 port",
+                    )
+                    NexoTextField(
+                        httpPortDraft ?: proxyPreferences.httpPort.toString(),
+                        { httpPortDraft = it.filter(Char::isDigit).take(5) },
+                        "HTTP port",
+                    )
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            val socks = socksPortDraft?.toIntOrNull() ?: proxyPreferences.socksPort
+                            val http = httpPortDraft?.toIntOrNull() ?: proxyPreferences.httpPort
+                            scope.launch {
+                                runCatching {
+                                    preferences.saveProxyPreferences(
+                                        proxyPreferences.copy(socksPort = socks, httpPort = http),
+                                    )
+                                }.onSuccess {
+                                    socksPortDraft = null
+                                    httpPortDraft = null
+                                    proxySaveError = null
+                                }.onFailure {
+                                    proxySaveError = it.message ?: "Invalid proxy ports."
+                                }
+                            }
+                        },
+                    ) { Text("Save proxy ports") }
+                    proxySaveError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        "SOCKS5: 127.0.0.1:${proxyPreferences.socksPort}   •   HTTP: 127.0.0.1:${proxyPreferences.httpPort}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "Port changes apply on the next connection. Listeners are restricted to this device.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
 
         SectionCaption("Profiles")
