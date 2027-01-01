@@ -46,4 +46,31 @@ class NativeMasterDnsTest {
         NativeXrayConfigAssembler().assemble(NativeSocksConfigConverter.convert("socks://192.0.2.1:1080"))
         NativeXrayConfigAssembler().assemble(NativeHttpConfigConverter.convert("http://192.0.2.1:8080"))
     }
+
+    @Test
+    fun supportsUpstreamResolverRangesAndCommentLines() {
+        val resolvers = NativeMasterDnsProfile.splitList(
+            "# preferred resolvers\n192.0.2.0/24:5353\n2001:db8::/64\n8.8.8.8 # fallback",
+        )
+        assertEquals(listOf("192.0.2.0/24:5353", "2001:db8::/64", "8.8.8.8"), resolvers)
+        NativeMasterDnsProfile("Ranges", listOf("v.example.com"), "key", 1, resolvers)
+    }
+
+    @Test
+    fun encryptionMethodNoneDoesNotRequireAKey() {
+        NativeMasterDnsProfile("No encryption", listOf("v.example.com"), "", 0, listOf("192.0.2.1"))
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasterDnsProfile("Missing key", listOf("v.example.com"), "", 1, listOf("192.0.2.1"))
+        }
+    }
+
+    @Test
+    fun generatedClientConfigUsesCurrentUpstreamResolverDefaults() {
+        val session = NativeMasterDnsSession(profile, 18000, "user", "pass")
+        val config = session.clientToml("name")
+        assertTrue(config.contains("RESOLVER_BALANCING_STRATEGY = 9"))
+        assertTrue(config.contains("PACKET_DUPLICATION_COUNT = 3"))
+        assertTrue(config.contains("SETUP_PACKET_DUPLICATION_COUNT = 4"))
+    }
+
 }
