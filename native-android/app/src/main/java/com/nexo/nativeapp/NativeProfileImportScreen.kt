@@ -37,7 +37,14 @@ internal fun NativeProfileImportScreen(
     onBack: () -> Unit,
 ) {
     var link by remember { mutableStateOf(initialLink) }
-    LaunchedEffect(initialLink) { if (initialLink.isNotBlank()) link = initialLink }
+    LaunchedEffect(initialLink) {
+        if (initialLink.isNotBlank()) {
+            link = initialLink
+            displayName = ""
+            error = null
+            result = null
+        }
+    }
     var displayName by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var result by remember { mutableStateOf<String?>(null) }
