@@ -38,6 +38,15 @@ class NativeVmessConfigConverterTest {
     }
 
     @Test
+    fun treatsMissingAndExplicitNullOptionalJsonFieldsAsDefaults() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":null,"type":null,"tls":null,"aid":null,"scy":null}"""
+        val config = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
+        val outbound = config.getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("auto", outbound.getJSONObject("settings").getString("security"))
+        assertEquals("tcp", outbound.getJSONObject("streamSettings").getString("network"))
+    }
+
+    @Test
     fun rejectsMalformedBase64AndOversizedEncodedProfiles() {
         assertRejected("vmess://%%%")
         assertRejected("vmess://" + "A".repeat(NativeVmessConfigConverter.MAX_LINK_LENGTH))
