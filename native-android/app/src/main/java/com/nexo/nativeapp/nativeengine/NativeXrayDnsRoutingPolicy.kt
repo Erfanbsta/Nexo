@@ -2,7 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.math.BigDecimal
+import java.math.BigInteger
 import java.util.Locale
 
 /**
@@ -135,19 +135,19 @@ internal object NativeXrayDnsRoutingPolicy {
         return (0 until array.length()).all { array.opt(it) is String }
     }
 
-    private fun isUInt16(value: Any?): Boolean {
+    private fun unsignedInteger(value: Any?, maximum: BigInteger): Boolean {
         val number = value as? Number ?: return false
-        val numeric = number.toDouble()
-        return numeric.isFinite() && numeric >= 0.0 && numeric <= 65_535.0 &&
-            numeric == kotlin.math.floor(numeric)
+        val literal = number.toString()
+        if (!literal.matches(Regex("[0-9]+"))) return false
+        val integer = runCatching { BigInteger(literal) }.getOrNull() ?: return false
+        return integer <= maximum
     }
 
-    private fun isUInt64(value: Any?): Boolean {
-        val number = value as? Number ?: return false
-        val decimal = runCatching { BigDecimal(number.toString()) }.getOrNull() ?: return false
-        return decimal.scale() <= 0 && decimal >= BigDecimal.ZERO &&
-            decimal <= BigDecimal("18446744073709551615")
-    }
+    private fun isUInt16(value: Any?): Boolean =
+        unsignedInteger(value, BigInteger.valueOf(65_535L))
+
+    private fun isUInt64(value: Any?): Boolean =
+        unsignedInteger(value, BigInteger("18446744073709551615"))
 
     private fun validateRouting(routing: JSONObject?, outbounds: JSONArray?) {
         if (routing == null) return
@@ -268,10 +268,6 @@ internal object NativeXrayDnsRoutingPolicy {
         }
     }
 
-    private fun isUInt32(value: Any): Boolean {
-        val number = value as? Number ?: return false
-        val double = number.toDouble()
-        return double.isFinite() && double >= 0.0 && double <= 4_294_967_295.0 &&
-            double == kotlin.math.floor(double)
-    }
+    private fun isUInt32(value: Any): Boolean =
+        unsignedInteger(value, BigInteger("4294967295"))
 }
