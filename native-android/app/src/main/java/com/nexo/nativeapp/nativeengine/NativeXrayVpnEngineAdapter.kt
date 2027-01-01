@@ -38,12 +38,14 @@ internal class NativeXrayVpnEngineAdapter(
         // libXray/TUN/probe startup transaction is moved to Dispatchers.IO by the service.
         try {
             withContext(Dispatchers.Main.immediate) {
-                service.enterForegroundForNativeSession()
+                if (prepared.proxyOnlyMode) service.enterForegroundForProxyOnlySession()
+                else service.enterForegroundForNativeSession()
             }
         } catch (failure: Throwable) {
             throw NativeVpnStartupFailure.from(NativeVpnStartupFailure.Stage.FOREGROUND, failure)
         }
-        return service.startRuntimeSession(
+        return if (prepared.proxyOnlyMode) service.startProxyOnlyRuntimeSession(prepared, libXray)
+        else service.startRuntimeSession(
             sessionName = sessionName,
             prepared = prepared,
             libXray = libXray,
