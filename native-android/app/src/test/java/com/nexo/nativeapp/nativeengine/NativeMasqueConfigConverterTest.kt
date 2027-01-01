@@ -10,7 +10,7 @@ class NativeMasqueConfigConverterTest {
     @Test
     fun convertsStandardMasqueLinkToPinnedOutboundShape() {
         val config = JSONObject(NativeMasqueConfigConverter.convert(
-            "masque://masque.example:443?type=masque&security=tls&alpn=h3&sni=masque.example&path=%2Fconnect#warp-edge",
+            "masque://masque.example:443?type=masque&security=tls&alpn=h3&sni=masque.example&path=%2Fconnect&address=172.16.0.2%2F32#warp-edge",
         ))
         val outbound = config.getJSONArray("outbounds").getJSONObject(0)
         assertEquals("masque", outbound.getString("protocol"))
@@ -20,6 +20,7 @@ class NativeMasqueConfigConverterTest {
         assertEquals("tls", stream.getString("security"))
         assertEquals("h3", stream.getJSONObject("tlsSettings").getJSONArray("alpn").getString(0))
         assertEquals("/connect", stream.getJSONObject("masqueSettings").getString("path"))
+        assertFalse(stream.getJSONObject("masqueSettings").has("warp"))
         assertEquals("masque.example", stream.getJSONObject("tlsSettings").getString("serverName"))
     }
 
