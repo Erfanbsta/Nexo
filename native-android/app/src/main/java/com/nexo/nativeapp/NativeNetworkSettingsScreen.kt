@@ -300,7 +300,15 @@ fun NativeNetworkSettingsScreen(
                     }
                 }
             }
-            "apps" -> splitTunnelling()
+            "apps" -> if (proxySettings.first) {
+                GlassCard {
+                    Text(
+                        "Per-app selection is available only in VPN mode. Proxy Only exposes a local listener that apps must configure manually.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else splitTunnelling()
             "subscriptions" -> GlassCard {
                 NavRow(
                     R.drawable.ic_cloud,
