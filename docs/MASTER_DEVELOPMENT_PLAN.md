@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Current roadmap baseline before PR #411:** `main` at `c43c40f8372409ed1e66af3bbdae445f3cd91011` after PR #409 (user reports successful APK build); release track remains `v6.2.0-beta.2`. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
+**Current roadmap baseline:** `main` at `bb8f1ed555089071da11a3aa1252a88b588ec504` after PR #426; stable release `v6.2.0`. Phase 1 engine update to libXray/Xray `v26.12.31` is prepared on a dedicated PR branch; Nexo build/JVM tests, packaged-runtime acceptance and physical-device verification remain pending. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
 **Pinned engine:** official libXray `v26.12.31`, embedding Xray-core commit `b1ed35bdafa1625a8764fe8df95009fc66df0841`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
