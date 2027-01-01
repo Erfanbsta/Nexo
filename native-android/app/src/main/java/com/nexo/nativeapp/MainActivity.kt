@@ -164,7 +164,6 @@ class MainActivity : ComponentActivity() {
                 val density = LocalDensity.current
                 val statusBar by rememberUpdatedState(WindowInsets.statusBars.asPaddingValues().calculateTopPadding())
                 val navigationBar by rememberUpdatedState(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
-                var bottomBarHeight by remember { mutableStateOf(navigationBar + 84.dp) }
                 var tabBarScrolling by remember { mutableStateOf(false) }
                 LaunchedEffect(route) { if (route !in TAB_ROUTES) tabBarScrolling = false }
                 // Each destination gets an opaque background (so sliding screens do not show
@@ -174,8 +173,7 @@ class MainActivity : ComponentActivity() {
                     arguments: List<NamedNavArgument> = emptyList(),
                     content: @Composable (NavBackStackEntry) -> Unit,
                 ) = composable(route, arguments) { entry ->
-                    val bottom = if (route in TAB_ROUTES) bottomBarHeight else navigationBar
-                    CompositionLocalProvider(LocalScreenInsets provides ScreenInsets(statusBar, bottom)) {
+                    CompositionLocalProvider(LocalScreenInsets provides ScreenInsets(statusBar, navigationBar)) {
                         Box(Modifier.fillMaxSize().background(nexoBackgroundBrush())) { content(entry) }
                     }
                 }
@@ -264,7 +262,6 @@ class MainActivity : ComponentActivity() {
                                 hapticsEnabled = container.preferencesRepository.hapticsEnabled,
                                 reduceMotionEnabled = container.preferencesRepository.reduceMotionEnabled,
                                 forceReduceMotion = systemAnimationsDisabled,
-                                onTabBarScrollingChanged = { tabBarScrolling = it },
                                 connection = connection,
                                 requestNotificationPermission = requestNotificationPermission,
                                 importer = NativeProfileImporter(container.profileRepository, container.profileSecretStore),
@@ -276,6 +273,7 @@ class MainActivity : ComponentActivity() {
                                 onEditProfile = { id -> navController.navigate("edit-profile/$id") },
                                 onExportProfiles = exportProfiles,
                                 onDeleteProfiles = deleteProfiles,
+                                onOpenSettings = { navController.navigate("settings") { launchSingleTop = true } },
                                 onOpenGlobalSearch = { destination ->
                                     when (destination) {
                                         "network:routing" -> navController.navigate("network-settings?section=routing")
@@ -412,30 +410,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     BackdropBlur(backdrop, atTop = true, Modifier.fillMaxWidth().height(statusBar + 18.dp))
-                    AnimatedVisibility(
-                        visible = route in TAB_ROUTES && !tabBarScrolling,
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                        enter = if (motionReduced) EnterTransition.None
-                        else fadeIn(tween(170, easing = NexoMotion.Easing)) + slideInVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) { it },
-                        exit = if (motionReduced) ExitTransition.None
-                        else fadeOut(tween(130, easing = NexoMotion.Easing)) + slideOutVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) { it },
-                    ) {
-                        Box(Modifier.onSizeChanged { bottomBarHeight = with(density) { it.height.toDp() } }) {
-                            BackdropBlur(backdrop, atTop = false, Modifier.matchParentSize())
-                            NexoBottomBar(
-                                homeSelected = route != "settings",
-                                onHome = { navController.popBackStack("home", inclusive = false) },
-                                onSettings = {
-                                    navController.navigate("settings") {
-                                        popUpTo("home")
-                                        launchSingleTop = true
-                                    }
-                                },
-                                reduceMotion = motionReduced,
-                            )
-                        }
-                    }
-                    NexoMessageHost(Modifier.align(Alignment.BottomCenter).padding(bottom = bottomBarHeight + 8.dp))
+                    NexoMessageHost(Modifier.align(Alignment.BottomCenter).padding(bottom = navigationBar + 8.dp))
                 }
                 }
               }
@@ -444,6 +419,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
-        val TAB_ROUTES = setOf("home", "settings")
+        val TAB_ROUTES = setOf("home")
     }
 }

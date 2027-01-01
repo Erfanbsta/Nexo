@@ -117,8 +117,8 @@ internal fun HomeScreen(
     onExportProfiles: suspend (List<String>) -> List<String>,
     onDeleteProfiles: suspend (List<String>) -> Unit,
     onOpenGlobalSearch: (String) -> Unit,
+    onOpenSettings: () -> Unit,
     forceReduceMotion: Boolean = false,
-    onTabBarScrollingChanged: (Boolean) -> Unit = {},
 ) {
     val profileList by profiles.collectAsState(initial = emptyList())
     val selectedId by selectedProfileId.collectAsState(initial = null)
@@ -321,7 +321,6 @@ internal fun HomeScreen(
         alpha = 1f - abs(tabSlide.value)
     }
     val listState = rememberLazyListState()
-    LaunchedEffect(listState.isScrollInProgress) { onTabBarScrollingChanged(listState.isScrollInProgress) }
     val life = rememberListLife(listState, reduceMotion)
     // The gesture block is created once, so it must reach the latest tab state through this.
     val swipeTo by rememberUpdatedState<(Int) -> Unit>({ switchTab(it) })
@@ -340,40 +339,16 @@ internal fun HomeScreen(
                 .padding(horizontal = 18.dp)
                 .padding(top = insets.top)
         ) {
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp)) {
-                Box(Modifier.fillMaxWidth()) {
-                    Text("Nexo", Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Box(Modifier.align(Alignment.CenterStart)) {
-                        PingTestButton(
-                            onClick = {
-                                if (testing) {
-                                    if (!ping.cancelling) {
-                                        pingCancelledByUser = true
-                                        if (haptics) NexoHaptics.tick(hapticContext)
-                                        runPingTest()
-                                    }
-                                } else if (state == State.Disconnected && summaries.isNotEmpty()) runPingTest()
-                            },
-                            enabled = (!ping.cancelling && (testing || state == State.Disconnected)) && summaries.isNotEmpty(),
-                            loading = testing && !ping.cancelling,
-                            reduceMotion = reduceMotion,
-                        )
-                    }
-                    Box(
-                        Modifier.align(Alignment.CenterEnd)
-                            .onGloballyPositioned { addAnchor = Rect(it.positionOnScreen(), it.size.toSize()) },
-                    ) {
-                        CircleIconButton(
-                            R.drawable.ic_plus,
-                            if (menuOpen) "Close add menu" else "Add",
-                            { menuOpen = !menuOpen },
-                            rotationDegrees = if (menuOpen) 45f else 0f,
-                            reduceMotion = reduceMotion,
-                        )
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Start) {
-                    CircleIconButton(R.drawable.ic_search, "Search Nexo", { globalSearchOpen = true }, Modifier.size(44.dp), reduceMotion = reduceMotion)
+            Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 14.dp)) {
+                Text("Nexo", Modifier.align(Alignment.Center), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Box(Modifier.align(Alignment.CenterStart)) {
+                    CircleIconButton(
+                        R.drawable.ic_settings,
+                        "Settings",
+                        onOpenSettings,
+                        Modifier.size(44.dp),
+                        reduceMotion = reduceMotion,
+                    )
                 }
             }
             Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -425,7 +400,7 @@ internal fun HomeScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxWidth().weight(1f).nestedScroll(life.scrollConnection),
-                contentPadding = PaddingValues(bottom = insets.bottom + if (selecting) 180.dp else 28.dp),
+                contentPadding = PaddingValues(bottom = if (selecting) insets.bottom + 180.dp else 16.dp),
             ) {
         val row: @Composable (ProfileReference, Int, Int, Modifier) -> Unit = { profile, index, count, itemModifier ->
             GroupedRow(index, count, itemModifier.then(slideIn)) {
@@ -523,6 +498,56 @@ internal fun HomeScreen(
         }
         item { Box(Modifier.size(8.dp)) }
     }
+            }
+            if (!selecting) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = insets.bottom + 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.onGloballyPositioned {
+                                addAnchor = Rect(it.positionOnScreen(), it.size.toSize())
+                            },
+                        ) {
+                            CircleIconButton(
+                                R.drawable.ic_plus,
+                                if (menuOpen) "Close add menu" else "Add",
+                                { menuOpen = !menuOpen },
+                                rotationDegrees = if (menuOpen) 45f else 0f,
+                                reduceMotion = reduceMotion,
+                            )
+                        }
+                        CircleIconButton(
+                            R.drawable.ic_search,
+                            "Search Nexo",
+                            { globalSearchOpen = true },
+                            Modifier.size(44.dp),
+                            reduceMotion = reduceMotion,
+                        )
+                    }
+                    Box(Modifier.weight(1f))
+                    PingTestButton(
+                        onClick = {
+                            if (testing) {
+                                if (!ping.cancelling) {
+                                    pingCancelledByUser = true
+                                    if (haptics) NexoHaptics.tick(hapticContext)
+                                    runPingTest()
+                                }
+                            } else if (state == State.Disconnected && summaries.isNotEmpty()) {
+                                runPingTest()
+                            }
+                        },
+                        enabled = (!ping.cancelling && (testing || state == State.Disconnected)) &&
+                            summaries.isNotEmpty(),
+                        loading = testing && !ping.cancelling,
+                        reduceMotion = reduceMotion,
+                    )
+                }
             }
         }
 
