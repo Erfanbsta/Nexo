@@ -44,7 +44,7 @@ class NativeVpnSessionPreparationUseCase(
             return Outcome.PreferenceReadFailed
         }
         val (selection, storedSelectedApps, storedNetwork, perAppEnabled, bypassSelected) = preferenceSnapshot
-        NativeDiagnosticsLogStore.info("Preference snapshot ready (excludedApps=${storedExclusions.size}, dnsMode=${storedNetwork.dnsMode}, customDnsConfigured=${!storedNetwork.customDnsEndpoint.isNullOrBlank()}, routingRulesUnreadable=${storedNetwork.routingRulesUnreadable}).")
+        NativeDiagnosticsLogStore.info("Preference snapshot ready (selectedApps=${storedSelectedApps.size}, perAppEnabled=$perAppEnabled, dnsMode=${storedNetwork.dnsMode}, customDnsConfigured=${!storedNetwork.customDnsEndpoint.isNullOrBlank()}, routingRulesUnreadable=${storedNetwork.routingRulesUnreadable}).")
         if (selection.isNullOrBlank()) {
             NativeDiagnosticsLogStore.warn("VPN preparation stopped: no profile is selected.")
             return Outcome.NoProfileSelected
