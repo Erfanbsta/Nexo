@@ -3,6 +3,7 @@ package com.nexo.nativeapp.nativeengine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
+import com.nexo.nativeapp.data.NativeProxyPreferences
 
 /** Builds the canonical session-scoped Xray config with its Android-owned TUN inbound. */
 class NativeXrayConfigAssembler(
@@ -13,7 +14,9 @@ class NativeXrayConfigAssembler(
         mtu: Int = DEFAULT_TUN_MTU,
         dnsPolicy: NativeXrayDnsPolicy = NativeXrayDnsPolicy.ProfileDefault,
         customRoutingRules: List<NativeXrayRoutingRule> = emptyList(),
+        proxyPreferences: NativeProxyPreferences = NativeProxyPreferences(),
     ): NativeXraySessionConfig {
+        proxyPreferences.validate()
         require(mtu in MIN_TUN_MTU..MAX_TUN_MTU) { "TUN MTU is outside the supported safe range." }
         require(rawConfig.isNotBlank()) { "Xray config is empty." }
         require(rawConfig.toByteArray(Charsets.UTF_8).size <= MAX_INPUT_CONFIG_BYTES) {
@@ -159,6 +162,27 @@ class NativeXrayConfigAssembler(
                         .put("routeOnly", true),
                 ),
         )
+        val localProxyInboundTags = if (proxyPreferences.enabled) {
+            val socksTag = "nexo-local-socks"
+            val httpTag = "nexo-local-http"
+            inbounds.put(
+                JSONObject()
+                    .put("tag", socksTag)
+                    .put("listen", "127.0.0.1")
+                    .put("port", proxyPreferences.socksPort)
+                    .put("protocol", "socks")
+                    .put("settings", JSONObject().put("auth", "noauth").put("udp", false).put("userLevel", 0)),
+            )
+            inbounds.put(
+                JSONObject()
+                    .put("tag", httpTag)
+                    .put("listen", "127.0.0.1")
+                    .put("port", proxyPreferences.httpPort)
+                    .put("protocol", "http")
+                    .put("settings", JSONObject().put("allowTransparent", false).put("userLevel", 0)),
+            )
+            listOf(socksTag, httpTag)
+        } else emptyList()
 
         val routing = when {
             !config.has("routing") -> JSONObject().also { config.put("routing", it) }
@@ -210,6 +234,16 @@ class NativeXrayConfigAssembler(
         }
         for (index in 0 until existingRules.length()) {
             rules.put(existingRules.get(index))
+        }
+        // Explicit local proxy listeners always use the selected proxy outbound.
+        // They are loopback-only and cannot be reached by other devices on the LAN.
+        localProxyInboundTags.forEach { tag ->
+            rules.put(
+                JSONObject()
+                    .put("type", "field")
+                    .put("inboundTag", JSONArray().put(tag))
+                    .put("outboundTag", outboundTag),
+            )
         }
         // Last-resort proxy fallback for the native TUN ingress. It must be
         // after imported routing policy so explicit user choices take precedence.
