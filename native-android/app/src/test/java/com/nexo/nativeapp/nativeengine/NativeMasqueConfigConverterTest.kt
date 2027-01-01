@@ -81,6 +81,8 @@ class NativeMasqueConfigConverterTest {
             "masque://host.example:443?type=masque&alpn=h2%2Ch3",
             "masque://host.example:443?type=masque&alpn=h3&xdrive=true",
             "masque://host.example:443?type=masque&alpn=h3&publickey=only-one-warp-field",
+            "masque://host.example:443?type=masque&alpn=h3&dns=resolver.example",
+            "masque://private-key@host.example:443?type=masque&alpn=h3&publickey=public-key&address=999.1.1.1%2F32",
         )
         invalid.forEach { link ->
             assertThrows(IllegalArgumentException::class.java) {
