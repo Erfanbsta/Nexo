@@ -19,7 +19,11 @@ object NativeHysteria2ConfigConverter {
         require(auth.length <= 1024) { "Hysteria2 authentication is too large." }
 
         val query = link.params
-        val allowed = setOf("sni", "peer", "security", "fastopen", "pinsha256", "pcs", "obfs", "obfs-password", "alpn", "insecure", "mport", "hop-interval", "mporthopint", "upmbps", "downmbps", "up", "down")
+        val allowed = setOf(
+            "sni", "peer", "security", "fastopen", "pinsha256", "pcs", "obfs", "obfs-password",
+            "alpn", "insecure", "mport", "hop-interval", "mporthopint", "upmbps", "downmbps",
+            "up", "down", "nexo-quic-congestion", "nexo-quic-bbr-profile",
+        )
         require(query.keys.all { it in allowed }) {
             "Unsupported Hysteria2 options cannot be represented safely in this Xray conversion."
         }
@@ -60,8 +64,24 @@ object NativeHysteria2ConfigConverter {
         val downMbps = parseOptionalInt(query, "downmbps", "down", "download bandwidth")
         require(upMbps == null || upMbps in 0..100_000) { "Hysteria2 upload bandwidth is invalid." }
         require(downMbps == null || downMbps in 0..100_000) { "Hysteria2 download bandwidth is invalid." }
-        require(downMbps == null || downMbps == 0 || (upMbps != null && upMbps > 0)) {
-            "Hysteria2 force-brutal congestion requires a positive upload bandwidth when download bandwidth is set."
+        val requestedCongestion = query["nexo-quic-congestion"]?.lowercase()?.takeIf { it.isNotBlank() }
+        require(requestedCongestion == null || requestedCongestion in setOf("reno", "bbr", "brutal", "force-brutal")) {
+            "Hysteria2 QUIC congestion must be reno, bbr, brutal or force-brutal."
+        }
+        val bbrProfile = query["nexo-quic-bbr-profile"]?.lowercase()?.takeIf { it.isNotBlank() }
+        require(bbrProfile == null || requestedCongestion == "bbr") {
+            "Hysteria2 BBR profile requires BBR congestion."
+        }
+        require(bbrProfile == null || bbrProfile in setOf("conservative", "standard", "aggressive")) {
+            "Hysteria2 BBR profile is invalid."
+        }
+        val hasPositiveBandwidth = (upMbps != null && upMbps > 0) || (downMbps != null && downMbps > 0)
+        require(requestedCongestion !in setOf("reno", "bbr") || !hasPositiveBandwidth) {
+            "Hysteria2 brutal bandwidth limits cannot be combined with Reno or BBR congestion."
+        }
+        val effectiveCongestion = requestedCongestion ?: if (hasPositiveBandwidth) "force-brutal" else null
+        require(effectiveCongestion != "force-brutal" || (upMbps != null && upMbps > 0)) {
+            "Hysteria2 force-brutal congestion requires positive upload bandwidth."
         }
         val sni = query["sni"]?.takeIf { it.isNotBlank() } ?: query["peer"]?.takeIf { it.isNotBlank() } ?: host
         val alpn = query["alpn"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
@@ -99,8 +119,9 @@ object NativeHysteria2ConfigConverter {
                 .put("remotePorts", hopPorts)))
         }
         if (udpMasks.length() > 0) finalmask.put("udp", udpMasks)
-        if ((upMbps != null && upMbps > 0) || (downMbps != null && downMbps > 0)) {
-            val quicParams = JSONObject().put("congestion", "force-brutal")
+        if (effectiveCongestion != null) {
+            val quicParams = JSONObject().put("congestion", effectiveCongestion)
+            if (bbrProfile != null) quicParams.put("bbrProfile", bbrProfile)
             if (upMbps != null && upMbps > 0) quicParams.put("brutalUp", "$upMbps mbps")
             if (downMbps != null && downMbps > 0) quicParams.put("brutalDown", "$downMbps mbps")
             finalmask.put("quicParams", quicParams)

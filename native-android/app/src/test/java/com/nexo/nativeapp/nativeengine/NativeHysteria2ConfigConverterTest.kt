@@ -107,6 +107,48 @@ class NativeHysteria2ConfigConverterTest {
     }
 
     @Test
+    fun zeroBandwidthDoesNotEnableForceBrutalByItself() {
+        val stream = JSONObject(NativeHysteria2ConfigConverter.convert(
+            "hy2://secret@example.com?upmbps=0&downmbps=0"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertFalse(stream.has("finalmask"))
+    }
+
+    @Test
+    fun mapsExplicitQuicCongestionAndBbrProfileIntoFinalMask() {
+        val bbr = JSONObject(NativeHysteria2ConfigConverter.convert(
+            "hy2://secret@example.com?nexo-quic-congestion=bbr&nexo-quic-bbr-profile=aggressive"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+            .getJSONObject("finalmask").getJSONObject("quicParams")
+        assertEquals("bbr", bbr.getString("congestion"))
+        assertEquals("aggressive", bbr.getString("bbrProfile"))
+
+        val reno = JSONObject(NativeHysteria2ConfigConverter.convert(
+            "hy2://secret@example.com?nexo-quic-congestion=reno"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+            .getJSONObject("finalmask").getJSONObject("quicParams")
+        assertEquals("reno", reno.getString("congestion"))
+
+        val bbrWithoutActiveRates = JSONObject(NativeHysteria2ConfigConverter.convert(
+            "hy2://secret@example.com?nexo-quic-congestion=bbr&upmbps=0&downmbps=0"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+            .getJSONObject("finalmask").getJSONObject("quicParams")
+        assertEquals("bbr", bbrWithoutActiveRates.getString("congestion"))
+        assertFalse(bbrWithoutActiveRates.has("brutalUp"))
+        assertFalse(bbrWithoutActiveRates.has("brutalDown"))
+    }
+
+    @Test
+    fun rejectsIncompatibleQuicCongestionAndBandwidthCombinations() {
+        assertRejected("hy2://secret@example.com?nexo-quic-congestion=unknown")
+        assertRejected("hy2://secret@example.com?nexo-quic-congestion=bbr&upmbps=30")
+        assertRejected("hy2://secret@example.com?nexo-quic-bbr-profile=aggressive")
+        assertRejected("hy2://secret@example.com?nexo-quic-congestion=force-brutal")
+        assertRejected("hy2://secret@example.com?nexo-quic-congestion=force-brutal&downmbps=50")
+        assertRejected("hy2://secret@example.com?nexo-quic-congestion=reno&downmbps=50")
+    }
+
+    @Test
     fun rejectsConflictingAliasFormsInsteadOfSilentlyChoosingOne() {
         assertRejected("hy2://secret@example.com?upmbps=30&up=40")
         assertRejected("hy2://secret@example.com?downmbps=30&down=40")

@@ -203,6 +203,57 @@ internal fun ConfigForm(draft: ConfigDraft, enabled: Boolean, onChange: (ConfigD
         }
 
         if (protocol == ConfigProtocol.HYSTERIA2) {
+            val congestion = draft.param("nexo-quic-congestion")
+            SectionCaption("QUIC")
+            GlassCard {
+                PickerRow(
+                    "Congestion control",
+                    congestion,
+                    listOf("", "reno", "bbr", "brutal", "force-brutal"),
+                    enabled,
+                ) { selected ->
+                    onChange(draft.with("nexo-quic-congestion", selected))
+                }
+                val bbrProfile = draft.param("nexo-quic-bbr-profile")
+                if (congestion == "bbr" || bbrProfile.isNotEmpty()) {
+                    choice(
+                        "BBR profile",
+                        "nexo-quic-bbr-profile",
+                        listOf("", "conservative", "standard", "aggressive"),
+                    )
+                }
+                if (congestion != "bbr" && bbrProfile.isNotEmpty()) {
+                    Text(
+                        "The saved BBR profile requires BBR congestion. It is retained until you clear it or select BBR.",
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    TextButton(onClick = { onChange(draft.with("nexo-quic-bbr-profile", "")) }) {
+                        Text("Clear BBR profile")
+                    }
+                }
+                if (congestion in setOf("reno", "bbr") &&
+                    (draft.param("upmbps").toIntOrNull()?.let { it > 0 } == true ||
+                        draft.param("downmbps").toIntOrNull()?.let { it > 0 } == true)
+                ) {
+                    Text(
+                        "Reno and BBR cannot be combined with Brutal bandwidth limits. Clear the upload/download limits to continue.",
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Text(
+                    "These Nexo profile options map to Xray FinalMask quicParams. Standard Hysteria2 share links do not define these fields.",
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (protocol == ConfigProtocol.HYSTERIA2) {
             SectionCaption("Security")
             GlassCard {
                 LabeledField("SNI", draft.param("sni"), { onChange(draft.with("sni", it.take(253))) }, enabled = enabled, keyboardType = KeyboardType.Uri)
