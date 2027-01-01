@@ -157,6 +157,36 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
+    fun rejectsUnownedApiAndMetricsListeners() {
+        val configs = listOf(
+            """{"api":{"tag":"api","listen":"0.0.0.0:10085","services":["StatsService"]},"outbounds":[{"protocol":"vless"}]}""",
+            """{"api":{"tag":"api","services":["StatsService"]},"outbounds":[{"protocol":"vless"}]}""",
+            """{"metrics":{"listen":"0.0.0.0:1111"},"outbounds":[{"protocol":"vless"}]}""",
+            """{"metrics":{"tag":"metrics"},"outbounds":[{"protocol":"vless"}]}""",
+        )
+        configs.forEach { raw ->
+            assertTrue(runCatching { NativeXrayConfigAssembler().assemble(raw) }.isFailure)
+        }
+    }
+
+    @Test
+    fun rejectsFileBasedXrayLogDestinationsAndInvalidLogTypes() {
+        val invalid = listOf(
+            """{"log":{"access":"/data/local/tmp/access.log"},"outbounds":[{"protocol":"vless"}]}""",
+            """{"log":{"error":"error.log"},"outbounds":[{"protocol":"vless"}]}""",
+            """{"log":{"logLevel":"verbose"},"outbounds":[{"protocol":"vless"}]}""",
+            """{"log":{"dnsLog":"true"},"outbounds":[{"protocol":"vless"}]}""",
+        )
+        invalid.forEach { raw ->
+            assertTrue(runCatching { NativeXrayConfigAssembler().assemble(raw) }.isFailure)
+        }
+        val safe = NativeXrayConfigAssembler().assemble(
+            """{"log":{"access":"none","error":"","logLevel":"warning","dnsLog":false},"outbounds":[{"protocol":"vless"}]}"""
+        )
+        assertEquals("warning", JSONObject(safe.json).getJSONObject("log").getString("logLevel"))
+    }
+
+    @Test
     fun rejectsImportedInboundServicesInsteadOfExposingLocalPortsToOtherApps() {
         val configs = listOf(
             """{"inbounds":[{"protocol":"socks","port":1080}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
