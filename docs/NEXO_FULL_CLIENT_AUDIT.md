@@ -35,7 +35,7 @@ Happ, Hiddify and NekoBox were not source-audited in this pass; use them as targ
 - `NativeXrayFinalMaskPolicy.kt` now uses the v26.12.31 TCP/UDP registries and typed bounded checks for the implemented mask settings, including Header-Custom, Filter, Proxy Protocol, Fragment, Noise, Salamander, Tsudoku, XDNS, Xicmp, TURN, XMC, Realm and UDPHop. QUIC parameter bounds and selected transport incompatibilities are checked. This is a preflight policy; it is not a generic editor or runtime/device evidence.
 - `NativeXraySocketPolicy.kt` restricts the pinned sockopt key set, validates TCP Fast Open representations, custom sockopts, Happy Eyeballs and bounded scalar/enum fields. Android socket ownership and `VpnService.protect` remain authoritative. Imported custom socket settings still require packaged-runtime and device behavior evidence.
 - `NativeXrayDnsRoutingPolicy.kt` checks bounded DNS fields, query strategies, rule targets/references, balancer types/selectors and `userLevel`. The native TUN path rejects routing script and balancer health strategies that require an Observatory lifecycle Nexo does not own.
-- The raw JSON assembler now rejects all imported inbounds (including loopback-bound services) rather than leaving local proxy ports reachable by other apps on-device. Nexo creates only its own TUN inbound. This change is source-reviewed and has regression fixtures authored, but those fixtures have not been executed. The effects of imported `log`, `api` and `metrics` sections still need a dedicated source/runtime review.
+- The raw JSON assembler rejects all imported inbounds (including loopback-bound services), all imported `api` and `metrics` service sections, and file-based Xray access/error log destinations. Pinned Xray source confirms API and metrics can bind direct TCP listeners independently of imported inbounds; metrics exposes HTTP debug/pprof handlers. These boundaries are source-reviewed and regression fixtures are authored, but fixtures and packaged config-test have not been executed.
 
 ## v2rayNG stable versus pre-release comparison
 
@@ -62,6 +62,8 @@ This comparison is feature-oriented, not a line-by-line audit of every v2rayNG s
 |---|---|---|---|
 | High | Domain and GeoSite routing rules could not match device traffic: the TUN inbound had no sniffing, so Xray saw only IP addresses. This affected "Bypass Iran sites" (domain part), "Block ads" and custom domain rules | `NativeXrayConfigAssembler`; Xray `proxy/tun/handler.go`, `app/dispatcher/default.go` | Sniff HTTP/TLS/QUIC with `routeOnly` |
 | High | Imported Xray inbounds could expose local proxy services to other apps on the device even when bound to loopback | `NativeXrayConfigAssembler` | Reject all imported inbounds; Nexo creates only its app-owned TUN inbound |
+| High | Imported Xray `api.listen` and `metrics.listen` can start direct gRPC/HTTP listeners; metrics also exposes debug/pprof handlers | Pinned Xray `app/commander/commander.go`, `app/metrics/metrics.go`; Nexo `NativeXrayConfigAssembler` | Reject imported API and metrics sections because Nexo has no listener ownership or diagnostics lifecycle for them |
+| Medium | Imported Xray `log.access`/`log.error` paths can create files in the app process context and bypass Nexo's redacted diagnostics pipeline | Pinned Xray `infra/conf/log.go`; Nexo `NativeXrayConfigAssembler` | Permit only disabled file destinations (`none`/empty) and validate log option types |
 | Medium | Android offered Always-on VPN although the service refuses a system start; with lockdown this blocks all traffic | `AndroidManifest.xml`, `NativeXrayVpnService.onStartCommand` | `SUPPORTS_ALWAYS_ON=false` |
 | Medium | `hysteria2://` and `hy2://` were registered deep links that the parser rejected | `NativeProfileShareIntentParser` | Accepted, plus `wireguard://` and `wg://` |
 | Medium | Any JSON config with a legacy `mux` block was rejected, even when disabled | `NativeXrayMultiplexPolicy` | Only an enabled legacy `mux` is rejected |
@@ -138,7 +140,7 @@ The Phase 2 implementation PR now adds MASQUE/WARP URI import and Android VIEW r
 |---|---|---|
 | 1 | Record the exact green post-merge build task/run; execute packaged-libXray instrumentation golden tests when a device is available | PR #427 merged; owner reports build green, packaged runtime/device gates remain open |
 | 2 | Pin libXray `v26.12.31`, migrate `sudoku` to `tsudoku`, and cover the new `userLevel` matcher | Complete in merged PR #427; runtime/device validation remains pending |
-| 3 | Reject imported inbounds (this PR; source-only until tests run); audit imported `log`, `api`, `metrics` and `stats` controls | Inbound exposure rejection proposed; root-level runtime controls still need source/runtime review |
+| 3 | Reject imported inbounds, API and metrics listeners and file-based Xray logs (this PR; source-only until tests run); audit remaining `stats`, `policy` and `observatory` controls | Listener/log rejection proposed; other root-level runtime controls still need source/runtime review |
 | 4 | Subscription traffic/expiry info and optional auto update | |
 | 5 | Profile search | |
 | 6 | Latency test for the active connection | |
@@ -149,7 +151,7 @@ The Phase 2 implementation PR now adds MASQUE/WARP URI import and Android VIEW r
 
 ## Open security and architecture blockers
 
-- Imported JSON sections such as `log`, `api` and `metrics` are passed to Xray; their effect in this app has not been audited.
+- Imported `api` and `metrics` sections are now rejected because their upstream implementations can create direct listeners. File-based `log.access` and `log.error` destinations are also rejected; remaining root-level `stats`, `policy` and `observatory` controls still need review.
 - Real Always-on support needs a consent-checked system start path; the service is designed to refuse it today.
 - Balancers and observatory have no verified health-check lifecycle.
 - GeoData licensing still needs legal review (see the third-party notices).
