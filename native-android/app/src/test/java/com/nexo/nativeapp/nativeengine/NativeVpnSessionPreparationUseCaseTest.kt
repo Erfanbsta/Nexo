@@ -170,6 +170,38 @@ class NativeVpnSessionPreparationUseCaseTest {
     }
 
     @Test
+    fun perAppProxyAllowListPassesOnlySelectedAppsToVpnBuilderSnapshot() = runTest {
+        val selectedApps = listOf("com.example.browser", "org.example.chat")
+        val result = useCase(
+            selected = flowOf("profile-1"),
+            exclusions = flowOf(selectedApps),
+            perAppEnabled = flowOf(true),
+            bypassSelectedApps = flowOf(false),
+            profilePayload = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp",
+        ).prepare()
+        assertTrue(result is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime)
+        result as NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime
+        assertEquals(selectedApps, result.allowedApplications)
+        assertTrue(result.disallowedApplications.isEmpty())
+    }
+
+    @Test
+    fun perAppBypassModePassesSelectedAppsAsVpnExclusions() = runTest {
+        val selectedApps = listOf("com.example.browser")
+        val result = useCase(
+            selected = flowOf("profile-1"),
+            exclusions = flowOf(selectedApps),
+            perAppEnabled = flowOf(true),
+            bypassSelectedApps = flowOf(true),
+            profilePayload = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp",
+        ).prepare()
+        assertTrue(result is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime)
+        result as NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime
+        assertEquals(selectedApps, result.disallowedApplications)
+        assertTrue(result.allowedApplications.isEmpty())
+    }
+
+    @Test
     fun successfulPreparationReturnsValidatedConfigAndExactSplitTunnelSnapshot() = runTest {
         val exclusions = listOf("com.example.chat", "org.example.browser")
         val useCase = useCase(
@@ -192,6 +224,8 @@ class NativeVpnSessionPreparationUseCaseTest {
         exclusions: Flow<List<String>>,
         profilePayload: String? = null,
         networkPreferences: Flow<NativeNetworkPreferences> = flowOf(NativeNetworkPreferences(null, null, null, null)),
+        perAppEnabled: Flow<Boolean> = flowOf(false),
+        bypassSelectedApps: Flow<Boolean> = flowOf(true),
     ): NativeVpnSessionPreparationUseCase {
         val root = createTempDirectory(prefix = "nexo-native-session-preparation").toFile()
         val assetDir = File(root, "assets")
@@ -237,6 +271,8 @@ class NativeVpnSessionPreparationUseCaseTest {
                 assetInstaller = assets,
             ),
             networkPreferences = networkPreferences,
+            perAppProxyEnabled = perAppEnabled,
+            bypassSelectedApps = bypassSelectedApps,
         )
     }
 }
