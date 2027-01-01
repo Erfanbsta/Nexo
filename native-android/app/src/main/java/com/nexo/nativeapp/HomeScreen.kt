@@ -21,6 +21,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -139,6 +141,7 @@ internal fun HomeScreen(
     var requestingNotificationPermission by remember { mutableStateOf(false) }
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
     var profileQuery by rememberSaveable { mutableStateOf("") }
+    var profileSearchExpanded by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val hapticContext = LocalContext.current.applicationContext
     val latestHaptics = rememberUpdatedState(haptics)
@@ -452,38 +455,63 @@ internal fun HomeScreen(
         }
         item(key = "profile-search") {
             GlassCard {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircleIconButton(
+                        icon = R.drawable.ic_search,
+                        description = if (profileSearchExpanded) "Close profile search" else "Search profiles",
+                        onClick = {
+                            if (profileSearchExpanded || profileQuery.isNotEmpty()) {
+                                profileSearchExpanded = false
+                                profileQuery = ""
+                            } else {
+                                profileSearchExpanded = true
+                            }
+                        },
+                        modifier = Modifier.size(44.dp),
+                        reduceMotion = reduceMotion,
+                    )
+                    AnimatedVisibility(
+                        visible = profileSearchExpanded || profileQuery.isNotEmpty(),
+                        enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else
+                            expandHorizontally(animationSpec = tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) + fadeIn(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
+                        exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else
+                            shrinkHorizontally(animationSpec = tween(NexoMotion.DURATION, easing = NexoMotion.Easing)) + fadeOut(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
+                        modifier = Modifier.weight(1f),
                     ) {
-                        Box(Modifier.weight(1f)) {
-                            if (profileQuery.isEmpty()) {
-                                Text(
-                                    "Search profiles by name, group or protocol",
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyMedium,
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(Modifier.weight(1f)) {
+                                if (profileQuery.isEmpty()) {
+                                    Text(
+                                        "Search profiles by name, group or protocol",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                                BasicTextField(
+                                    value = profileQuery,
+                                    onValueChange = { profileQuery = it.take(120) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    ),
                                 )
                             }
-                            BasicTextField(
-                                value = profileQuery,
-                                onValueChange = { profileQuery = it.take(120) },
-                                modifier = Modifier.fillMaxWidth(),
-                                singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyMedium.copy(
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                ),
-                            )
-                        }
-                        if (profileQuery.isNotEmpty()) {
-                            TextButton(onClick = { profileQuery = "" }) { Text("Clear") }
+                            if (profileQuery.isNotEmpty()) {
+                                TextButton(onClick = { profileQuery = "" }) { Text("Clear") }
+                            }
                         }
                     }
                     if (!selecting && failedCurrentTabIds.isNotEmpty()) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = { checkedIds = failedCurrentTabIds }) {
-                                Text("Select failed (${failedCurrentTabIds.size})")
-                            }
+                        TextButton(onClick = { checkedIds = failedCurrentTabIds }) {
+                            Text("Select failed (${failedCurrentTabIds.size})")
                         }
                     }
                 }

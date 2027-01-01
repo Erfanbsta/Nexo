@@ -103,6 +103,46 @@ class NativeGeoDataUpdaterTest {
 
 
     @Test
+    fun allowsUnusedLegacyCategoriesToDisappearDuringUpstreamMigration() = runBlocking {
+        val directory = temporaryFolder.newFolder("legacy-category-migration")
+        val legacyCategories = listOf("blacklist-ir", "blacklist-ru", "doh", "in-cn", "in-ir", "in-ru")
+        val oldGeoIpBytes = legacyCategories.fold(validDat(category = "test")) { bytes, category ->
+            bytes + validDat(category = category, memberCount = 1_200)
+        }
+        val oldGeoSiteBytes = validDat(category = "test", memberCount = 1_200)
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(oldGeoIpBytes) }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(oldGeoSiteBytes) }
+        val candidate = validDat(category = "test", memberCount = 1_100)
+
+        updater(directory, candidate, candidate).update()
+
+        assertArrayEquals(candidate, oldGeoIp.readBytes())
+        assertArrayEquals(candidate, oldGeoSite.readBytes())
+    }
+
+    @Test
+    fun rejectsMigrationWhenADisappearingLegacyCategoryIsStillRequiredByRouting() = runBlocking {
+        val directory = temporaryFolder.newFolder("required-legacy-category")
+        val oldGeoIpBytes = validDat(category = "in-ir")
+        val oldGeoSiteBytes = validDat(category = "test")
+        val oldGeoIp = File(directory, NativeXrayAssetInstaller.GEOIP_ASSET).apply { writeBytes(oldGeoIpBytes) }
+        val oldGeoSite = File(directory, NativeXrayAssetInstaller.GEOSITE_ASSET).apply { writeBytes(oldGeoSiteBytes) }
+        val candidate = validDat(category = "test")
+        val updater = updater(
+            directory,
+            candidate,
+            candidate,
+            requirements = NativeGeoDataUpdater.GeoDataRequirements(geoIpCategories = setOf("in-ir")),
+        )
+
+        val failure = runCatching { updater.update() }.exceptionOrNull()
+
+        assertTrue(failure is java.io.IOException)
+        assertArrayEquals(oldGeoIpBytes, oldGeoIp.readBytes())
+        assertArrayEquals(oldGeoSiteBytes, oldGeoSite.readBytes())
+    }
+
+    @Test
     fun rejectsReleaseMissingSavedRoutingCategories() = runBlocking {
         val directory = temporaryFolder.newFolder("missing-required-categories")
         val oldGeoIpBytes = validDat()

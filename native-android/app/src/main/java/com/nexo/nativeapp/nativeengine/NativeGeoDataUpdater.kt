@@ -135,9 +135,8 @@ internal class NativeGeoDataUpdater(
     }
 
     /**
-     * Fail closed if the candidate release removes a category, or if a large category
-     * loses more than half of its members (a sign of a broken release). Smaller changes
-     * are normal: upstream removes dead domains and addresses in almost every release.
+     * Require active routing categories and reject catastrophic shrinkage in categories
+     * shared by both releases. Unused legacy categories may disappear during source migration.
      */
     private fun validateCompatibility(
         stagedGeoIp: File,
@@ -162,12 +161,12 @@ internal class NativeGeoDataUpdater(
     private fun compareWithInstalled(current: File, candidate: Map<String, Int>, label: String) {
         if (!current.isFile || current.length() == 0L) return
         val previous = readCategoryCounts(current, "installed $label", tolerateUnindexedRecords = true)
-        val missing = previous.keys - candidate.keys
-        if (missing.isNotEmpty()) {
-            throw IOException("$label update rejected: installed categories would disappear: ${missing.sorted().joinToString()}. Existing GeoData was kept.")
-        }
+        // Legacy categories may legitimately disappear when switching upstream datasets.
+        // Active built-in and saved custom routing categories are checked separately above.
+        // Compare member counts only for categories present in both releases.
         val shrunk = previous.filter { (name, count) ->
-            count >= LARGE_CATEGORY && (candidate[name] ?: 0) < count / 2
+            val candidateCount = candidate[name]
+            candidateCount != null && count >= LARGE_CATEGORY && candidateCount < count / 2
         }
         if (shrunk.isNotEmpty()) {
             val details = shrunk.entries.sortedBy { it.key }.joinToString { "${it.key} (${it.value} -> ${candidate[it.key]})" }

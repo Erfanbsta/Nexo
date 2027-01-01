@@ -1,5 +1,15 @@
 # What's new in Nexo
 
+## 6.3.0-beta.2
+
+### Fixes
+- Allow unused legacy GeoData categories to disappear during the Loyalsoldier migration while preserving active routing requirements and large-category shrink protection.
+- Keep existing GeoIP/GeoSite files untouched when a required category is missing or candidate validation fails.
+
+### Improvements
+- Rename the Settings section to **Asset files** and clarify its GeoIP/GeoSite labels.
+- Replace the always-visible profile search field with a compact circular search control and Nexo-style expand/collapse animation.
+
 ## 6.3.0-beta.1
 
 ### Improvements
