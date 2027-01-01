@@ -140,9 +140,9 @@ class NativeVpnSessionCoordinator(
                         else engine.start(configJson, requestedPolicy)
                     }
                     NativeDiagnosticsLogStore.info("VPN engine start returned (result=$startResult, durationMs=${(System.nanoTime() - engineStartNanos) / 1_000_000L}).")
-                    check(startResult == NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) {
-                        "Native transport started but authenticated packet-path readiness was not proven."
-                    }
+                    val expected = if (preparedSession?.proxyOnlyMode == true) NativeVpnEngine.StartResult.LocalProxyReady
+                        else NativeVpnEngine.StartResult.AuthenticatedPacketPathReady
+                    check(startResult == expected) { "Native transport did not prove readiness for the selected mode." }
                     clearActiveConfigFingerprint()
                     activeConfigFingerprint = requestedFingerprint.copyOf()
                     activeStartRequest = StartRequest(
@@ -425,6 +425,7 @@ interface NativeVpnEngine {
     sealed interface StartResult {
         /** The full packet path was verified using an authenticated end-to-end probe. */
         data object AuthenticatedPacketPathReady : StartResult
+        data object LocalProxyReady : StartResult
 
         /** Config/process/FD setup completed, but real traffic is not yet verified. */
         data object AwaitingPacketPathProbe : StartResult
