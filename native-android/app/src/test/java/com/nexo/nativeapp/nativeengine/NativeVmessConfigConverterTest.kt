@@ -38,6 +38,14 @@ class NativeVmessConfigConverterTest {
     }
 
     @Test
+    fun doesNotCreateMultiplexSettingsWhenVmessLinkHasNoNexoExtension() {
+        val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":"tcp"}"""
+        val settings = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))
+            .getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings")
+        assertFalse(settings.has("multiplex"))
+    }
+
+    @Test
     fun treatsMissingAndExplicitNullOptionalJsonFieldsAsDefaults() {
         val profile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","net":null,"type":null,"tls":null,"aid":null,"scy":null}"""
         val config = JSONObject(NativeVmessConfigConverter.convert("vmess://" + encoded(profile)))

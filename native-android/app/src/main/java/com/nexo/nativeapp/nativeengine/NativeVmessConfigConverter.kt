@@ -59,7 +59,9 @@ object NativeVmessConfigConverter {
             "nexo-mux-enabled", "nexo-mux-max-inner-conns", "nexo-mux-xudp-max-inner-conns",
             "nexo-mux-max-reuse-times", "nexo-mux-xudp-max-reuse-times", "nexo-mux-udp443",
         )) {
-            params[key] = profile.stringOrEmpty(key)
+            // Do not materialize absent Nexo extensions as empty entries: the
+            // multiplex policy treats any present extension as an explicit request.
+            profile.stringOrEmpty(key).takeIf { it.isNotEmpty() }?.let { params[key] = it }
         }
         return build(
             host, port, profile.stringOrEmpty("id").trim(), profile.stringOrEmpty("aid").ifBlank { "0" },
