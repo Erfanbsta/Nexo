@@ -157,7 +157,7 @@ internal class NativeLibXrayApi(
     }
 
     internal companion object {
-        const val EXPECTED_XRAY_VERSION = "26.12.22"
+        const val EXPECTED_XRAY_VERSION = "26.12.31"
         const val MAX_XRAY_CONFIG_BYTES = 2 * 1024 * 1024
         const val MAX_INVOKE_ENVELOPE_BYTES = 16 * 1024 * 1024
         const val API_VERSION = 3
