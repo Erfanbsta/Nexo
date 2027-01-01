@@ -175,6 +175,7 @@ class NativeXrayConfigAssemblerTest {
             """{"log":{"access":"/data/local/tmp/access.log"},"outbounds":[{"protocol":"vless"}]}""",
             """{"log":{"error":"error.log"},"outbounds":[{"protocol":"vless"}]}""",
             """{"log":{"logLevel":"verbose"},"outbounds":[{"protocol":"vless"}]}""",
+            """{"log":{"logLevel":"warning"},"outbounds":[{"protocol":"vless"}]}""",
             """{"log":{"dnsLog":"true"},"outbounds":[{"protocol":"vless"}]}""",
         )
         invalid.forEach { raw ->
@@ -184,6 +185,10 @@ class NativeXrayConfigAssemblerTest {
             """{"log":{"access":"none","error":"","logLevel":"warning","dnsLog":false},"outbounds":[{"protocol":"vless"}]}"""
         )
         assertEquals("warning", JSONObject(safe.json).getJSONObject("log").getString("logLevel"))
+        val disabled = NativeXrayConfigAssembler().assemble(
+            """{"log":{"logLevel":"none"},"outbounds":[{"protocol":"vless"}]}"""
+        )
+        assertEquals("none", JSONObject(disabled.json).getJSONObject("log").getString("logLevel"))
     }
 
     @Test
