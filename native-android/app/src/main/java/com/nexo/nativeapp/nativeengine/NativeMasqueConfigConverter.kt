@@ -37,8 +37,10 @@ object NativeMasqueConfigConverter {
         val headers = parseHeaders(params["headers"])
         val privateKey = parsed.userInfo.takeIf { it.isNotBlank() }?.let(NativeShareLink::decode)
         val publicKey = params["publickey"]?.takeIf { it.isNotBlank() }
-        val addresses = params["address"]?.split(',')?.map(String::trim)?.filter(String::isNotEmpty)
-        val hasWarpMaterial = privateKey != null || publicKey != null || addresses != null
+        val suppliedAddresses = params["address"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+        val hasWarpMaterial = privateKey != null || publicKey != null || suppliedAddresses != null
+        val addresses = suppliedAddresses?.ifEmpty { null }
+            ?: if (hasWarpMaterial) DEFAULT_WARP_ADDRESSES else null
         val masqueSettings = JSONObject()
         params["host"]?.takeIf { it.isNotBlank() }?.let {
             require(it.length <= 253 && it.none(Char::isWhitespace) && '/' !in it && ':' !in it) {
@@ -57,12 +59,18 @@ object NativeMasqueConfigConverter {
             require(!privateKey.isNullOrBlank() && !publicKey.isNullOrBlank() && !addresses.isNullOrEmpty()) {
                 "MASQUE WARP requires private key, public key and address."
             }
-            require(privateKey.length <= 8192 && publicKey.length <= 8192 && addresses.size <= 2) {
+            require(privateKey.length <= 8192 && publicKey.length <= 8192 && addresses.size in 1..2) {
                 "MASQUE WARP key or address data is too large."
             }
+            require(addresses.count { ':' in it } <= 1 && addresses.count { ':' !in it } <= 1) {
+                "MASQUE WARP accepts at most one IPv4 and one IPv6 address."
+            }
             addresses.forEach { address ->
-                require(address.length <= 64 && address.matches(Regex("[0-9a-fA-F:.]+/[0-9]{1,3}"))) {
-                    "MASQUE WARP address must be an IP prefix."
+                val prefix = address.substringAfterLast('/').toIntOrNull()
+                val isV6 = ':' in address
+                require(address.length <= 64 && address.matches(Regex("[0-9a-fA-F:.]+/[0-9]{1,3}")) &&
+                    prefix != null && prefix in 0..if (isV6) 128 else 32) {
+                    "MASQUE WARP address must be a valid IP prefix."
                 }
             }
             masqueSettings.put(
@@ -90,13 +98,12 @@ object NativeMasqueConfigConverter {
         stream.put("tlsSettings", tls)
 
         val settings = JSONObject().put("address", parsed.host).put("port", parsed.port)
-        params["dns"]?.takeIf { it.isNotBlank() }?.let { raw ->
-            val servers = raw.split(',').map(String::trim)
-            require(servers.size <= 8 && servers.all { it.isNotBlank() && it.length <= 253 }) {
-                "MASQUE DNS list is invalid."
-            }
-            settings.put("remoteDNS", JSONArray(servers))
+        val dnsServers = params["dns"]?.takeIf { it.isNotBlank() }?.split(',')?.map { it.trim() }
+            ?: DEFAULT_REMOTE_DNS
+        require(dnsServers.size in 1..8 && dnsServers.all { it.isNotBlank() && it.length <= 253 && it.none(Char::isWhitespace) }) {
+            "MASQUE DNS list is invalid."
         }
+        settings.put("remoteDNS", JSONArray(dnsServers))
         return NativeStreamSettings.config("masque", settings, stream)
     }
 
@@ -124,6 +131,8 @@ object NativeMasqueConfigConverter {
         return result
     }
 
+    private val DEFAULT_WARP_ADDRESSES = listOf("172.16.0.2/32", "2606:4700:110:8a36::2/128")
+    private val DEFAULT_REMOTE_DNS = listOf("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001")
     private val RESERVED_HEADERS = setOf("host", "capsule-protocol")
     private val FINGERPRINTS = setOf(
         "chrome", "firefox", "safari", "ios", "android", "edge", "360", "qq",
