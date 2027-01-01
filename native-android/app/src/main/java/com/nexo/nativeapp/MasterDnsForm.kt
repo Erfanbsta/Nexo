@@ -51,8 +51,8 @@ internal fun MasterDnsForm(importer: NativeProfileImporter, onSaved: () -> Unit)
         }
         NexoTextField(
             resolvers,
-            { resolvers = it.take(16 * 1024); error = null },
-            "DNS resolvers (IP, IP:port or CIDR; one per line)",
+            { resolvers = it.take(64 * 1024); error = null },
+            "DNS resolvers (up to 1,024; IP, IP:port or CIDR)",
             minLines = 3,
             enabled = !saving,
         )

@@ -9,9 +9,10 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
 /**
- * Measures outbound latency with the upstream libXray pingBatch API.
+ * Measures profile latency using the appropriate probe for each supported profile type.
  *
- * libXray explicitly forbids pingBatch while its managed VPN instance is running.
+ * Native Xray profiles use libXray pingBatch, which is only available while disconnected.
+ * MasterDNS profiles use a separate bounded DNS resolver round-trip probe.
  * The Home screen therefore exposes this tester only in the disconnected state.
  * libXray accepts up to five configs per native call; two such calls run concurrently,
  * allowing up to ten configs to be measured at once without violating its batch limit.
@@ -20,6 +21,7 @@ internal class NativeXrayOutboundLatencyTester(
     private val resolver: NativeProfileConfigResolver,
     private val assembler: NativeXrayConfigAssembler,
     private val libXray: NativeLibXrayApi = NativeLibXrayApi(),
+    private val masterDnsLatencyTester: NativeMasterDnsResolverLatencyTester = NativeMasterDnsResolverLatencyTester(),
 ) {
     /** [onUpdate] receives the results known so far after each batch, for progress display. */
     suspend fun measure(
@@ -27,10 +29,16 @@ internal class NativeXrayOutboundLatencyTester(
         onUpdate: (Map<String, Long>) -> Unit = {},
     ): Map<String, Long> =
         withContext(Dispatchers.IO) {
+            val masterDnsResults = LinkedHashMap<String, Long>()
             val prepared = profiles.mapNotNull { profile ->
                 try {
                     val resolved = resolver.resolveDetailed(profile.id)
-                    if (resolved.masterDns != null) return@mapNotNull null
+                    if (resolved.masterDns != null) {
+                        val latency = masterDnsLatencyTester.measure(resolved.masterDns.profile)
+                        masterDnsResults[profile.id] = latency
+                        onUpdate(LinkedHashMap(masterDnsResults))
+                        return@mapNotNull null
+                    }
                     val raw = resolved.configJson
                     val session = assembler.assemble(raw)
                     profile.id to NativeXrayPingTarget(
@@ -44,7 +52,9 @@ internal class NativeXrayOutboundLatencyTester(
                 }
             }
 
-            val measured = LinkedHashMap<String, Long>(profiles.size)
+            val measured = LinkedHashMap<String, Long>(profiles.size).apply {
+                putAll(masterDnsResults)
+            }
             prepared.forEach { (profileId, target) ->
                 if (target == null) measured[profileId] = UNREACHABLE
             }

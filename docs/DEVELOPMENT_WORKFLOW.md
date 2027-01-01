@@ -7,7 +7,7 @@ This document defines the repeatable engineering process for Nexo. The compatibi
 - Native Android only: Kotlin + Jetpack Compose; English-only application UI.
 - Xray/libXray is the only engine in scope.
 - Preserve `com.nexo.nexo_vpn`, the permanent signing identity, in-place update compatibility, encrypted profile data and database migration history.
-- Do not add Flutter, sing-box, v2fly, SSH, MasterDNS, root/iptables mode or another engine without a separately approved scope change.
+- Do not add Flutter, sing-box, v2fly, SSH, root/iptables mode or another engine without a separately approved scope change. MasterDNS is already approved as a companion fallback transport and must retain the existing single VPN/TUN owner.
 - Do not remove or revive legacy runtime components without a complete reference, lifecycle and migration audit.
 - Do not change existing UI animations or unrelated behavior as part of protocol work.
 
