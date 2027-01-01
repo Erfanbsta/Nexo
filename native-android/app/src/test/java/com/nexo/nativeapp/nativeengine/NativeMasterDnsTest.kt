@@ -57,6 +57,14 @@ class NativeMasterDnsTest {
     }
 
     @Test
+    fun rejectsResolverListsAboveThe1024EntryLimit() {
+        val resolvers = (0 until 1025).map { index -> "198.51.${index / 256}.${index % 256}" }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasterDnsProfile("Too many resolvers", listOf("v.example.com"), "key", 1, resolvers)
+        }
+    }
+
+    @Test
     fun generatedXrayConfigIsAcceptedByTheSessionPolicy() {
         val session = NativeMasterDnsSession(profile, 18000, "user", "pass")
         val assembled = NativeXrayConfigAssembler().assemble(session.xrayConfig())
