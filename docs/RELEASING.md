@@ -2,15 +2,19 @@
 
 Nexo is a Native Android Kotlin + Jetpack Compose application. Releases are created only through the manual **Nexo Android Release** workflow on `main`.
 
-## Current beta candidate: 6.2.0-beta.2
+## Current release baseline
 
-1. Merge the release-preparation PR into `main`.
-2. Build and install the merged `main` revision manually.
-3. Validate VPN connect/disconnect, existing profiles and settings, and the GeoData updater (update while disconnected, reject updates while connected, preserve existing files on failure, and use new data on the next VPN session).
-4. If device testing passes, open **Actions → Nexo Android Release → Run workflow** on `main`, select `release_channel=beta`, and set `release_tag=v6.2.0-beta.2`.
-5. The workflow runs repository validation, signs ABI-specific and universal APKs, verifies packaged runtime assets and signatures, calculates SHA-256 checksums, and publishes a GitHub pre-release. It is not a dry run.
+The latest published stable release is **v6.2.0**. The previous `v6.2.0-beta.2` candidate was superseded by that stable release; it is not the active candidate. No next beta candidate is declared in this document.
 
-The workflow derives the version name from the tag. Its generated versionCode is `GITHUB_RUN_NUMBER + 1000`, which stays above every published APK (6.1.0 used 695). Do not reuse a published beta tag for a different commit.
+For the next release:
+
+1. Prepare and merge a focused release-preparation PR into `main`.
+2. Build and install the exact merged `main` revision manually.
+3. Validate the changed features plus VPN connect/disconnect, existing profiles/settings, and relevant GeoData behavior.
+4. After the required device acceptance passes, open **Actions → Nexo Android Release → Run workflow** on `main`, choose `release_channel=beta` or `stable`, and provide the new, unique `release_tag` (for example, `vX.Y.Z-beta.N` or `vX.Y.Z`).
+5. The workflow runs repository validation, signs ABI-specific and universal APKs, verifies packaged runtime assets and signatures, calculates SHA-256 checksums, and publishes the selected release. It is not a dry run.
+
+The workflow derives the version name from the tag. Its generated versionCode is `GITHUB_RUN_NUMBER + 1000`; verify that it is greater than every versionCode already published before release. Never reuse a published tag for a different commit.
 
 ## Permanent Android signing
 

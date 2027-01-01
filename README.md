@@ -25,7 +25,7 @@ Nexo is a native Android application for importing, organizing and connecting to
 
 The project is built with **Kotlin, Jetpack Compose and Material 3**. It is Android-native; Flutter and Dart application sources are not part of the current codebase.
 
-> **Project status:** Nexo 6.1.1 stable release candidate. A successful build alone is not a guarantee of VPN reliability, privacy or leak prevention; real-device acceptance remains required before publishing Stable.
+> **Project status:** Nexo 6.2.0 is the current stable release. Compatibility remains evidence-tiered: a successful build or config import alone does not establish live VPN reliability, DNS/routing correctness or leak prevention. See the compatibility matrix for the exact runtime and device evidence still outstanding.
 
 ## Features
 
