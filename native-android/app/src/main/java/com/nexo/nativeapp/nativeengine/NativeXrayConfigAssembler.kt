@@ -27,7 +27,10 @@ class NativeXrayConfigAssembler(
         // only its private GeoData directory and service-owned TUN descriptor.
         config.remove("env")
         removeInsecureTlsFlags(config)
-        canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns", "api", "metrics", "log"))
+        canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns", "api", "metrics", "log", "observatory", "burstObservatory"))
+        require(!config.has("observatory") && !config.has("burstObservatory")) {
+            "Imported Xray observatory services are not supported; Nexo does not own a health-check lifecycle."
+        }
         require(!config.has("api")) {
             "Imported Xray API services are not supported; Nexo does not own an API listener."
         }
