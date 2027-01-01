@@ -42,7 +42,7 @@ internal fun MasterDnsForm(importer: NativeProfileImporter, onSaved: () -> Unit)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         NexoTextField(name, { name = it.take(120) }, "Name", enabled = !saving)
         NexoTextField(domains, { domains = it.take(4096); error = null }, "Tunnel domains", minLines = 2, enabled = !saving)
-        NexoTextField(key, { key = it.take(256); error = null }, "Encryption key", enabled = !saving)
+        NexoTextField(key, { key = it.take(256); error = null }, "Encryption key (not required for None)", enabled = !saving)
         Text("Encryption method (must match the server)", style = MaterialTheme.typography.bodyMedium)
         GlassCard {
             ENCRYPTION_METHODS.forEachIndexed { index, label ->
