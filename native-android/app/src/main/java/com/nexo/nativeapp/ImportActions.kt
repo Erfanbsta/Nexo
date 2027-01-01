@@ -64,7 +64,7 @@ internal suspend fun importConfiguration(
         "Config imported."
     } else {
         val imported = subscriptionImporter.importContentDetailed(text)
-        "Imported ${imported.profiles.size} configs; ${imported.skippedCount} invalid or unsupported entries skipped."
+        "Imported ${imported.profiles.size} configs; ${imported.alreadyPresentCount} already present; ${imported.skippedCount} invalid or unsupported entries skipped."
     }
 }
 
