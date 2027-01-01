@@ -59,6 +59,31 @@ class NativeWireGuardConfigConverterTest {
     }
 
     @Test
+    fun rejectsConflictingWireGuardAliasValues() {
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeWireGuardConfigConverter.convert(
+                "wireguard://$encoded@wg.example.com:51820?publickey=$encoded&address=10.0.0.2%2F32&ip=10.0.0.3%2F32",
+            )
+        }
+    }
+
+    @Test
+    fun rejectsWgQuickOptionsThatWouldBeDropped() {
+        val config = """
+            [Interface]
+            PrivateKey = $key
+            Address = 10.0.0.2/32
+            PostUp = iptables -A OUTPUT
+            [Peer]
+            PublicKey = $key
+            Endpoint = wg.example.com:51820
+        """.trimIndent()
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeWireGuardConfigConverter.convertQuickConfig(config)
+        }
+    }
+
+    @Test
     fun rejectsUnknownShareLinkOptionsInsteadOfDroppingThem() {
         assertThrows(IllegalArgumentException::class.java) {
             NativeWireGuardConfigConverter.convert("wireguard://$encoded@wg.example.com:51820?publickey=$encoded&unknown=true")
