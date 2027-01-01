@@ -135,9 +135,8 @@ internal class NativeGeoDataUpdater(
     }
 
     /**
-     * Fail closed if the candidate release removes a category, or if a large category
-     * loses more than half of its members (a sign of a broken release). Smaller changes
-     * are normal: upstream removes dead domains and addresses in almost every release.
+     * Require active routing categories and reject catastrophic shrinkage in categories
+     * shared by both releases. Unused legacy categories may disappear during source migration.
      */
     private fun validateCompatibility(
         stagedGeoIp: File,
