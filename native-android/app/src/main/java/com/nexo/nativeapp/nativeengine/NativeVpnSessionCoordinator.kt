@@ -266,7 +266,7 @@ class NativeVpnSessionCoordinator(
         healthMonitorJob = healthScope.launch {
             var consecutiveHealthFailures = 0
             while (isActive) {
-                delay(engine.healthCheckIntervalMillis)
+                delay(engine.healthCheckIntervalMillis.takeIf { it > 0L } ?: healthCheckIntervalMillis)
                 transitionLock.withLock {
                     if (!isActive || mutableState.value != SessionState.Connected) return@withLock
                     if (activeStartRequest == null) {
@@ -275,7 +275,7 @@ class NativeVpnSessionCoordinator(
                     }
                     val healthStartedNanos = System.nanoTime()
                     val healthCheck = runCatching {
-                        withTimeout(engine.healthCheckTimeoutMillis) { engine.isSessionHealthy() }
+                        withTimeout(engine.healthCheckTimeoutMillis.takeIf { it > 0L } ?: HEALTH_CHECK_TIMEOUT_MILLIS) { engine.isSessionHealthy() }
                     }
                     val healthDurationMs = (System.nanoTime() - healthStartedNanos) / 1_000_000L
                     val healthy = healthCheck.getOrDefault(false)
@@ -354,6 +354,7 @@ class NativeVpnSessionCoordinator(
         const val MAX_OPERATION_TIMEOUT_MILLIS = 120_000L
         const val DEFAULT_HEALTH_CHECK_INTERVAL_MILLIS = 15_000L
         private const val MAX_HEALTH_CHECK_INTERVAL_MILLIS = 120_000L
+        private const val HEALTH_CHECK_TIMEOUT_MILLIS = 8_000L
         private const val MAX_CONSECUTIVE_HEALTH_FAILURES = 3
     }
 
@@ -399,10 +400,10 @@ interface NativeVpnEngine {
 
     /** Slower transports can request less frequent, longer health probes. */
     val healthCheckIntervalMillis: Long
-        get() = 15_000L
+        get() = 0L
 
     val healthCheckTimeoutMillis: Long
-        get() = 8_000L
+        get() = 0L
 
     suspend fun isSessionHealthy(): Boolean = true
 
