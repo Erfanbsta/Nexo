@@ -113,6 +113,24 @@ class NativeXrayDnsRoutingPolicyTest {
     }
 
     @Test
+    fun validatesXrayV26UserLevelRoutingPortLists() {
+        val valid = listOf(
+            """{"outbounds":[{"tag":"proxy","protocol":"vless"}],"routing":{"rules":[{"userLevel":0,"outboundTag":"proxy"}]}}""",
+            """{"outbounds":[{"tag":"proxy","protocol":"vless"}],"routing":{"rules":[{"userLevel":"1,3-5","outboundTag":"proxy"}]}}"""
+        )
+        valid.forEach { assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+
+        val invalid = listOf(
+            """{"outbounds":[{"tag":"proxy","protocol":"vless"}],"routing":{"rules":[{"userLevel":65536,"outboundTag":"proxy"}]}}""",
+            """{"outbounds":[{"tag":"proxy","protocol":"vless"}],"routing":{"rules":[{"userLevel":"5-3","outboundTag":"proxy"}]}}""",
+            """{"outbounds":[{"tag":"proxy","protocol":"vless"}],"routing":{"rules":[{"userLevel":"1,,3","outboundTag":"proxy"}]}}""",
+            """{"outbounds":[{"tag":"proxy","protocol":"vless"}],"routing":{"rules":[{"userLevel":"env:NEXO_LEVEL","outboundTag":"proxy"}]}}""",
+            """{"outbounds":[{"tag":"proxy","protocol":"vless"}],"routing":{"rules":[{"userLevel":[],"outboundTag":"proxy"}]}}"""
+        )
+        invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+    }
+
+    @Test
     fun directPolicyRejectsMalformedDnsAndRoutingContainers() {
         assertFalse(runCatching {
             NativeXrayDnsRoutingPolicy.validate(JSONObject("""{"dns":{"hosts":[]}}"""))
