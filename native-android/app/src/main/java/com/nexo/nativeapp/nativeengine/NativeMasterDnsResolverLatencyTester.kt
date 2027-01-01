@@ -10,6 +10,7 @@ import java.net.InetSocketAddress
 import java.net.SocketTimeoutException
 import java.util.UUID
 import java.util.concurrent.ThreadLocalRandom
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -58,6 +59,8 @@ internal class NativeMasterDnsResolverLatencyTester {
                 if (!isDnsResponse(response.data, response.length, id)) null
                 else elapsedMillis.coerceAtLeast(1L)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: SocketTimeoutException) {
             null
         } catch (_: Exception) {
