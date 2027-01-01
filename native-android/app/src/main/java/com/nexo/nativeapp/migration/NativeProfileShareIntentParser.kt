@@ -11,7 +11,7 @@ object NativeProfileShareIntentParser {
     const val MAX_SHARED_TEXT_LENGTH = 16 * 1024
     private val SUPPORTED_SCHEMES = setOf(
         "vless", "vmess", "trojan", "ss", "socks", "socks5", "http",
-        "hysteria2", "hy2", "wireguard", "wg",
+        "hysteria2", "hy2", "wireguard", "wg", "masque",
     )
 
     fun extract(intent: Intent?): String? {
