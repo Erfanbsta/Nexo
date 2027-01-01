@@ -1,6 +1,6 @@
 # Nexo Release Candidate Checklist
 
-**Prepared candidate:** `v6.3.0-beta.5`  
+**Prepared candidate:** `v6.3.0-beta.6`  
 This checklist is the hand-off gate for the next installable Native Android build. It does not authorize publishing a public release.
 
 ## Repository-side checks
@@ -19,7 +19,7 @@ This checklist is the hand-off gate for the next installable Native Android buil
 
 ## Beta functional smoke checks
 
-Run these focused checks on the exact `v6.3.0-beta.5` APK before broader device acceptance. Record the profile type and sanitized outcome; never include credentials, full subscription URLs or raw profile JSON in reports.
+Run these focused checks on the exact `v6.3.0-beta.6` APK before broader device acceptance. Record the profile type and sanitized outcome; never include credentials, full subscription URLs or raw profile JSON in reports.
 
 - [ ] Import one profile manually and confirm the success summary appears before leaving the import screen.
 - [ ] Import a list containing only already-imported profiles and confirm it reports the already-present count instead of a generic import failure.
@@ -40,10 +40,12 @@ Run these focused checks on the exact `v6.3.0-beta.5` APK before broader device 
 - [ ] Edit an existing MasterDNS profile's domain, key, encryption method and resolver list; confirm the encrypted profile updates without changing its ID/group.
 - [ ] Import a MasterDNS link from clipboard, QR/share intent and a text subscription.
 - [ ] Use numeric resolvers, IP:port, IPv4/IPv6 CIDR and CIDR:port entries with comment lines; confirm invalid hostnames/ports are rejected.
+- [ ] Create, edit and import a MasterDNS profile with 1,000–1,024 resolver entries; confirm the list round-trips intact and a 1,025-entry list is rejected.
+- [ ] Run Home ping on MasterDNS profiles and confirm the result is labeled Resolver RTT, uses at most eight evenly sampled resolvers, and reports unreachable when no sampled resolver responds.
 - [ ] On ARM64, confirm the MasterDNS startup waits for session initialization and only reports Connected after authenticated traffic succeeds.
 - [ ] While connected, interrupt resolver/server reachability and confirm the periodic authenticated health check detects the broken packet path without treating a live client process as healthy.
 - [ ] Confirm MasterDNS stop/reconnect/revoke closes the child process and protected-socket listener, removes the temporary key-bearing TOML, and retains only the profile-specific resolver cache in no-backup storage.
-- [ ] Confirm the app explains that MasterDNS is TCP-only, does not support Xray batch ping, and is unavailable on x86/x86_64.
+- [ ] Confirm the app explains that MasterDNS carries TCP traffic (plus DNS only), that Resolver RTT is not end-to-end tunnel latency, and that MasterDNS is unavailable on x86/x86_64.
 
 **Evidence boundary:** Import-supported does not mean Runtime-supported or Device-verified. Multiplex/XUDP, advanced FinalMask, Sockopt, DNS/routing combinations and several protocol/transport/security pairings still require the exact pinned libXray and/or physical-device evidence recorded in `XRAY_COMPATIBILITY_MATRIX.md`.
 
@@ -64,7 +66,7 @@ Run these focused checks on the exact `v6.3.0-beta.5` APK before broader device 
 Only after the exact merged revision has been built, the focused beta smoke checks have been reviewed, and the user explicitly approves beta publication:
 
 - [ ] Add the exact version section to `CHANGELOG.md`.
-- [ ] Choose `release_channel=beta` and tag exactly `v6.3.0-beta.5` for this candidate.
+- [ ] Choose `release_channel=beta` and tag exactly `v6.3.0-beta.6` for this candidate.
 - [ ] Run the manual workflow with `publish_release=false` first for validation.
 - [ ] Publish only after the signed APK, checksum, package ID, signing identity and versionCode have been reviewed.
 

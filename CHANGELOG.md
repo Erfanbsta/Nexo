@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 6.3.0-beta.6
+
+### MasterDNS
+- Add resolver RTT to Home ping, sampling up to eight configured DNS resolvers and clearly distinguishing resolver latency from end-to-end tunnel latency.
+- Increase the per-profile resolver-entry, bounded CIDR expansion and MTU-probe target limits to 1,024.
+
+### Fixes
+- Preserve split-tunnel exclusions when per-app allow-list mode is disabled, while validating saved app selections before VPN preparation.
+- Fix Proxy Only routing so its generated catch-all replaces, rather than duplicates, the TUN fallback.
+
+
 ## 6.3.0-beta.5
 
 ### New features
