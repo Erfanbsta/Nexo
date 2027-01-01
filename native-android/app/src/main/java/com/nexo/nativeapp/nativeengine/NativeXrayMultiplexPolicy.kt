@@ -19,6 +19,74 @@ internal object NativeXrayMultiplexPolicy {
     private val udp443Policies = setOf("reject", "allow", "skip")
     private val allowedFields = numericFields + "xudpproxyudp443"
 
+    /**
+     * Reads Nexo's explicitly namespaced share-link extension. These are Nexo URI
+     * fields, not Xray-native URI parameters; they are translated to the pinned
+     * outbound settings schema only here.
+     */
+    fun fromShareParams(protocol: String, params: Map<String, String>): JSONObject? {
+        val prefix = "nexo-mux-"
+        val extension = params.filterKeys { it.startsWith(prefix) }
+        if (extension.isEmpty()) return null
+        require(protocol.lowercase(Locale.ROOT) in protocols) {
+            "Nexo Multiplex/XUDP settings are available only for VLESS and VMess."
+        }
+        val enabled = extension["nexo-mux-enabled"]
+        require(enabled == "true" || enabled == "false") {
+            "Nexo Multiplex must be explicitly enabled or disabled."
+        }
+        val values = extension.filterKeys { it != "nexo-mux-enabled" }
+        if (enabled == "false") {
+            require(values.values.all { it.isEmpty() }) {
+                "Disabled Nexo Multiplex cannot contain active settings."
+            }
+            return null
+        }
+
+        val multiplex = JSONObject()
+        fun number(parameter: String, field: String, maximum: Long) {
+            val raw = extension[parameter] ?: return
+            require(raw.isNotBlank() && raw.length <= 10) {
+                "Nexo Multiplex $field must be a non-negative integer."
+            }
+            val parsed = raw.toLongOrNull()
+                ?: throw IllegalArgumentException("Nexo Multiplex $field must be a non-negative integer.")
+            require(parsed in 0..maximum) {
+                "Nexo Multiplex $field is outside the pinned Xray integer range."
+            }
+            multiplex.put(field, parsed)
+        }
+        number("nexo-mux-max-inner-conns", "maxInnerConns", Short.MAX_VALUE.toLong())
+        number("nexo-mux-xudp-max-inner-conns", "xudpMaxInnerConns", Short.MAX_VALUE.toLong())
+        number("nexo-mux-max-reuse-times", "maxReuseTimes", Int.MAX_VALUE.toLong())
+        number("nexo-mux-xudp-max-reuse-times", "xudpMaxReuseTimes", Int.MAX_VALUE.toLong())
+        val udp443 = extension["nexo-mux-udp443"].orEmpty().ifEmpty { "reject" }
+        require(udp443 in udp443Policies) {
+            "Nexo XUDP UDP/443 policy must be reject, allow or skip."
+        }
+        multiplex.put("xudpProxyUDP443", udp443)
+        val hasPool = multiplex.optLong("maxInnerConns", 0L) > 0L ||
+            multiplex.optLong("xudpMaxInnerConns", 0L) > 0L
+        require(hasPool) {
+            "Enable at least one Multiplex or XUDP connection pool."
+        }
+        validateSettings(protocol, multiplex)
+        return multiplex
+    }
+
+    fun validateSettings(protocol: String, multiplex: JSONObject) {
+        val config = JSONObject().put(
+            "outbounds",
+            JSONArray().put(
+                JSONObject().put("protocol", protocol).put(
+                    "settings",
+                    JSONObject().put("multiplex", multiplex),
+                ),
+            ),
+        )
+        validate(config)
+    }
+
     fun validate(config: JSONObject) {
         val outbounds = field(config, "outbounds") as? JSONArray ?: return
         for (index in 0 until outbounds.length()) {

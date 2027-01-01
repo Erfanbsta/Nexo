@@ -89,6 +89,7 @@ object NativeVmessConfigConverter {
         val settings = JSONObject().put("address", host).put("port", port).put("id", id)
             // Xray treats the legacy "none"/"zero" names as automatic selection.
             .put("security", if (cipher == "none" || cipher == "zero") "auto" else cipher)
+        NativeXrayMultiplexPolicy.fromShareParams("vmess", params)?.let { settings.put("multiplex", it) }
         return NativeStreamSettings.config("vmess", settings, stream)
     }
 

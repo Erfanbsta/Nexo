@@ -36,6 +36,34 @@ class ConfigDraftTest {
     }
 
     @Test
+    fun keepsNexoMultiplexExtensionAcrossVlessAndVmessShareLinkRoundTrips() {
+        for (protocol in listOf(ConfigProtocol.VLESS, ConfigProtocol.VMESS)) {
+            val draft = ConfigDraft(
+                protocol = protocol,
+                name = "Mux profile",
+                address = "node.example",
+                port = "443",
+                secret = id,
+            ).with("nexo-mux-enabled", "true")
+                .with("nexo-mux-max-inner-conns", "4")
+                .with("nexo-mux-xudp-max-inner-conns", "8")
+                .with("nexo-mux-max-reuse-times", "0")
+                .with("nexo-mux-xudp-max-reuse-times", "0")
+                .with("nexo-mux-udp443", "allow")
+            val restored = ConfigDraft.fromLink(draft.toLink())!!
+            assertEquals(protocol, restored.protocol)
+            listOf(
+                "nexo-mux-enabled",
+                "nexo-mux-max-inner-conns",
+                "nexo-mux-xudp-max-inner-conns",
+                "nexo-mux-max-reuse-times",
+                "nexo-mux-xudp-max-reuse-times",
+                "nexo-mux-udp443",
+            ).forEach { key -> assertEquals(draft.param(key), restored.param(key)) }
+        }
+    }
+
+    @Test
     fun keepsOptionsTheFormDoesNotShowAndLeavesRawJsonAlone() {
         val draft = ConfigDraft.fromLink("vless://$id@a.example.com:443?security=tls&ech=abc#x")
         assertNotNull(draft)
