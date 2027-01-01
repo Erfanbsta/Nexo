@@ -25,7 +25,8 @@ internal object NativeFinalMaskEditor {
         val tcp = readField(root, "tcp") as? JSONArray
         if (enabled) {
             if (findFragment(root) != null) return root.toString()
-            val masks = tcp ?: JSONArray().also { putCanonical(root, "tcp", it) }
+            val masks = tcp ?: JSONArray()
+            putCanonical(root, "tcp", masks)
             masks.put(defaultFragment())
         } else if (tcp != null) {
             val retained = JSONArray()
@@ -42,7 +43,8 @@ internal object NativeFinalMaskEditor {
         require(settingName in fragmentFields) { "Unsupported Fragment editor field." }
         val root = parse(raw)
         validateContainers(root)
-        val tcp = readField(root, "tcp") as? JSONArray ?: JSONArray().also { putCanonical(root, "tcp", it) }
+        val tcp = readField(root, "tcp") as? JSONArray ?: JSONArray()
+        putCanonical(root, "tcp", tcp)
         var fragment = findFragment(root)
         if (fragment == null) {
             fragment = defaultFragment()
