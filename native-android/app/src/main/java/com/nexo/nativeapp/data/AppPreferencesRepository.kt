@@ -127,7 +127,7 @@ class AppPreferencesRepository(
     }
     suspend fun setProxyOnlyMode(enabled: Boolean) { editPreferences { it[proxyOnlyModeKey] = enabled } }
     suspend fun setLocalProxyPort(port: Int) {
-        require(port in 1..65535) { "Local proxy port must be between 1 and 65535." }
+        require(port in 1024..65535) { "Local proxy port must be between 1024 and 65535." }
         editPreferences { it[localProxyPortKey] = port }
     }
     suspend fun savePerAppProxySettings(enabled: Boolean, bypassSelectedApps: Boolean) {
