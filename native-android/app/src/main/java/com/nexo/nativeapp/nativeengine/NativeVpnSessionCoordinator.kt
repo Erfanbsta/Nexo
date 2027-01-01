@@ -149,8 +149,6 @@ class NativeVpnSessionCoordinator(
                         configJson = configJson,
                         disallowedApplications = requestedPolicy,
                         preparedSession = preparedSession,
-                        // The typed snapshot also retains the allow-list for recovery/reconnect.
-
                         fingerprint = requestedFingerprint.copyOf(),
                     )
                     mutableState.value = SessionState.Connected
