@@ -31,7 +31,10 @@ class NativeMasterDnsProfile(
         require(encryptionKey.none(Char::isISOControl)) { "MasterDNS encryption key contains invalid control characters." }
         require(resolvers.size in 1..MAX_RESOLVERS) { "MasterDNS needs 1 to $MAX_RESOLVERS DNS resolvers." }
         require(resolvers.all(::isResolver)) {
-            "A MasterDNS resolver must be an IP, IP:port, CIDR range or CIDR:port."
+            "A MasterDNS resolver must be an IP, IP:port or a bounded CIDR range with an optional port."
+        }
+        require(resolvers.sumOf(::expandedResolverCount) <= MAX_EXPANDED_RESOLVERS) {
+            "MasterDNS resolver ranges expand beyond the safe 4096-address limit."
         }
     }
 
