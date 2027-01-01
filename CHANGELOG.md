@@ -1,5 +1,13 @@
 # What's new in Nexo
 
+## 6.3.0-beta.3
+
+### Improvements
+- Add global search for settings and local/subscription profiles, with direct navigation to supported Network Settings sections.
+- Remove the separate Home and Settings bottom tabs; open Settings from the Home header.
+- Move Ping to the bottom-right and keep Add and Search together at the bottom-left.
+- Refine shared expand/collapse motion and keep the existing Nexo visual identity consistent across expandable sections.
+
 ## 6.3.0-beta.2
 
 ### Fixes
