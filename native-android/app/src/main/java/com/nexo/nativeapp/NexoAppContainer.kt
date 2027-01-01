@@ -81,6 +81,8 @@ class NexoAppContainer(context: Context) {
         selectedProfileId = preferencesRepository.selectedProfileId,
         blockedApplications = preferencesRepository.blockedApplications,
         networkPreferences = preferencesRepository.nativeNetworkPreferences,
+        perAppProxyEnabled = preferencesRepository.perAppProxyEnabled,
+        bypassSelectedApps = preferencesRepository.bypassApplications,
         resolver = nativeProfileConfigResolver,
         xrayConfigPreparer = nativeXraySessionConfigPreparer,
         profileDisplayName = { id -> profileRepository.findById(id)?.displayName },
