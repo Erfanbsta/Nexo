@@ -67,13 +67,26 @@ class NativeTunInterfaceConfigurationTest {
     }
 
     @Test
+    fun supportsSelectedAppsAsAnAllowListAndRejectsMixedPolicies() {
+        val selected = listOf("com.example.browser", "org.example.chat")
+        val config = NativeTunInterfaceConfiguration.forXrayFullTunnel(
+            "Nexo Native",
+            allowedApplications = selected,
+        )
+        assertEquals(selected, config.allowedApplications)
+        assertTrue(config.disallowedApplications.isEmpty())
+        assertEquals(config, config.validate())
+        assertInvalid(config.copy(disallowedApplications = listOf("com.example.other")))
+    }
+
+    @Test
     fun rejectsInvalidDuplicateSelfAndExcessiveAppExclusions() {
         val base = validConfig()
         assertInvalid(base.copy(disallowedApplications = listOf("not a package")))
         assertInvalid(base.copy(disallowedApplications = listOf("com.nexo.nexo_vpn")))
         assertInvalid(base.copy(disallowedApplications = listOf("com.example.app", "com.example.app")))
         assertInvalid(
-            base.copy(disallowedApplications = (0 until 257).map { "com.example.app$it" }),
+            base.copy(disallowedApplications = (0 until 2049).map { "com.example.app$it" }),
         )
     }
 
