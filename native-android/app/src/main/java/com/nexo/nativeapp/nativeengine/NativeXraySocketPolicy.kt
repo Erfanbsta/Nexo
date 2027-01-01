@@ -11,7 +11,8 @@ import java.util.Locale
  */
 internal object NativeXraySocketPolicy {
     private val fields = setOf(
-        "mark", "tcpFastOpen", "tproxy", "acceptProxyProtocol", "domainStrategy",
+        "mark", "tfo", "tproxy", "receiveOriginalDestAddress",
+        "acceptProxyProtocol", "domainStrategy",
         "dialerProxy", "tcpKeepAliveInterval", "tcpKeepAliveIdle", "tcpCongestion",
         "tcpWindowClamp", "tcpMaxSeg", "penetrate", "tcpUserTimeout", "v6only",
         "interface", "tcpMptcp", "customSockopt", "addressPortStrategy",
@@ -29,8 +30,9 @@ internal object NativeXraySocketPolicy {
             require(fields.any { it.equals(key, ignoreCase = true) }) { "Unsupported pinned Xray sockopt field." }
         }
         integer(value, "mark", Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
-        validateTfo(field(value, "tcpFastOpen"))
+        integer(value, "tfo", Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
         enum(value, "tproxy", setOf("", "tproxy", "redirect"))
+        bool(value, "receiveOriginalDestAddress")
         bool(value, "acceptProxyProtocol")
         enum(value, "domainStrategy", DOMAIN_STRATEGIES)
         string(value, "dialerProxy")
@@ -48,20 +50,6 @@ internal object NativeXraySocketPolicy {
         field(value, "customSockopt")?.let(::validateCustomSockopts)
         field(value, "happyEyeballs")?.let(::validateHappyEyeballs)
         field(value, "trustedXForwardedFor")?.let(::validateStringArray)
-    }
-
-    private fun validateTfo(value: Any?) {
-        if (value == null) return
-        when (value) {
-            is Boolean -> Unit
-            is Number -> {
-                val numeric = runCatching { BigDecimal(value.toString()) }.getOrNull()
-                require(numeric != null && numeric >= BigDecimal(Int.MIN_VALUE)) {
-                    "Xray tcpFastOpen must be a boolean or a finite number no lower than Int32 minimum."
-                }
-            }
-            else -> throw IllegalArgumentException("Xray tcpFastOpen must be a boolean or integer.")
-        }
     }
 
     private fun validateCustomSockopts(value: Any) {
