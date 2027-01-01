@@ -37,7 +37,7 @@ import com.nexo.nativeapp.data.AppPreferencesRepository
 import kotlinx.coroutines.flow.first
 
 /**
- * Sole Native VPN service owner for the in-process upstream libXray runtime.
+ * Sole Native VPN and Proxy Only service owner for the in-process upstream libXray runtime.
  *
  * Activity-owned VPN consent, explicit binding, coordinator and Native connect/disconnect
  * controls are now wired through NativeVpnConnectionSession. The implicit ACTION_START
@@ -943,7 +943,7 @@ class NativeXrayVpnService : VpnService() {
                     "Connection status",
                     NotificationManager.IMPORTANCE_DEFAULT,
                 ).apply {
-                    description = "Shown only while the VPN is active."
+                    description = "Shown only while Nexo is connected."
                     setShowBadge(false)
                     setSound(null, null)
                     enableVibration(false)
