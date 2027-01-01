@@ -59,6 +59,13 @@ class NativeWireGuardConfigConverterTest {
     }
 
     @Test
+    fun rejectsUnknownShareLinkOptionsInsteadOfDroppingThem() {
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeWireGuardConfigConverter.convert("wireguard://$encoded@wg.example.com:51820?publickey=$encoded&unknown=true")
+        }
+    }
+
+    @Test
     fun rejectsBrokenKeysAndMissingPeer() {
         assertThrows(IllegalArgumentException::class.java) {
             NativeWireGuardConfigConverter.convert("wireguard://short@wg.example.com:51820?publickey=$encoded")
