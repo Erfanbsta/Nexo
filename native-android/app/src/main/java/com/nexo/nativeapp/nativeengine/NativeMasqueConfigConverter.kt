@@ -69,7 +69,7 @@ object NativeMasqueConfigConverter {
                 val prefix = address.substringAfterLast('/').toIntOrNull()
                 val isV6 = ':' in address
                 require(address.length <= 64 && address.matches(Regex("[0-9a-fA-F:.]+/[0-9]{1,3}")) &&
-                    prefix != null && prefix in 0..if (isV6) 128 else 32) {
+                    prefix != null && prefix in 0..(if (isV6) 128 else 32)) {
                     "MASQUE WARP address must be a valid IP prefix."
                 }
             }
