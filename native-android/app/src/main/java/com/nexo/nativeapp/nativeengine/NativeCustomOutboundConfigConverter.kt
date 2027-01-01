@@ -14,7 +14,7 @@ object NativeCustomOutboundConfigConverter {
     )
     private val ALLOWED_FIELDS = setOf(
         "tag", "protocol", "settings", "streamSettings", "sendThrough",
-        "targetStrategy", "proxySettings",
+        "targetStrategy",
     )
 
     fun displayName(raw: String): String {
@@ -54,7 +54,8 @@ object NativeCustomOutboundConfigConverter {
         val outbound = try { JSONObject(raw) } catch (_: Exception) {
             throw IllegalArgumentException("Custom outbound must be one JSON object.")
         }
-        require(outbound.has("protocol") && outbound.opt("protocol") is String) {
+        require(outbound.has("protocol") && outbound.opt("protocol") is String &&
+            outbound.optString("protocol").isNotBlank() && outbound.optString("protocol").length <= 64) {
             "Custom outbound JSON must contain a protocol string."
         }
         require(outbound.optJSONObject("settings") != null) {
@@ -62,6 +63,15 @@ object NativeCustomOutboundConfigConverter {
         }
         require(outbound.opt("streamSettings") == null || outbound.opt("streamSettings") is JSONObject) {
             "Custom outbound streamSettings must be an object."
+        }
+        require(outbound.opt("tag") == null || outbound.opt("tag") is String) {
+            "Custom outbound tag must be a string."
+        }
+        require(outbound.opt("sendThrough") == null || outbound.opt("sendThrough") is String) {
+            "Custom outbound sendThrough must be a string."
+        }
+        require(outbound.opt("targetStrategy") == null || outbound.opt("targetStrategy") is String) {
+            "Custom outbound targetStrategy must be a string."
         }
         require(outbound.keys().asSequence().all { it in ALLOWED_FIELDS }) {
             "Custom outbound contains unsupported top-level fields."
