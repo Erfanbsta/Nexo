@@ -38,6 +38,18 @@ class NativeMasqueConfigConverterTest {
     }
 
     @Test
+    fun appliesDocumentedWarpAndRemoteDnsDefaultsWhenLinkOmitsThem() {
+        val config = JSONObject(NativeMasqueConfigConverter.convert(
+            "masque://private-key@masque.example:443?type=masque&alpn=h3&publickey=public-key",
+        ))
+        val settings = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings")
+        val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("172.16.0.2/32", stream.getJSONObject("masqueSettings")
+            .getJSONObject("warp").getJSONArray("address").getString(0))
+        assertEquals("1.1.1.1", settings.getJSONArray("remoteDNS").getString(0))
+    }
+
+    @Test
     fun neverEmitsCertificateVerificationBypass() {
         val config = JSONObject(NativeMasqueConfigConverter.convert(
             "masque://masque.example:443?type=masque&alpn=h3",
