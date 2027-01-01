@@ -113,7 +113,7 @@ class NativeLibXrayApiTest {
         var invoked = false
         val api = NativeLibXrayApi {
             invoked = true
-            """{"success":true,"data":{"version":"26.12.22"}}"""
+            """{"success":true,"data":{"version":"26.12.31"}}"""
         }
 
         val oversizedConfig = "é".repeat(NativeLibXrayApi.MAX_XRAY_CONFIG_BYTES / 2 + 1)

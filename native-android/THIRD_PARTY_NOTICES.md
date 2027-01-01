@@ -16,21 +16,21 @@ The bundled Inter font (Copyright The Inter Project Authors) is licensed under t
 The active in-process Android runtime uses the official XTLS/libXray release:
 
 - Project: https://github.com/XTLS/libXray
-- Release: `v26.12.22`
+- Release: `v26.12.31`
 - Tag target commit: `6088b4e52f1e65f3e708c4db1ab9998d23fe2d2e`
-- Archive SHA-256: `7625550ef0fae72b5687caf4966bb85341fd0f040c70b51d1e3aadbaac300c00`
+- Embedded AAR SHA-256: `7a598b78d872576d9ce41cf0e5ec8ed5a7f10084328bef83cd55abe5d8ffc0da`
 - License: **MIT**
-- License text: https://github.com/XTLS/libXray/blob/v26.12.22/LICENSE
+- License text: https://github.com/XTLS/libXray/blob/v26.12.31/LICENSE
 
 The runtime embeds Xray-core:
 
 - Project: https://github.com/XTLS/Xray-core
-- Source commit: `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`
+- Source commit: `b1ed35bdafa1625a8764fe8df95009fc66df0841`
 - License: **Mozilla Public License 2.0 (MPL-2.0)**
-- License text: https://github.com/XTLS/Xray-core/blob/cb0b20ee851d7fd68a903756b0c6ae3cd6486349/LICENSE
+- License text: https://github.com/XTLS/Xray-core/blob/b1ed35bdafa1625a8764fe8df95009fc66df0841/LICENSE
 - Pinned source must remain available to recipients of distributed executable builds as required by MPL-2.0.
 
-The libXray tag is unsigned; the release archive is verified by the pinned SHA-256 in `native-android/app/build.gradle.kts`. This focused notice does not constitute a complete transitive Go module, geodata, SBOM or vulnerability audit. See `../docs/NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md` for artifact identity, ABI checks, API contract and remaining release gates.
+The embedded Android AAR is verified by the pinned SHA-256 in `native-android/app/build.gradle.kts`; this notice makes no claim about tag-signature status. This focused notice does not constitute a complete transitive Go module, geodata, SBOM or vulnerability audit. See `../docs/NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md` for artifact identity, ABI checks, API contract and remaining release gates.
 
 
 ## Loyalsoldier GeoIP/GeoSite routing data

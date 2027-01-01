@@ -65,7 +65,7 @@ The config assembler now creates the Android TUN inbound directly; the obsolete 
 ### R5 — Xray compatibility claims remain evidence-tiered
 **Status:** open roadmap work; matrix policy preserved.
 
-The pinned engine remains libXray `v26.12.22` with embedded Xray-core `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`. Parser/import support must not be represented as runtime-supported or device-verified. Mux/XUDP, full FinalMask variants, sockopt/dialer controls, DNS/routing/balancers, XDRIVE and WireGuard/MASQUE combinations still require exact pinned-source/schema fixtures and runtime evidence. No new capability was promoted based on static inspection alone.
+The pinned engine remains libXray `v26.12.31` with embedded Xray-core `b1ed35bdafa1625a8764fe8df95009fc66df0841`. Parser/import support must not be represented as runtime-supported or device-verified. Mux/XUDP, full FinalMask variants, sockopt/dialer controls, DNS/routing/balancers, XDRIVE and WireGuard/MASQUE combinations still require exact pinned-source/schema fixtures and runtime evidence. No new capability was promoted based on static inspection alone.
 
 ### R6 — GeoData licensing is not fully cleared
 **Status:** release gate remains open.

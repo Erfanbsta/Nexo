@@ -31,8 +31,8 @@ body:
     id: xray-version
     attributes:
       label: Xray/libXray runtime version
-      description: Usually 26.12.22 for the currently pinned runtime; include only if visible in diagnostics.
-      placeholder: "26.12.22"
+      description: Usually 26.12.31 for the currently pinned runtime; include only if visible in diagnostics.
+      placeholder: "26.12.31"
     validations:
       required: false
   - type: input

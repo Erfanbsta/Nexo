@@ -1,10 +1,12 @@
 # Nexo Xray Compatibility Matrix
 
-**Engine pin:** official libXray `v26.12.22`  
-**Embedded Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
-**Last source review:** 2026-12-31  
-**Current repository baseline before this PR:** `c43c40f8372409ed1e66af3bbdae445f3cd91011` (PR #409 merged; user reports a successful APK build after PR #409)  
+**Engine pin:** official libXray `v26.12.31`  
+**Embedded Xray-core:** `b1ed35bdafa1625a8764fe8df95009fc66df0841`  
+**Last source review:** 2027-01-01  
+**Repository baseline before Phase 1:** `bb8f1ed555089071da11a3aa1252a88b588ec504` (PR #426 fix included; user reports a green build before this engine update)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
+**Phase 1 note:** The engine pin and schema preflight now target libXray/Xray `v26.12.31`. Only the source-level Tsudoku and `userLevel` schema gates were updated in this PR; existing capability states remain conservative until Nexo's packaged-runtime tests and device checks are run.
+
 
 ## Audit update (2027-01-01)
 

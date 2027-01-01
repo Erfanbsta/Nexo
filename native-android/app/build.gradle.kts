@@ -76,8 +76,10 @@ android {
 }
 // Official upstream libXray AAR. The release archive is downloaded into build/ only;
 // no native binary is committed to the repository or uploaded as an Actions artifact.
-val libXrayVersion = "v26.12.22"
-val libXrayArchiveSha256 = "7625550ef0fae72b5687caf4966bb85341fd0f040c70b51d1e3aadbaac300c00"
+val libXrayVersion = "v26.12.31"
+// SHA-256 of libXray.aar from the official XTLS/libXray v26.12.31 Android release build.
+// Pin the inner AAR rather than the ZIP container so repackaging metadata cannot invalidate provenance.
+val libXrayAarSha256 = "7a598b78d872576d9ce41cf0e5ec8ed5a7f10084328bef83cd55abe5d8ffc0da"
 val libXrayArchive = layout.buildDirectory.file("libxray/$libXrayVersion/libxray-android.zip")
 val libXrayAar = layout.buildDirectory.file("libxray/$libXrayVersion/libXray.aar")
 val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
@@ -127,9 +129,16 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
             }
         }.getOrDefault(false)
 
+        fun hasPinnedAar(file: File): Boolean = runCatching {
+            ZipFile(file).use { archive ->
+                val entry = archive.getEntry("libxray-android/libXray.aar") ?: return@use false
+                !entry.isDirectory && entry.size in 1..100L * 1024L * 1024L &&
+                    archive.getInputStream(entry).buffered().use(::sha256) == libXrayAarSha256
+            }
+        }.getOrDefault(false)
+
         archiveFile.parentFile.mkdirs()
-        val cachedArchiveIsValid = archiveFile.isFile &&
-            runCatching { sha256(archiveFile) == libXrayArchiveSha256 }.getOrDefault(false)
+        val cachedArchiveIsValid = archiveFile.isFile && hasPinnedAar(archiveFile)
         if (!cachedArchiveIsValid) {
             val downloadUrl = "https://github.com/XTLS/libXray/releases/download/$libXrayVersion/libxray-android.zip"
             val connection = URI(downloadUrl).toURL().openConnection().apply {
@@ -157,8 +166,8 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
                 check(stagedArchive.isFile && stagedArchive.length() > 0L) {
                     "Official libXray release archive download was empty."
                 }
-                check(sha256(stagedArchive) == libXrayArchiveSha256) {
-                    "Official libXray release archive SHA-256 mismatch."
+                check(hasPinnedAar(stagedArchive)) {
+                    "Official libXray release archive does not contain the pinned Android AAR."
                 }
                 if (archiveFile.exists()) check(archiveFile.delete()) {
                     "Could not replace the previous libXray release archive."
@@ -174,16 +183,22 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
         ZipFile(archiveFile).use { release ->
             val entry = release.getEntry("libxray-android/libXray.aar")
                 ?: error("The pinned libXray release does not contain android/libXray.aar.")
+            check(!entry.isDirectory && entry.size in 1..100L * 1024L * 1024L) {
+                "The pinned libXray AAR entry is empty or exceeds the 100 MiB safety limit."
+            }
             val entrySha256 = release.getInputStream(entry).buffered().use(::sha256)
+            check(entrySha256 == libXrayAarSha256) {
+                "The official libXray AAR SHA-256 does not match the pinned release."
+            }
             val aarNeedsExtraction = !aarFile.isFile ||
-                runCatching { sha256(aarFile) != entrySha256 }.getOrDefault(true)
+                runCatching { sha256(aarFile) != libXrayAarSha256 }.getOrDefault(true)
             if (aarNeedsExtraction) {
                 val stagedAar = File(aarFile.parentFile, aarFile.name + ".part")
                 try {
                     release.getInputStream(entry).buffered().use { input ->
                         stagedAar.outputStream().buffered().use { output -> input.copyTo(output) }
                     }
-                    check(sha256(stagedAar) == entrySha256 && validAar(stagedAar)) {
+                    check(sha256(stagedAar) == libXrayAarSha256 && validAar(stagedAar)) {
                         "The official libXray AAR failed checksum or ABI-content verification."
                     }
                     if (aarFile.exists()) check(aarFile.delete()) {
@@ -197,7 +212,9 @@ val prepareLibXrayAar = tasks.register("prepareLibXrayAar") {
                 }
             }
         }
-        check(validAar(aarFile)) { "The official libXray AAR failed archive verification." }
+        check(sha256(aarFile) == libXrayAarSha256 && validAar(aarFile)) {
+            "The official libXray AAR failed checksum or ABI-content verification."
+        }
     }
 }
 

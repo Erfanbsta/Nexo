@@ -336,7 +336,7 @@ class NativeXrayVpnService : VpnService() {
             val actualXrayVersion = libXray.xrayVersion()
             NativeDiagnosticsLogStore.info("Packaged Xray runtime version reported (version=$actualXrayVersion).")
             check(actualXrayVersion == NativeLibXrayApi.EXPECTED_XRAY_VERSION) {
-                "The packaged libXray runtime is not the expected Xray 26.12.22 build."
+                "The packaged libXray runtime is not the expected Xray 26.12.31 build."
             }
 
             enterStage(NativeVpnStartupFailure.Stage.ASSETS)

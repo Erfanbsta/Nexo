@@ -80,6 +80,25 @@ class NativeXrayConfigCompatibilityValidatorTest {
     }
 
     @Test
+    fun validatesXrayV26TsudokuSchemaAndRejectsRemovedSudokuSchema() {
+        val valid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"tsudoku","settings":{"password":"123e4567-e89b-12d3-a456-426614174000","paddingRate":0.35,"lowEntropy":true}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"tsudoku","settings":{"password":"123e4567e89b12d3a456426614174000"}}]}}}]}"""
+        )
+        valid.forEach { assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+
+        val invalid = listOf(
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"sudoku","settings":{"password":"secret","paddingMin":8}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"tsudoku","settings":{"password":"not-a-uuid"}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"tsudoku","settings":{"password":"123e4567-e89b-12d3-a456-426614174000","paddingRate":1.01}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"tsudoku","settings":{"password":"123e4567-e89b-12d3-a456-426614174000","paddingRate":"0.3"}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"tsudoku","settings":{"password":"123e4567-e89b-12d3-a456-426614174000","lowEntropy":"true"}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"tsudoku","settings":{"password":"123e4567-e89b-12d3-a456-426614174000","customTable":"legacy"}}]}}}]}"""
+        )
+        invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+    }
+
+    @Test
     fun rejectsFinalMaskTypesInWrongRegistryAndUnknownTypes() {
         assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"noise"}]}}}]}"""
@@ -239,7 +258,7 @@ class NativeXrayConfigCompatibilityValidatorTest {
     fun validatesAdditionalSimpleFinalMaskSettings() {
         val valid = listOf(
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"proxy-protocol","settings":{"version":2}},{"type":"filter","settings":{"blockedSourceIPs":["geoip:private"],"allowedSourceIPs":["203.0.113.0/24"]}}]}}}]}""",
-            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"salamander","settings":{"password":"secret","packetSize":"64-512"}},{"type":"sudoku","settings":{"password":"secret","paddingMin":8,"paddingMax":32}},{"type":"xicmp","settings":{"dgram":true,"ips":["203.0.113.1","2001:db8::1"]}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"salamander","settings":{"password":"secret","packetSize":"64-512"}},{"type":"tsudoku","settings":{"password":"123e4567-e89b-12d3-a456-426614174000","paddingRate":0.35,"lowEntropy":true}},{"type":"xicmp","settings":{"dgram":true,"ips":["203.0.113.1","2001:db8::1"]}}]}}}]}""",
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"turn","settings":{"servers":[{"server":"turn.example:3478","username":"user","password":"pass"}],"timeout":30,"noChannelBind":false}}]}}}]}"""
         )
         valid.forEach { assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
@@ -248,7 +267,7 @@ class NativeXrayConfigCompatibilityValidatorTest {
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"proxy-protocol","settings":{"version":3}}]}}}]}""",
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"tcp":[{"type":"filter","settings":{"blockedSourceIPs":"not-an-array"}}]}}}]}""",
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"salamander","settings":{"packetSize":"1-2049"}}]}}}]}""",
-            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"sudoku","settings":{"paddingMin":-1}}]}}}]}""",
+            """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"tsudoku","settings":{"password":"not-a-uuid","paddingRate":0.35}}]}}}]}""",
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"xicmp","settings":{"ips":["not-an-ip"]}}]}}}]}""",
             """{"outbounds":[{"protocol":"vless","streamSettings":{"finalmask":{"udp":[{"type":"turn","settings":{"servers":[]}}]}}}]}"""
         )

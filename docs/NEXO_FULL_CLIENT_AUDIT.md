@@ -4,9 +4,9 @@
 
 | Item | Reviewed |
 |---|---|
-| Nexo | `main` at `a2aefd01` (after PR #424, release `v6.2.0`) |
-| Pinned engine | libXray `v26.12.22`, Xray-core `cb0b20ee` |
-| Newer engine | Xray-core `v26.12.31` (`b1ed35bd`), libXray tag `v26.12.31` |
+| Nexo baseline | `main` at `bb8f1ed` (after PR #426, release `v6.2.0`) |
+| Engine before Phase 1 | libXray `v26.12.22`, Xray-core `cb0b20ee` |
+| Phase 1 target | libXray `v26.12.31`, Xray-core `b1ed35bdafa1` |
 | v2rayNG | default branch at `e20a08a` (2026-12-31, 2.4.x line). The stable 2.3.15 tag was not compared separately |
 
 This is a **static source review**. Nothing was built, tested, run on a device or measured for this document.
@@ -68,22 +68,30 @@ Nexo-specific strengths to keep: encrypted profile storage, fail-closed config a
 
 ## Xray `v26.12.31` upgrade assessment
 
-The libXray tag and `libxray-android.zip` asset exist. SHA-256 of the downloaded asset: `df683072476742bb16b1849dac2134f37ac4ace97fa4d53d18c60577f086bc0d`. ABI contents and the JNI surface were **not** inspected.
+Phase 1 now pins the official libXray `v26.12.31` Android release and its Xray-core dependency `b1ed35bdafa1625a8764fe8df95009fc66df0841`. The libXray tag commit is `3f1c73736080fa14e483725f863cb11ff28effac`.
 
-Differences from the pin that affect Nexo (`infra/conf`, `app/router`):
+The upstream libXray build workflow run `52933619714` completed successfully, including the Android AAR build, all four Android ABIs, and the release job. The packaged AAR was inspected independently:
+- SHA-256: `7a598b78d872576d9ce41cf0e5ec8ed5a7f10084328bef83cd55abe5d8ffc0da`.
+- `classes.jar` contains `libXray.LibXray`, `libXray.DialerController`, and `go.Seq`; the public `invoke`, socket-controller registration, DNS and reset methods used by Nexo remain present.
+- `libgojni.so` is present for `armeabi-v7a`, `arm64-v8a`, `x86` and `x86_64`.
+- The Gradle bootstrap now pins the inner AAR checksum, validates the release ZIP entry before extraction, and retains the existing class/ABI checks.
 
-- The FinalMask `sudoku` schema was replaced: old table and padding fields are gone, `password` must be a UUID, and `paddingRate`/`lowEntropy` are new. `NativeXrayFinalMaskPolicy.validateSudoku`, its tests and any form fields must change together with the pin.
-- XDRIVE gained a database backend. Nexo rejects XDRIVE, so no change is needed.
-- Router context was refactored and `userLevel` matching added. Routing behavior needs a regression run.
+Relevant Xray-core changes across the 27 commits from `v26.12.22` to `v26.12.31`:
+- FinalMask `sudoku` was removed and replaced by `tsudoku`. The new schema requires a UUID password and accepts `paddingRate` (0..1) and `lowEntropy`; the old custom-table and padding-min/max fields are no longer valid. Nexo's TCP/UDP registries and strict settings validator now match this schema; legacy `sudoku` is rejected.
+- Router context was refactored and `userLevel` matching was added. Nexo now validates the `userLevel` PortList shape and uint16 ranges before passing routing rules to Xray.
+- XDRIVE gained a database backend and additional storage code. Nexo continues to reject XDRIVE; no unsupported UI or runtime capability is advertised.
+- gRPC, WebSocket, MASQUE, HTTP/2 fingerprinting, TLS, Hysteria, DNS, WireGuard and proxy implementations also changed upstream. This source diff is not proof that each affected transport works in Nexo; keep per-combination compatibility evidence separate.
 
-Decision: do not bump in this change. It needs the schema update, a build and the runtime config tests.
+The libXray Invoke API remains version 3. Nexo's reflection-based boundary still targets the same methods and the runtime version expectation is updated to `26.12.31`.
+
+**Validation boundary:** upstream libXray CI/build passed, and the downloaded official AAR was inspected. No Nexo Gradle build, JVM tests, packaged Nexo config-test, Nexo CI, emulator or physical-device test was run for this upgrade. Existing feature statuses must not be promoted to Runtime-supported or Device-verified until the corresponding packaged-runtime and device evidence exists.
 
 ## Prioritized tasks
 
 | # | Task | Depends on |
 |---|---|---|
-| 1 | Build, run JVM tests and verify domain routing on a device | this change |
-| 2 | Upgrade to libXray `v26.12.31` with the `sudoku` changes | 1 |
+| 1 | Run Nexo build, JVM tests and packaged-libXray config tests; verify routing on a device | Phase 1 PR merge / owner validation |
+| 2 | Pin libXray `v26.12.31`, migrate `sudoku` to `tsudoku`, and cover the new `userLevel` matcher | Implemented in Phase 1 PR; runtime/device validation remains pending |
 | 3 | Drop imported inbounds; review what else imported JSON may control (`log` file paths, `api`, `metrics`, `stats`) | 1 |
 | 4 | Subscription traffic/expiry info and optional auto update | |
 | 5 | Profile search | |
