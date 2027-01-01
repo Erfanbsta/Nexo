@@ -36,7 +36,7 @@ object NativeHttpConfigConverter {
             outbound.put("streamSettings", JSONObject().put("security", "tls")
                 .put("tlsSettings", JSONObject().put("serverName", host)))
         }
-        return JSONObject().put("log", JSONObject().put("loglevel", "warning"))
+        return JSONObject().put("log", JSONObject().put("access", "none").put("loglevel", "warning"))
             .put("outbounds", org.json.JSONArray().put(outbound).put(JSONObject().put("protocol", "freedom").put("tag", "direct")))
             .put("routing", JSONObject().put("domainStrategy", "AsIs")
                 .put("rules", org.json.JSONArray().put(JSONObject().put("type", "field").put("outboundTag", "proxy").put("network", "tcp"))))

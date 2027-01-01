@@ -56,6 +56,7 @@ class NativeXrayVpnService : VpnService() {
     @Volatile private var runtimeSessionCommitted = false
     @Volatile private var runtimeTunResource: NativeTunInterfaceResource? = null
     @Volatile private var runtimeLibXray: NativeLibXrayRuntimeResource? = null
+    @Volatile private var runtimeMasterDns: NativeMasterDnsResource? = null
     @Volatile private var serviceTerminated = false
     @Volatile private var defaultNetworkCallback: ConnectivityManager.NetworkCallback? = null
     @Volatile private var defaultNetwork: Network? = null
@@ -345,6 +346,14 @@ class NativeXrayVpnService : VpnService() {
                 privateDirectory = filesDir,
             ).ensureInstalled().absolutePath
             NativeDiagnosticsLogStore.info("Xray runtime assets installed and available.")
+            // Started before the TUN exists, so the phone keeps its connection while resolvers are tested.
+            prepared.masterDns?.let { session ->
+                enterStage(NativeVpnStartupFailure.Stage.MASTERDNS)
+                val tunnelClient = NativeMasterDnsResource(this, session)
+                check(group.add(tunnelClient)) { "Native VPN session stopped before MasterDNS could be owned." }
+                tunnelClient.start()
+                runtimeMasterDns = tunnelClient
+            }
             enterStage(NativeVpnStartupFailure.Stage.TUN)
             val tun = establishAndOwnTunForLibXray(
                 sessionName = sessionName,
@@ -429,6 +438,8 @@ class NativeXrayVpnService : VpnService() {
             NativeDiagnosticsLogStore.warn("Runtime health check failed before packet-path verification.")
             return false
         }
+        // Periodic HTTPS probes would drop a slow but working DNS tunnel; watch its client instead.
+        runtimeMasterDns?.let { return it.isAlive && isRuntimeSessionCommitted() }
         val readiness = packetPathProbe.verifyEngineReadiness()
         NativeDiagnosticsLogStore.info("Engine readiness probe result=$readiness.")
         if (readiness != NativeVpnEngine.StartResult.AuthenticatedPacketPathReady) return false
@@ -473,7 +484,12 @@ class NativeXrayVpnService : VpnService() {
             }
             NativeDiagnosticsLogStore.info("Authenticated packet-path probe started.")
             val probeStartedNanos = System.nanoTime()
-            val probeResult = packetPathProbe.verify()
+            // A DNS tunnel is slow; an ordinary probe deadline would reject a working connection.
+            val startupProbe = if (prepared.masterDns == null) packetPathProbe else NativeAuthenticatedPacketPathProbe(
+                NativeAuthenticatedPacketPathProbe.MAX_TIMEOUT_MILLIS,
+                NativeAuthenticatedPacketPathProbe.MAX_TIMEOUT_MILLIS,
+            )
+            val probeResult = startupProbe.verify()
             NativeDiagnosticsLogStore.info(
                 "Authenticated packet-path probe completed (outcome=${probeResult.safeDiagnosticName()}, durationMs=${(System.nanoTime() - probeStartedNanos) / 1_000_000L}).",
             )
@@ -772,6 +788,7 @@ class NativeXrayVpnService : VpnService() {
         activeProfileNotificationName = null
         runtimeTunResource = null
         runtimeLibXray = null
+        runtimeMasterDns = null
 
         val foregroundStopped = if (foregroundStarted) {
             runCatching { stopForeground(true) }.isSuccess.also { stopped ->

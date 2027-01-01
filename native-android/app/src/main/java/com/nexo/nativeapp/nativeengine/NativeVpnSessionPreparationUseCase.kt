@@ -77,8 +77,8 @@ class NativeVpnSessionPreparationUseCase(
         NativeDiagnosticsLogStore.info("Custom routing policy validated (rules=${customRoutingRules.size}).")
 
         NativeDiagnosticsLogStore.info("Resolving selected encrypted profile.")
-        val rawConfig = try {
-            resolver.resolveSelected(selection)
+        val resolved = try {
+            resolver.resolveSelectedDetailed(selection)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: NativeProfileResolutionException) {
@@ -91,6 +91,7 @@ class NativeVpnSessionPreparationUseCase(
             NativeDiagnosticsLogStore.warnFailure("Selected profile resolution", failure)
             return Outcome.ProfileResolutionFailed(NativeProfileResolutionFailure.INTERNAL_ERROR)
         }
+        val rawConfig = resolved.configJson
         NativeDiagnosticsLogStore.info("Selected profile resolved (configBytes=${rawConfig.toByteArray(Charsets.UTF_8).size}, outboundProtocols=${safeOutboundProtocolSummary(rawConfig)}).")
 
         val profileName = try {
@@ -103,7 +104,7 @@ class NativeVpnSessionPreparationUseCase(
 
         val outcome = when (val result = xrayConfigPreparer.prepare(rawConfig, mtu, dnsPolicy, customRoutingRules)) {
             is NativeXraySessionConfigPreparer.Result.Ready ->
-                Outcome.ReadyForRuntime(result.sessionConfig, excludedApplications, profileName)
+                Outcome.ReadyForRuntime(result.sessionConfig, excludedApplications, profileName, resolved.masterDns)
             NativeXraySessionConfigPreparer.Result.InvalidProfileConfig -> Outcome.InvalidProfileConfig
             NativeXraySessionConfigPreparer.Result.SessionAssemblyFailed -> Outcome.SessionAssemblyFailed
             NativeXraySessionConfigPreparer.Result.EngineValidationFailed -> Outcome.EngineValidationFailed
@@ -138,6 +139,7 @@ class NativeVpnSessionPreparationUseCase(
             val sessionConfig: NativeXraySessionConfig,
             val disallowedApplications: List<String>,
             val profileName: String? = null,
+            val masterDns: NativeMasterDnsSession? = null,
         ) : Outcome
         data object PreferenceReadFailed : Outcome
         data object NoProfileSelected : Outcome

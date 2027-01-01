@@ -4,6 +4,7 @@ import com.nexo.nativeapp.domain.ProfileReference
 import com.nexo.nativeapp.nativeengine.NativeCustomOutboundConfigConverter
 import com.nexo.nativeapp.nativeengine.NativeHttpConfigConverter
 import com.nexo.nativeapp.nativeengine.NativeMasqueConfigConverter
+import com.nexo.nativeapp.nativeengine.NativeMasterDnsLink
 import com.nexo.nativeapp.nativeengine.NativeHysteria2ConfigConverter
 import com.nexo.nativeapp.nativeengine.NativeShadowsocksConfigConverter
 import com.nexo.nativeapp.nativeengine.NativeShareLink
@@ -45,6 +46,11 @@ object NativeProfilePayloadParser {
             // metadata parser alone intentionally does not guarantee runtime support.
             com.nexo.nativeapp.nativeengine.NativeVlessConfigConverter.convert(value)
             return ParsedNativeProfilePayload.ShareLink(ProfileLinkParser.parse(value, displayName))
+        }
+        if (NativeMasterDnsLink.isLink(value)) {
+            val profile = NativeMasterDnsLink.decode(value)
+            val name = displayName?.trim()?.takeIf { it.isNotEmpty() } ?: profile.name
+            return ParsedNativeProfilePayload.GenericShareLink(name.take(MAX_NAME_LENGTH), value, "masterdns")
         }
         parseOtherShareLink(value, displayName)?.let { return it }
         // A wg-quick .conf file is stored as the Xray config it describes.

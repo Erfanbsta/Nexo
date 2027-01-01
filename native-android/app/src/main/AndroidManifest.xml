@@ -64,6 +64,7 @@
                 <data android:scheme="wireguard" />
                 <data android:scheme="wg" />
                 <data android:scheme="masque" />
+                <data android:scheme="masterdns" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

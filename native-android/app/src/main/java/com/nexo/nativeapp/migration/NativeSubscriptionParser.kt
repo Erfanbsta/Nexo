@@ -112,7 +112,7 @@ object NativeSubscriptionParser {
 
     // socks5 is accepted by NativeProfilePayloadParser and must not be dropped here.
     // Hysteria 1 is recognized for decoding/list splitting, then skipped by the profile parser.
-    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "http", "https", "hysteria", "hysteria2", "hy2", "wireguard", "wg", "masque")
+    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "http", "https", "hysteria", "hysteria2", "hy2", "wireguard", "wg", "masque", "masterdns")
     private const val MAX_CONTENT_BYTES = NativeSubscriptionContentParser.MAX_CONTENT_BYTES
     private const val MAX_PROFILE_COUNT = 2000
     private const val BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-"

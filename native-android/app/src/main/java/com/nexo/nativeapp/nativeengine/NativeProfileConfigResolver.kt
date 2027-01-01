@@ -20,7 +20,12 @@ class NativeProfileConfigResolver(
     private val repository: ProfileRepository,
     private val cipher: ProfilePayloadCipher,
 ) {
-    suspend fun resolve(profileId: String): String {
+    /** The Xray input, plus the companion client it needs when the profile is not a native Xray protocol. */
+    class Resolved(val configJson: String, val masterDns: NativeMasterDnsSession? = null)
+
+    suspend fun resolve(profileId: String): String = resolveDetailed(profileId).configJson
+
+    suspend fun resolveDetailed(profileId: String): Resolved {
         if (profileId.isBlank()) {
             throw NativeProfileResolutionException(NativeProfileResolutionFailure.INVALID_PROFILE_ID)
         }
@@ -91,7 +96,11 @@ class NativeProfileConfigResolver(
             throw NativeProfileResolutionException(NativeProfileResolutionFailure.INVALID_STORED_PAYLOAD)
         }
         return try {
-            when {
+            if (NativeMasterDnsLink.isLink(connectionPayload)) {
+                val session = NativeMasterDnsSession.create(NativeMasterDnsLink.decode(connectionPayload))
+                return Resolved(session.xrayConfig(), session)
+            }
+            Resolved(when {
                 connectionPayload.startsWith("vless://", ignoreCase = true) ->
                     NativeVlessConfigConverter.convert(connectionPayload)
                 connectionPayload.startsWith("trojan://", ignoreCase = true) ->
@@ -125,7 +134,7 @@ class NativeProfileConfigResolver(
                     }
                 }
                 else -> throw NativeProfileResolutionException(NativeProfileResolutionFailure.UNSUPPORTED_PROTOCOL)
-            }
+            })
         } catch (failure: NativeProfileResolutionException) {
             throw failure
         } catch (cancelled: CancellationException) {
@@ -135,11 +144,14 @@ class NativeProfileConfigResolver(
         }
     }
 
-    suspend fun resolveSelected(selectedProfileId: String?): String {
+    suspend fun resolveSelected(selectedProfileId: String?): String =
+        resolveSelectedDetailed(selectedProfileId).configJson
+
+    suspend fun resolveSelectedDetailed(selectedProfileId: String?): Resolved {
         if (selectedProfileId.isNullOrBlank()) {
             throw NativeProfileResolutionException(NativeProfileResolutionFailure.INVALID_PROFILE_ID)
         }
-        return resolve(selectedProfileId)
+        return resolveDetailed(selectedProfileId)
     }
 
     companion object {
