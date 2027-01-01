@@ -45,8 +45,8 @@ The prior parity table described v2rayNG generically and therefore hid important
 |---|---|---|---|
 | Subscription workflow | Update, test after update, remove invalid after test, sort after test; custom HTTP headers | Adds per-subscription update and selectable update actions; subscription usage display moved into groups | Single/update-all and optional ping after update exist; no scheduled auto-update, arbitrary custom headers, traffic/expiry parsing or remove-invalid-after-test option |
 | Ping and latency | TCP ping with bounded concurrency | Adds real connection latency test timeout (default 12s), auto-scroll after sort | Batch ping and cancellation exist; no equivalent active-proxy real connection latency test |
-| Custom outbound JSON | Existing custom JSON configuration flow | Explicit custom outbound JSON import | Raw Xray JSON is accepted; standalone custom-outbound import/edit round-trip is not established as complete |
-| MASQUE / WARP | Not in the stable release notes | MASQUE (+WARP) share-link support | Raw JSON candidate only; no MASQUE URI importer or verified UDP/TUN traffic |
+| Custom outbound JSON | Existing custom JSON configuration flow | Explicit custom outbound JSON import | Phase 2 adds standalone outbound JSON import with original-payload preservation and resolver wrapping; full guided editor remains absent |
+| MASQUE / WARP | Not in the stable release notes | MASQUE (+WARP) share-link support | Phase 2 adds v2rayNG-format MASQUE/WARP URI import; packaged-runtime and UDP/TUN traffic remain unverified |
 | Routing rule sets | Existing routing rules | Import rule sets from network URL, clipboard and QR | GeoIP/GeoSite updater and text rules exist; no general remote rule-set URL/QR importer |
 | Hysteria2 port hopping | Existing Hysteria2 support | Adds global port-hopping interval setting | Per-config Hysteria2/UDPHop mapping and validation exist; no global interval preference/editor |
 | XDRIVE | Not listed in stable release notes | XDRIVE transport editor support | Intentionally rejected pending Android storage/network lifecycle and security design |
