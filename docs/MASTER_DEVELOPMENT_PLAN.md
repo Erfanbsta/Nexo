@@ -39,7 +39,7 @@ This is not a goal to maximize protocol names in a menu. A feature that is silen
 - Preserve application ID `com.nexo.nexo_vpn`, permanent signing identity, update compatibility and existing encrypted user data.
 - Xray/libXray is the only engine in current scope.
 - One Android `VpnService`, one authoritative TUN and one managed runtime session.
-- No Flutter, sing-box, v2fly, SSH, MasterDNS, root/iptables mode or second engine.
+- No Flutter, sing-box, v2fly, SSH, root/iptables mode or second engine. MasterDNS is an explicitly approved fallback integration documented in `MASTERDNS.md`; it remains a companion transport inside the existing VPN/TUN lifecycle, not a second engine.
 - Use v2rayNG, Happ, Hiddify and NekoBox only as product/behavior references; do not fork or copy their source.
 - Preserve existing animations and unrelated UI behavior.
 - Reject unsupported or ambiguous options explicitly. Never silently downgrade, discard security options, or claim runtime support based on parser acceptance.
@@ -347,7 +347,7 @@ Stable release requires exact-commit green CI, runtime provenance and ABI checks
 
 ## 12. Deferred scope
 
-Remain out of scope unless separately approved: sing-box, v2fly, SSH, MasterDNS, root/iptables mode, second engine, multi-platform ports, proxy chaining, cloud sync and experimental Xray features without a validated client use case.
+Remain out of scope unless separately approved: sing-box, v2fly, SSH, root/iptables mode, second engine, multi-platform ports, proxy chaining, cloud sync and experimental Xray features without a validated client use case. MasterDNS remains a separately documented fallback integration, not part of Xray protocol-parity claims.
 
 ---
 
