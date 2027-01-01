@@ -19,39 +19,39 @@ object NativeVmessConfigConverter {
         if ('@' in raw.substringBefore('#')) return convertUri(raw)
         val profile = decodeProfile(raw)
 
-        val host = profile.optString("add").trim().removePrefix("[").removeSuffix("]")
+        val host = profile.stringOrEmpty("add").trim().removePrefix("[").removeSuffix("]")
         require(host.isNotBlank() && host.length <= 253 && host.none { it.isWhitespace() || it == '/' || it == '@' }) {
             "VMess profile has an invalid server host."
         }
-        val port = profile.optString("port").trim().toIntOrNull()
+        val port = profile.stringOrEmpty("port").trim().toIntOrNull()
         require(port != null && port in 1..65535) { "VMess profile has an invalid server port." }
 
         // The JSON form reuses "type", "path" and "host" for different things per transport.
-        val network = NativeStreamSettings.network(mapOf("type" to profile.optString("net")), "VMess")
-        val type = profile.optString("type")
-        val tlsMode = profile.optString("tls").lowercase()
+        val network = NativeStreamSettings.network(mapOf("type" to profile.stringOrEmpty("net")), "VMess")
+        val type = profile.stringOrEmpty("type")
+        val tlsMode = profile.stringOrEmpty("tls").lowercase()
         require(tlsMode in setOf("", "tls", "true", "1", "none", "false", "0", "reality")) { "Unsupported VMess security mode." }
         val params = LinkedHashMap<String, String>()
         params["type"] = network
         params["security"] = when (tlsMode) { "tls", "true", "1" -> "tls"; "reality" -> "reality"; else -> "none" }
-        params["host"] = profile.optString("host")
-        params["path"] = profile.optString("path")
+        params["host"] = profile.stringOrEmpty("host")
+        params["path"] = profile.stringOrEmpty("path")
         when (network) {
             "tcp", "kcp" -> params["headertype"] = type
             "grpc" -> {
-                params["mode"] = type.ifBlank { profile.optString("mode") }
-                params["authority"] = profile.optString("authority").ifBlank { profile.optString("host") }
+                params["mode"] = type.ifBlank { profile.stringOrEmpty("mode") }
+                params["authority"] = profile.stringOrEmpty("authority").ifBlank { profile.stringOrEmpty("host") }
                 params["host"] = ""
             }
-            "xhttp" -> params["mode"] = profile.optString("mode").ifBlank { if (type == "none") "" else type }
+            "xhttp" -> params["mode"] = profile.stringOrEmpty("mode").ifBlank { if (type == "none") "" else type }
         }
         if (network == "kcp") {
-            require(listOf("congestion", "readBufferSize", "writeBufferSize").all { profile.optString(it).isBlank() }) {
+            require(listOf("congestion", "readBufferSize", "writeBufferSize").all { profile.stringOrEmpty(it).isBlank() }) {
                 "Legacy VMess mKCP congestion and buffer options are not supported by Xray."
             }
-            params["seed"] = profile.optString("seed").ifBlank { params.getValue("path") }
+            params["seed"] = profile.stringOrEmpty("seed").ifBlank { params.getValue("path") }
             for (key in listOf("mtu", "tti", "uplinkCapacity", "downlinkCapacity", "cwndMultiplier", "maxSendingWindow")) {
-                params[key.lowercase()] = profile.optString(key)
+                params[key.lowercase()] = profile.stringOrEmpty(key)
             }
         }
         for (key in listOf(
@@ -59,11 +59,11 @@ object NativeVmessConfigConverter {
             "nexo-mux-enabled", "nexo-mux-max-inner-conns", "nexo-mux-xudp-max-inner-conns",
             "nexo-mux-max-reuse-times", "nexo-mux-xudp-max-reuse-times", "nexo-mux-udp443",
         )) {
-            params[key] = profile.optString(key)
+            params[key] = profile.stringOrEmpty(key)
         }
         return build(
-            host, port, profile.optString("id").trim(), profile.optString("aid", "0"),
-            profile.optString("scy"), params,
+            host, port, profile.stringOrEmpty("id").trim(), profile.stringOrEmpty("aid").ifBlank { "0" },
+            profile.stringOrEmpty("scy"), params,
         )
     }
 
@@ -123,3 +123,8 @@ object NativeVmessConfigConverter {
         }
     }
 }
+
+
+/** JSONObject.optString can stringify JSONObject.NULL as the literal "null" on JVM. */
+private fun JSONObject.stringOrEmpty(name: String): String =
+    opt(name)?.takeUnless { it === JSONObject.NULL }?.toString().orEmpty()
