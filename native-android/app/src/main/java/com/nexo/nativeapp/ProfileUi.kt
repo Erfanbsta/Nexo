@@ -209,8 +209,8 @@ private fun SignalBars(latencyMillis: Long?, reduceMotion: Boolean, latencyLabel
         }
     }
     val description = when {
-        latencyMillis == null -> "Testing ping"
-        latencyMillis < 0 -> "Ping timed out"
+        latencyMillis == null -> "Testing $latencyLabel"
+        latencyMillis < 0 -> "$latencyLabel timed out"
         else -> "$latencyLabel $latencyMillis milliseconds"
     }
     Box(Modifier.height(16.dp).semantics { contentDescription = description }) {
