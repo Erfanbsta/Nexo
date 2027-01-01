@@ -25,6 +25,21 @@ class NativeVpnSessionPreparationUseCaseTest {
     }
 
     @Test
+    fun proxyOnlyPreferencesAreCapturedInThePreparedSession() = runTest {
+        val useCase = useCase(
+            selected = flowOf("profile-1"),
+            exclusions = flowOf(emptyList()),
+            profilePayload = "vless://123e4567-e89b-12d3-a456-426614174000@server.example:443?type=tcp",
+            proxySettings = flowOf(true to 17890),
+        )
+        val result = useCase.prepare()
+        assertTrue(result is NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime)
+        result as NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime
+        assertEquals(true, result.proxyOnlyMode)
+        assertEquals(17890, result.proxyPort)
+    }
+
+    @Test
     fun malformedPersistedSplitTunnelPolicyFailsBeforeProfileResolution() = runTest {
         val useCase = useCase(
             selected = flowOf("profile-1"),
@@ -226,6 +241,7 @@ class NativeVpnSessionPreparationUseCaseTest {
         networkPreferences: Flow<NativeNetworkPreferences> = flowOf(NativeNetworkPreferences(null, null, null, null)),
         perAppEnabled: Flow<Boolean> = flowOf(false),
         bypassSelectedApps: Flow<Boolean> = flowOf(true),
+        proxySettings: Flow<Pair<Boolean, Int>> = flowOf(false to 10808),
     ): NativeVpnSessionPreparationUseCase {
         val root = createTempDirectory(prefix = "nexo-native-session-preparation").toFile()
         val assetDir = File(root, "assets")
@@ -273,6 +289,7 @@ class NativeVpnSessionPreparationUseCaseTest {
             networkPreferences = networkPreferences,
             perAppProxyEnabled = perAppEnabled,
             bypassSelectedApps = bypassSelectedApps,
+            proxySettings = proxySettings,
         )
     }
 }
