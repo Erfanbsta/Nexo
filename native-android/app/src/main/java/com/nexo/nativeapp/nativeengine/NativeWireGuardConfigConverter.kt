@@ -59,6 +59,7 @@ object NativeWireGuardConfigConverter {
                     require('=' in line) { "WireGuard config has a line without '='." }
                     val key = line.substringBefore('=').trim().lowercase()
                     val value = line.substringAfter('=').trim()
+                    require(value.isNotBlank()) { "WireGuard option must not be blank: $key." }
                     val repeatable = key in setOf("address", "dns", "allowedips")
                     require(target[key] == null || repeatable) { "WireGuard option is duplicated: $key." }
                     target[key] = target[key]?.let { "$it,$value" } ?: value
