@@ -13,8 +13,8 @@ class NativeMasterDnsResolverLatencyTesterTest {
         assertEquals(0x34, query[1].toInt() and 0xff)
         assertEquals(0x01, query[2].toInt() and 0xff) // recursion desired
         assertEquals(0x01, query[5].toInt() and 0xff) // one question
-        assertEquals(1, query[query.size - 4].toInt() and 0xff) // QTYPE A
-        assertEquals(1, query[query.size - 2].toInt() and 0xff) // QCLASS IN
+        assertEquals(1, query[query.size - 3].toInt() and 0xff) // QTYPE A
+        assertEquals(1, query[query.size - 1].toInt() and 0xff) // QCLASS IN
     }
 
     @Test
