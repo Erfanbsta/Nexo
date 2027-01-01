@@ -19,6 +19,8 @@ import android.os.PowerManager
 import android.os.Process
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
@@ -459,7 +461,9 @@ class NativeXrayVpnService : VpnService() {
                 val runtime = NativeLibXrayStandaloneRuntimeResource(libXray, config)
                 check(group.add(runtime))
                 runtime.start()
-                Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 2_000) }
+                check(verifyProxyOnlyPath(port)) {
+                    "The local proxy listener could not establish an outbound connection."
+                }
                 synchronized(this@NativeXrayVpnService) {
                     check(foregroundStarted && sessionResourceGroup === group && group.isAccepting && runtime.isAlive)
                     runtimeStandalone = runtime
@@ -479,6 +483,34 @@ class NativeXrayVpnService : VpnService() {
         }
     }
 
+    /** Prove a real outbound TCP connection through the loopback SOCKS/HTTP listener. */
+    private fun verifyProxyOnlyPath(port: Int): Boolean = runCatching {
+        Socket().use { socket ->
+            socket.soTimeout = PROXY_PATH_PROBE_TIMEOUT_MILLIS
+            socket.connect(InetSocketAddress("127.0.0.1", port), PROXY_PATH_PROBE_TIMEOUT_MILLIS)
+            val input = DataInputStream(socket.getInputStream())
+            val output = DataOutputStream(socket.getOutputStream())
+            output.write(byteArrayOf(5, 1, 0))
+            output.flush()
+            check(input.readUnsignedByte() == 5 && input.readUnsignedByte() == 0)
+            val host = PROXY_PATH_PROBE_HOST.toByteArray(Charsets.US_ASCII)
+            output.write(byteArrayOf(5, 1, 0, 3, host.size.toByte()))
+            output.write(host)
+            output.writeShort(PROXY_PATH_PROBE_PORT)
+            output.flush()
+            check(input.readUnsignedByte() == 5 && input.readUnsignedByte() == 0)
+            input.readUnsignedByte()
+            when (input.readUnsignedByte()) {
+                1 -> repeat(4) { input.readUnsignedByte() }
+                3 -> repeat(input.readUnsignedByte()) { input.readUnsignedByte() }
+                4 -> repeat(16) { input.readUnsignedByte() }
+                else -> error("Local proxy returned an invalid SOCKS address type.")
+            }
+            input.readUnsignedShort()
+        }
+        true
+    }.getOrDefault(false)
+
     /** Verify the in-process libXray runtime, TUN ownership and authenticated packet path. */
     internal val hasMasterDnsSession: Boolean
         get() = runtimeMasterDns != null
@@ -494,10 +526,7 @@ class NativeXrayVpnService : VpnService() {
                     runtimeStandalone?.let { group.owns(it) && it.isAlive } == true
             }
             if (!owned) return false
-            return runCatching {
-                Socket().use { it.connect(InetSocketAddress("127.0.0.1", proxyPort), 2_000) }
-                true
-            }.getOrDefault(false)
+            return verifyProxyOnlyPath(proxyPort)
         }
         val resourcesReady = synchronized(this) {
             val group = sessionResourceGroup
@@ -1044,6 +1073,9 @@ class NativeXrayVpnService : VpnService() {
         private const val PHYSICAL_UNDERLAY_WAIT_MILLIS = 10_000L
         private const val PHYSICAL_UNDERLAY_POLL_INTERVAL_MILLIS = 250L
         private const val NOTIFICATION_ID = 4_201
+        private const val PROXY_PATH_PROBE_TIMEOUT_MILLIS = 5_000
+        private const val PROXY_PATH_PROBE_HOST = "www.google.com"
+        private const val PROXY_PATH_PROBE_PORT = 443
     }
 }
 
