@@ -42,7 +42,19 @@ data class ConfigDraft(
 
     /** Switching protocol keeps the server and drops options that would not apply. */
     fun switchTo(target: ConfigProtocol): ConfigDraft = if (target == protocol) this else {
-        val keep = setOf("type", "host", "path", "security", "sni", "alpn", "fp", "pbk", "sid", "spx", "pqv", "fm")
+        val keep = setOf("type", "host", "path", "security", "sni", "alpn", "fp", "pbk", "sid", "spx", "pqv", "fm") +
+            if (target == ConfigProtocol.VLESS || target == ConfigProtocol.VMESS) {
+                setOf(
+                    "nexo-mux-enabled",
+                    "nexo-mux-max-inner-conns",
+                    "nexo-mux-xudp-max-inner-conns",
+                    "nexo-mux-max-reuse-times",
+                    "nexo-mux-xudp-max-reuse-times",
+                    "nexo-mux-udp443",
+                )
+            } else {
+                emptySet()
+            }
         val streamed = target == ConfigProtocol.VLESS || target == ConfigProtocol.VMESS || target == ConfigProtocol.TROJAN
         var next = copy(protocol = target, user = "", secure = false, params = if (streamed) params.filterKeys { it in keep } else emptyMap())
         if (target == ConfigProtocol.TROJAN && next.param("security").isEmpty()) next = next.with("security", "tls")

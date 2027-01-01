@@ -121,6 +121,9 @@ internal fun ConfigForm(draft: ConfigDraft, enabled: Boolean, onChange: (ConfigD
                     choice("Obfuscation", "obfs", listOf("", "salamander"))
                     if (draft.param("obfs").isNotEmpty()) field("Obfuscation password", "obfs-password", KeyboardType.Password, 1024)
                     field("Port hopping, e.g. 20000-30000", "mport")
+                    field("Port hopping interval (seconds)", "hop-interval", KeyboardType.Number, 4)
+                    field("Upload bandwidth (Mbps)", "upmbps", KeyboardType.Number, 6)
+                    field("Download bandwidth (Mbps)", "downmbps", KeyboardType.Number, 6)
                 }
                 ConfigProtocol.WIREGUARD -> {
                     secret("Private key")
