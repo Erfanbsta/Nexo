@@ -497,9 +497,7 @@ internal fun HomeScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        {
-                            TextButton(onClick = onImportManually) { Text("Add config manually") }
-                        }
+                        TextButton(onClick = onImportManually) { Text("Add config manually") }
                     }
                 }
             }
