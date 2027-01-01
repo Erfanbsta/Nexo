@@ -34,6 +34,18 @@ class NativeMasterDnsTest {
         assertThrows(IllegalArgumentException::class.java) {
             NativeMasterDnsProfile("x", listOf("v.example.com"), "k", 1, listOf("192.0.2.0/16"))
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasterDnsProfile("x", listOf("v.example.com"), "k", 1, listOf("192.0.2.0/24"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasterDnsProfile(
+                "Too many MTU probes",
+                (1..16).map { "d$it.example.com" },
+                "k",
+                1,
+                (1..9).map { "192.0.2.$it" },
+            )
+        }
     }
 
     @Test
@@ -54,7 +66,7 @@ class NativeMasterDnsTest {
     @Test
     fun supportsUpstreamResolverRangesAndCommentLines() {
         val resolvers = NativeMasterDnsProfile.splitList(
-            "# preferred resolvers\n192.0.2.0/24:5353\n2001:db8::/126\n8.8.8.8 # fallback",
+            "# preferred resolvers\n192.0.2.0/26:5353\n2001:db8::/126\n8.8.8.8 # fallback",
         )
         assertEquals(listOf("192.0.2.0/24:5353", "2001:db8::/126", "8.8.8.8"), resolvers)
         NativeMasterDnsProfile("Ranges", listOf("v.example.com"), "key", 1, resolvers)
