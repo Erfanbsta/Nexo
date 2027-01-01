@@ -33,8 +33,12 @@ class NativeMasterDnsProfile(
         require(resolvers.all(::isResolver)) {
             "A MasterDNS resolver must be an IP, IP:port or a bounded CIDR range with an optional port."
         }
-        require(resolvers.sumOf(::expandedResolverCount) <= MAX_EXPANDED_RESOLVERS) {
-            "MasterDNS resolver ranges expand beyond the safe 4096-address limit."
+        val expandedResolvers = resolvers.sumOf(::expandedResolverCount)
+        require(expandedResolvers <= MAX_EXPANDED_RESOLVERS) {
+            "MasterDNS resolver ranges expand beyond the safe 128-address limit."
+        }
+        require(domains.size.toLong() * expandedResolvers <= MAX_MTU_PROBE_TARGETS) {
+            "MasterDNS domain and resolver combinations exceed the safe MTU probe limit."
         }
     }
 
@@ -81,8 +85,9 @@ class NativeMasterDnsProfile(
 
     companion object {
         const val MAX_RESOLVERS = 1024
-        const val MAX_EXPANDED_RESOLVERS = 4096
-        private const val MAX_CIDR_HOST_BITS = 12
+        const val MAX_EXPANDED_RESOLVERS = 128
+        const val MAX_MTU_PROBE_TARGETS = 128
+        private const val MAX_CIDR_HOST_BITS = 7
         private val CIDR_RESOLVER = Regex("^(.+)/(\\d{1,3})(?::(\\d{1,5}))?$")
         val DEFAULT_RESOLVERS = listOf("8.8.8.8", "1.1.1.1")
 
