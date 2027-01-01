@@ -109,6 +109,8 @@ class NativeProfileConfigResolver(
                 connectionPayload.startsWith("hysteria2://", ignoreCase = true) ||
                     connectionPayload.startsWith("hy2://", ignoreCase = true) ->
                     NativeHysteria2ConfigConverter.convert(connectionPayload)
+                connectionPayload.startsWith("masque://", ignoreCase = true) ->
+                    NativeMasqueConfigConverter.convert(connectionPayload)
                 connectionPayload.startsWith("wireguard://", ignoreCase = true) ||
                     connectionPayload.startsWith("wg://", ignoreCase = true) ->
                     NativeWireGuardConfigConverter.convert(connectionPayload)
@@ -116,8 +118,11 @@ class NativeProfileConfigResolver(
                     // Apply the same bounded import/schema checks to stored raw configs;
                     // full engine-specific schema acceptance still requires Xray -test.
                     val parsed = NativeProfilePayloadParser.parse(connectionPayload)
-                    require(parsed is ParsedNativeProfilePayload.XrayJson)
-                    connectionPayload
+                    when (parsed) {
+                        is ParsedNativeProfilePayload.XrayJson -> connectionPayload
+                        is ParsedNativeProfilePayload.CustomOutbound -> NativeCustomOutboundConfigConverter.convert(connectionPayload)
+                        else -> throw IllegalArgumentException("Unsupported stored JSON profile format.")
+                    }
                 }
                 else -> throw NativeProfileResolutionException(NativeProfileResolutionFailure.UNSUPPORTED_PROTOCOL)
             }
