@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import com.nexo.nativeapp.ui.components.NexoDialog
@@ -137,6 +138,7 @@ internal fun HomeScreen(
     val insets = LocalScreenInsets.current
     var requestingNotificationPermission by remember { mutableStateOf(false) }
     var chosenTab by rememberSaveable { mutableStateOf<Int?>(null) }
+    var profileQuery by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val hapticContext = LocalContext.current.applicationContext
     val latestHaptics = rememberUpdatedState(haptics)
@@ -214,14 +216,25 @@ internal fun HomeScreen(
     val membersBySource = remember(profileList, links, sort, ping.completed) {
         links.mapValues { (_, ids) -> sortServers(profileList.filter { it.id in ids }, sort, ping.completed) }
     }
+    val normalizedProfileQuery = profileQuery.trim()
+    fun matchesProfile(profile: ProfileReference): Boolean = normalizedProfileQuery.isEmpty() ||
+        profile.displayName.contains(normalizedProfileQuery, ignoreCase = true) ||
+        profile.groupName.orEmpty().contains(normalizedProfileQuery, ignoreCase = true) ||
+        profile.protocol.contains(normalizedProfileQuery, ignoreCase = true)
+    val filteredLocal = remember(local, normalizedProfileQuery) {
+        if (normalizedProfileQuery.isEmpty()) local else local.filter(::matchesProfile)
+    }
+    val filteredMembersBySource = remember(membersBySource, normalizedProfileQuery) {
+        if (normalizedProfileQuery.isEmpty()) membersBySource
+        else membersBySource.mapValues { (_, members) -> members.filter(::matchesProfile) }
+    }
 
     // Long-press selection; it is active while at least one server is checked.
     var checkedIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     val visibleIds = if (tab == 0) {
-        local.map { it.id }
+        filteredLocal.map { it.id }
     } else {
-        val known = profileList.map { it.id }.toSet()
-        sourceList.flatMap { links[it.id].orEmpty() }.filter { it in known }.distinct()
+        sourceList.flatMap { filteredMembersBySource[it.id].orEmpty() }.map { it.id }.distinct()
     }
     // Ignore ids that were deleted or are on the other tab.
     val checked = checkedIds.filter { it in visibleIds }
@@ -436,6 +449,37 @@ internal fun HomeScreen(
                 )
             }
         }
+        item(key = "profile-search") {
+            GlassCard {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        if (profileQuery.isEmpty()) {
+                            Text(
+                                "Search profiles by name, group or protocol",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        BasicTextField(
+                            value = profileQuery,
+                            onValueChange = { profileQuery = it.take(120) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        )
+                    }
+                    if (profileQuery.isNotEmpty()) {
+                        TextButton(onClick = { profileQuery = "" }) { Text("Clear") }
+                    }
+                }
+            }
+        }
         item { Box(Modifier.size(12.dp)) }
         if (tab == 1 && sourceList.isNotEmpty()) item(key = "subscription-collapse-all") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
@@ -452,24 +496,34 @@ internal fun HomeScreen(
             }
         }
         if (tab == 0) {
-            if (local.isEmpty()) item {
+            if (filteredLocal.isEmpty()) item {
                 GlassCard {
                     Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("No local configs yet", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Import a link, scan a QR code, paste from clipboard or open a file using the + menu.",
+                            if (normalizedProfileQuery.isEmpty()) "No local configs yet" else "No matching local configs",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            if (normalizedProfileQuery.isEmpty())
+                                "Import a link, scan a QR code, paste from clipboard or open a file using the + menu."
+                            else "Try another name, group or protocol.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        TextButton(onClick = onImportManually) { Text("Add config manually") }
+                        if (normalizedProfileQuery.isEmpty()) {
+                            TextButton(onClick = onImportManually) { Text("Add config manually") }
+                        }
                     }
                 }
             }
-            itemsIndexed(local, key = { _, it -> it.id }) { index, profile -> row(profile, index, local.size, Modifier.animateItem().alive(life, profile.id)) }
+            itemsIndexed(filteredLocal, key = { _, it -> it.id }) { index, profile -> row(profile, index, filteredLocal.size, Modifier.animateItem().alive(life, profile.id)) }
         } else {
             if (sourceList.isEmpty()) item { EmptyHint("No subscriptions yet. Tap Add subscription.") }
-            sourceList.forEach { source ->
-                val members = membersBySource[source.id].orEmpty()
+            else if (normalizedProfileQuery.isNotEmpty() && filteredMembersBySource.values.all { it.isEmpty() }) {
+                item { EmptyHint("No matching subscription profiles. Try another name, group or protocol.") }
+            }
+            sourceList.filter { normalizedProfileQuery.isEmpty() || filteredMembersBySource[it.id].orEmpty().isNotEmpty() }.forEach { source ->
+                val members = filteredMembersBySource[source.id].orEmpty()
                 val expanded = source.id !in collapsedSourceIds
                 item(key = "source-${source.id}") {
                     GroupedRow(0, members.size + 1, Modifier.alive(life, "source-${source.id}").then(slideIn)) {
