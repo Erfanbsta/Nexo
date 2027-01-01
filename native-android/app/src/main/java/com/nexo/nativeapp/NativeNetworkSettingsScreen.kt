@@ -80,6 +80,8 @@ fun NativeNetworkSettingsScreen(
         initial = NativeNetworkPreferences(null, null, null, null),
     )
     val blockedApps by preferences.blockedApplications.collectAsState(initial = emptyList())
+    val perAppProxyEnabled by preferences.perAppProxyEnabled.collectAsState(initial = false)
+    val bypassSelectedApps by preferences.bypassApplications.collectAsState(initial = true)
     val userAgent by preferences.migratedSubscriptionUserAgent.collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     val reduceMotion = LocalReduceMotion.current
@@ -170,6 +172,20 @@ fun NativeNetworkSettingsScreen(
                     value = blocked,
                     onValueChange = { blockedDraft = it },
                     enabled = !busy,
+                    perAppProxyEnabled = perAppProxyEnabled,
+                    bypassSelectedApps = bypassSelectedApps,
+                    onPerAppProxyEnabledChange = { enabled ->
+                        scope.launch {
+                            runCatching { preferences.savePerAppProxySettings(enabled, bypassSelectedApps) }
+                                .onFailure { error = it.message ?: "Could not save per-app settings." }
+                        }
+                    },
+                    onBypassSelectedAppsChange = { bypass ->
+                        scope.launch {
+                            runCatching { preferences.savePerAppProxySettings(perAppProxyEnabled, bypass) }
+                                .onFailure { error = it.message ?: "Could not save per-app settings." }
+                        }
+                    },
                     onSave = {
                         val packages = blocked.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
                         save(onSaved = { blockedDraft = null }) { it.copy(blocked = packages) }
@@ -331,6 +347,10 @@ private fun SplitTunnellingEditor(
     value: String,
     onValueChange: (String) -> Unit,
     enabled: Boolean,
+    perAppProxyEnabled: Boolean,
+    bypassSelectedApps: Boolean,
+    onPerAppProxyEnabledChange: (Boolean) -> Unit,
+    onBypassSelectedAppsChange: (Boolean) -> Unit,
     onSave: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -353,20 +373,34 @@ private fun SplitTunnellingEditor(
 
     if (pickerOpen) {
         val selected = value.lineSequence().map(String::trim).filter(String::isNotEmpty).toSet()
+        val filteredApps = launchableApps.filter { (packageName, label) ->
+            query.isBlank() || label.contains(query, ignoreCase = true) ||
+                packageName.contains(query, ignoreCase = true)
+        }
         NexoDialog(
             onDismissRequest = { pickerOpen = false },
-            title = { Text("Exclude installed apps") },
+            title = { Text("Select installed apps") },
             text = {
                 if (launchableApps.isEmpty()) {
                     Text("No launchable apps could be listed. You can still enter package names manually.")
                 } else {
                     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                         NexoTextField(query, { query = it.take(100) }, "Search apps")
-                        if (selected.size >= 256) Text("Maximum of 256 excluded apps reached.", style = MaterialTheme.typography.bodySmall)
-                        launchableApps.filter { (packageName, label) ->
-                            query.isBlank() || label.contains(query, ignoreCase = true) ||
-                                packageName.contains(query, ignoreCase = true)
-                        }.forEach { (packageName, label) ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(
+                                enabled = filteredApps.isNotEmpty() && (selected.size < 2048 || filteredApps.any { it.first !in selected }),
+                                onClick = {
+                                    val updated = (selected + filteredApps.map { it.first }).take(2048).toSortedSet()
+                                    onValueChange(updated.joinToString("\\n"))
+                                },
+                            ) { Text("Select all") }
+                            TextButton(
+                                enabled = selected.isNotEmpty(),
+                                onClick = { onValueChange("") },
+                            ) { Text("Clear all") }
+                        }
+                        if (selected.size >= 2048) Text("Maximum of 2048 selected apps reached.", style = MaterialTheme.typography.bodySmall)
+                        filteredApps.forEach { (packageName, label) ->
                             Row(
                                 Modifier.fillMaxWidth()
                                     .toggleable(
@@ -394,8 +428,28 @@ private fun SplitTunnellingEditor(
     }
 
     Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SwitchRow(
+            "Enable per-app proxy",
+            checked = perAppProxyEnabled,
+            enabled = enabled,
+            onCheckedChange = onPerAppProxyEnabledChange,
+        )
+        AnimatedVisibility(
+            visible = perAppProxyEnabled,
+            enter = NexoMotion.revealEnter(LocalReduceMotion.current),
+            exit = NexoMotion.revealExit(LocalReduceMotion.current),
+        ) {
+            SwitchRow(
+                "Bypass mode",
+                checked = bypassSelectedApps,
+                enabled = enabled,
+                onCheckedChange = onBypassSelectedAppsChange,
+            )
+        }
         Text(
-            "Apps listed here bypass the VPN, one package name per line.",
+            if (!perAppProxyEnabled) "All apps use the VPN. Enable per-app proxy to choose apps."
+            else if (bypassSelectedApps) "Selected apps bypass the VPN; all other apps use the proxy."
+            else "Only selected apps use the VPN; all other apps connect directly.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -430,7 +484,7 @@ internal fun String.takeUtf8Bytes(maxBytes: Int): String {
 
 
 /** Add or remove one package from the editable split-tunnel selection. */
-internal fun updateExcludedPackageNames(currentText: String, packageName: String, checked: Boolean, maxCount: Int = 256): String {
+internal fun updateExcludedPackageNames(currentText: String, packageName: String, checked: Boolean, maxCount: Int = 2048): String {
     require(maxCount >= 0)
     val packages = currentText.lineSequence().map(String::trim).filter(String::isNotEmpty).toMutableSet()
     if (checked) {
