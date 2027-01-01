@@ -441,6 +441,15 @@ class NativeXraySessionConfig internal constructor(
             val rule = oldRules.optJSONObject(index) ?: continue
             val tags = rule.optJSONArray("inboundTag")
             val scopedToTun = tags != null && (0 until tags.length()).any { tags.optString(it) == nativeTunInboundTag }
+            // The canonical TUN catch-all is replaced by the Proxy Only
+            // catch-all appended below. Keeping both would duplicate the same
+            // route and make the fallback ordering harder to reason about.
+            val isTunFallback = scopedToTun &&
+                rule.length() == 3 &&
+                rule.optString("type") == "field" &&
+                tags?.length() == 1 &&
+                rule.optString("outboundTag") == selectedProxyOutboundTag
+            if (isTunFallback) continue
             if (scopedToTun) {
                 val remapped = JSONObject(rule.toString())
                 remapped.put("inboundTag", JSONArray().put(PROXY_ONLY_INBOUND_TAG))
