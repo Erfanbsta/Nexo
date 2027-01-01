@@ -79,7 +79,7 @@ Status: **Yes**, **Partial** (works with limits or raw JSON only), **No**. "Yes"
 | MASQUE share link | Yes (`MasqueFmt`) | Partial | Raw JSON only |
 | Custom JSON config / outbound | Yes | Yes | |
 | RAW, WS, gRPC, HTTPUpgrade, XHTTP, mKCP, TLS, REALITY | Yes | Yes | Per-combination runtime evidence is in the compatibility matrix |
-| Multiplex / XUDP controls | Yes | Partial | Raw JSON only |
+| Multiplex / XUDP controls | Yes | Partial | Guided VLESS/VMess editor controls and Nexo-namespaced link mapping in merged PR #432; source fixtures authored but not executed; no packaged-runtime evidence |
 | Fragment | Global setting | Partial | Per config |
 | Sniffing | Setting | Yes | Always on, route only; no setting |
 | Routing domain strategy setting | Yes | No | |
