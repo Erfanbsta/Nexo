@@ -399,7 +399,7 @@ class NativeXrayConfigAssembler(
     }
 }
 
-/** Redacted, immutable session config shared by config-test and the live libXray runtime. */
+/** Redacted, immutable session config shared by VPN and Proxy Only libXray runtimes. */
 class NativeXraySessionConfig internal constructor(
     val json: String,
     val mtu: Int,
