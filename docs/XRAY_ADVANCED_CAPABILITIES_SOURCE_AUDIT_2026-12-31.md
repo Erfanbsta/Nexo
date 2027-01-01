@@ -1,5 +1,9 @@
 # Xray advanced-capability source audit
 
+> **Historical snapshot:** This source audit records the Xray/FinalMask review at its dated pre-merge baseline. PRs #439–#442 and #444–#445 have since merged; use `MASTER_DEVELOPMENT_PLAN.md` and `XRAY_COMPATIBILITY_MATRIX.md` for current implementation status. The findings below remain useful as source/schema research, not as a statement that those PRs are still open.
+
+> **Historical snapshot — superseded for current compatibility decisions.** This audit is pinned to Xray-core `cb0b20ee851d7fd68a903756b0c6ae3cd6486349` / libXray `v26.12.22`. Nexo now pins official libXray `v26.12.31` / Xray-core `b1ed35bdafa1625a8764fe8df95009fc66df0841`. Use the living `XRAY_COMPATIBILITY_MATRIX.md` and the v26.12.31 source for current schema decisions; do not treat this file as current authority.
+
 **Audit date:** 2026-12-31  
 **Nexo baseline before this PR:** `c43c40f8372409ed1e66af3bbdae445f3cd91011` (PR #409 merged; user reports a successful build after PR #409)  
 **Pinned Xray-core:** `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
