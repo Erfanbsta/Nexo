@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.URLEncoder
 
 class NativeVlessConfigConverterTest {
     @Test
@@ -278,6 +279,32 @@ class NativeVlessConfigConverterTest {
         assertEquals("mkcp-legacy", mask.getString("type"))
         assertEquals("wechat", mask.getJSONObject("settings").getString("header"))
         assertEquals("secret-seed", mask.getJSONObject("settings").getString("value"))
+    }
+
+    @Test
+    fun mergesCustomFinalMaskWithGeneratedMkcpLegacyMaskWithoutFieldLoss() {
+        val customMask = """{"tcp":[{"type":"fragment","settings":{"packets":"tlshello","length":"100-200","delay":"10-20"}}],"udp":[{"type":"noise","settings":{"reset":"1"}}]}"""
+        val encodedMask = URLEncoder.encode(customMask, "UTF-8")
+        val config = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=kcp&headerType=wechat-video&seed=secret-seed&fm=$encodedMask"
+        ))
+        val stream = config.getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        val finalMask = stream.getJSONObject("finalmask")
+        assertEquals("fragment", finalMask.getJSONArray("tcp").getJSONObject(0).getString("type"))
+        val udp = finalMask.getJSONArray("udp")
+        assertEquals(2, udp.length())
+        assertEquals("noise", udp.getJSONObject(0).getString("type"))
+        assertEquals("mkcp-legacy", udp.getJSONObject(1).getString("type"))
+        assertEquals("wechat", udp.getJSONObject(1).getJSONObject("settings").getString("header"))
+        assertEquals("secret-seed", udp.getJSONObject(1).getJSONObject("settings").getString("value"))
+    }
+
+    @Test
+    fun rejectsMalformedFinalMaskInsteadOfReplacingGeneratedMkcpSettings() {
+        val invalidMask = URLEncoder.encode("""{"udp":{}}""", "UTF-8")
+        assertRejected(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?type=kcp&headerType=wechat-video&seed=secret-seed&fm=$invalidMask"
+        )
     }
 
     @Test
