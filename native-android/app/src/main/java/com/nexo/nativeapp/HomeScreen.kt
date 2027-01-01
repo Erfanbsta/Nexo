@@ -351,7 +351,7 @@ internal fun HomeScreen(
                         R.drawable.ic_settings,
                         "Settings",
                         onOpenSettings,
-                        Modifier.size(44.dp),
+                        Modifier.size(48.dp),
                         reduceMotion = reduceMotion,
                     )
                     CircleIconButton(
@@ -362,7 +362,10 @@ internal fun HomeScreen(
                         reduceMotion = reduceMotion,
                     )
                 }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                // Keep the title's top edge aligned with the two action columns.
+                // Centering it vertically in the taller button stack made the actions
+                // appear noticeably higher than the Nexo wordmark.
+                Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                     Text(
                         "Nexo",
                         style = MaterialTheme.typography.headlineMedium,
