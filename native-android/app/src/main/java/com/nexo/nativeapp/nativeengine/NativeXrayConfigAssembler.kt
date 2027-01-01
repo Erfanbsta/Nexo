@@ -424,7 +424,7 @@ class NativeXraySessionConfig internal constructor(
 
     /** Standalone loopback proxy config; no Android TUN is created. */
     fun libXrayProxyOnlyJson(port: Int, assetDirectory: String): String {
-        require(port in 1..65535 && assetDirectory.isNotBlank())
+        require(port in 1024..65535 && assetDirectory.isNotBlank())
         val config = JSONObject(json).also { it.remove("env") }
         config.put("inbounds", JSONArray().put(
             JSONObject().put("tag", PROXY_ONLY_INBOUND_TAG).put("listen", "127.0.0.1")
