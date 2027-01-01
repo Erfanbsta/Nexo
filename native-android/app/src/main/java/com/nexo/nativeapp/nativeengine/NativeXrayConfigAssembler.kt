@@ -28,21 +28,15 @@ class NativeXrayConfigAssembler(
         config.remove("env")
         removeInsecureTlsFlags(config)
         canonicalize(config, setOf("inbounds", "outbounds", "routing", "fakedns", "dns"))
+        val importedInbounds = config.opt("inbounds")
+        require(importedInbounds == null || importedInbounds is JSONArray && importedInbounds.length() == 0) {
+            "Imported Xray inbounds are not supported; Nexo owns the only VPN TUN inbound."
+        }
         config.optJSONObject("dns")?.let { canonicalize(it, setOf("servers", "hosts", "clientIp", "tag", "queryStrategy", "script", "disableCache", "serveStale", "serveExpiredTTL", "disableFallback", "disableFallbackIfMatch", "enableParallelQuery", "useSystemHosts")) }
         NativeXrayDnsRoutingPolicy.validate(config)
         NativeXrayAddressPoolPolicy.validate(config)
         NativeXrayMultiplexPolicy.validate(config)
         if (dnsPolicy.serverAddress != null) applyDnsPolicy(config, dnsPolicy)
-        config.optJSONArray("inbounds")?.let { inbounds ->
-            for (index in 0 until inbounds.length()) {
-                inbounds.optJSONObject(index)?.let {
-                    canonicalize(it, setOf("tag", "protocol", "listen", "port", "settings"))
-                    // Xray listens on every interface by default. An imported config must not
-                    // open an unauthenticated proxy to other devices on the local network.
-                    if (!isLoopbackListen(it.opt("listen"))) it.put("listen", LOOPBACK_ADDRESS)
-                }
-            }
-        }
         config.optJSONArray("outbounds")?.let { outbounds ->
             for (index in 0 until outbounds.length()) {
                 outbounds.optJSONObject(index)?.let { canonicalize(it, setOf("tag", "protocol")) }
@@ -78,23 +72,10 @@ class NativeXrayConfigAssembler(
             config.opt("inbounds") is JSONArray -> config.getJSONArray("inbounds")
             else -> throw IllegalArgumentException("Xray inbound list is invalid.")
         }
-        val inboundTags = mutableSetOf<String>()
-        for (index in 0 until inbounds.length()) {
-            val inbound = inbounds.optJSONObject(index)
-                ?: throw IllegalArgumentException("Xray inbound at index $index is invalid.")
-            require(inbound.optString("protocol").isNotBlank()) {
-                "Xray inbound at index $index has no protocol."
-            }
-            val tag = (inbound.opt("tag") as? String)?.takeIf { it.isNotBlank() }
-            require(tag == null || inboundTags.add(tag)) {
-                "Xray inbound tags must be unique."
-            }
-            // Every imported Xray inbound must declare a valid listening port/range.
-            require(parseInboundPortRange(inbound.opt("port")) != null) {
-                "Xray inbound at index $index has no valid listening port."
-            }
+        require(inbounds.length() == 0) {
+            "Imported Xray inbounds are not supported; Nexo owns the only VPN TUN inbound."
         }
-        val inboundTag = generateUniqueTag(inboundTags)
+        val inboundTag = generateUniqueTag(emptySet())
 
         // A profile may place a direct/freedom outbound first. The VPN ingress
         // must never silently fall back to a direct or block outbound: doing so can
@@ -278,12 +259,6 @@ class NativeXrayConfigAssembler(
         }
     }
 
-    private fun isLoopbackListen(value: Any?): Boolean {
-        val address = (value as? String)?.trim() ?: return false
-        return address == "::1" || address.equals("localhost", ignoreCase = true) ||
-            LOOPBACK_IPV4.matches(address)
-    }
-
     private fun canonicalize(value: JSONObject, fields: Set<String>) {
         val seen = mutableSetOf<String>()
         for (key in value.keys().asSequence().toList()) {
@@ -296,37 +271,6 @@ class NativeXrayConfigAssembler(
                 value.put(canonical, child)
             }
         }
-    }
-
-    /** Null means the inbound has no port; malformed non-null values are rejected. */
-    private fun parseInboundPortRange(value: Any?): IntRange? {
-        if (value == null || value === JSONObject.NULL) return null
-        val range = when (value) {
-            is Number -> {
-                val port = value.toInt()
-                require(value.toDouble() == port.toDouble() && port in 1..65_535) {
-                    "Xray inbound port is invalid."
-                }
-                port..port
-            }
-            is String -> {
-                require(value.isNotBlank() && value.all { it.isDigit() || it == '-' }) {
-                    "Xray inbound port range is invalid."
-                }
-                val parts = value.split('-')
-                require(parts.size in 1..2 && parts.all { it.isNotEmpty() }) {
-                    "Xray inbound port range is invalid."
-                }
-                val start = parts[0].toIntOrNull()
-                val end = parts.getOrNull(1)?.toIntOrNull() ?: start
-                require(start != null && end != null && start in 1..65_535 && end in start..65_535) {
-                    "Xray inbound port range is invalid."
-                }
-                start..end
-            }
-            else -> throw IllegalArgumentException("Xray inbound port is invalid.")
-        }
-        return range
     }
 
     private fun generateUniqueTag(existing: Set<String>): String {
@@ -414,8 +358,6 @@ class NativeXrayConfigAssembler(
         private val PROXY_OUTBOUND_PROTOCOLS = setOf(
             "http", "socks", "vless", "vmess", "trojan", "shadowsocks", "hysteria", "wireguard", "masque",
         )
-        private const val LOOPBACK_ADDRESS = "127.0.0.1"
-        private val LOOPBACK_IPV4 = Regex("127(\\.[0-9]{1,3}){3}")
         private const val HEX = "0123456789abcdef"
     }
 }

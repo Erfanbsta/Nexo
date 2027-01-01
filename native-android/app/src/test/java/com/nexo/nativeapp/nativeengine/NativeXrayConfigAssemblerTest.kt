@@ -13,7 +13,6 @@ class NativeXrayConfigAssemblerTest {
     fun assemblesNativeTunInboundAndPassesTheOwnedFdThroughRootEnv() {
         val assembled = NativeXrayConfigAssembler().assemble(
             """{
-                "inbounds":[{"tag":"existing","protocol":"socks","port":1080}],
                 "outbounds":[{"tag":"proxy","protocol":"vless"}],
                 "env":{"LD_PRELOAD":"untrusted.so","existing.setting":"untrusted"}
             }""",
@@ -21,11 +20,11 @@ class NativeXrayConfigAssemblerTest {
         )
         val tunJson = JSONObject(assembled.libXrayTunJson(47))
         val inbounds = tunJson.getJSONArray("inbounds")
-        val generated = inbounds.getJSONObject(inbounds.length() - 1)
+        assertEquals(1, inbounds.length())
+        val generated = inbounds.getJSONObject(0)
         val settings = generated.getJSONObject("settings")
         val rules = tunJson.getJSONObject("routing").getJSONArray("rules")
 
-        assertEquals("existing", inbounds.getJSONObject(0).getString("tag"))
         assertEquals("tun", generated.getString("protocol"))
         assertEquals(0, generated.getInt("port"))
         assertEquals(assembled.tunInboundTag, generated.getString("tag"))
@@ -39,7 +38,7 @@ class NativeXrayConfigAssemblerTest {
         assertFalse(tunJson.getJSONObject("env").has("LD_PRELOAD"))
         assertEquals(assembled.tunInboundTag, rules.getJSONObject(1).getJSONArray("inboundTag").getString(0))
         assertEquals("tun", JSONObject(assembled.json).getJSONArray("inbounds")
-            .getJSONObject(1).getString("protocol"))
+            .getJSONObject(0).getString("protocol"))
     }
 
     @Test
@@ -107,7 +106,6 @@ class NativeXrayConfigAssemblerTest {
     fun importedRoutingRulesKeepPriorityBeforeTheNativeSessionFallback() {
         val assembled = NativeXrayConfigAssembler().assemble(
             """{
-                "inbounds":[{"tag":"existing","protocol":"socks","port":1080}],
                 "outbounds":[{"tag":"proxy","protocol":"vless"},{"tag":"direct","protocol":"freedom"},{"tag":"block","protocol":"blackhole"}],
                 "routing":{"rules":[
                     {"type":"field","outboundTag":"direct"},
@@ -120,7 +118,7 @@ class NativeXrayConfigAssemblerTest {
         val directRule = rules.getJSONObject(1)
         val blockedRule = rules.getJSONObject(2)
         val sessionFallback = rules.getJSONObject(3)
-        val sessionTag = config.getJSONArray("inbounds").getJSONObject(1).getString("tag")
+        val sessionTag = config.getJSONArray("inbounds").getJSONObject(0).getString("tag")
 
         assertEquals("direct", directRule.getString("outboundTag"))
         assertEquals("blocked.example", blockedRule.getJSONArray("domain").getString(0))
@@ -129,10 +127,9 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
-    fun preservesExistingInboundAndRoutingRulesWhenAddingNativeTun() {
+    fun preservesImportedRoutingRulesWhenAddingTheNativeTun() {
         val assembled = NativeXrayConfigAssembler().assemble(
             """{
-                "inbounds":[{"tag":"existing","port":"20000-20010","protocol":"socks"}],
                 "outbounds":[{"tag":"proxy","protocol":"vless"},{"tag":"direct","protocol":"freedom"}],
                 "routing":{"rules":[{"type":"field","domain":["example.com"],"outboundTag":"direct"}]}
             }"""
@@ -140,10 +137,8 @@ class NativeXrayConfigAssemblerTest {
         val config = JSONObject(assembled.json)
         val inbounds = config.getJSONArray("inbounds")
 
-        assertEquals(2, inbounds.length())
-        assertEquals("existing", inbounds.getJSONObject(0).getString("tag"))
-        assertEquals("20000-20010", inbounds.getJSONObject(0).getString("port"))
-        assertEquals("tun", inbounds.getJSONObject(1).getString("protocol"))
+        assertEquals(1, inbounds.length())
+        assertEquals("tun", inbounds.getJSONObject(0).getString("protocol"))
         assertEquals(3, config.getJSONObject("routing").getJSONArray("rules").length())
         assertEquals("example.com", config.getJSONObject("routing").getJSONArray("rules")
             .getJSONObject(1).getJSONArray("domain").getString(0))
@@ -162,25 +157,19 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
-    fun bindsImportedInboundsToLoopbackOnly() {
-        val config = JSONObject(
-            NativeXrayConfigAssembler().assemble(
-                """{"inbounds":[
-                    {"protocol":"socks","port":1080},
-                    {"tag":"b","protocol":"http","port":8080,"listen":"0.0.0.0"},
-                    {"tag":"c","protocol":"http","port":8081,"listen":"127.0.0.2"}
-                ],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
-            ).json,
+    fun rejectsImportedInboundServicesInsteadOfExposingLocalPortsToOtherApps() {
+        val configs = listOf(
+            """{"inbounds":[{"protocol":"socks","port":1080}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            """{"inbounds":[{"protocol":"http","port":8080,"listen":"0.0.0.0"}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            """{"inbounds":[{"protocol":"socks","port":1080,"listen":"127.0.0.1"}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
         )
-        val inbounds = config.getJSONArray("inbounds")
-
-        assertEquals("127.0.0.1", inbounds.getJSONObject(0).getString("listen"))
-        assertEquals("127.0.0.1", inbounds.getJSONObject(1).getString("listen"))
-        assertEquals("127.0.0.2", inbounds.getJSONObject(2).getString("listen"))
+        configs.forEach { raw ->
+            assertTrue(runCatching { NativeXrayConfigAssembler().assemble(raw) }.isFailure)
+        }
     }
 
     @Test
-    fun rejectsMalformedOrDuplicateExistingInbounds() {
+    fun rejectsMalformedOrDuplicateImportedInboundLists() {
         val invalidDocuments = listOf(
             """{"inbounds":[null],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
             """{"inbounds":[{"protocol":"socks"},{"protocol":"http"}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",

@@ -123,6 +123,10 @@ FinalMask has a bounded registry/container/QUIC gate from PR #409, extended by P
 - The user-reported 18-link corpus was not supplied as fixtures in this repository. The new tests cover the named regressions, not a claim that all 18 external links have been reproduced.
 - The same safe legacy TLS-flag handling is applied to VLESS and Trojan `allowInsecure=1/true`; the bypass remains unavailable in the pinned Xray runtime.
 
+## Client-only inbound boundary
+
+The session assembler rejects non-empty imported Xray `inbounds` because Nexo is an outbound VPN client and owns its only TUN inbound. Imported local proxy services are not a supported profile feature; accepting them, even on loopback, can expose ports to other apps on the same device. PR #439 adds rejection and regression fixtures; tests are not executed and runtime evidence remains pending.
+
 ## Required evidence before changing a row to Runtime-supported
 
 1. Identify the exact source/schema path in the pinned Xray-core commit.
