@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.security.MessageDigest
 import java.util.Base64
 import java.util.UUID
 import org.json.JSONArray
@@ -210,12 +211,30 @@ class NativeMasterDnsSession(
         appendLine("MTU_TEST_TIMEOUT = 2.0")
         appendLine("MTU_TEST_PARALLELISM = 32")
         appendLine("RECHECK_INACTIVE_SERVERS_ENABLED = true")
-        appendLine("AUTO_SAVE_RANKED_RESOLVERS = false")
+        appendLine("AUTO_SAVE_RANKED_RESOLVERS = true")
         appendLine("MICRO_BURST_PARALLELISM = 8")
         appendLine("LOG_LEVEL = \"INFO\"")
     }
 
     fun resolversFile(): String = profile.resolvers.joinToString("\n", postfix = "\n")
+
+    /** Stable per-profile cache name without exposing the domain or shared encryption key. */
+    fun resolverCacheFileName(): String {
+        val identity = buildString {
+            append(profile.domains.joinToString(","))
+            append('\u0000')
+            append(profile.encryptionMethod)
+            append('\u0000')
+            append(profile.encryptionKey)
+            append('\u0000')
+            append(profile.resolvers.joinToString("\n"))
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(identity.toByteArray(Charsets.UTF_8))
+            .take(16)
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        return "$digest.txt"
+    }
 
     private fun toml(value: String): String =
         "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
