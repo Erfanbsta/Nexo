@@ -5,7 +5,7 @@ import org.json.JSONObject
 import java.util.Locale
 
 /**
- * Bounded preflight for the pinned Xray DNS/router JSON contracts and Nexo's
+ * Bounded preflight for the pinned Xray v26.12.31 DNS/router JSON contracts and Nexo's
  * session-owned TUN routing rules. Xray remains authoritative for deep semantics.
  */
 internal object NativeXrayDnsRoutingPolicy {
@@ -122,6 +122,10 @@ internal object NativeXrayDnsRoutingPolicy {
         if (rules is JSONArray) for (i in 0 until rules.length()) {
             val rule = rules.optJSONObject(i)
                 ?: throw IllegalArgumentException("Xray routing rule at index $i must be an object.")
+            val userLevel = rule.opt("userLevel")
+            require(userLevel == null || isValidUserLevel(userLevel)) {
+                "Xray routing userLevel must be an integer or a valid comma-separated uint16 range list."
+            }
             val outboundTag = rule.opt("outboundTag")
             val balancerTag = rule.opt("balancerTag")
             // The pinned parser gives outboundTag precedence when both are present.
@@ -134,6 +138,38 @@ internal object NativeXrayDnsRoutingPolicy {
                 else -> throw IllegalArgumentException("Xray routing rule has no valid target.")
             }
         }
+    }
+
+    /**
+     * Xray v26.12.31 models userLevel as PortList. Nexo removes profile-supplied
+     * root env overrides, so env: references are deliberately not accepted here.
+     */
+    private fun isValidUserLevel(value: Any): Boolean = when (value) {
+        is Number -> {
+            val number = value.toDouble()
+            number.isFinite() && number >= 0.0 && number <= 65_535.0 &&
+                number == kotlin.math.floor(number)
+        }
+        is String -> {
+            val entries = value.split(',')
+            entries.isNotEmpty() && entries.all { raw ->
+                val item = raw.trim()
+                if (item.isEmpty()) {
+                    false
+                } else {
+                    val parts = item.split('-')
+                    if (parts.size !in 1..2) {
+                        false
+                    } else {
+                        val start = parts[0].toLongOrNull()
+                        val end = parts.getOrNull(1)?.toLongOrNull() ?: start
+                        start != null && end != null &&
+                            start in 0L..65_535L && end in start..65_535L
+                    }
+                }
+            }
+        }
+        else -> false
     }
 
     private fun hasNonEmpty(value: JSONObject, key: String): Boolean {
