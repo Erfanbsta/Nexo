@@ -10,7 +10,7 @@ class NativeMasqueConfigConverterTest {
     @Test
     fun convertsStandardMasqueLinkToPinnedOutboundShape() {
         val config = JSONObject(NativeMasqueConfigConverter.convert(
-            "masque://masque.example:443?type=masque&security=tls&alpn=h3&sni=masque.example&path=%2Fconnect&fp=chrome#warp-edge",
+            "masque://masque.example:443?type=masque&security=tls&alpn=h3&sni=masque.example&path=%2Fconnect#warp-edge",
         ))
         val outbound = config.getJSONArray("outbounds").getJSONObject(0)
         assertEquals("masque", outbound.getString("protocol"))
@@ -21,6 +21,26 @@ class NativeMasqueConfigConverterTest {
         assertEquals("h3", stream.getJSONObject("tlsSettings").getJSONArray("alpn").getString(0))
         assertEquals("/connect", stream.getJSONObject("masqueSettings").getString("path"))
         assertEquals("masque.example", stream.getJSONObject("tlsSettings").getString("serverName"))
+    }
+
+    @Test
+    fun mapsFingerprintOnlyForHttp2Alpn() {
+        val config = JSONObject(NativeMasqueConfigConverter.convert(
+            "masque://host.example:443?type=masque&alpn=h2&fp=chrome",
+        ))
+        val tls = config.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertEquals("chrome", tls.getString("fingerprint"))
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasqueConfigConverter.convert(
+                "masque://host.example:443?type=masque&alpn=h3&fp=chrome",
+            )
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasqueConfigConverter.convert(
+                "masque://host.example:443?type=masque&alpn=h2&ech=unsupported-by-upstream-masque-client",
+            )
+        }
     }
 
     @Test
