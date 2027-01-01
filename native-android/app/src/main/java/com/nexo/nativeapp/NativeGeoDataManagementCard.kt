@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,6 +26,8 @@ import com.nexo.nativeapp.nativeengine.NativeVpnGeoDataRuntimeGate
 import com.nexo.nativeapp.ui.components.GlassCard
 import com.nexo.nativeapp.ui.components.InsetDivider
 import com.nexo.nativeapp.ui.components.SectionCaption
+import com.nexo.nativeapp.ui.components.PrimaryButton
+import com.nexo.nativeapp.ui.components.RowIcon
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,18 +56,28 @@ internal fun NativeGeoDataManagementCard(updater: NativeGeoDataUpdater) {
     GlassCard {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("GeoIP & GeoSite", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("Loyalsoldier routing assets", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                RowIcon(R.drawable.ic_globe)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("GeoIP & GeoSite", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Loyalsoldier routing assets", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             InsetDivider()
-            Text(installedTag?.let { "Installed release: $it" } ?: "Installed release: bundled data (version not recorded)")
-            installedAt?.let {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "Last updated: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    installedTag?.let { "Installed release: $it" } ?: "Installed release: bundled data (version not recorded)",
+                    style = MaterialTheme.typography.bodyMedium,
                 )
+                installedAt?.let {
+                    Text(
+                        "Last updated: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             Text(
                 "Disconnect the VPN before updating. New data is used when the next VPN session starts.",
@@ -76,14 +87,14 @@ internal fun NativeGeoDataManagementCard(updater: NativeGeoDataUpdater) {
             message?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = if (messageIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(
-                    enabled = !loading,
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PrimaryButton(
+                    text = if (loading) "Updating…" else "Check & install",
                     onClick = {
                         if (NativeVpnGeoDataRuntimeGate.isActive()) {
                             message = "Disconnect the VPN before checking for updates."
                             messageIsError = true
-                            return@TextButton
+                            return@PrimaryButton
                         }
                         loading = true
                         message = null
@@ -111,8 +122,11 @@ internal fun NativeGeoDataManagementCard(updater: NativeGeoDataUpdater) {
                             }
                         }
                     },
-                ) { Text(if (loading) "Updating…" else "Check & install") }
-                if (loading) CircularProgressIndicator(Modifier.padding(start = 8.dp), strokeWidth = 2.dp)
+                    enabled = !loading,
+                    icon = R.drawable.ic_download,
+                    modifier = Modifier.weight(1f),
+                )
+                if (loading) CircularProgressIndicator(strokeWidth = 2.dp)
             }
         }
     }
