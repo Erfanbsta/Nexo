@@ -4,6 +4,9 @@
 
 ## 6.3.0-beta.5
 
+### New features
+- Add MasterDnsVPN (DNS tunnel) profiles through manual creation and `masterdns://` import on ARM devices.
+
 ### MasterDNS improvements
 - Add structured editing for saved MasterDNS profiles.
 - Support upstream resolver CIDR ranges, optional resolver ports and comment lines.
