@@ -53,6 +53,7 @@ class NativeMasterDnsTest {
         val resolvers = (0 until 1000).map { index -> "198.51.${index / 256}.${index % 256}" }
         val profile = NativeMasterDnsProfile("Large resolver set", listOf("v.example.com"), "key", 1, resolvers)
         assertEquals(1000, profile.resolvers.size)
+        assertEquals(1000, NativeMasterDnsLink.decode(NativeMasterDnsLink.encode(profile)).resolvers.size)
         NativeMasterDnsProfile("Large CIDR", listOf("v.example.com"), "key", 1, listOf("198.51.100.0/22"))
     }
 
