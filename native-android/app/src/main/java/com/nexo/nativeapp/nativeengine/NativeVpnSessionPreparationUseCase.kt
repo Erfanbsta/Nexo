@@ -25,6 +25,7 @@ class NativeVpnSessionPreparationUseCase(
     private val networkPreferences: Flow<NativeNetworkPreferences> = flowOf(NativeNetworkPreferences(null, null, null, null)),
     private val perAppProxyEnabled: Flow<Boolean> = flowOf(false),
     private val bypassSelectedApps: Flow<Boolean> = flowOf(true),
+    private val proxySettings: Flow<Pair<Boolean, Int>> = flowOf(false to 10808),
     /** Display name shown in the VPN notification; never affects the tunnel itself. */
     private val profileDisplayName: suspend (String) -> String? = { null },
 ) {
@@ -36,6 +37,8 @@ class NativeVpnSessionPreparationUseCase(
             combine(selectedProfileId, blockedApplications, networkPreferences, perAppProxyEnabled, bypassSelectedApps) {
                     selected, selectedApps, network, perAppEnabled, bypass ->
                 PreferenceSnapshot(selected, selectedApps, network, perAppEnabled, bypass)
+            }.combine(proxySettings) { snapshot, proxy ->
+                snapshot.copy(proxyOnlyMode = proxy.first, proxyPort = proxy.second)
             }.first()
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -45,6 +48,7 @@ class NativeVpnSessionPreparationUseCase(
         }
         val (selection, storedSelectedApps, storedNetwork, perAppEnabled, bypassSelected) = preferenceSnapshot
         NativeDiagnosticsLogStore.info("Preference snapshot ready (selectedApps=${storedSelectedApps.size}, perAppEnabled=$perAppEnabled, dnsMode=${storedNetwork.dnsMode}, customDnsConfigured=${!storedNetwork.customDnsEndpoint.isNullOrBlank()}, routingRulesUnreadable=${storedNetwork.routingRulesUnreadable}).")
+        if (preferenceSnapshot.proxyPort !in 1..65535) return Outcome.PreferenceReadFailed
         if (selection.isNullOrBlank()) {
             NativeDiagnosticsLogStore.warn("VPN preparation stopped: no profile is selected.")
             return Outcome.NoProfileSelected
@@ -99,6 +103,7 @@ class NativeVpnSessionPreparationUseCase(
             NativeDiagnosticsLogStore.warnFailure("Selected profile resolution", failure)
             return Outcome.ProfileResolutionFailed(NativeProfileResolutionFailure.INTERNAL_ERROR)
         }
+        if (preferenceSnapshot.proxyOnlyMode && resolved.masterDns != null) return Outcome.ProxyOnlyUnsupportedProfile
         val rawConfig = resolved.configJson
         NativeDiagnosticsLogStore.info("Selected profile resolved (configBytes=${rawConfig.toByteArray(Charsets.UTF_8).size}, outboundProtocols=${safeOutboundProtocolSummary(rawConfig)}).")
 
@@ -118,6 +123,8 @@ class NativeVpnSessionPreparationUseCase(
                     profileName = profileName,
                     masterDns = resolved.masterDns,
                     allowedApplications = allowedApplications,
+                    proxyOnlyMode = preferenceSnapshot.proxyOnlyMode,
+                    proxyPort = preferenceSnapshot.proxyPort,
                 )
             NativeXraySessionConfigPreparer.Result.InvalidProfileConfig -> Outcome.InvalidProfileConfig
             NativeXraySessionConfigPreparer.Result.SessionAssemblyFailed -> Outcome.SessionAssemblyFailed
@@ -148,6 +155,8 @@ class NativeVpnSessionPreparationUseCase(
         val network: NativeNetworkPreferences,
         val perAppProxyEnabled: Boolean,
         val bypassSelectedApps: Boolean,
+        val proxyOnlyMode: Boolean = false,
+        val proxyPort: Int = 10808,
     )
 
     sealed interface Outcome {
@@ -157,10 +166,13 @@ class NativeVpnSessionPreparationUseCase(
             val profileName: String? = null,
             val masterDns: NativeMasterDnsSession? = null,
             val allowedApplications: List<String> = emptyList(),
+            val proxyOnlyMode: Boolean = false,
+            val proxyPort: Int = 10808,
         ) : Outcome
         data object PreferenceReadFailed : Outcome
         data object NoProfileSelected : Outcome
         data object InvalidSplitTunnelPolicy : Outcome
+        data object ProxyOnlyUnsupportedProfile : Outcome
         data object InvalidDnsPolicy : Outcome
         data object InvalidRoutingPolicy : Outcome
         data class ProfileResolutionFailed(val failure: NativeProfileResolutionFailure) : Outcome
