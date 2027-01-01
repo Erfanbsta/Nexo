@@ -23,6 +23,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.AnimatedVisibility
+import com.nexo.nativeapp.ui.components.NexoMotion
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -130,7 +132,11 @@ internal fun NativeSettingsScreen(
         SectionCaption("Profiles")
         GlassCard {
             NavRow(R.drawable.ic_list, "Sort order", serverSort.label, onClick = { sortOpen = !sortOpen })
-            if (sortOpen) {
+            AnimatedVisibility(
+                visible = sortOpen,
+                enter = NexoMotion.revealEnter(forceReduceMotion),
+                exit = NexoMotion.revealExit(forceReduceMotion),
+            ) {
                 ServerSort.entries.forEach { choice ->
                     InsetDivider()
                     Box(Modifier.padding(start = 50.dp)) {
