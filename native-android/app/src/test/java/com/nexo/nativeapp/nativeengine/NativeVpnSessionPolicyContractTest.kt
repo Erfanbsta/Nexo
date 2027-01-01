@@ -7,6 +7,18 @@ import org.junit.Test
 
 class NativeVpnSessionPolicyContractTest {
     @Test
+    fun preparedAllowListIsRetainedAsASeparateAndroidVpnPolicy() {
+        val allowed = listOf("com.example.browser", "org.example.chat")
+        val prepared = NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime(
+            sessionConfig = NativeXraySessionConfig("{}", 1500),
+            disallowedApplications = emptyList(),
+            allowedApplications = allowed,
+        )
+        assertEquals(allowed, prepared.allowedApplications)
+        assertTrue(prepared.disallowedApplications.isEmpty())
+    }
+
+    @Test
     fun legacyAdapterCannotSilentlyDropNonEmptySplitTunnelPolicy() = runTest {
         val engine = LegacyEngine()
         val coordinator = NativeVpnSessionCoordinator(engine)
