@@ -59,6 +59,15 @@ class NativeWireGuardConfigConverterTest {
     }
 
     @Test
+    fun rejectsHostnameInWireGuardRemoteDns() {
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeWireGuardConfigConverter.convert(
+                "wireguard://$encoded@wg.example.com:51820?publickey=$encoded&dns=resolver.example",
+            )
+        }
+    }
+
+    @Test
     fun rejectsConflictingWireGuardAliasValues() {
         assertThrows(IllegalArgumentException::class.java) {
             NativeWireGuardConfigConverter.convert(
