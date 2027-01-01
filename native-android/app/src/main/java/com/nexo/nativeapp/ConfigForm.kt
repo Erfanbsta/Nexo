@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -51,6 +52,9 @@ internal fun ConfigForm(draft: ConfigDraft, enabled: Boolean, onChange: (ConfigD
         ConfigProtocol.VLESS, ConfigProtocol.VMESS, ConfigProtocol.TROJAN, ConfigProtocol.SHADOWSOCKS,
     )
     var secretVisible by remember { mutableStateOf(false) }
+    var quicExpanded by remember(protocol) { mutableStateOf(false) }
+    var advancedExpanded by remember(protocol) { mutableStateOf(false) }
+    var multiplexExpanded by remember(protocol) { mutableStateOf(false) }
 
     @Composable
     fun field(label: String, key: String, keyboard: KeyboardType = KeyboardType.Uri, limit: Int = 2048) {
@@ -204,8 +208,12 @@ internal fun ConfigForm(draft: ConfigDraft, enabled: Boolean, onChange: (ConfigD
 
         if (protocol == ConfigProtocol.HYSTERIA2) {
             val congestion = draft.param("nexo-quic-congestion")
-            SectionCaption("QUIC")
-            GlassCard {
+            ExpandableSectionCaption(
+                title = if (congestion.isNotBlank()) "QUIC · $congestion" else "QUIC",
+                expanded = quicExpanded,
+                onClick = { quicExpanded = !quicExpanded },
+            )
+            if (quicExpanded) GlassCard {
                 PickerRow(
                     "Congestion control",
                     congestion,
@@ -263,11 +271,19 @@ internal fun ConfigForm(draft: ConfigDraft, enabled: Boolean, onChange: (ConfigD
         }
 
         if (streamed) {
-            SectionCaption("Advanced")
-            GlassCard {
-                val mask = draft.param("fm")
-                val finalMaskValid = NativeFinalMaskEditor.isValid(mask)
-                val fragmentEnabled = NativeFinalMaskEditor.hasTcpFragment(mask)
+            val mask = draft.param("fm")
+            val finalMaskValid = NativeFinalMaskEditor.isValid(mask)
+            val fragmentEnabled = NativeFinalMaskEditor.hasTcpFragment(mask)
+            ExpandableSectionCaption(
+                title = when {
+                    !finalMaskValid -> "Advanced · Needs attention"
+                    fragmentEnabled -> "Advanced · Fragment on"
+                    else -> "Advanced"
+                },
+                expanded = advancedExpanded,
+                onClick = { advancedExpanded = !advancedExpanded },
+            )
+            if (advancedExpanded) GlassCard {
                 SwitchRow(
                     "Fragment",
                     fragmentEnabled,
@@ -317,8 +333,12 @@ internal fun ConfigForm(draft: ConfigDraft, enabled: Boolean, onChange: (ConfigD
 
         if (protocol == ConfigProtocol.VLESS || protocol == ConfigProtocol.VMESS) {
             val muxEnabled = draft.param("nexo-mux-enabled") == "true"
-            SectionCaption("Multiplex & XUDP")
-            GlassCard {
+            ExpandableSectionCaption(
+                title = if (muxEnabled) "Multiplex & XUDP · Enabled" else "Multiplex & XUDP",
+                expanded = multiplexExpanded,
+                onClick = { multiplexExpanded = !multiplexExpanded },
+            )
+            if (multiplexExpanded) GlassCard {
                 SwitchRow(
                     "Enable Multiplex",
                     muxEnabled,
@@ -353,6 +373,29 @@ internal fun ConfigForm(draft: ConfigDraft, enabled: Boolean, onChange: (ConfigD
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ExpandableSectionCaption(title: String, expanded: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(enabled = true, role = Role.Button, onClick = onClick)
+            .padding(start = 6.dp, end = 6.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Icon(
+            painterResource(R.drawable.ic_down),
+            contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+            modifier = Modifier.size(16.dp).rotate(if (expanded) 180f else 0f),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

@@ -92,7 +92,7 @@ internal fun NativeSettingsScreen(
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
 
-        SectionCaption("Connection")
+        SectionCaption("Network")
         GlassCard {
             NavRow(
                 R.drawable.ic_route,
@@ -127,7 +127,7 @@ internal fun NativeSettingsScreen(
             )
         }
 
-        SectionCaption("Configs")
+        SectionCaption("Profiles")
         GlassCard {
             NavRow(R.drawable.ic_list, "Sort order", serverSort.label, onClick = { sortOpen = !sortOpen })
             if (sortOpen) {
@@ -206,7 +206,7 @@ internal fun NativeSettingsScreen(
             )
         }
 
-        SectionCaption("Notification")
+        SectionCaption("Notifications")
         GlassCard {
             SwitchRow(
                 "Config name",
