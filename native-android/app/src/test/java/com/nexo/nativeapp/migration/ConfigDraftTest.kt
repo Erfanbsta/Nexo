@@ -36,6 +36,47 @@ class ConfigDraftTest {
     }
 
     @Test
+    fun preservesHysteria2AdvancedBandwidthAndPortHopSettingsAcrossEditorRoundTrip() {
+        val draft = ConfigDraft(
+            protocol = ConfigProtocol.HYSTERIA2,
+            name = "Hysteria node",
+            address = "hy.example",
+            port = "443",
+            secret = "auth",
+        ).with("mport", "20000-30000")
+            .with("hop-interval", "15")
+            .with("upmbps", "50")
+            .with("downmbps", "120")
+        val restored = ConfigDraft.fromLink(draft.toLink())!!
+        assertEquals(ConfigProtocol.HYSTERIA2, restored.protocol)
+        listOf("mport", "hop-interval", "upmbps", "downmbps").forEach { key ->
+            assertEquals(draft.param(key), restored.param(key))
+        }
+    }
+
+    @Test
+    fun keepsMultiplexSettingsWhenSwitchingBetweenVlessAndVmessButDropsThemForTrojan() {
+        val draft = ConfigDraft(
+            protocol = ConfigProtocol.VLESS,
+            name = "Mux",
+            address = "node.example",
+            secret = id,
+        ).with("nexo-mux-enabled", "true")
+            .with("nexo-mux-max-inner-conns", "4")
+            .with("nexo-mux-xudp-max-inner-conns", "8")
+            .with("nexo-mux-max-reuse-times", "0")
+            .with("nexo-mux-xudp-max-reuse-times", "0")
+            .with("nexo-mux-udp443", "reject")
+
+        val vmess = draft.switchTo(ConfigProtocol.VMESS)
+        assertEquals("true", vmess.param("nexo-mux-enabled"))
+        assertEquals("8", vmess.param("nexo-mux-xudp-max-inner-conns"))
+        val backToVless = vmess.switchTo(ConfigProtocol.VLESS)
+        assertEquals("4", backToVless.param("nexo-mux-max-inner-conns"))
+        assertEquals("", backToVless.switchTo(ConfigProtocol.TROJAN).param("nexo-mux-enabled"))
+    }
+
+    @Test
     fun keepsNexoMultiplexExtensionAcrossVlessAndVmessShareLinkRoundTrips() {
         for (protocol in listOf(ConfigProtocol.VLESS, ConfigProtocol.VMESS)) {
             val draft = ConfigDraft(
