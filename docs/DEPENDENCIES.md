@@ -36,7 +36,7 @@ Versions below are the direct declarations in `native-android/app/build.gradle.k
 | androidx.datastore:datastore-preferences | 1.3.0 | App preferences. |
 | androidx.room:room-runtime / room-ktx / room-compiler | 2.8.5 | Local database and KSP generation. |
 | kotlinx-coroutines-android | 1.11.0 | Android coroutine dispatching. |
-| Official XTLS/libXray Android AAR | libXray `v26.12.22` / Xray `26.12.22` | Official release archive SHA-256 pinned in `app/build.gradle.kts` (`7625550e…ac300c00`); embedded Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`. The extracted AAR is checked for required gomobile classes and `libgojni.so` across four ABIs. Active in-process Xray VPN runtime, socket-protection API and pingBatch. See `NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md`. |
+| Official XTLS/libXray Android AAR | libXray `v26.12.31` / Xray `26.12.31` | Official release archive SHA-256 pinned in `app/build.gradle.kts` (`7a598b78…d8ffc0da`); embedded Xray-core commit `b1ed35bdafa1625a8764fe8df95009fc66df0841`. The extracted AAR is checked for required gomobile classes and `libgojni.so` across four ABIs. Active in-process Xray VPN runtime, socket-protection API and pingBatch. See `NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md`. |
 | Loyalsoldier GeoIP/GeoSite assets | `202610162206` bootstrap | Generated into Android assets from fixed release URLs and verified against exact SHA-256 values; manual updates use the latest Loyalsoldier release with category compatibility guards. No legacy Xray/tun2socks AAR is included in the current dependency graph; GeoData is generated directly from the pinned release. See `XRAY_GEODATA_SOURCE_AUDIT_2026-12-31.md`. |
 
 ### Runtime architecture note
