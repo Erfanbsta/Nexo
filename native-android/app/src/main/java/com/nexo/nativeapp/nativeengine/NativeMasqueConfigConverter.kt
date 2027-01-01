@@ -49,8 +49,9 @@ object NativeMasqueConfigConverter {
             masqueSettings.put("host", it)
         }
         params["path"]?.takeIf { it.isNotBlank() }?.let {
-            require(it.length <= 4096 && it.startsWith('/') && !it.contains('{') && !it.contains('}')) {
-                "MASQUE path is invalid."
+            val normalized = PATH_VARIABLES.fold(it) { pathValue, variable -> pathValue.replace(variable, "*") }
+            require(it.length <= 4096 && it.startsWith('/') && !normalized.contains('{') && !normalized.contains('}')) {
+                "MASQUE path contains an unsupported template variable or is invalid."
             }
             masqueSettings.put("path", it)
         }
@@ -137,6 +138,7 @@ object NativeMasqueConfigConverter {
         return result
     }
 
+    private val PATH_VARIABLES = listOf("{target}", "{ipproto}", "{?target,ipproto}", "{?ipproto,target}", "{&target,ipproto}", "{&ipproto,target}")
     private val DEFAULT_WARP_ADDRESSES = listOf("172.16.0.2/32", "2606:4700:110:8a36::2/128")
     private val DEFAULT_REMOTE_DNS = listOf("1.1.1.1", "1.0.0.1", "2606:4700:4700::1111", "2606:4700:4700::1001")
     private val RESERVED_HEADERS = setOf("host", "capsule-protocol")
