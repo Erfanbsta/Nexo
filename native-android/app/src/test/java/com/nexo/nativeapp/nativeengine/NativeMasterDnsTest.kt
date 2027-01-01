@@ -2,6 +2,7 @@ package com.nexo.nativeapp.nativeengine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -71,6 +72,15 @@ class NativeMasterDnsTest {
         assertTrue(config.contains("RESOLVER_BALANCING_STRATEGY = 9"))
         assertTrue(config.contains("PACKET_DUPLICATION_COUNT = 3"))
         assertTrue(config.contains("SETUP_PACKET_DUPLICATION_COUNT = 4"))
+        assertTrue(config.contains("AUTO_SAVE_RANKED_RESOLVERS = true"))
+        assertEquals(session.resolverCacheFileName(), session.resolverCacheFileName())
+        val other = NativeMasterDnsSession(
+            NativeMasterDnsProfile("Test", listOf("v.example.com"), "different-key", 1, profile.resolvers),
+            18001,
+            "other-user",
+            "other-pass",
+        )
+        assertNotEquals(session.resolverCacheFileName(), other.resolverCacheFileName())
     }
 
 }
