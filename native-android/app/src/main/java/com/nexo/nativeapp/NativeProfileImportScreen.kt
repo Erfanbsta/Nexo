@@ -37,6 +37,10 @@ internal fun NativeProfileImportScreen(
     onBack: () -> Unit,
 ) {
     var link by remember { mutableStateOf(initialLink) }
+    var displayName by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<String?>(null) }
+    var importing by remember { mutableStateOf(false) }
     LaunchedEffect(initialLink) {
         if (initialLink.isNotBlank()) {
             link = initialLink
@@ -45,10 +49,6 @@ internal fun NativeProfileImportScreen(
             result = null
         }
     }
-    var displayName by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    var result by remember { mutableStateOf<String?>(null) }
-    var importing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     Column(
