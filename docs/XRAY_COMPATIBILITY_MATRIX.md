@@ -6,6 +6,10 @@
 **Current repository baseline before this PR:** `c43c40f8372409ed1e66af3bbdae445f3cd91011` (PR #409 merged; user reports a successful APK build after PR #409)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 
+## Audit update (2027-01-01)
+
+Static review at `a2aefd01`; details in [NEXO_FULL_CLIENT_AUDIT.md](NEXO_FULL_CLIENT_AUDIT.md). The TUN inbound now sniffs HTTP/TLS/QUIC (`routeOnly`) so domain rules can match, imported inbounds are bound to loopback, and a disabled legacy `mux` block is accepted. None of this is runtime- or device-verified, and no row below changes status.
+
 ## How to read this matrix
 
 The project uses the status definitions in `MASTER_DEVELOPMENT_PLAN.md`:

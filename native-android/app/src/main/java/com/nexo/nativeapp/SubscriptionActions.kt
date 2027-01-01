@@ -36,6 +36,7 @@ internal class SubscriptionActions(
     val add: () -> Unit,
     val addFromClipboard: (String) -> Unit,
     val refresh: (NativeSubscriptionSource) -> Unit,
+    val refreshAll: (List<NativeSubscriptionSource>) -> Unit,
     val edit: (NativeSubscriptionSource) -> Unit,
     val delete: (NativeSubscriptionSource) -> Unit,
 )
@@ -79,7 +80,7 @@ internal fun rememberSubscriptionActions(
         }
     }
 
-    suspend fun refreshSource(source: NativeSubscriptionSource) {
+    suspend fun refreshSource(source: NativeSubscriptionSource, pingAfter: Boolean = true) {
         refreshingId = source.id
         try {
             val content = fetcher.fetch(sources.getUrl(source.id), userAgent)
@@ -96,7 +97,7 @@ internal fun rememberSubscriptionActions(
                     sources.recordFetchResult(source.id, true, "OK")
                 }
             }
-            onRefreshed(source.id)
+            if (pingAfter) onRefreshed(source.id)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -201,6 +202,23 @@ internal fun rememberSubscriptionActions(
             editTarget = ""
         },
         refresh = { source -> runBusy { refreshSource(source) } },
+        refreshAll = { all ->
+            runBusy {
+                var failed = 0
+                // One at a time: each import checks the whole list for duplicates.
+                for (source in all) {
+                    try {
+                        // The automatic ping follows a single source, so it is left to the user here.
+                        refreshSource(source, pingAfter = false)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        failed++
+                    }
+                }
+                check(failed == 0) { "$failed of ${all.size} subscriptions could not be updated." }
+            }
+        },
         edit = { source ->
             runBusy {
                 editName = source.displayName

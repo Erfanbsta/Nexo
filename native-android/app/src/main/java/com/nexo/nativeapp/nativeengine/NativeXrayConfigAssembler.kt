@@ -35,7 +35,12 @@ class NativeXrayConfigAssembler(
         if (dnsPolicy.serverAddress != null) applyDnsPolicy(config, dnsPolicy)
         config.optJSONArray("inbounds")?.let { inbounds ->
             for (index in 0 until inbounds.length()) {
-                inbounds.optJSONObject(index)?.let { canonicalize(it, setOf("tag", "protocol", "listen", "port", "settings")) }
+                inbounds.optJSONObject(index)?.let {
+                    canonicalize(it, setOf("tag", "protocol", "listen", "port", "settings"))
+                    // Xray listens on every interface by default. An imported config must not
+                    // open an unauthenticated proxy to other devices on the local network.
+                    if (!isLoopbackListen(it.opt("listen"))) it.put("listen", LOOPBACK_ADDRESS)
+                }
             }
         }
         config.optJSONArray("outbounds")?.let { outbounds ->
@@ -124,7 +129,17 @@ class NativeXrayConfigAssembler(
                 .put("tag", inboundTag)
                 .put("port", 0)
                 .put("protocol", "tun")
-                .put("settings", tunSettings),
+                .put("settings", tunSettings)
+                // TUN connections arrive addressed by IP. Without sniffing, domain and
+                // GeoSite routing rules never match. routeOnly keeps the original IP as
+                // the destination and uses the sniffed name for routing only.
+                .put(
+                    "sniffing",
+                    JSONObject()
+                        .put("enabled", true)
+                        .put("destOverride", JSONArray().put("http").put("tls").put("quic"))
+                        .put("routeOnly", true),
+                ),
         )
 
         val routing = when {
@@ -263,6 +278,12 @@ class NativeXrayConfigAssembler(
         }
     }
 
+    private fun isLoopbackListen(value: Any?): Boolean {
+        val address = (value as? String)?.trim() ?: return false
+        return address == "::1" || address.equals("localhost", ignoreCase = true) ||
+            LOOPBACK_IPV4.matches(address)
+    }
+
     private fun canonicalize(value: JSONObject, fields: Set<String>) {
         val seen = mutableSetOf<String>()
         for (key in value.keys().asSequence().toList()) {
@@ -393,6 +414,8 @@ class NativeXrayConfigAssembler(
         private val PROXY_OUTBOUND_PROTOCOLS = setOf(
             "http", "socks", "vless", "vmess", "trojan", "shadowsocks", "hysteria", "wireguard", "masque",
         )
+        private const val LOOPBACK_ADDRESS = "127.0.0.1"
+        private val LOOPBACK_IPV4 = Regex("127(\\.[0-9]{1,3}){3}")
         private const val HEX = "0123456789abcdef"
     }
 }

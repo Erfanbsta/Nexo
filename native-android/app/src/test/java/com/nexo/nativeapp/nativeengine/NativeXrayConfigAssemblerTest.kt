@@ -150,6 +150,36 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
+    fun sniffsTunTrafficForDomainRoutingWithoutChangingDestinations() {
+        val config = JSONObject(
+            NativeXrayConfigAssembler().assemble("""{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""").json,
+        )
+        val sniffing = config.getJSONArray("inbounds").getJSONObject(0).getJSONObject("sniffing")
+
+        assertTrue(sniffing.getBoolean("enabled"))
+        assertTrue(sniffing.getBoolean("routeOnly"))
+        assertEquals(3, sniffing.getJSONArray("destOverride").length())
+    }
+
+    @Test
+    fun bindsImportedInboundsToLoopbackOnly() {
+        val config = JSONObject(
+            NativeXrayConfigAssembler().assemble(
+                """{"inbounds":[
+                    {"protocol":"socks","port":1080},
+                    {"tag":"b","protocol":"http","port":8080,"listen":"0.0.0.0"},
+                    {"tag":"c","protocol":"http","port":8081,"listen":"127.0.0.2"}
+                ],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
+            ).json,
+        )
+        val inbounds = config.getJSONArray("inbounds")
+
+        assertEquals("127.0.0.1", inbounds.getJSONObject(0).getString("listen"))
+        assertEquals("127.0.0.1", inbounds.getJSONObject(1).getString("listen"))
+        assertEquals("127.0.0.2", inbounds.getJSONObject(2).getString("listen"))
+    }
+
+    @Test
     fun rejectsMalformedOrDuplicateExistingInbounds() {
         val invalidDocuments = listOf(
             """{"inbounds":[null],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",

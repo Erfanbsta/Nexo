@@ -9,7 +9,10 @@ import android.content.Intent
  */
 object NativeProfileShareIntentParser {
     const val MAX_SHARED_TEXT_LENGTH = 16 * 1024
-    private val SUPPORTED_SCHEMES = setOf("vless", "vmess", "trojan", "ss", "socks", "socks5", "http")
+    private val SUPPORTED_SCHEMES = setOf(
+        "vless", "vmess", "trojan", "ss", "socks", "socks5", "http",
+        "hysteria2", "hy2", "wireguard", "wg",
+    )
 
     fun extract(intent: Intent?): String? {
         if (intent == null) return null
