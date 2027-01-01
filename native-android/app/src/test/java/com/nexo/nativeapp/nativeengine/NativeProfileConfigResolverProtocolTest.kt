@@ -45,6 +45,22 @@ class NativeProfileConfigResolverProtocolTest {
     }
 
     @Test
+    fun resolverDispatchesMasqueAndStandaloneCustomOutboundJson() = runTest {
+        val masque = JSONObject(
+            NativeProfileConfigResolver(
+                FakeRepository("masque://masque.example:443?type=masque&alpn=h3"),
+                Cipher,
+            ).resolve("p"),
+        )
+        assertEquals("masque", masque.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+
+        val custom = """{"tag":"custom-proxy","protocol":"socks","settings":{"servers":[{"address":"proxy.example","port":1080}]}}"""
+        val customConfig = JSONObject(NativeProfileConfigResolver(FakeRepository(custom), Cipher).resolve("p"))
+        assertEquals("socks", customConfig.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+        assertEquals("proxy", customConfig.getJSONArray("outbounds").getJSONObject(0).getString("tag"))
+    }
+
+    @Test
     fun resolverDispatchesShadowsocksAndSocksLinks() = runTest {
         val ssCredentials = java.util.Base64.getUrlEncoder().withoutPadding()
             .encodeToString("aes-128-gcm:secret".toByteArray())

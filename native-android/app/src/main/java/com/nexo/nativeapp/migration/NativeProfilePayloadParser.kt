@@ -1,7 +1,9 @@
 package com.nexo.nativeapp.migration
 
 import com.nexo.nativeapp.domain.ProfileReference
+import com.nexo.nativeapp.nativeengine.NativeCustomOutboundConfigConverter
 import com.nexo.nativeapp.nativeengine.NativeHttpConfigConverter
+import com.nexo.nativeapp.nativeengine.NativeMasqueConfigConverter
 import com.nexo.nativeapp.nativeengine.NativeHysteria2ConfigConverter
 import com.nexo.nativeapp.nativeengine.NativeShadowsocksConfigConverter
 import com.nexo.nativeapp.nativeengine.NativeShareLink
@@ -20,6 +22,7 @@ sealed interface ParsedNativeProfilePayload {
     }
     data class GenericShareLink(override val displayName: String, override val payload: String, val protocol: String) : ParsedNativeProfilePayload
     data class XrayJson(override val displayName: String, override val payload: String) : ParsedNativeProfilePayload
+    data class CustomOutbound(override val displayName: String, override val payload: String) : ParsedNativeProfilePayload
 }
 
 /** Strict metadata validator for supported share links and raw Xray JSON. Never launches a runtime. */
@@ -58,6 +61,12 @@ object NativeProfilePayloadParser {
         val root = try { JSONObject(value) } catch (failure: Exception) {
             throw IllegalArgumentException("Native import accepts a supported share link or raw Xray JSON config.", failure)
         }
+        if (root.has("protocol")) {
+            val name = displayName?.trim()?.takeIf { it.isNotEmpty() }
+                ?: NativeCustomOutboundConfigConverter.displayName(value)
+            NativeCustomOutboundConfigConverter.convert(value)
+            return ParsedNativeProfilePayload.CustomOutbound(name.take(MAX_NAME_LENGTH), value)
+        }
         val outbounds = root.optJSONArray("outbounds")
             ?: throw IllegalArgumentException("Xray JSON must include an outbounds array.")
         require(outbounds.length() in 1..128) { "Xray config must contain 1–128 outbounds." }
@@ -91,6 +100,7 @@ object NativeProfilePayloadParser {
             "http", "https" -> NativeHttpConfigConverter.convert(value)
             "hysteria2", "hy2" -> NativeHysteria2ConfigConverter.convert(value)
             "wireguard", "wg" -> NativeWireGuardConfigConverter.convert(value)
+            "masque" -> NativeMasqueConfigConverter.convert(value)
             else -> return null
         }
         val vmessName = if (scheme == "vmess" && '@' !in value.substringBefore('#')) {

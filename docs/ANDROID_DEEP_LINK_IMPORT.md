@@ -12,6 +12,7 @@ The Native Android app registers VIEW / BROWSABLE intent filters for the share-l
 - SOCKS5 (socks5://)
 - Hysteria2 (hysteria2:// and hy2://)
 - WireGuard (wireguard:// and wg://)
+- MASQUE (masque://)
 
 The manifest and NativeProfileShareIntentParser are expected to remain aligned.
 

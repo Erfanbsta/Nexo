@@ -63,6 +63,7 @@
                 <data android:scheme="hy2" />
                 <data android:scheme="wireguard" />
                 <data android:scheme="wg" />
+                <data android:scheme="masque" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

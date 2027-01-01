@@ -138,6 +138,38 @@ class NativeProfilePayloadParserTest {
         assertEquals("https", (NativeProfilePayloadParser.parse("https://proxy.example:443") as ParsedNativeProfilePayload.GenericShareLink).protocol)
     }
 
+    @Test
+    fun acceptsMasqueShareLinkThroughPinnedConverter() {
+        val parsed = NativeProfilePayloadParser.parse("masque://host.example:443?type=masque&alpn=h3#warp")
+        assertEquals("warp", parsed.displayName)
+        assertEquals("masque", (parsed as ParsedNativeProfilePayload.GenericShareLink).protocol)
+    }
+
+    @Test
+    fun acceptsUpstreamV2rayNgMasqueWarpShareUriShape() {
+        val link = "masque://my-secret-key@masque.example.com:443/?publickey=my-public-key" +
+            "&address=172.16.0.2%2F32&dns=1.1.1.1&alpn=h3&host=masque.example.com" +
+            "&path=%2Fmasque-path&headers=%7B%22HeaderKey%22%3A%22HeaderVal%22%7D#Test%20Masque"
+        val parsed = NativeProfilePayloadParser.parse(link)
+        assertEquals("Test Masque", parsed.displayName)
+        assertEquals(link, parsed.payload)
+        assertEquals("masque", (parsed as ParsedNativeProfilePayload.GenericShareLink).protocol)
+    }
+
+    @Test
+    fun acceptsStandaloneCustomOutboundJsonAndKeepsOriginalPayload() {
+        val raw = """{"tag":"custom-edge","protocol":"socks","settings":{"servers":[{"address":"proxy.example","port":1080}]}}"""
+        val parsed = NativeProfilePayloadParser.parse(raw)
+        assertTrue(parsed is ParsedNativeProfilePayload.CustomOutbound)
+        assertEquals(raw, parsed.payload)
+        assertEquals("custom-edge", parsed.displayName)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsStandaloneCustomOutboundUsingXdriveTransport() {
+        NativeProfilePayloadParser.parse("""{"protocol":"vless","settings":{},"streamSettings":{"network":"xdrive"}}""")
+    }
+
     @Test fun acceptsRawXrayJsonWithProxyOutbound() {
         val json = """{"outbounds":[{"protocol":"vless","settings":{"vnext":[]}}],"remarks":"Imported"}"""
         val parsed = NativeProfilePayloadParser.parse(json)

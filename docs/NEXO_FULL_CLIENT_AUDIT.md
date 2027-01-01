@@ -45,8 +45,8 @@ The prior parity table described v2rayNG generically and therefore hid important
 |---|---|---|---|
 | Subscription workflow | Update, test after update, remove invalid after test, sort after test; custom HTTP headers | Adds per-subscription update and selectable update actions; subscription usage display moved into groups | Single/update-all and optional ping after update exist; no scheduled auto-update, arbitrary custom headers, traffic/expiry parsing or remove-invalid-after-test option |
 | Ping and latency | TCP ping with bounded concurrency | Adds real connection latency test timeout (default 12s), auto-scroll after sort | Batch ping and cancellation exist; no equivalent active-proxy real connection latency test |
-| Custom outbound JSON | Existing custom JSON configuration flow | Explicit custom outbound JSON import | Raw Xray JSON is accepted; standalone custom-outbound import/edit round-trip is not established as complete |
-| MASQUE / WARP | Not in the stable release notes | MASQUE (+WARP) share-link support | Raw JSON candidate only; no MASQUE URI importer or verified UDP/TUN traffic |
+| Custom outbound JSON | Existing custom JSON configuration flow | Explicit custom outbound JSON import | Phase 2 adds standalone outbound JSON import with original-payload preservation and resolver wrapping; full guided editor remains absent |
+| MASQUE / WARP | Not in the stable release notes | MASQUE (+WARP) share-link support | Phase 2 adds v2rayNG-format MASQUE/WARP URI import; packaged-runtime and UDP/TUN traffic remain unverified |
 | Routing rule sets | Existing routing rules | Import rule sets from network URL, clipboard and QR | GeoIP/GeoSite updater and text rules exist; no general remote rule-set URL/QR importer |
 | Hysteria2 port hopping | Existing Hysteria2 support | Adds global port-hopping interval setting | Per-config Hysteria2/UDPHop mapping and validation exist; no global interval preference/editor |
 | XDRIVE | Not listed in stable release notes | XDRIVE transport editor support | Intentionally rejected pending Android storage/network lifecycle and security design |
@@ -127,6 +127,10 @@ Relevant Xray-core changes across the 27 commits from `v26.12.22` to `v26.12.31`
 The libXray Invoke API remains version 3. Nexo's reflection-based boundary still targets the same methods and the runtime version expectation is updated to `26.12.31`.
 
 **Validation boundary:** upstream libXray CI/build passed and the official AAR was inspected. PR #427 did not run a Nexo build or test. The owner subsequently reports a green post-merge build; no exact task/run ID was provided, and no GitHub Actions run is associated with merge commit `7c44f8e`. Packaged Nexo config-test/instrumentation and physical-device tests remain unverified. Existing feature statuses must not be promoted to Runtime-supported or Device-verified until the corresponding evidence exists.
+
+## Phase 2 implementation update (source review, 2027-01-01)
+
+The Phase 2 implementation PR now adds MASQUE/WARP URI import and Android VIEW routing, standalone Custom Outbound JSON preservation and runtime wrapping, and WireGuard remoteDNS mapping for both share-link dns and wg-quick DNS entries. Hysteria2 port-hopping, Salamander and QUIC force-brutal validation already have positive/negative source fixtures. See PHASE_2_PROTOCOL_COMPLETENESS.md and the compatibility matrix. This is not packaged-runtime or device acceptance; all new capabilities remain Import-supported.
 
 ## Prioritized tasks
 
