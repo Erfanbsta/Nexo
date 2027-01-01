@@ -105,7 +105,7 @@ class ThemePreferenceTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             AppPreferencesRepository.validateBlockedApplications(
-                (0..256).map { "com.example.app$it" },
+                (0..2048).map { "com.example.app$it" },
             )
         }
     }
