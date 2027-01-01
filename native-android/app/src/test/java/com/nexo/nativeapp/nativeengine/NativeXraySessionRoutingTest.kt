@@ -7,35 +7,26 @@ import org.junit.Test
 
 class NativeXraySessionRoutingTest {
     @Test
-    fun generatedSessionIngressRuleIsFirstEvenWhenUserHasCatchAllRules() {
-        val assembled = NativeXrayConfigAssembler().assemble(
-            """{
-                "inbounds":[{"tag":"user-in","protocol":"socks","port":1080}],
-                "outbounds":[
-                    {"tag":"proxy","protocol":"vless"},
-                    {"tag":"direct","protocol":"freedom"},
-                    {"tag":"block","protocol":"blackhole"}
-                ],
-                "routing":{"rules":[
-                    {"type":"field","outboundTag":"direct"},
-                    {"type":"field","domain":["blocked.example"],"outboundTag":"block"}
-                ]}
-            }"""
-        )
-        val root = JSONObject(assembled.json)
-        val rules = root.getJSONObject("routing").getJSONArray("rules")
-        val generatedInboundTag = root.getJSONArray("inbounds").getJSONObject(1).getString("tag")
-
-        assertEquals(generatedInboundTag, rules.getJSONObject(0).getJSONArray("inboundTag").getString(0))
-        assertTrue(rules.getJSONObject(0).getString("outboundTag").startsWith("nexo-system-dns-"))
-        assertEquals("direct", rules.getJSONObject(1).getString("outboundTag"))
-        assertEquals("blocked.example", rules.getJSONObject(2).getJSONArray("domain").getString(0))
-        assertEquals("block", rules.getJSONObject(2).getString("outboundTag"))
-        val fallback = rules.getJSONObject(rules.length() - 1)
-        assertEquals(generatedInboundTag, fallback.getJSONArray("inboundTag").getString(0))
-        assertEquals("proxy", fallback.getString("outboundTag"))
+    fun rejectsImportedInboundServicesInsteadOfReusingThem() {
+        val raw = """{
+            "inbounds":[{"tag":"user-in","protocol":"socks","port":1080}],
+            "outbounds":[
+                {"tag":"proxy","protocol":"vless"},
+                {"tag":"direct","protocol":"freedom"},
+                {"tag":"block","protocol":"blackhole"}
+            ],
+            "routing":{"rules":[
+                {"type":"field","outboundTag":"direct"},
+                {"type":"field","domain":["blocked.example"],"outboundTag":"block"}
+            ]}
+        }"""
+        try {
+            NativeXrayConfigAssembler().assemble(raw)
+            throw AssertionError("Imported inbounds must be rejected; Nexo owns its only VPN inbound.")
+        } catch (expected: IllegalArgumentException) {
+            // Expected: never expose imported local listeners to other apps.
+        }
     }
-
     @Test
     fun generatedIngressRuleIsInsertedWithoutReorderingExistingRules() {
         val assembled = NativeXrayConfigAssembler().assemble(
