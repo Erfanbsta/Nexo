@@ -4,7 +4,7 @@
 
 | Item | Reviewed |
 |---|---|
-| Nexo baseline | `main` at `39d26df3d598d178ce0863b9accd989f3c08d62e` (stable `v6.2.0`; PRs #432–#434, #439–#442 and #444–#445 merged) |
+| Nexo baseline | Historical source-review baseline `39d26df3d598d178ce0863b9accd989f3c08d62e`; current follow-up baseline `be6af0b7415e03f7cf997972f884fa792396d081` (stable `v6.2.0`; PRs #452–#457 merged after the historical review) |
 | Pinned engine | official libXray `v26.12.31`; embedded Xray-core `b1ed35bdafa1625a8764fe8df95009fc66df0841` |
 | Xray latest stable | `v26.12.31`, published 2026-12-31; GitHub marks it non-prerelease |
 | v2rayNG stable | `2.3.15`, commit `57907cf354d9769200ed4717b4430d605abe0952`, published 2026-11-01 |
@@ -15,6 +15,12 @@ This is a **static source review**. Nothing was built, tested, run on a device o
 This is a **source-level audit**, not runtime or device acceptance. The reviewed main commit is `39d26df3d598d178ce0863b9accd989f3c08d62e`. The source review includes the app screens, VPN service, connection controller, Xray assembler, DNS/routing, FinalMask and socket policies, subscription paths and libXray provenance. PRs #439–#442 and #444–#445 have since been merged. No build or test was run during this documentation refresh. The owner reported a successful build after PR #431; no build/test evidence for the post-#434 baseline or these later merges was supplied or run here. Packaged-runtime instrumentation and physical-device traffic remain unverified.
 
 Happ, Hiddify and NekoBox were not source-audited in this pass; use them as targeted references during the relevant feature PRs rather than treating them as completed parity reviews. Performance/battery measurements, full accessibility review, dependency vulnerability/SBOM work and complete licensing review belong to Phase Eight and remain open.
+
+## Follow-up review after beta UX PRs #452–#457 (2027-01-01)
+
+This is a focused delta review, not a claim that the entire Phase Zero audit was repeated. PR #452 adds stricter structural validation for DNS/routing input; its regression tests remain unexecuted. PR #453/#454 refine existing profile-editor and Settings presentation without changing Nexo's visual identity. PR #455 improves import/subscription result counts and skipped-entry safety; per-entry skip reasons are still not exposed. PR #456 adds the beta smoke checklist. PR #457 adds a Select failed action after ping that feeds the existing manual bulk-selection flow; it does not delete profiles automatically.
+
+The last recorded green validation run #718 predates PRs #452–#457. No current-main build, tests, CI, instrumentation or device acceptance is claimed here. Runtime/device evidence in the compatibility matrix remains unchanged.
 
 ## Current Nexo screen and lifecycle audit
 

@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.31`  
 **Embedded Xray-core:** `b1ed35bdafa1625a8764fe8df95009fc66df0841`  
 **Last source review:** 2027-01-01  
-**Reviewed repository baseline:** `0822632192dbb1e96cb5b51b184f4d4ef5658d47` (main after documentation-only PR #451; validation run [#718](https://github.com/Erfanbsta/Nexo/actions/runs/53163441439) passed on its code-identical parent `5c67cc0`; no instrumentation or physical-device acceptance was run)  
+**Reviewed repository baseline:** `be6af0b7415e03f7cf997972f884fa792396d081` (main after PRs #452–#457; validation run [#718](https://github.com/Erfanbsta/Nexo/actions/runs/53163441439) predates these changes and is not evidence for this exact baseline; no instrumentation or physical-device acceptance was run)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 **Phase 1 note:** The v26.12.31 engine pin and source-level Tsudoku/`userLevel` schema updates are merged in PR #427. The owner reported a successful post-merge build (later reaffirmed after PR #431); no packaged-runtime or device evidence is recorded, so capability states remain conservative.
 
@@ -19,6 +19,14 @@ Repository baseline: `0822632192dbb1e96cb5b51b184f4d4ef5658d47`. Validation run 
 The native compatibility preflight now rejects non-object top-level `dns` and `routing` sections rather than treating malformed containers as absent. DNS nameservers are checked against the pinned v26.12.31 JSON envelope: string shorthand or advanced objects with a required address, correctly typed optional fields, bounded unsigned port/timeout/TTL values, and valid string-list shapes. DNS host mappings are restricted to a single address string or an array of address strings. This is early structural validation only; Xray remains authoritative for address, domain, resolver and runtime semantics. Regression fixtures cover malformed containers, nameservers, host mappings, fractional numeric fields and the full uint64 timeout upper bound. Tests are authored but have not been executed; no runtime/device status is promoted.
 
 Static review at `a2aefd01`; details in [NEXO_FULL_CLIENT_AUDIT.md](NEXO_FULL_CLIENT_AUDIT.md). The TUN inbound now sniffs HTTP/TLS/QUIC (`routeOnly`) so domain rules can match, imported inbounds are bound to loopback, and a disabled legacy `mux` block is accepted. None of this is runtime- or device-verified, and no row below changes status.
+
+### Beta UX and preflight update (PRs #452–#457; 2027-01-01)
+
+- PR #452 adds structural preflight checks for malformed DNS/routing containers, DNS nameserver envelopes and host mappings. Regression fixtures are authored but have not been executed; this does not promote any DNS/routing capability to Runtime-supported.
+- PR #453 groups advanced editor sections and reorganizes Settings using existing Nexo components; #454 fixes the Kotlin padding overload identified in workflow #720. These are UI/compile-source changes, not runtime evidence.
+- PR #455 reports manual import and subscription refresh counts. Skipped entries are surfaced as invalid/unsupported counts; detailed per-entry diagnostic reasons remain a gap. Existing subscription profiles are preserved when entries are skipped.
+- PR #456 adds a beta functional smoke checklist; #457 adds a reviewable Select failed action scoped to the active profile tab.
+- No build, JVM tests, packaged-runtime instrumentation, emulator or device test was run for PRs #452–#457. Existing Import-supported / Runtime-supported / Device-verified classifications are unchanged.
 
 ## How to read this matrix
 
