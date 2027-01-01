@@ -64,7 +64,7 @@ internal fun NativeProfileImportScreen(
                     value = displayName,
                     onValueChange = { displayName = it.take(120) },
                     placeholder = "Optional",
-                    enabled = !importing,
+                    enabled = !importing && result == null,
                 )
             }
         }
