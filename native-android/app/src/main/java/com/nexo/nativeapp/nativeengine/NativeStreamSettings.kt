@@ -222,7 +222,7 @@ internal object NativeStreamSettings {
                             "$label finalmask quicParams conflict with generated settings."
                         }
                         for (parameter in incomingValue.keys()) {
-                            require(existingValue.keys().none { it.equals(parameter, ignoreCase = true) }) {
+                            require(existingValue.keys().asSequence().none { it.equals(parameter, ignoreCase = true) }) {
                                 "$label finalmask has conflicting QUIC parameter values."
                             }
                             existingValue.put(parameter, incomingValue.opt(parameter))
