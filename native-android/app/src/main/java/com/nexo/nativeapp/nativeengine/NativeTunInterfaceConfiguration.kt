@@ -17,8 +17,10 @@ internal data class NativeTunInterfaceConfiguration(
     val addresses: List<InterfaceAddress>,
     val routes: List<IpPrefix>,
     val dnsServers: List<String>,
-    /** User-selected apps excluded from the VPN (the legacy blocked-apps preference). */
+    /** User-selected apps excluded from the VPN in bypass mode. */
     val disallowedApplications: List<String> = emptyList(),
+    /** User-selected apps included in the VPN in proxy-selected-apps mode. */
+    val allowedApplications: List<String> = emptyList(),
 ) {
     data class InterfaceAddress(val address: String, val prefixLength: Int)
     data class IpPrefix(val address: String, val prefixLength: Int)
@@ -35,7 +37,8 @@ internal data class NativeTunInterfaceConfiguration(
             addresses.size <= MAX_ADDRESSES &&
                 routes.size <= MAX_ROUTES &&
                 dnsServers.size <= MAX_DNS_SERVERS &&
-                disallowedApplications.size <= MAX_DISALLOWED_APPLICATIONS
+                disallowedApplications.size <= MAX_DISALLOWED_APPLICATIONS &&
+                allowedApplications.size <= MAX_DISALLOWED_APPLICATIONS
         ) {
             "VPN interface configuration contains too many entries."
         }
@@ -44,6 +47,15 @@ internal data class NativeTunInterfaceConfiguration(
         }
         require(disallowedApplications.distinct().size == disallowedApplications.size) {
             "Duplicate split-tunnelling package names are not allowed."
+        }
+        require(allowedApplications.all(::isValidDisallowedApplication)) {
+            "A split-tunnelling package name is invalid or refers to the Nexo VPN app."
+        }
+        require(allowedApplications.distinct().size == allowedApplications.size) {
+            "Duplicate split-tunnelling package names are not allowed."
+        }
+        require(disallowedApplications.isEmpty() || allowedApplications.isEmpty()) {
+            "Allow-list and bypass application policies cannot be active together."
         }
 
         val parsedAddresses = addresses.map {
@@ -106,6 +118,7 @@ internal data class NativeTunInterfaceConfiguration(
         routes.forEach { builder.addRoute(it.address, it.prefixLength) }
         dnsServers.forEach(builder::addDnsServer)
         disallowedApplications.forEach(builder::addDisallowedApplication)
+        allowedApplications.forEach(builder::addAllowedApplication)
         return builder
     }
 
@@ -137,13 +150,14 @@ internal data class NativeTunInterfaceConfiguration(
 
         /**
          * Native Xray full-tunnel policy used by the service startup transaction.
-         * The selected app exclusions are applied through Builder.addDisallowedApplication.
-         * More advanced per-app include/route policies remain a separate feature gate.
+         * Selected apps are applied through Builder.addAllowedApplication or
+         * Builder.addDisallowedApplication, matching v2rayNG's per-app modes.
          */
         fun forXrayFullTunnel(
             sessionName: String,
             mtu: Int = NativeXrayConfigAssembler.DEFAULT_TUN_MTU,
             disallowedApplications: List<String> = emptyList(),
+            allowedApplications: List<String> = emptyList(),
         ): NativeTunInterfaceConfiguration = NativeTunInterfaceConfiguration(
             sessionName = sessionName,
             mtu = mtu,
@@ -157,6 +171,7 @@ internal data class NativeTunInterfaceConfiguration(
             ),
             dnsServers = listOf("10.0.85.53"),
             disallowedApplications = disallowedApplications,
+            allowedApplications = allowedApplications,
         ).validate()
 
         private fun isValidDisallowedApplication(packageName: String): Boolean =
