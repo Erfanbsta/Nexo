@@ -49,6 +49,10 @@ class NativeXrayConfigAssembler(
                 level.lowercase() in setOf("debug", "info", "warning", "error", "none")) {
                 "Xray logLevel is unsupported."
             }
+            val accessLog = log.opt("access")
+            require(accessLog == "none" || level is String && level.equals("none", ignoreCase = true)) {
+                "Xray access logging must be explicitly disabled for Nexo profiles."
+            }
             val dnsLog = log.opt("dnsLog")
             require(dnsLog == null || dnsLog is Boolean) {
                 "Xray dnsLog must be Boolean."
