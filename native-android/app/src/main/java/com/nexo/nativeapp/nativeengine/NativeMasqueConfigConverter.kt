@@ -12,7 +12,7 @@ object NativeMasqueConfigConverter {
         val params = parsed.params
         val allowed = setOf(
             "type", "security", "alpn", "sni", "peer", "fp", "path", "host",
-            "headers", "publickey", "address", "dns", "pcs", "vcn", "ech",
+            "headers", "publickey", "address", "dns", "pcs", "vcn",
         )
         require(params.keys.all { it in allowed }) {
             "Unsupported MASQUE options cannot be represented safely."
@@ -31,7 +31,7 @@ object NativeMasqueConfigConverter {
             "MASQUE sni and peer options conflict."
         }
         val fingerprint = params["fp"]?.takeIf { it.isNotBlank() }
-        require(fingerprint == null || fingerprint.lowercase() in FINGERPRINTS) {
+        require(fingerprint == null || (alpn == "h2" && fingerprint.lowercase() in FINGERPRINTS)) {
             "Unsupported MASQUE TLS fingerprint."
         }
         val headers = parseHeaders(params["headers"])
@@ -102,7 +102,6 @@ object NativeMasqueConfigConverter {
             tls.put("pinnedPeerCertSha256", pin)
         }
         params["vcn"]?.takeIf { it.isNotBlank() }?.let { tls.put("verifyPeerCertByName", it) }
-        params["ech"]?.takeIf { it.isNotBlank() }?.let { tls.put("echConfigList", it) }
         stream.put("tlsSettings", tls)
 
         val settings = JSONObject().put("address", parsed.host).put("port", parsed.port)
