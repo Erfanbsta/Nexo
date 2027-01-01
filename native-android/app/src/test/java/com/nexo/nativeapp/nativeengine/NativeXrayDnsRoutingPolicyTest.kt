@@ -160,6 +160,8 @@ class NativeXrayDnsRoutingPolicyTest {
             """{"dns":{"servers":[{"address":""}]}}""",
             """{"dns":{"servers":[{"address":"1.1.1.1","port":65536}]}}""",
             """{"dns":{"servers":[{"address":"1.1.1.1","timeoutMs":-1}]}}""",
+            """{"dns":{"servers":[{"address":"1.1.1.1","timeoutMs":1.0}]}}""",
+            """{"dns":{"servers":[{"address":"1.1.1.1","port":53.0}]}}""",
             """{"dns":{"servers":[{"address":"1.1.1.1","domains":["domain:ok",7]}]}}""",
             """{"dns":{"servers":[{"address":"1.1.1.1","skipFallback":"true"}]}}""",
         )
