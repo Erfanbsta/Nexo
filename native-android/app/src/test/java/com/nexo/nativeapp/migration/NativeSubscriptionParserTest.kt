@@ -84,6 +84,18 @@ class NativeSubscriptionParserTest {
     }
 
     @Test
+    fun parsesBase64WrappedRawXrayJsonWithUtf8Bom() {
+        val json = "\uFEFF" + """{"remarks":"BOM JSON","outbounds":[{"protocol":"vless"}]}"""
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(json.toByteArray())
+
+        val parsed = NativeSubscriptionParser.parse(encoded)
+
+        assertEquals(1, parsed.profiles.size)
+        assertEquals(json.removePrefix("\uFEFF"), parsed.profiles.single().payload)
+        assertEquals("BOM JSON", parsed.profiles.single().displayName)
+    }
+
+    @Test
     fun rejectsBase64SubscriptionWithMalformedUtf8() {
         val encoded = Base64.getEncoder().encodeToString(byteArrayOf(0xC3.toByte(), 0x28))
         val failure = assertThrows(IllegalArgumentException::class.java) {
