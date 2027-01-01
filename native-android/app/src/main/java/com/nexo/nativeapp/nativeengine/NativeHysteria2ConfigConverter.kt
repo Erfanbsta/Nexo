@@ -78,7 +78,8 @@ object NativeHysteria2ConfigConverter {
         require(requestedCongestion !in setOf("reno", "bbr") || (upMbps == null && downMbps == null)) {
             "Hysteria2 brutal bandwidth limits cannot be combined with Reno or BBR congestion."
         }
-        val effectiveCongestion = requestedCongestion ?: if (upMbps != null || downMbps != null) "force-brutal" else null
+        val hasPositiveBandwidth = (upMbps != null && upMbps > 0) || (downMbps != null && downMbps > 0)
+        val effectiveCongestion = requestedCongestion ?: if (hasPositiveBandwidth) "force-brutal" else null
         require(effectiveCongestion != "force-brutal" || (upMbps != null && upMbps > 0)) {
             "Hysteria2 force-brutal congestion requires positive upload bandwidth."
         }
