@@ -22,7 +22,7 @@ internal object NativeFinalMaskEditor {
     fun setFragmentEnabled(raw: String, enabled: Boolean): String {
         val root = parse(raw)
         validateContainers(root)
-        val tcp = field(root, "tcp") as? JSONArray
+        val tcp = readField(root, "tcp") as? JSONArray
         if (enabled) {
             if (findFragment(root) != null) return root.toString()
             val masks = tcp ?: JSONArray().also { putCanonical(root, "tcp", it) }
