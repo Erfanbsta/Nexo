@@ -49,6 +49,19 @@ class NativeSubscriptionImporterTest {
     }
 
     @Test
+    fun detailedImportReportsDuplicateOnlyInputWithoutThrowing() = runBlocking {
+        val link = "vless://123e4567-e89b-12d3-a456-426614174000@one.example:443?type=tcp#One"
+        NativeProfileImporter(repository, cipher).importVlessLink(link)
+
+        val result = NativeSubscriptionImporter(repository, cipher).importContentDetailed(link)
+
+        assertTrue(result.profiles.isEmpty())
+        assertEquals(1, result.alreadyPresentCount)
+        assertEquals(0, result.skippedCount)
+        assertEquals(1, repository.observeProfiles().first().size)
+    }
+
+    @Test
     fun additiveRefreshAddsOnlyNewProfilesAndPreservesExistingMetadata() = runBlocking {
         val existingLink = "vless://123e4567-e89b-12d3-a456-426614174000@one.example:443?type=tcp#One"
         val newLink = "vless://123e4567-e89b-12d3-a456-426614174001@two.example:443?type=tcp#Two"
