@@ -128,6 +128,14 @@ class NativeHysteria2ConfigConverterTest {
         )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
             .getJSONObject("finalmask").getJSONObject("quicParams")
         assertEquals("reno", reno.getString("congestion"))
+
+        val bbrWithoutActiveRates = JSONObject(NativeHysteria2ConfigConverter.convert(
+            "hy2://secret@example.com?nexo-quic-congestion=bbr&upmbps=0&downmbps=0"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+            .getJSONObject("finalmask").getJSONObject("quicParams")
+        assertEquals("bbr", bbrWithoutActiveRates.getString("congestion"))
+        assertFalse(bbrWithoutActiveRates.has("brutalUp"))
+        assertFalse(bbrWithoutActiveRates.has("brutalDown"))
     }
 
     @Test
