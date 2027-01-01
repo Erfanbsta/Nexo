@@ -25,6 +25,7 @@ internal class NativeMasterDnsResource(
     private val session: NativeMasterDnsSession,
 ) : Closeable {
     private val directory = File(service.noBackupFilesDir, DIRECTORY)
+    private val resolverDirectory = File(service.noBackupFilesDir, RESOLVER_DIRECTORY)
     private val socketName = "nexo-masterdns-" + UUID.randomUUID()
     @Volatile private var closed = false
     @Volatile private var sessionInitialized = false
@@ -45,9 +46,12 @@ internal class NativeMasterDnsResource(
             directory.deleteRecursively()
             check(directory.mkdirs()) { "MasterDNS private directory could not be created." }
             val config = File(directory, "client_config.toml")
-            val resolvers = File(directory, "client_resolvers.txt")
+            check(resolverDirectory.isDirectory || resolverDirectory.mkdirs()) {
+                "MasterDNS resolver cache directory could not be created."
+            }
+            val resolvers = File(resolverDirectory, session.resolverCacheFileName())
+            if (!resolvers.isFile) resolvers.writeText(session.resolversFile())
             config.writeText(session.clientToml(socketName))
-            resolvers.writeText(session.resolversFile())
             startProtectServer()
             val started = ProcessBuilder(
                 binary.absolutePath,
@@ -153,6 +157,7 @@ internal class NativeMasterDnsResource(
     companion object {
         const val BINARY = "libmasterdnsvpn.so"
         private const val DIRECTORY = "masterdns-session"
+        private const val RESOLVER_DIRECTORY = "masterdns-resolvers"
         private const val READY_TIMEOUT_MILLIS = 75_000L
     }
 }
