@@ -107,6 +107,14 @@ class NativeHysteria2ConfigConverterTest {
     }
 
     @Test
+    fun zeroBandwidthDoesNotEnableForceBrutalByItself() {
+        val stream = JSONObject(NativeHysteria2ConfigConverter.convert(
+            "hy2://secret@example.com?upmbps=0&downmbps=0"
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("streamSettings")
+        assertFalse(stream.has("finalmask"))
+    }
+
+    @Test
     fun mapsExplicitQuicCongestionAndBbrProfileIntoFinalMask() {
         val bbr = JSONObject(NativeHysteria2ConfigConverter.convert(
             "hy2://secret@example.com?nexo-quic-congestion=bbr&nexo-quic-bbr-profile=aggressive"
