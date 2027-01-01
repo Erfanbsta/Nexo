@@ -439,6 +439,11 @@ internal fun HomeScreen(
         item { Box(Modifier.size(12.dp)) }
         if (tab == 1 && sourceList.isNotEmpty()) item(key = "subscription-collapse-all") {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
+                if (sourceList.size > 1) {
+                    TextButton(enabled = !subscriptions.busy, onClick = { subscriptions.refreshAll(sourceList) }) {
+                        Text("Update all")
+                    }
+                }
                 TextButton(onClick = {
                     collapsedSourceIds = if (collapsedSourceIds.containsAll(sourceList.map { it.id })) emptySet() else sourceList.map { it.id }.toSet()
                 }) {

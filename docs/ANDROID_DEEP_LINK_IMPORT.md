@@ -10,8 +10,10 @@ The Native Android app registers VIEW / BROWSABLE intent filters for the share-l
 - Shadowsocks (ss://)
 - SOCKS (socks://)
 - SOCKS5 (socks5://)
+- Hysteria2 (hysteria2:// and hy2://)
+- WireGuard (wireguard:// and wg://)
 
-Hysteria2 (hysteria2:// / hy2://) is not registered because it is not currently supported by the Native importer. The manifest and NativeProfileShareIntentParser are expected to remain aligned.
+The manifest and NativeProfileShareIntentParser are expected to remain aligned.
 
 When a compatible link is opened from another Android app, Android can offer Nexo as a handler. MainActivity forwards the incoming URI into the Native profile import screen. The existing parser validates the payload, duplicate checks run before persistence, and profile credentials are encrypted before they are saved. Opening a link never bypasses user confirmation, auto-selects a profile, or starts a VPN connection.
 

@@ -8,6 +8,10 @@
 
 ---
 
+## Current execution order (2027-01-01)
+
+The Phase Zero audit, parity matrix, blockers and prioritized tasks are in [NEXO_FULL_CLIENT_AUDIT.md](NEXO_FULL_CLIENT_AUDIT.md). Where the baseline details below differ from it, the audit is newer.
+
 ## 1. Product objective
 
 Make Nexo a dependable Android client that exposes the maximum useful, safe and maintainable set of **client-side capabilities actually supported by the pinned Xray runtime**. Compatibility must be real end-to-end: import, normalize, validate, build canonical Xray JSON, execute through the pinned libXray runtime, and behave correctly in Android's VPN service.

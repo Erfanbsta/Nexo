@@ -26,7 +26,9 @@ internal object NativeXrayMultiplexPolicy {
             val protocol = (field(outbound, "protocol") as? String)?.lowercase(Locale.ROOT)
             if (protocol !in protocols) continue
 
-            require(!hasField(outbound, "mux")) {
+            // Panels commonly export "mux": {"enabled": false}; ignoring that loses nothing.
+            val legacyMux = field(outbound, "mux") as? JSONObject
+            require(legacyMux == null || field(legacyMux, "enabled") != true) {
                 "Legacy Xray outbound mux is ignored by the pinned runtime; use settings.multiplex."
             }
 

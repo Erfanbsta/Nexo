@@ -37,6 +37,11 @@
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>
+            <!-- A system-initiated start is refused, so do not offer Always-on VPN: with
+                 "block connections without VPN" it would cut off the whole phone. -->
+            <meta-data
+                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
+                android:value="false" />
         </service>
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
@@ -56,6 +61,8 @@
                 <data android:scheme="socks5" />
                 <data android:scheme="hysteria2" />
                 <data android:scheme="hy2" />
+                <data android:scheme="wireguard" />
+                <data android:scheme="wg" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

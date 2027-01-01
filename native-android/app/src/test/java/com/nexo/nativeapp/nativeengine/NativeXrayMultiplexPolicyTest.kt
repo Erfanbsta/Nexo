@@ -8,6 +8,13 @@ import org.junit.Test
 
 class NativeXrayMultiplexPolicyTest {
     @Test
+    fun acceptsADisabledLegacyMuxBlock() {
+        NativeXrayMultiplexPolicy.validate(
+            JSONObject("""{"outbounds":[{"protocol":"vmess","mux":{"enabled":false,"concurrency":-1}}]}"""),
+        )
+    }
+
+    @Test
     fun preservesVlessAndVmessMultiplexSettingsThroughSessionAssembly() {
         for (protocol in listOf("vless", "vmess")) {
             val multiplex = """{"maxInnerConns":4,"xudpMaxInnerConns":8,"maxReuseTimes":16,"xudpMaxReuseTimes":32,"xudpProxyUDP443":"allow"}"""

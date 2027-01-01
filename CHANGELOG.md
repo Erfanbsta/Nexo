@@ -1,5 +1,17 @@
 # What's new in Nexo
 
+## Unreleased
+
+### Fixes
+- Domain routing rules (Iran bypass, ad blocking, custom `domain:` and `geosite:` rules) now apply to device traffic; the VPN reads the destination name from HTTP, TLS and QUIC.
+- Local proxy ports in an imported JSON config are reachable only from this device, not from the local network.
+- Opening or sharing a `hysteria2://`, `hy2://` or WireGuard link imports it.
+- JSON configs that contain a disabled legacy `mux` block are no longer rejected.
+- Android no longer offers Always-on VPN for Nexo, which it cannot start and which could block all connections.
+
+### New
+- "Update all" refreshes every subscription.
+
 ## 6.2.0
 
 ### DNS and Xray compatibility
