@@ -169,7 +169,7 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
-    fun rejectsMalformedOrDuplicateImportedInboundLists() {
+    fun rejectsNonEmptyImportedInboundLists() {
         val invalidDocuments = listOf(
             """{"inbounds":[null],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
             """{"inbounds":[{"protocol":"socks"},{"protocol":"http"}],"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
