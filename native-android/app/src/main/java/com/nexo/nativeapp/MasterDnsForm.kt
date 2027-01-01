@@ -41,7 +41,7 @@ internal fun MasterDnsForm(importer: NativeProfileImporter, onSaved: () -> Unit)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         NexoTextField(name, { name = it.take(120) }, "Name", enabled = !saving)
-        NexoTextField(domains, { domains = it.take(2048); error = null }, "Tunnel domain", enabled = !saving)
+        NexoTextField(domains, { domains = it.take(4096); error = null }, "Tunnel domains", minLines = 2, enabled = !saving)
         NexoTextField(key, { key = it.take(256); error = null }, "Encryption key", enabled = !saving)
         Text("Encryption method (must match the server)", style = MaterialTheme.typography.bodyMedium)
         GlassCard {
@@ -52,7 +52,7 @@ internal fun MasterDnsForm(importer: NativeProfileImporter, onSaved: () -> Unit)
         NexoTextField(
             resolvers,
             { resolvers = it.take(16 * 1024); error = null },
-            "DNS resolvers, one per line",
+            "DNS resolvers (IP, IP:port or CIDR; one per line)",
             minLines = 3,
             enabled = !saving,
         )
@@ -65,7 +65,7 @@ internal fun MasterDnsForm(importer: NativeProfileImporter, onSaved: () -> Unit)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         PrimaryButton(
             if (saving) "Saving…" else "Save",
-            enabled = !saving && domains.isNotBlank() && key.isNotBlank(),
+            enabled = !saving && domains.isNotBlank() && (method == 0 || key.isNotBlank()),
             onClick = {
                 saving = true
                 error = null
