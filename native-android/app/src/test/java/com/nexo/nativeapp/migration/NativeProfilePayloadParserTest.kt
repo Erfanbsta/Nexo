@@ -146,6 +146,17 @@ class NativeProfilePayloadParserTest {
     }
 
     @Test
+    fun acceptsUpstreamV2rayNgMasqueWarpShareUriShape() {
+        val link = "masque://my-secret-key@masque.example.com:443/?publickey=my-public-key" +
+            "&address=172.16.0.2%2F32&dns=1.1.1.1&alpn=h3&host=masque.example.com" +
+            "&path=%2Fmasque-path&headers=%7B%22HeaderKey%22%3A%22HeaderVal%22%7D#Test%20Masque"
+        val parsed = NativeProfilePayloadParser.parse(link)
+        assertEquals("Test Masque", parsed.displayName)
+        assertEquals(link, parsed.payload)
+        assertEquals("masque", (parsed as ParsedNativeProfilePayload.GenericShareLink).protocol)
+    }
+
+    @Test
     fun acceptsStandaloneCustomOutboundJsonAndKeepsOriginalPayload() {
         val raw = """{"tag":"custom-edge","protocol":"socks","settings":{"servers":[{"address":"proxy.example","port":1080}]}}"""
         val parsed = NativeProfilePayloadParser.parse(raw)
