@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Current roadmap baseline:** `main` at `6e38582d23826736052093e4f060acff8844bfeb` after PRs #432 and #433; stable release `v6.2.0`. The owner reports a green post-merge build; exact task/run ID was not provided. The v26.12.31 engine pin and provenance are merged. Packaged-runtime config-test/instrumentation and physical-device acceptance remain pending. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
+**Current roadmap baseline:** `main` at `39d26df3d598d178ce0863b9accd989f3c08d62e`; stable release `v6.2.0`. PRs #432–#434 and #439–#442, #444–#445 are merged. The owner reported a successful build after PR #431; no build/test evidence for the post-#434 baseline or the six later code merges was supplied or run in this review. The v26.12.31 engine pin and provenance are merged. Packaged-runtime config-test/instrumentation and physical-device acceptance remain pending. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
 **Pinned engine:** official libXray `v26.12.31`, embedding Xray-core commit `b1ed35bdafa1625a8764fe8df95009fc66df0841`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
@@ -20,8 +20,12 @@ The current source review, stable/pre-release v2rayNG comparison, blockers and p
 | 1 — Xray engine/version maturity | Engine pin and provenance complete | PR #427 merged: official libXray/Xray 26.12.31, AAR checksum, ABI/API inspection and schema updates. Owner reports a green post-merge build. Packaged-runtime golden tests and physical-device acceptance remain pending; do not infer them from a build. |
 | 2 — Protocol completeness | Source implementation slice complete; runtime/device evidence pending | PR #429 adds MASQUE/WARP URI import, standalone Custom Outbound JSON preservation/wrapping, WireGuard remoteDNS mapping and positive/negative parser/resolver fixtures. See PHASE_2_PROTOCOL_COMPLETENESS.md. Exhaustive cross-product/fuzz coverage, packaged-runtime tests and physical-device acceptance remain gates; XDRIVE stays rejected. |
 | 3 — Transport and security completeness | In progress; import compatibility remains evidence-tiered | Continue valid protocol × transport × security combinations, ML-KEM/Vision/REALITY constraints and pinned schema fixtures. No packaged-runtime or device promotion without evidence. |
-| 4 — Advanced Xray features | In progress | Multiplex/XUDP has guided VLESS/VMess controls and Nexo-namespaced link mapping (PR #432). Hysteria2 editor now exposes port-hop interval and upload/download bandwidth in addition to existing Salamander/port-range controls; FinalMask typed controls, Sockopt/Dialer, DNS/routing and observatory remain open. Runtime/device evidence remains pending. |
-| 5–9 | Not complete | Profile editor completion, full UI access, Nexo-exclusive feature audit, security/performance and physical-device acceptance remain in dependency order. |
+| 4 — Advanced Xray features | In progress | Merged PR #432 adds guided VLESS/VMess Multiplex/XUDP controls; #434 adds Hysteria2 hop-interval and bandwidth controls; #441 composes generated mKCP and custom FinalMask safely; #442 corrects the pinned SocketConfig schema; #444 adds typed Fragment controls; #445 adds Hysteria2 QUIC congestion/BBR controls. Remaining FinalMask registries, guided Sockopt/Dialer UI, DNS/routing and observatory lifecycle remain open; packaged-runtime/device evidence is pending. |
+| 5 — Configuration editor and import/export | In progress; incomplete | Guided editors cover core share-link fields, VLESS/VMess Multiplex (merged #432), Hysteria2 hop/bandwidth (#434), typed Fragment (#444) and Hysteria2 QUIC congestion/BBR (#445). Raw JSON remains the escape hatch for advanced settings. Full schema-aware coverage, lossless unknown-field handling, detailed import errors and subscription actions remain open. |
+| 6 — Nexo UI completion | In progress; no redesign planned | Merged PR #440 adds profile search to Home's Local Configs and Subscriptions lists using the existing GlassCard/text style; existing Home, Profiles, Settings, Network, Diagnostics and About surfaces remain. Invalid-profile cleanup, structured diagnostics and other missing advanced controls remain. Extend existing Nexo components only. |
+| 7 — Nexo-exclusive features | In progress | GeoData lifecycle, Iran routing presets, subscription ownership/cleanup, batch ping, traffic, recovery, notifications and preferences exist in source; complete UX, edge-case and device acceptance review remains. |
+| 8 — Security, reliability and performance | Static review partly complete; exit not met | Source review covers VPN/TUN ownership, protected sockets, bounded imports/subscriptions, encrypted profile storage, redacted logs and transactional GeoData. Merged PR #439 now rejects imported Xray inbounds, API/metrics listeners, observatory probes and unsafe access/file logging; its regression fixtures are authored but have not been executed in this review. Full dependency checksums, SBOM, vulnerability scan, licensing review, performance/battery measurements and physical-network tests remain open. |
+| 9 — Final validation and release maturity | Not complete | Packaged libXray config-test, instrumentation, physical-device traffic, DNS/IPv4/IPv6/routing/leak, handover/recovery and exact-release evidence remain pending. |
 
 ## 1. Product objective
 
@@ -230,7 +234,53 @@ Pinned-source evidence for transport mapping is `infra/conf/transport_internet.g
 
 **Exit:** deterministic tests, local-policy precedence, no socket-protection regression and device packet/DNS/routing tests for each advertised feature.
 
-### Phase 5 — Device acceptance and capability publication (P0 release gate)
+### Phase 5 — Complete configuration editor and import/export
+
+Extend the existing guided editor rather than replacing it. Current protocol forms expose common VLESS, VMess, Trojan, Shadowsocks, SOCKS/HTTP, Hysteria2 and WireGuard fields; PR #432 adds VLESS/VMess Multiplex/XUDP controls, and PR #434 adds Hysteria2 hopping/bandwidth controls. Remaining work:
+- Add schema-aware controls for safely supported FinalMask, QUIC and Sockopt options, with explicit Android-safe boundaries.
+- Complete protocol × transport × security dynamic sections and validation messages.
+- Preserve unknown valid JSON fields; reject unsupported/lossy URI fields with precise per-entry reasons.
+- Complete raw JSON editing, canonical round-trip fixtures and import/export/QR/file/URL coverage.
+- Complete subscription actions, optional post-update testing, invalid-profile handling, safe headers/redirects and usage metadata only where source behavior is proven.
+
+**Exit:** every safely supported field is accessible in the existing editor or deliberately retained in raw JSON, with no silent field loss and positive/negative round-trip tests.
+
+### Phase 6 — Nexo UI completion without redesign
+
+Keep the current Nexo colors, cards, typography, icons, navigation, blur and animations. Audit feature discoverability and add only missing controls in the established UI:
+- Profile search, bulk selection/actions and health/latency presentation.
+- Network DNS/routing/rule-set/app-policy controls that match existing settings patterns.
+- Tools for real connection latency, config testing and batch result sorting.
+- Structured diagnostics (runtime/libXray version, ABI, TUN, DNS, socket protection, network handover and recovery) with redaction.
+- About/update center channel and release information consistent with the current About screen.
+
+**Exit:** all completed capabilities have an appropriate, usable entry point without changing Nexo's visual identity.
+
+### Phase 7 — Nexo-exclusive feature completion
+
+Complete the existing Nexo-specific feature set rather than removing it:
+- GeoData source/version/checksum/update/rollback/offline and Iran routing behavior.
+- Subscription lifecycle, ownership, refresh history and safe cleanup.
+- Batch ping/cancellation, traffic monitoring, notifications and connection recovery.
+- Haptics, animation preferences, diagnostics export and encrypted-profile migration safeguards.
+
+**Exit:** each Nexo-exclusive capability has consistent UI, persistence, error handling and documented evidence; device-dependent behavior remains explicitly unverified until tested.
+
+### Phase 8 — Security, reliability and performance
+
+Continue the source-level audit and fix demonstrated defects without weakening existing invariants:
+- Re-audit TUN ownership, socket protection, DNS/leak boundaries, IPv4/IPv6, UDP and underlay handover.
+- Review all import/subscription/GeoData network paths for HTTPS, redirect host policy, timeouts, byte/depth limits, checksum verification and cancellation cleanup.
+- Review encrypted storage, backup/export, secret lifetime and diagnostic redaction.
+- Complete resolved debug/release dependency SHA-256 verification, SBOM, vulnerability/SCA and third-party license review. This requires an authorized controlled Gradle dependency resolution; do not fabricate hashes or claim completion from the direct dependency list.
+- Measure CPU, memory, battery, ping concurrency, large subscriptions and UI responsiveness on representative hardware.
+- Resolve or explicitly contain the remaining local-loopback inbound exposure before claiming a hardened client.
+
+**Current static-review limits:** dependency verification still has a broad trusted-artifacts exception; no complete transitive SBOM or vulnerability scan is recorded; performance/battery measurements and physical-device security tests have not been run. PR #439 is merged and rejects imported Xray inbound services and unmanaged listener/probe/logging features. Its authored regression tests and the resulting runtime behavior still require execution and verification; do not describe those tests as passed.
+
+**Exit:** demonstrated security/reliability defects fixed, supply-chain evidence complete, and performance/device results documented. No claim of leak prevention without packet-level device evidence.
+
+### Phase 9 — Final validation and capability publication (P0 release gate)
 Test representative configurations on physical devices and supported ABIs:
 - each advertised protocol and transport family, including UDP where supported;
 - TLS, REALITY and VLESS encryption modes;

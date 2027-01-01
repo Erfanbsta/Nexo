@@ -63,6 +63,19 @@ The active connection path uses the official in-process libXray binding and Andr
 - Keep the app signing identity and release package IDs unchanged during dependency maintenance.
 - The embedded libXray AAR checksum is the artifact integrity pin; this record makes no claim about tag-signature status. A dedicated `:app:auditNativeXrayElfAlignment` task now parses PT_LOAD alignment in every JNI shared object from the official libXray AAR across both debug and release runtime classpaths. It emits `app/build/reports/native-xray-elf-alignment.txt` and fails if any segment is below 16 KiB. The task has not been run; all-ABI device smoke tests remain open. Build validation and device-level VPN acceptance are separate gates. A successful dependency update or compile does not prove live VPN operation.
 
+## Phase Eight supply-chain status
+
+**Reviewed main baseline:** `39d26df3d598d178ce0863b9accd989f3c08d62e` (PRs #439–#442, #444 and #445 are merged; static source/documentation review only. No Gradle resolution, build or scan was run for this baseline).
+
+- Direct dependencies and toolchain pins are inventoried above.
+- The complete resolved debug/release dependency graph is not available in this static review.
+- Broad trusted-artifacts metadata remains enabled for non-libXray dependencies; the Google Code Scanner artifact is separately trusted rather than SHA-256 pinned.
+- No complete transitive SBOM, OSV/SCA vulnerability scan or comprehensive transitive license review is recorded.
+- The official libXray AAR checksum and generated GeoData hashes are pinned, but they do not establish whole-graph integrity.
+- The Gradle ELF audit task is authored but not executed; final APK ELF alignment and all-ABI device smoke tests remain pending.
+
+These are explicit Phase Eight blockers, not assumed-complete tasks.
+
 ## Dependency verification status
 
 Gradle dependency verification is enabled with metadata verification. The retired legacy Xray AAR has been removed from the dependency graph and its component verification entries have been deleted. The embedded official libXray AAR has a SHA-256 pin in the build script, and the two generated GeoData assets have independent SHA-256 pins. However, the current metadata also contains a broad trusted-artifacts rule for dependencies outside the official libXray AAR, and the Google Code Scanner artifact is individually trusted rather than hash-pinned. Therefore the repository does **not yet enforce per-artifact SHA-256 verification for the entire dependency graph**.

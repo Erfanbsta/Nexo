@@ -4,7 +4,7 @@
 
 | Item | Reviewed |
 |---|---|
-| Nexo baseline | `main` at `7c44f8e0f3ecdf150cf72864e05429300c699cce` (PR #427 merged; stable `v6.2.0`) |
+| Nexo baseline | `main` at `39d26df3d598d178ce0863b9accd989f3c08d62e` (stable `v6.2.0`; PRs #432–#434, #439–#442 and #444–#445 merged) |
 | Pinned engine | official libXray `v26.12.31`; embedded Xray-core `b1ed35bdafa1625a8764fe8df95009fc66df0841` |
 | Xray latest stable | `v26.12.31`, published 2026-12-31; GitHub marks it non-prerelease |
 | v2rayNG stable | `2.3.15`, commit `57907cf354d9769200ed4717b4430d605abe0952`, published 2026-11-01 |
@@ -12,7 +12,7 @@
 
 This is a **static source review**. Nothing was built, tested, run on a device or measured for this document.
 
-This is a **source-level audit**, not runtime or device acceptance. The post-merge review additionally inspected `MainActivity`, `HomeScreen`, `NativeProfileEditScreen`, `NativeProfileImportScreen`, `NativeNewConfigScreen`, `NativeSettingsScreen`, `NativeNetworkSettingsScreen`, `NativeLogsScreen`, `NativeAboutScreen`, `NativeXrayVpnService`, `ConnectionController`, `NativeXrayConfigAssembler`, the DNS/routing, FinalMask and socket policies, subscription fetch/import/repository paths, and the libXray provenance. No build or test was run during this review. The owner reports a green post-merge build after PR #427; the exact task/run identifier was not provided. No GitHub Actions run is associated with merge commit `7c44f8e`, and the packaged-runtime instrumentation suite and physical-device traffic tests remain unverified.
+This is a **source-level audit**, not runtime or device acceptance. The reviewed main commit is `39d26df3d598d178ce0863b9accd989f3c08d62e`. The source review includes the app screens, VPN service, connection controller, Xray assembler, DNS/routing, FinalMask and socket policies, subscription paths and libXray provenance. PRs #439–#442 and #444–#445 have since been merged. No build or test was run during this documentation refresh. The owner reported a successful build after PR #431; no build/test evidence for the post-#434 baseline or these later merges was supplied or run here. Packaged-runtime instrumentation and physical-device traffic remain unverified.
 
 Happ, Hiddify and NekoBox were not source-audited in this pass; use them as targeted references during the relevant feature PRs rather than treating them as completed parity reviews. Performance/battery measurements, full accessibility review, dependency vulnerability/SBOM work and complete licensing review belong to Phase Eight and remain open.
 
@@ -21,8 +21,8 @@ Happ, Hiddify and NekoBox were not source-audited in this pass; use them as targ
 | Area | Source reviewed | Current capability / finding |
 |---|---|---|
 | Navigation and app shell | `MainActivity.kt` | Home, new config, import profile, edit profile, Settings, Network settings, Logs and About routes; animated navigation and existing Nexo bottom bar remain the product shell. |
-| Home and profiles | `HomeScreen.kt`, `MainActivity.kt` | Profile list/selection, subscription grouping/collapse, local and subscription profile sorting, ping batch/cancel, import entry points (clipboard, QR, file, manual), single-source and update-all actions, edit/export/duplicate/delete flows. Profile search and invalid-profile removal after a test are absent. |
-| Profile editor/import | `NativeProfileEditScreen.kt`, `NativeProfileImportScreen.kt`, `NativeNewConfigScreen.kt`, `NativeProfilePayloadParser.kt`, `NativeProfileExporter.kt` | Guided share-link editor with raw JSON advanced input, validation/test action, QR/copy export, name/group editing, duplicate/delete and import from link/Base64/WireGuard text/JSON. It is not yet a schema-aware editor for every Xray advanced setting; unsupported import entries are counted but detailed per-entry reasons are not surfaced in the Home completion message. |
+| Home and profiles | `HomeScreen.kt`, `MainActivity.kt` | Profile list/selection, subscription grouping/collapse, local and subscription profile sorting, ping batch/cancel, import entry points (clipboard, QR, file, manual), single-source and update-all actions, edit/export/duplicate/delete flows. Merged PR #440 adds search across local and subscription profile display name, group and protocol; invalid-profile removal after a test remains absent. |
+| Profile editor/import | `NativeProfileEditScreen.kt`, `NativeProfileImportScreen.kt`, `NativeNewConfigScreen.kt`, `NativeProfilePayloadParser.kt`, `NativeProfileExporter.kt`, `ConfigForm.kt` | Guided share-link editor with raw JSON advanced input, validation/test action, QR/copy export, name/group editing, duplicate/delete and import from link/Base64/WireGuard text/JSON. Merged PR #432 adds guided VLESS/VMess Multiplex/XUDP controls; #434 adds Hysteria2 hopping/bandwidth controls; #444 adds typed Fragment fields; #445 adds Hysteria2 QUIC congestion/BBR fields. Full schema-aware advanced coverage remains incomplete; unsupported import entries are counted but detailed per-entry reasons are not surfaced in the Home completion message. |
 | Connection and service lifecycle | `ConnectionController.kt`, `NativeXrayVpnService.kt`, `NativeVpnSessionCoordinator.kt`, `NativeVpnSessionResourceGroup.kt` | One explicit consent-checked bound-service startup path; implicit `ACTION_START` fails closed; foreground state precedes TUN/resource setup; one resource owner serializes cleanup; authenticated packet-path readiness is required before Connected; startup failures roll back. A degraded session retains its TUN until explicit stop/reconnect. |
 | Network handover | `NativeXrayVpnService.kt`, `NativeLibXrayRuntimeResource.kt` | Android underlying-network metadata is tracked and selected physical DNS resolution is session-scoped. Existing Xray sockets are not migrated when the underlying network changes; recovery is a separate reconnect/probe-gated operation. Physical handover and no-leak behavior are not device-verified. |
 | Network settings | `NativeNetworkSettingsScreen.kt`, `NativeXrayDnsPolicy.kt`, `NativeXrayRoutingPolicy.kt` | DNS profile presets/custom DoH endpoint + bootstrap, routing presets/custom text rules, per-app exclusion list and subscription User-Agent. No include-only app mode, user-selectable IPv6 policy or MTU control is exposed. |
@@ -33,9 +33,9 @@ Happ, Hiddify and NekoBox were not source-audited in this pass; use them as targ
 ### Engine-policy source review
 
 - `NativeXrayFinalMaskPolicy.kt` now uses the v26.12.31 TCP/UDP registries and typed bounded checks for the implemented mask settings, including Header-Custom, Filter, Proxy Protocol, Fragment, Noise, Salamander, Tsudoku, XDNS, Xicmp, TURN, XMC, Realm and UDPHop. QUIC parameter bounds and selected transport incompatibilities are checked. This is a preflight policy; it is not a generic editor or runtime/device evidence.
-- `NativeXraySocketPolicy.kt` restricts the pinned sockopt key set, validates TCP Fast Open representations, custom sockopts, Happy Eyeballs and bounded scalar/enum fields. Android socket ownership and `VpnService.protect` remain authoritative. Imported custom socket settings still require packaged-runtime and device behavior evidence.
+- `NativeXraySocketPolicy.kt` restricts the pinned SocketConfig key set, custom sockopts, Happy Eyeballs and bounded scalar/enum fields. Merged PR #442 corrects the schema to accept Xray's int32 `tfo` and `receiveOriginalDestAddress`, with positive/negative fixtures authored but not executed in this review. Android socket ownership and `VpnService.protect` remain authoritative. Imported custom socket settings still require packaged-runtime and device behavior evidence.
 - `NativeXrayDnsRoutingPolicy.kt` checks bounded DNS fields, query strategies, rule targets/references, balancer types/selectors and `userLevel`. The native TUN path rejects routing script and balancer health strategies that require an Observatory lifecycle Nexo does not own.
-- The raw JSON assembler rewrites imported inbounds to loopback and removes TLS certificate-bypass flags. Loopback services remain reachable by other apps on the same device; imported inbounds are not a supported profile feature and should be removed or explicitly disabled in a later hardening change. The effects of imported `log`, `api` and `metrics` sections still need a dedicated source/runtime review.
+- Merged PR #439 removes the imported-inbound loopback rewrite and rejects non-empty imported inbounds, API/metrics listeners, observatory probes and unsafe access/file logging. This closes the identified unmanaged-listener exposure at the assembler policy boundary. Regression fixtures are authored but have not been executed in this review; packaged-runtime and device verification remain pending.
 
 ## v2rayNG stable versus pre-release comparison
 
@@ -50,8 +50,8 @@ The prior parity table described v2rayNG generically and therefore hid important
 | Routing rule sets | Existing routing rules | Import rule sets from network URL, clipboard and QR | GeoIP/GeoSite updater and text rules exist; no general remote rule-set URL/QR importer |
 | Hysteria2 port hopping | Existing Hysteria2 support | Adds global port-hopping interval setting | Per-config Hysteria2/UDPHop mapping and validation exist; no global interval preference/editor |
 | XDRIVE | Not listed in stable release notes | XDRIVE transport editor support | Intentionally rejected pending Android storage/network lifecycle and security design |
-| Multiplex | Mux available in server settings | Mux settings moved to per-profile controls | Raw JSON VLESS/VMess only; no guided editor controls and no passing packaged config-test recorded |
-| WireGuard | Adds `remoteDNS` field | No new WireGuard change called out | WireGuard link/.conf import exists; exact remoteDNS mapping and runtime behavior need a dedicated fixture/review |
+| Multiplex | Mux available in server settings | Mux settings moved to per-profile controls | PR #432 adds guided VLESS/VMess Multiplex/XUDP controls and a Nexo-namespaced link extension; source fixtures authored but not executed; no passing packaged config-test recorded |
+| WireGuard | Adds `remoteDNS` field | No new WireGuard change called out | PR #429 maps `remoteDNS` from share links and wg-quick configs; parser/converter/resolver fixtures are authored, but packaged-runtime and device UDP/DNS behavior remain unverified |
 | Platform UI | Compose migration and phone UI | Android TV screens and UI updates | Native Compose phone UI with Nexo identity; Android TV is not a current target |
 
 This comparison is feature-oriented, not a line-by-line audit of every v2rayNG screen or every upstream class. Release notes are cross-checked against source for MASQUE parsing, custom outbound parsing, XDRIVE transport fields, subscription usage metadata and the profile editor. Do not infer that a v2rayNG feature is safe or directly portable to Nexo.
@@ -79,7 +79,7 @@ Status: **Yes**, **Partial** (works with limits or raw JSON only), **No**. "Yes"
 | MASQUE share link | Yes (`MasqueFmt`) | Partial | Raw JSON only |
 | Custom JSON config / outbound | Yes | Yes | |
 | RAW, WS, gRPC, HTTPUpgrade, XHTTP, mKCP, TLS, REALITY | Yes | Yes | Per-combination runtime evidence is in the compatibility matrix |
-| Multiplex / XUDP controls | Yes | Partial | Raw JSON only |
+| Multiplex / XUDP controls | Yes | Partial | Guided VLESS/VMess editor controls and Nexo-namespaced link mapping in merged PR #432; source fixtures authored but not executed; no packaged-runtime evidence |
 | Fragment | Global setting | Partial | Per config |
 | Sniffing | Setting | Yes | Always on, route only; no setting |
 | Routing domain strategy setting | Yes | No | |
