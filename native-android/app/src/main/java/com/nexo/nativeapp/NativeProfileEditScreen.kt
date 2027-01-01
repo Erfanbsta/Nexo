@@ -85,10 +85,10 @@ internal fun NativeProfileEditScreen(
             if (NativeMasterDnsLink.isLink(initialPayload)) NativeMasterDnsLink.decode(initialPayload) else null
         }.getOrNull()
     }
-    var masterDnsDomains by remember(initialPayload) { mutableStateOf(initialMasterDns?.domains?.joinToString("\\n").orEmpty()) }
+    var masterDnsDomains by remember(initialPayload) { mutableStateOf(initialMasterDns?.domains?.joinToString("\n").orEmpty()) }
     var masterDnsKey by remember(initialPayload) { mutableStateOf(initialMasterDns?.encryptionKey.orEmpty()) }
     var masterDnsMethod by remember(initialPayload) { mutableStateOf(initialMasterDns?.encryptionMethod ?: 1) }
-    var masterDnsResolvers by remember(initialPayload) { mutableStateOf(initialMasterDns?.resolvers?.joinToString("\\n").orEmpty()) }
+    var masterDnsResolvers by remember(initialPayload) { mutableStateOf(initialMasterDns?.resolvers?.joinToString("\n").orEmpty()) }
     var advancedOpen by remember { mutableStateOf(fields == null && initialMasterDns == null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -103,10 +103,10 @@ internal fun NativeProfileEditScreen(
 
     // An untouched form keeps the stored link byte for byte.
     val masterDnsDirty = initialMasterDns != null && (
-        masterDnsDomains != initialMasterDns.domains.joinToString("\\n") ||
+        masterDnsDomains != initialMasterDns.domains.joinToString("\n") ||
             masterDnsKey != initialMasterDns.encryptionKey ||
             masterDnsMethod != initialMasterDns.encryptionMethod ||
-            masterDnsResolvers != initialMasterDns.resolvers.joinToString("\\n")
+            masterDnsResolvers != initialMasterDns.resolvers.joinToString("\n")
         )
     fun parsed(): ConfigDraft? = ConfigDraft.fromLink(base)?.copy(name = fields?.name.orEmpty())
     fun payload(): String {
