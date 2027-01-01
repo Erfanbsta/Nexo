@@ -430,6 +430,9 @@ class NativeXraySessionConfig internal constructor(
             JSONObject().put("tag", PROXY_ONLY_INBOUND_TAG).put("listen", "127.0.0.1")
                 .put("port", port).put("protocol", "socks")
                 .put("settings", JSONObject().put("auth", "noauth").put("udp", true))
+                .put("sniffing", JSONObject().put("enabled", true)
+                    .put("destOverride", JSONArray().put("http").put("tls").put("quic"))
+                    .put("routeOnly", true))
         ))
         val routing = config.optJSONObject("routing") ?: JSONObject().also { config.put("routing", it) }
         val oldRules = routing.optJSONArray("rules") ?: JSONArray()
