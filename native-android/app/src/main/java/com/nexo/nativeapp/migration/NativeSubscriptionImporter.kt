@@ -19,13 +19,19 @@ class NativeSubscriptionImporter(
     private val cipher: ProfilePayloadCipher,
 ) {
     suspend fun importContent(content: String): List<ProfileReference> =
-        importContentDetailed(content).profiles
+        importContentDetailed(content).also {
+            // Preserve the legacy API's duplicate-only failure behavior.
+            require(it.profiles.isNotEmpty()) { "Subscription contains a profile that is already imported." }
+        }.profiles
 
     suspend fun importContentDetailed(content: String): SubscriptionImportResult {
         val outcome = importValidatedContent(content)
-        // Already imported entries are left alone; it is only an error when nothing is new.
-        require(outcome.profiles.isNotEmpty()) { "Subscription contains a profile that is already imported." }
-        return SubscriptionImportResult(outcome.profiles, outcome.skippedCount)
+        // Detailed callers can show duplicate-only results instead of reporting a false import error.
+        return SubscriptionImportResult(
+            profiles = outcome.profiles,
+            alreadyPresentCount = outcome.alreadyPresentCount,
+            skippedCount = outcome.skippedCount,
+        )
     }
 
     /**
@@ -138,6 +144,7 @@ class NativeSubscriptionImporter(
 
 data class SubscriptionImportResult(
     val profiles: List<ProfileReference>,
+    val alreadyPresentCount: Int,
     val skippedCount: Int,
 )
 
