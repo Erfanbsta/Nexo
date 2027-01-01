@@ -130,6 +130,55 @@ class NativeXrayDnsRoutingPolicyTest {
         invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
     }
 
+
+    @Test
+    fun rejectsMalformedDnsAndRoutingSectionTypes() {
+        listOf(
+            """{"dns":[]}""",
+            """{"dns":"1.1.1.1"}""",
+            """{"dns":null}""",
+            """{"routing":[]}""",
+            """{"routing":"direct"}""",
+            """{"routing":null}""",
+        ).forEach { config ->
+            assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(config))
+        }
+    }
+
+    @Test
+    fun validatesNameserverShorthandAndAdvancedObjectShapes() {
+        val valid = listOf(
+            """{"dns":{"servers":["1.1.1.1","https://dns.google/dns-query"]}}""",
+            """{"dns":{"servers":[{"address":"https://dns.google/dns-query","port":443,"timeoutMs":18446744073709551615,"skipFallback":true,"domains":["domain:example.com"],"expectedIPs":"geoip:private","serveExpiredTTL":4294967295}]}}""",
+        )
+        valid.forEach { assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+
+        val invalid = listOf(
+            """{"dns":{"servers":[7]}}""",
+            """{"dns":{"servers":[null]}}""",
+            """{"dns":{"servers":[{}]}}""",
+            """{"dns":{"servers":[{"address":""}]}}""",
+            """{"dns":{"servers":[{"address":"1.1.1.1","port":65536}]}}""",
+            """{"dns":{"servers":[{"address":"1.1.1.1","timeoutMs":-1}]}}""",
+            """{"dns":{"servers":[{"address":"1.1.1.1","domains":["domain:ok",7]}]}}""",
+            """{"dns":{"servers":[{"address":"1.1.1.1","skipFallback":"true"}]}}""",
+        )
+        invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
+    }
+
+    @Test
+    fun validatesDnsHostMappingValueShapes() {
+        assertTrue(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"dns":{"hosts":{"one.example":"192.0.2.1","two.example":["192.0.2.2","2001:db8::2"]}}}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"dns":{"hosts":{"broken.example":[1,2]}}}"""
+        ))
+        assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(
+            """{"dns":{"hosts":{"broken.example":{}}}}"""
+        ))
+    }
+
     @Test
     fun directPolicyRejectsMalformedDnsAndRoutingContainers() {
         assertFalse(runCatching {
