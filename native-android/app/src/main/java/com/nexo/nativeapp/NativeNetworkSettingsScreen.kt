@@ -377,6 +377,8 @@ private fun SplitTunnellingEditor(
             query.isBlank() || label.contains(query, ignoreCase = true) ||
                 packageName.contains(query, ignoreCase = true)
         }
+        val selectAllPackages = selected + filteredApps.map { it.first }
+        val canSelectAll = filteredApps.any { it.first !in selected } && selectAllPackages.size <= 2048
         NexoDialog(
             onDismissRequest = { pickerOpen = false },
             title = { Text("Select installed apps") },
@@ -388,10 +390,9 @@ private fun SplitTunnellingEditor(
                         NexoTextField(query, { query = it.take(100) }, "Search apps")
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             TextButton(
-                                enabled = filteredApps.isNotEmpty() && (selected.size < 2048 || filteredApps.any { it.first !in selected }),
+                                enabled = canSelectAll,
                                 onClick = {
-                                    val updated = (selected + filteredApps.map { it.first }).take(2048).toSortedSet()
-                                    onValueChange(updated.joinToString("\\n"))
+                                    onValueChange(selectAllPackages.toSortedSet().joinToString("\n"))
                                 },
                             ) { Text("Select all") }
                             TextButton(
@@ -399,7 +400,9 @@ private fun SplitTunnellingEditor(
                                 onClick = { onValueChange("") },
                             ) { Text("Clear all") }
                         }
-                        if (selected.size >= 2048) Text("Maximum of 2048 selected apps reached.", style = MaterialTheme.typography.bodySmall)
+                        if (selectAllPackages.size > 2048 || selected.size >= 2048) {
+                            Text("The app selection limit is 2048. Clear some selections to add more.", style = MaterialTheme.typography.bodySmall)
+                        }
                         filteredApps.forEach { (packageName, label) ->
                             Row(
                                 Modifier.fillMaxWidth()
