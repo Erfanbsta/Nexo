@@ -101,13 +101,14 @@ Pinned-source findings are recorded in `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_
 |---|---|---|---|---|
 | VLESS/VMess Multiplex + XUDP | Guided VLESS/VMess editor; Nexo-namespaced `nexo-mux-*` extension translated to `settings.multiplex`; raw Xray JSON policy remains active | Import-supported | Converter/editor round-trip positive and negative fixtures plus PR #406 packaged libXray golden fixtures authored, not executed | No physical-device evidence |
 | FinalMask TCP/UDP registries + selected settings/QUIC semantic gate | `NativeXrayFinalMaskPolicy` checks pinned registries, Fragment/Noise/UDPHop settings, QUIC rates/bounds and XHTTP congestion restriction | Import-supported (partial schema gate; not full mask support) | JVM fixtures authored in PRs #409/#410; not executed; packaged libXray config-test not recorded | No physical-device evidence |
+| Xray SocketConfig preflight | `NativeXraySocketPolicy` validates pinned protobuf JSON fields including int32 `tfo`, Android-sensitive socket settings, customSockopt and Happy Eyeballs; unsupported fields are rejected | Import-supported (preflight only; no guided controls or Android runtime acceptance) | Pinned schema cross-check against Xray-core `transport/internet/config.pb.go`; new positive/negative JVM fixtures authored, not executed | No physical-device evidence |
 
 FinalMask has a bounded registry/container/QUIC gate from PR #409, extended by PR #410 with Fragment/Noise settings, QUIC rate checks and the UDP `udphop` mask schema. The Hysteria2 converter now emits Salamander and port hopping under `finalmask.udp` (`udphop` with `intervalRemote` and `remotePorts`), while bandwidth remains in `quicParams`; it rejects download-only force-brutal configuration. Other mask schemas and transport-specific pairings remain incomplete. All these paths remain Import-supported until packaged libXray config-test evidence exists. Sockopt, DNS and routing remain incomplete; see the audit for exact upstream fields and Nexo boundaries.
 
 - VLESS/VMess Mux, XUDP, concurrency, padding and reuse limits.
 - FinalMask types and protocol-specific interactions.
 - Hysteria congestion control, QUIC parameters, UDP port hopping, bandwidth limits and Salamander obfuscation.
-- Socket options, interface binding, marks, TCP Fast Open, Happy Eyeballs and Android underlay policy.
+- Socket options, interface binding, marks, TFO (`tfo` in the pinned schema), Happy Eyeballs and Android underlay policy. The old `tcpFastOpen` spelling is not an Xray SocketConfig field and must be rejected.
 - DNS servers, DoH/DoT, bootstrap resolution, hosts, query strategy and fallback behavior.
 - Routing rules, rule precedence, balancers, observatory and health checks.
 - GeoIP/Geosite asset versions, checksums, update/rollback and offline behavior.
