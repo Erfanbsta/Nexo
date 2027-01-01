@@ -110,6 +110,8 @@ private fun com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.O
             "Select a config before connecting."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.InvalidSplitTunnelPolicy ->
             "The saved split-tunnel app selection is invalid."
+        com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.ProxyOnlyUnsupportedProfile ->
+            "Proxy Only cannot be used with MasterDNS tunnel profiles."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.InvalidDnsPolicy ->
             "The saved DNS settings are invalid."
         com.nexo.nativeapp.nativeengine.NativeVpnSessionPreparationUseCase.Outcome.InvalidRoutingPolicy ->
