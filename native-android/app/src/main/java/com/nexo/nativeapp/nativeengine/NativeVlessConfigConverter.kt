@@ -32,6 +32,7 @@ object NativeVlessConfigConverter {
         val settings = JSONObject().put("vnext", JSONArray().put(
             JSONObject().put("address", parsed.host).put("port", parsed.port).put("users", JSONArray().put(user))
         ))
+        NativeXrayMultiplexPolicy.fromShareParams("vless", params)?.let { settings.put("multiplex", it) }
         return NativeStreamSettings.config("vless", settings, stream)
     }
 }

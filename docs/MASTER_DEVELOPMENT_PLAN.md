@@ -1,7 +1,7 @@
 # Nexo — Xray Full Compatibility & Development Plan
 
 **Single source of truth · Replaces the previous master development roadmap**  
-**Current roadmap baseline:** `main` at `7c44f8e0f3ecdf150cf72864e05429300c699cce` after PR #427; stable release `v6.2.0`. The owner reports a green post-merge build; exact task/run ID was not provided. The v26.12.31 engine pin and provenance are merged. Packaged-runtime config-test/instrumentation and physical-device acceptance remain pending. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
+**Current roadmap baseline:** `main` at `5e786c5b5575d6eef0fcc0b8e25cb1a977fb9374` after PR #431; stable release `v6.2.0`. The owner reports a green post-merge build; exact task/run ID was not provided. The v26.12.31 engine pin and provenance are merged. Packaged-runtime config-test/instrumentation and physical-device acceptance remain pending. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
 **Pinned engine:** official libXray `v26.12.31`, embedding Xray-core commit `b1ed35bdafa1625a8764fe8df95009fc66df0841`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
@@ -19,7 +19,9 @@ The current source review, stable/pre-release v2rayNG comparison, blockers and p
 | 0 — Full repository and competitor audit | Audit baseline complete; targeted reviews remain iterative | Nexo screens/navigation, service lifecycle, FinalMask/Sockopt/DNS-routing policies, v2rayNG 2.3.15 stable vs 2.4.10 pre-release, pinned Xray and gap ledger documented. Happ/Hiddify/NekoBox, performance, battery, accessibility, vulnerability/SBOM and full licensing reviews are deferred to the relevant later phases. |
 | 1 — Xray engine/version maturity | Engine pin and provenance complete | PR #427 merged: official libXray/Xray 26.12.31, AAR checksum, ABI/API inspection and schema updates. Owner reports a green post-merge build. Packaged-runtime golden tests and physical-device acceptance remain pending; do not infer them from a build. |
 | 2 — Protocol completeness | Source implementation slice complete; runtime/device evidence pending | PR #429 adds MASQUE/WARP URI import, standalone Custom Outbound JSON preservation/wrapping, WireGuard remoteDNS mapping and positive/negative parser/resolver fixtures. See PHASE_2_PROTOCOL_COMPLETENESS.md. Exhaustive cross-product/fuzz coverage, packaged-runtime tests and physical-device acceptance remain gates; XDRIVE stays rejected. |
-| 3–9 | Not started as complete phases | Continue in dependency order after protocol audit and implementation. |
+| 3 — Transport and security completeness | In progress; import compatibility remains evidence-tiered | Continue valid protocol × transport × security combinations, ML-KEM/Vision/REALITY constraints and pinned schema fixtures. No packaged-runtime or device promotion without evidence. |
+| 4 — Advanced Xray features | In progress | Multiplex/XUDP now has guided VLESS/VMess editor controls and Nexo-namespaced link round-trip mapping in the current PR; FinalMask variants, Sockopt/Dialer, DNS/routing, observatory and remaining advanced controls are still open. Runtime/device evidence remains pending. |
+| 5–9 | Not complete | Profile editor completion, full UI access, Nexo-exclusive feature audit, security/performance and physical-device acceptance remain in dependency order. |
 
 ## 1. Product objective
 
@@ -149,7 +151,7 @@ Provider-supplied JSON or subscription options must be schema-validated, bounded
 
 ## 7. Current source-level findings and verified baseline
 
-- PR #405 implements the first bounded Multiplex/XUDP integration step: static validation of raw-JSON VLESS/VMess `settings.multiplex`, non-negative pinned int16/int32 pool/reuse fields, UDP/443 enum, duplicate aliases and rejection of ignored legacy `outbound.mux`. It intentionally does not add non-standard share-link parameters or a UI editor. JVM fixtures are authored but have not been executed. PR #406 adds Android instrumentation golden tests against the packaged libXray `testXray` API, but they have not been executed; no passing packaged-runtime config-test or device evidence exists. Keep the matrix status Import-supported until those gates pass.
+- PRs #405/#406 add the static Multiplex/XUDP policy and optional packaged-libXray golden instrumentation fixtures. The current follow-up adds guided VLESS/VMess editor controls and the explicitly Nexo-namespaced `nexo-mux-*` URI extension, translated into Xray's `settings.multiplex` object. This extension is Nexo-owned, not a third-party URI convention. Source/JVM fixtures are authored but not executed; packaged-runtime config-test and device evidence remain absent. Keep the matrix status Import-supported until those gates pass.
 
 The following status is tied to the pinned engine and the exact repository commits listed here. The compatibility matrix in `docs/XRAY_COMPATIBILITY_MATRIX.md` is the capability ledger; this section records only current findings and open gates.
 

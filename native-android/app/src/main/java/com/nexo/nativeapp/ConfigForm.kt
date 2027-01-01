@@ -225,6 +225,45 @@ internal fun ConfigForm(draft: ConfigDraft, enabled: Boolean, onChange: (ConfigD
                 field("finalMask (JSON)", "fm", limit = 8192)
             }
         }
+
+        if (protocol == ConfigProtocol.VLESS || protocol == ConfigProtocol.VMESS) {
+            val muxEnabled = draft.param("nexo-mux-enabled") == "true"
+            SectionCaption("Multiplex & XUDP")
+            GlassCard {
+                SwitchRow(
+                    "Enable Multiplex",
+                    muxEnabled,
+                    { checked ->
+                        val next = if (checked) {
+                            draft.with("nexo-mux-enabled", "true")
+                                .with("nexo-mux-max-inner-conns", "4")
+                                .with("nexo-mux-xudp-max-inner-conns", "8")
+                                .with("nexo-mux-max-reuse-times", "0")
+                                .with("nexo-mux-xudp-max-reuse-times", "0")
+                                .with("nexo-mux-udp443", "reject")
+                        } else {
+                            draft.copy(params = draft.params.filterKeys { !it.startsWith("nexo-mux-") })
+                        }
+                        onChange(next)
+                    },
+                    enabled = enabled,
+                    supporting = "Connection pooling and XUDP for VLESS/VMess. Disabled by default.",
+                )
+                if (muxEnabled) {
+                    field("Max inner connections", "nexo-mux-max-inner-conns", KeyboardType.Number, 5)
+                    field("XUDP max inner connections", "nexo-mux-xudp-max-inner-conns", KeyboardType.Number, 5)
+                    field("Max reuse times", "nexo-mux-max-reuse-times", KeyboardType.Number, 10)
+                    field("XUDP max reuse times", "nexo-mux-xudp-max-reuse-times", KeyboardType.Number, 10)
+                    choice("XUDP UDP/443", "nexo-mux-udp443", listOf("reject", "allow", "skip"), "reject")
+                    Text(
+                        "These are Nexo profile settings translated to Xray's settings.multiplex schema. They are not third-party share-link parameters.",
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
     }
 }
 

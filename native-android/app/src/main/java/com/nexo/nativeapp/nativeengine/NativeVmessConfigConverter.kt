@@ -54,7 +54,11 @@ object NativeVmessConfigConverter {
                 params[key.lowercase()] = profile.optString(key)
             }
         }
-        for (key in listOf("sni", "fp", "alpn", "pbk", "sid", "spx", "pcs", "vcn", "ech", "extra", "fm")) {
+        for (key in listOf(
+            "sni", "fp", "alpn", "pbk", "sid", "spx", "pcs", "vcn", "ech", "extra", "fm",
+            "nexo-mux-enabled", "nexo-mux-max-inner-conns", "nexo-mux-xudp-max-inner-conns",
+            "nexo-mux-max-reuse-times", "nexo-mux-xudp-max-reuse-times", "nexo-mux-udp443",
+        )) {
             params[key] = profile.optString(key)
         }
         return build(
@@ -89,6 +93,7 @@ object NativeVmessConfigConverter {
         val settings = JSONObject().put("address", host).put("port", port).put("id", id)
             // Xray treats the legacy "none"/"zero" names as automatic selection.
             .put("security", if (cipher == "none" || cipher == "zero") "auto" else cipher)
+        NativeXrayMultiplexPolicy.fromShareParams("vmess", params)?.let { settings.put("multiplex", it) }
         return NativeStreamSettings.config("vmess", settings, stream)
     }
 

@@ -3,7 +3,7 @@
 **Engine pin:** official libXray `v26.12.31`  
 **Embedded Xray-core:** `b1ed35bdafa1625a8764fe8df95009fc66df0841`  
 **Last source review:** 2027-01-01  
-**Current repository baseline:** `823dbc423ffd70fa1ae070077f624cc76fd27ae5` (PR #427 merged; owner reports a green post-merge build; packaged-runtime and device acceptance remain pending)  
+**Reviewed repository baseline:** `5e786c5b5575d6eef0fcc0b8e25cb1a977fb9374` (main after PR #431; owner reports the post-#431 build was successful; no independent build was run in this review)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
 **Phase 1 note:** The v26.12.31 engine pin and source-level Tsudoku/`userLevel` schema updates are merged in PR #427. The owner reports a green post-merge build; no packaged-runtime or device evidence is recorded, so capability states remain conservative.
 
@@ -95,11 +95,11 @@ Validation run #694 on commit `210d2c46b444f9059f190d8f9b8bc4f6d5902b96` passed 
 
 ## Advanced Xray capabilities — source audit and implementation in progress
 
-Pinned-source findings are recorded in `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`. These are schema facts, not runtime/device acceptance. PR #405 adds a Nexo-side static policy for raw-JSON VLESS/VMess `settings.multiplex`: it preserves valid settings, bounds the four numeric pool/reuse fields to the pinned signed integer widths (int16 for inner-connection pools and int32 for reuse counts), validates the XUDP UDP/443 policy, and rejects the legacy ignored outbound-level `mux` field. It does not add URI parameters, a UI editor, packaged-runtime config-test evidence, or device evidence. Multiplex/XUDP therefore remains Import-supported only.
+Pinned-source findings are recorded in `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`. These are schema facts, not runtime/device acceptance. PR #405 adds a Nexo-side static policy for raw-JSON VLESS/VMess `settings.multiplex`; PR #406 adds optional packaged-libXray golden instrumentation fixtures. This follow-up adds guided VLESS/VMess editor controls and a Nexo-namespaced `nexo-mux-*` share-link extension, translated explicitly into the pinned Xray `settings.multiplex` object. The extension is not presented as a third-party URI standard. Positive/negative converter and editor round-trip fixtures are authored; none have been executed. Multiplex/XUDP therefore remains Import-supported only.
 
 | Advanced capability | Nexo path | Status | Runtime config-test evidence | Physical-device evidence |
 |---|---|---|---|---|
-| VLESS/VMess Multiplex + XUDP | Raw Xray JSON `outbounds[].settings.multiplex`; `NativeXrayMultiplexPolicy` validates the pinned field set and rejects ignored `outbounds[].mux` | Import-supported | Static policy and JVM fixtures authored in PR #405; packaged libXray golden tests authored in PR #406 for VLESS/VMess and UDP/443 modes, not executed | No physical-device evidence |
+| VLESS/VMess Multiplex + XUDP | Guided VLESS/VMess editor; Nexo-namespaced `nexo-mux-*` extension translated to `settings.multiplex`; raw Xray JSON policy remains active | Import-supported | Converter/editor round-trip positive and negative fixtures plus PR #406 packaged libXray golden fixtures authored, not executed | No physical-device evidence |
 | FinalMask TCP/UDP registries + selected settings/QUIC semantic gate | `NativeXrayFinalMaskPolicy` checks pinned registries, Fragment/Noise/UDPHop settings, QUIC rates/bounds and XHTTP congestion restriction | Import-supported (partial schema gate; not full mask support) | JVM fixtures authored in PRs #409/#410; not executed; packaged libXray config-test not recorded | No physical-device evidence |
 
 FinalMask has a bounded registry/container/QUIC gate from PR #409, extended by PR #410 with Fragment/Noise settings, QUIC rate checks and the UDP `udphop` mask schema. The Hysteria2 converter now emits Salamander and port hopping under `finalmask.udp` (`udphop` with `intervalRemote` and `remotePorts`), while bandwidth remains in `quicParams`; it rejects download-only force-brutal configuration. Other mask schemas and transport-specific pairings remain incomplete. All these paths remain Import-supported until packaged libXray config-test evidence exists. Sockopt, DNS and routing remain incomplete; see the audit for exact upstream fields and Nexo boundaries.

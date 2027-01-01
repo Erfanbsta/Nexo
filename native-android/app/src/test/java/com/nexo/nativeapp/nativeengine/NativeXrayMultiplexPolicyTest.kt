@@ -73,6 +73,56 @@ class NativeXrayMultiplexPolicyTest {
     }
 
     @Test
+    fun convertsNexoProfileMultiplexSettingsIntoPinnedVlessAndVmessSchema() {
+        val extension = "nexo-mux-enabled=true&nexo-mux-max-inner-conns=4&" +
+            "nexo-mux-xudp-max-inner-conns=8&nexo-mux-max-reuse-times=16&" +
+            "nexo-mux-xudp-max-reuse-times=32&nexo-mux-udp443=allow"
+        val vless = JSONObject(NativeVlessConfigConverter.convert(
+            "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?$extension",
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings")
+        val vmessProfile = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","nexo-mux-enabled":"true","nexo-mux-max-inner-conns":"4","nexo-mux-xudp-max-inner-conns":"8","nexo-mux-max-reuse-times":"16","nexo-mux-xudp-max-reuse-times":"32","nexo-mux-udp443":"allow"}"""
+        val vmess = JSONObject(NativeVmessConfigConverter.convert(
+            "vmess://" + java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(vmessProfile.toByteArray()),
+        )).getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings")
+        for (settings in listOf(vless, vmess)) {
+            val mux = settings.getJSONObject("multiplex")
+            assertEquals(4, mux.getInt("maxInnerConns"))
+            assertEquals(8, mux.getInt("xudpMaxInnerConns"))
+            assertEquals(16, mux.getInt("maxReuseTimes"))
+            assertEquals(32, mux.getInt("xudpMaxReuseTimes"))
+            assertEquals("allow", mux.getString("xudpProxyUDP443"))
+        }
+    }
+
+    @Test
+    fun rejectsMalformedOrUnsupportedNexoMultiplexExtensions() {
+        val base = "vless://123e4567-e89b-12d3-a456-426614174000@node.example:443?"
+        listOf(
+            "nexo-mux-enabled=maybe&nexo-mux-max-inner-conns=4",
+            "nexo-mux-enabled=true&nexo-mux-max-inner-conns=4&nexo-mux-unknown=true",
+            "nexo-mux-enabled=true&nexo-mux-max-inner-conns=-1",
+            "nexo-mux-enabled=true&nexo-mux-max-inner-conns=32768",
+            "nexo-mux-enabled=true&nexo-mux-max-inner-conns=0&nexo-mux-xudp-max-inner-conns=0",
+            "nexo-mux-enabled=false&nexo-mux-max-inner-conns=4",
+            "nexo-mux-enabled=true&nexo-mux-udp443=drop&nexo-mux-max-inner-conns=4",
+        ).forEach { suffix -> assertTrue(runCatching { NativeVlessConfigConverter.convert(base + suffix) }.isFailure) }
+        assertTrue(runCatching {
+            NativeXrayMultiplexPolicy.fromShareParams("trojan", mapOf(
+                "nexo-mux-enabled" to "true",
+                "nexo-mux-max-inner-conns" to "4",
+            ))
+        }.isFailure)
+        val invalidVmess = """{"add":"node.example","port":"443","id":"123e4567-e89b-12d3-a456-426614174000","nexo-mux-enabled":"true","nexo-mux-max-inner-conns":"-1"}"""
+        assertTrue(runCatching {
+            NativeVmessConfigConverter.convert(
+                "vmess://" + java.util.Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(invalidVmess.toByteArray()),
+            )
+        }.isFailure)
+    }
+
+    @Test
     fun doesNotApplyVlessVmessMultiplexPolicyToOtherOutboundTypes() {
         val config = JSONObject()
             .put("outbounds", JSONArray().put(
