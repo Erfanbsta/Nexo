@@ -130,7 +130,6 @@ class NativeXrayDnsRoutingPolicyTest {
         invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
     }
 
-
     @Test
     fun rejectsMalformedDnsAndRoutingSectionTypes() {
         listOf(
@@ -164,6 +163,7 @@ class NativeXrayDnsRoutingPolicyTest {
             """{"dns":{"servers":[{"address":"1.1.1.1","port":53.0}]}}""",
             """{"dns":{"servers":[{"address":"1.1.1.1","domains":["domain:ok",7]}]}}""",
             """{"dns":{"servers":[{"address":"1.1.1.1","skipFallback":"true"}]}}""",
+            """{"dns":{"servers":[{"address":"1.1.1.1","queryStrategy":"UseIPv8"}]}}""",
         )
         invalid.forEach { assertFalse(NativeXrayConfigCompatibilityValidator.isSupported(it)) }
     }
