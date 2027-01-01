@@ -134,18 +134,21 @@ class NativeXrayVpnService : VpnService() {
         sessionName: String,
         sessionConfig: NativeXraySessionConfig,
         disallowedApplications: List<String>,
+        allowedApplications: List<String> = emptyList(),
     ): NativeTunInterfaceConfiguration = NativeTunInterfaceConfiguration.forXrayFullTunnel(
         sessionName = sessionName,
         mtu = sessionConfig.mtu,
         disallowedApplications = disallowedApplications,
+        allowedApplications = allowedApplications,
     )
 
     internal fun createTunBuilder(
         sessionName: String,
         sessionConfig: NativeXraySessionConfig,
         disallowedApplications: List<String>,
+        allowedApplications: List<String> = emptyList(),
     ): VpnService.Builder = createTunBuilder(
-        createTunConfiguration(sessionName, sessionConfig, disallowedApplications),
+        createTunConfiguration(sessionName, sessionConfig, disallowedApplications, allowedApplications),
     )
 
     /**
@@ -183,6 +186,7 @@ class NativeXrayVpnService : VpnService() {
         sessionName: String,
         sessionConfig: NativeXraySessionConfig,
         disallowedApplications: List<String>,
+        allowedApplications: List<String> = emptyList(),
     ): NativeTunInterfaceResource {
         check(foregroundStarted) { "Native VPN service must be foreground before TUN establishment." }
         check(VpnService.prepare(this) == null) { "Native VPN consent is missing or was revoked." }
@@ -194,6 +198,7 @@ class NativeXrayVpnService : VpnService() {
             sessionName = sessionName,
             sessionConfig = sessionConfig,
             disallowedApplications = disallowedApplications,
+            allowedApplications = allowedApplications,
         ).establish() ?: error("Android did not establish the Native TUN interface.")
         val resource = NativeTunInterfaceResource(descriptor)
         check(group.add(resource)) {
@@ -359,6 +364,7 @@ class NativeXrayVpnService : VpnService() {
                 sessionName = sessionName,
                 sessionConfig = prepared.sessionConfig,
                 disallowedApplications = prepared.disallowedApplications,
+                allowedApplications = prepared.allowedApplications,
             )
             NativeDiagnosticsLogStore.info("Android TUN interface established (mtu=${prepared.sessionConfig.mtu}, excludedApps=${prepared.disallowedApplications.size}).")
             enterStage(NativeVpnStartupFailure.Stage.LIBXRAY_START)
