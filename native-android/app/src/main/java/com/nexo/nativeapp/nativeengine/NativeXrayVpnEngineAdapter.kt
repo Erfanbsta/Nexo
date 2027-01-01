@@ -54,6 +54,12 @@ internal class NativeXrayVpnEngineAdapter(
     override val supportsHealthMonitoring: Boolean
         get() = true
 
+    override val healthCheckIntervalMillis: Long
+        get() = if (service.hasMasterDnsSession) 60_000L else 15_000L
+
+    override val healthCheckTimeoutMillis: Long
+        get() = if (service.hasMasterDnsSession) 20_000L else 8_000L
+
     override suspend fun isSessionHealthy(): Boolean =
         withContext(Dispatchers.IO) {
             service.verifyRuntimeHealth(packetPathProbe)
