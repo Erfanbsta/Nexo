@@ -3,9 +3,9 @@
 **Engine pin:** official libXray `v26.12.31`  
 **Embedded Xray-core:** `b1ed35bdafa1625a8764fe8df95009fc66df0841`  
 **Last source review:** 2027-01-01  
-**Reviewed repository baseline:** `5e786c5b5575d6eef0fcc0b8e25cb1a977fb9374` (main after PR #431; owner reports the post-#431 build was successful; no independent build was run in this review)  
+**Reviewed repository baseline:** `30032694f47e6263fce41e5a2f0bd47e05409060` (main after PRs #432, #433 and #434; owner reported a successful build after PR #431, but no build/test evidence for this later baseline was supplied or run in this review)  
 **Authority:** this matrix describes evidence found in Nexo source and tests. It is not a marketing feature list.
-**Phase 1 note:** The v26.12.31 engine pin and source-level Tsudoku/`userLevel` schema updates are merged in PR #427. The owner reports a green post-merge build; no packaged-runtime or device evidence is recorded, so capability states remain conservative.
+**Phase 1 note:** The v26.12.31 engine pin and source-level Tsudoku/`userLevel` schema updates are merged in PR #427. The owner reported a successful post-merge build (later reaffirmed after PR #431); no packaged-runtime or device evidence is recorded, so capability states remain conservative.
 
 **Phase 2 source update:** MASQUE/WARP URI conversion and Android deep-link dispatch, standalone Custom Outbound JSON preservation/resolution, and WireGuard remoteDNS mapping are implemented in the Phase 2 PR. These remain Import-supported until packaged libXray config-test evidence exists; no physical-device verification is claimed.
 
