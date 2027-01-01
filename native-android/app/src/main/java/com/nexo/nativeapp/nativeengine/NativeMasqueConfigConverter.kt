@@ -56,16 +56,22 @@ object NativeMasqueConfigConverter {
         }
         if (headers.isNotEmpty()) masqueSettings.put("headers", headers)
         if (hasWarpMaterial) {
-            require(!privateKey.isNullOrBlank() && !publicKey.isNullOrBlank() && !addresses.isNullOrEmpty()) {
-                "MASQUE WARP requires private key, public key and address."
+            val warpPrivateKey = requireNotNull(privateKey?.takeIf { it.isNotBlank() }) {
+                "MASQUE WARP requires a private key."
             }
-            require(privateKey.length <= 8192 && publicKey.length <= 8192 && addresses.size in 1..2) {
+            val warpPublicKey = requireNotNull(publicKey?.takeIf { it.isNotBlank() }) {
+                "MASQUE WARP requires a public key."
+            }
+            val warpAddresses = requireNotNull(addresses?.takeIf { it.isNotEmpty() }) {
+                "MASQUE WARP requires an address."
+            }
+            require(warpPrivateKey.length <= 8192 && warpPublicKey.length <= 8192 && warpAddresses.size in 1..2) {
                 "MASQUE WARP key or address data is too large."
             }
-            require(addresses.count { ':' in it } <= 1 && addresses.count { ':' !in it } <= 1) {
+            require(warpAddresses.count { ':' in it } <= 1 && warpAddresses.count { ':' !in it } <= 1) {
                 "MASQUE WARP accepts at most one IPv4 and one IPv6 address."
             }
-            addresses.forEach { address ->
+            warpAddresses.forEach { address ->
                 val prefix = address.substringAfterLast('/').toIntOrNull()
                 val isV6 = ':' in address
                 require(address.length <= 64 && address.matches(Regex("[0-9a-fA-F:.]+/[0-9]{1,3}")) &&
@@ -76,9 +82,9 @@ object NativeMasqueConfigConverter {
             masqueSettings.put(
                 "warp",
                 JSONObject()
-                    .put("privateKey", privateKey)
-                    .put("publicKey", publicKey)
-                    .put("address", JSONArray(addresses)),
+                    .put("privateKey", warpPrivateKey)
+                    .put("publicKey", warpPublicKey)
+                    .put("address", JSONArray(warpAddresses)),
             )
         }
         val stream = JSONObject()
