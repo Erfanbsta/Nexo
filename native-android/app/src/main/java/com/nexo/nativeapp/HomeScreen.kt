@@ -16,6 +16,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -572,8 +573,8 @@ internal fun HomeScreen(
                 itemsIndexed(members, key = { _, it -> "${source.id}-${it.id}" }) { index, profile ->
                     AnimatedVisibility(
                         visible = expanded,
-                        enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None else expandVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
-                        exit = if (reduceMotion) androidx.compose.animation.ExitTransition.None else shrinkVertically(tween(NexoMotion.DURATION, easing = NexoMotion.Easing)),
+                        enter = NexoMotion.revealEnter(reduceMotion),
+                        exit = NexoMotion.revealExit(reduceMotion),
                     ) {
                         row(profile, index + 1, members.size + 1, Modifier.animateItem().alive(life, "${source.id}-${profile.id}"))
                     }
