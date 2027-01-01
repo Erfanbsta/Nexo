@@ -6,6 +6,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 
@@ -25,6 +27,17 @@ object NexoMotion {
         val slide = slideOutHorizontally(tween(DURATION, easing = Easing)) { width -> ((if (forward) -width else width) * distance).toInt() }
         return if (distance < 1f) slide + fadeOut(tween(DURATION, easing = Easing), targetAlpha = 0.82f) else slide
     }
+
+    /** Consistent disclosure motion for expandable settings and grouped content. */
+    fun revealEnter(reduced: Boolean): EnterTransition =
+        if (reduced) EnterTransition.None
+        else expandVertically(tween(DURATION, easing = Easing)) +
+            fadeIn(tween(DURATION, easing = Easing))
+
+    fun revealExit(reduced: Boolean): ExitTransition =
+        if (reduced) ExitTransition.None
+        else shrinkVertically(tween(DURATION, easing = Easing)) +
+            fadeOut(tween(DURATION, easing = Easing))
 
     /** Bottom tabs sit side by side, so they cross-fade in place instead of sliding. */
     fun tabEnter(reduced: Boolean): EnterTransition =
