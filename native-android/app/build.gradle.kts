@@ -282,6 +282,83 @@ val preparePinnedGeoDataAssets = tasks.register("preparePinnedGeoDataAssets") {
 }
 android.sourceSets.getByName("main").assets.srcDir(pinnedGeoDataAssets)
 
+// Official MasterDnsVPN client executables (MIT). Android extracts only lib*.so files, so each
+// executable is packaged under that name and started as a separate process. Upstream publishes no
+// x86 build, so MasterDNS profiles connect on ARM devices only.
+val masterDnsRelease = "v2026.11.18.210322-7198b45"
+val masterDnsJniLibs = layout.buildDirectory.dir("generated/masterdns/jniLibs")
+val masterDnsBinaries = listOf(
+    Triple("arm64-v8a", "ARM64", "014015524154b178161b5ed29c85592d03adcdc9ed1f0c3d420ba18a58e3f526"),
+    Triple("armeabi-v7a", "ARMV7", "90b6cfd9e1a9bbfc49606c0bb2502baf23a99c56adffc49edb5ce36ed9da510e"),
+)
+val prepareMasterDnsBinaries = tasks.register("prepareMasterDnsBinaries") {
+    group = "build setup"
+    description = "Download and verify the pinned MasterDnsVPN Android client executables."
+    outputs.dir(masterDnsJniLibs)
+    doLast {
+        fun digest(file: File): String = file.inputStream().buffered().use { input ->
+            val sha = MessageDigest.getInstance("SHA-256")
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                sha.update(buffer, 0, count)
+            }
+            sha.digest().joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        }
+        masterDnsBinaries.forEach { (abi, arch, expectedSha256) ->
+            val target = masterDnsJniLibs.get().file("$abi/libmasterdnsvpn.so").asFile
+            if (target.isFile && digest(target) == expectedSha256) return@forEach
+            target.parentFile.mkdirs()
+            val staged = File(temporaryDir, "$abi.part")
+            val url = "https://github.com/masterking32/MasterDnsVPN/releases/download/" +
+                "$masterDnsRelease/MasterDnsVPN_Client_Termux_$arch.tar.gz"
+            val connection = URI(url).toURL().openConnection().apply {
+                connectTimeout = 20_000
+                readTimeout = 180_000
+                setRequestProperty("User-Agent", "Nexo-Android-Build")
+            }
+            try {
+                var found = false
+                java.util.zip.GZIPInputStream(connection.getInputStream().buffered()).use { tar ->
+                    val header = ByteArray(512)
+                    val buffer = ByteArray(64 * 1024)
+                    while (!found && tar.readNBytes(header, 0, header.size) == header.size && header[0] != 0.toByte()) {
+                        val name = String(header, 0, 100, Charsets.US_ASCII).substringBefore('\u0000')
+                        val size = String(header, 124, 12, Charsets.US_ASCII).trim { it <= ' ' }.toLong(8)
+                        check(size in 0..64L * 1024L * 1024L) { "MasterDnsVPN archive entry is too large." }
+                        found = name.substringAfterLast('/').startsWith("MasterDnsVPN_Client_")
+                        // Entries are padded to whole 512-byte blocks.
+                        var remaining = (size + 511L) / 512L * 512L
+                        var wanted = size
+                        val output = if (found) staged.outputStream() else null
+                        try {
+                            while (remaining > 0L) {
+                                val count = tar.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                                check(count > 0) { "MasterDnsVPN archive is truncated." }
+                                val useful = minOf(count.toLong(), wanted).toInt()
+                                if (useful > 0) output?.write(buffer, 0, useful)
+                                wanted -= useful
+                                remaining -= count
+                            }
+                        } finally {
+                            output?.close()
+                        }
+                    }
+                }
+                check(found && digest(staged) == expectedSha256) {
+                    "The MasterDnsVPN $arch client is missing or failed SHA-256 verification."
+                }
+                staged.copyTo(target, overwrite = true)
+            } finally {
+                if (staged.exists()) staged.delete()
+            }
+        }
+    }
+}
+android.sourceSets.getByName("main").jniLibs.srcDir(masterDnsJniLibs)
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(prepareMasterDnsBinaries) }
+
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))

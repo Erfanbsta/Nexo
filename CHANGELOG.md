@@ -1,5 +1,13 @@
 # What's new in Nexo
 
+## Unreleased
+
+### New features
+- MasterDnsVPN (DNS tunnel) configs: add them by hand or import `masterdns://` links. ARM devices only.
+
+### Fixes
+- SOCKS, HTTP and custom-outbound configs connect again; they were rejected for not disabling Xray access logs.
+
 ## 6.3.0-beta.3
 
 ### Improvements

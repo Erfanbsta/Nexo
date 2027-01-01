@@ -119,7 +119,13 @@ class NativeVpnSessionCoordinator(
                 NativeDiagnosticsLogStore.info("VPN coordinator entered Connecting state; engine startup started (timeoutMs=$startTimeoutMillis).")
                 try {
                     val engineStartNanos = System.nanoTime()
-                    val startResult = withTimeout(startTimeoutMillis) {
+                    // A DNS tunnel has to test its resolvers before it can carry traffic.
+                    val timeoutMillis = if (preparedSession?.masterDns != null) {
+                        MAX_OPERATION_TIMEOUT_MILLIS
+                    } else {
+                        startTimeoutMillis
+                    }
+                    val startResult = withTimeout(timeoutMillis) {
                         if (preparedSession != null) engine.start(preparedSession)
                         else engine.start(configJson, requestedPolicy)
                     }

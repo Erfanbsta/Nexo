@@ -27,9 +27,11 @@ internal class NativeXrayOutboundLatencyTester(
         onUpdate: (Map<String, Long>) -> Unit = {},
     ): Map<String, Long> =
         withContext(Dispatchers.IO) {
-            val prepared = profiles.map { profile ->
+            val prepared = profiles.mapNotNull { profile ->
                 try {
-                    val raw = resolver.resolve(profile.id)
+                    val resolved = resolver.resolveDetailed(profile.id)
+                    if (resolved.masterDns != null) return@mapNotNull null
+                    val raw = resolved.configJson
                     val session = assembler.assemble(raw)
                     profile.id to NativeXrayPingTarget(
                         xrayJson = session.json,

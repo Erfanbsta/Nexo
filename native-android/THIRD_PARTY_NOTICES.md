@@ -58,3 +58,15 @@ MaxMind's published GeoLite terms require attribution when GeoLite data is used 
 The upstream `v2ray-rules-dat` repository is GPL-3.0 licensed. Its GeoIP generator project documents both CC-BY-SA-4.0 and GPL-3.0, and states that it uses MaxMind GeoLite2 Country data as well as additional IP-list sources. The GeoSite build also incorporates multiple domain-list sources. The applicable terms for the compiled `.dat` outputs, combined datasets, redistribution inside an APK, and any share-alike/source-offer obligations have **not** been determined by this engineering review.
 
 The attribution above addresses the explicit MaxMind attribution guidance; it does not resolve the separate GPL/CC-BY-SA and upstream-source questions. Obtain a qualified legal review of the exact release assets and distribution model before publishing a stable release.
+
+## MasterDnsVPN
+
+- Source: https://github.com/masterking32/MasterDnsVPN
+- Version: `v2026.11.18.210322-7198b45`, official Android client executables, packaged unmodified by Nexo's build
+- License: MIT, Copyright (c) 2026 Amin Mahmoudi
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

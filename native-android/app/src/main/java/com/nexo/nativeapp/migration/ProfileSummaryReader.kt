@@ -1,6 +1,7 @@
 package com.nexo.nativeapp.migration
 
 import com.nexo.nativeapp.domain.ProfileSummary
+import com.nexo.nativeapp.nativeengine.NativeMasterDnsLink
 import com.nexo.nativeapp.nativeengine.NativeShadowsocksConfigConverter
 import com.nexo.nativeapp.nativeengine.NativeShareLink
 import org.json.JSONObject
@@ -17,6 +18,10 @@ object ProfileSummaryReader {
 
     private fun readLink(value: String): ProfileSummary {
         val scheme = value.substringBefore("://").lowercase()
+        if (scheme == "masterdns") {
+            return runCatching { endpoint("MasterDNS", NativeMasterDnsLink.decode(value).domains.first(), 53) }
+                .getOrDefault(ProfileSummary("MasterDNS"))
+        }
         val label = when (scheme) {
             "vless" -> "VLESS"
             "vmess" -> "VMess"

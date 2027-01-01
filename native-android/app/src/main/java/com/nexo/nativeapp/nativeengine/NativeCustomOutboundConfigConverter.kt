@@ -30,7 +30,7 @@ object NativeCustomOutboundConfigConverter {
         outbound.put("protocol", protocol)
         outbound.put("tag", "proxy")
         val config = JSONObject()
-            .put("log", JSONObject().put("loglevel", "warning"))
+            .put("log", JSONObject().put("access", "none").put("loglevel", "warning"))
             .put("outbounds", JSONArray()
                 .put(outbound)
                 .put(JSONObject().put("tag", "direct").put("protocol", "freedom")))

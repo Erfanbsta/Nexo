@@ -22,6 +22,7 @@ internal class NativeVpnStartupFailure(
             Stage.SOCKET_PROTECTION -> "Xray socket protection could not be initialized."
             Stage.RUNTIME_VERSION -> "The installed Xray runtime does not match the required version."
             Stage.ASSETS -> "Required Xray routing assets are unavailable."
+            Stage.MASTERDNS -> "MasterDNS could not connect. Check the domain, key, encryption method and DNS resolvers. It needs an ARM device."
             Stage.TUN -> "Android could not establish the VPN tunnel interface."
             Stage.LIBXRAY_START -> "The Xray runtime could not start on the VPN interface."
             Stage.RUNTIME_COMMIT -> "The Xray runtime did not retain ownership of the VPN session."
@@ -39,6 +40,7 @@ internal class NativeVpnStartupFailure(
         SOCKET_PROTECTION,
         RUNTIME_VERSION,
         ASSETS,
+        MASTERDNS,
         TUN,
         LIBXRAY_START,
         RUNTIME_COMMIT,
