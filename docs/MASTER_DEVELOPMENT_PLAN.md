@@ -2,7 +2,7 @@
 
 **Single source of truth · Replaces the previous master development roadmap**  
 **Current roadmap baseline before PR #411:** `main` at `c43c40f8372409ed1e66af3bbdae445f3cd91011` after PR #409 (user reports successful APK build); release track remains `v6.2.0-beta.2`. The advanced source audit is `XRAY_ADVANCED_CAPABILITIES_SOURCE_AUDIT_2026-12-31.md`; the project-wide static review is `PROJECT_OVERHAUL_REVIEW_2026-12-31.md`; the legacy process runtime retirement is tracked in `LEGACY_XRAY_RUNTIME_CONSUMER_MAP_2026-12-31.md`; source/runtime/device evidence is tracked separately  
-**Pinned engine:** official libXray `v26.12.22`, embedding Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`  
+**Pinned engine:** official libXray `v26.12.31`, embedding Xray-core commit `b1ed35bdafa1625a8764fe8df95009fc66df0841`  
 **Status:** audit and execution roadmap. No capability is considered complete without the evidence defined below.  
 **Capability ledger:** [XRAY_COMPATIBILITY_MATRIX.md](XRAY_COMPATIBILITY_MATRIX.md)
 
@@ -45,11 +45,11 @@ Every matrix row must record: upstream Xray config path, URI/import format (if a
 
 ## 3. Engine baseline and authoritative references
 
-The current Gradle pin is libXray `v26.12.22`, archive SHA-256 `7625550ef0fae72b5687caf4966bb85341fd0f040c70b51d1e3aadbaac300c00`; the embedded Xray-core source commit is `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`. Keep `docs/NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md` synchronized with any pin change.
+The current Gradle pin is libXray `v26.12.31`, with embedded AAR SHA-256 `7a598b78d872576d9ce41cf0e5ec8ed5a7f10084328bef83cd55abe5d8ffc0da`; the embedded Xray-core source commit is `b1ed35bdafa1625a8764fe8df95009fc66df0841`. Keep `docs/NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md` synchronized with any pin change.
 
 Audit against the exact pinned source and schema, not against memory, third-party URI conventions, or the latest unpinned online documentation. Primary references:
-- Xray-core pinned source: https://github.com/XTLS/Xray-core/tree/cb0b20ee851d7fd68a903756b0c6ae3cd6486349
-- libXray pinned source: https://github.com/XTLS/libXray/tree/v26.12.22
+- Xray-core pinned source: https://github.com/XTLS/Xray-core/tree/b1ed35bdafa1625a8764fe8df95009fc66df0841
+- libXray pinned source: https://github.com/XTLS/libXray/tree/v26.12.31
 - Xray configuration reference: https://xtls.github.io/config/
 - Xray transport reference: https://xtls.github.io/config/transports/
 - Nexo runtime provenance: `docs/NATIVE_LIBXRAY_RUNTIME_PROVENANCE.md`
@@ -144,7 +144,7 @@ Provider-supplied JSON or subscription options must be schema-validated, bounded
 
 The following status is tied to the pinned engine and the exact repository commits listed here. The compatibility matrix in `docs/XRAY_COMPATIBILITY_MATRIX.md` is the capability ledger; this section records only current findings and open gates.
 
-- Engine pin: official libXray `v26.12.22`, embedded Xray-core commit `cb0b20ee851d7fd68a903756b0c6ae3cd6486349`.
+- Engine pin: official libXray `v26.12.31`, embedded Xray-core commit `b1ed35bdafa1625a8764fe8df95009fc66df0841`.
 - PRs #342–#345 and #346, #348–#354 are merged into `main`. PR #347 was merged into its feature dependency branch; PR #354 subsequently brought its VLESS mKCP work into `main`.
 - Historical source-audit baseline: `b509e1ae86c3605dfdd0cf070738ac0847ebc5bc`. Historical main baseline was `210d2c46b444f9059f190d8f9b8bc4f6d5902b96`; Actions run #694 on that exact commit passed APK assembly, APK/manifest verification and Native JVM tests. PR #401 and #402 merged after that run, so it does not validate current main. This run did not execute Android instrumentation or physical-device acceptance.
 - At that historical baseline, Actions run #52623543500: APK assembly and Android manifest/runtime verification passed; Native JVM unit tests failed because `NativeProfilePayloadParserTest.rejectsVlessLinkWithUnsupportedTransportDuringImport` still expected `type=kcp` to be rejected after VLESS mKCP support was merged. This is a stale negative test, not a compile/APK assembly failure. The corresponding follow-up changed the negative fixture to an actually unknown transport (`made-up`).
