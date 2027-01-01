@@ -206,6 +206,36 @@ internal fun ConfigForm(draft: ConfigDraft, enabled: Boolean, onChange: (ConfigD
         }
 
         if (protocol == ConfigProtocol.HYSTERIA2) {
+            val congestion = draft.param("nexo-quic-congestion")
+            SectionCaption("QUIC")
+            GlassCard {
+                PickerRow(
+                    "Congestion control",
+                    congestion,
+                    listOf("", "reno", "bbr", "brutal", "force-brutal"),
+                    enabled,
+                ) { selected ->
+                    var next = draft.with("nexo-quic-congestion", selected)
+                    if (selected != "bbr") next = next.with("nexo-quic-bbr-profile", "")
+                    onChange(next)
+                }
+                if (congestion == "bbr") {
+                    choice(
+                        "BBR profile",
+                        "nexo-quic-bbr-profile",
+                        listOf("", "conservative", "standard", "aggressive"),
+                    )
+                }
+                Text(
+                    "These Nexo profile options map to Xray FinalMask quicParams. Standard Hysteria2 share links do not define these fields.",
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        if (protocol == ConfigProtocol.HYSTERIA2) {
             SectionCaption("Security")
             GlassCard {
                 LabeledField("SNI", draft.param("sni"), { onChange(draft.with("sni", it.take(253))) }, enabled = enabled, keyboardType = KeyboardType.Uri)
