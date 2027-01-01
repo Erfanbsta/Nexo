@@ -10,10 +10,10 @@ import kotlinx.coroutines.flow.flowOf
 import org.json.JSONObject
 
 /**
- * Prepares one selected Native profile for a future VPN session.
+ * Prepares one selected Native profile for a future VPN or Proxy Only session.
  *
  * This is intentionally a preparation boundary only: it resolves the encrypted
- * selected profile, assembles the canonical Xray session config for the direct libXray TUN runtime and asks
+ * selected profile, assembles the canonical Xray session config for the direct libXray runtime and asks
  * the pinned engine to validate it. It does not start a service or claim traffic
  * readiness. Callers must still own consent, foreground, rollback and packet probes.
  */
