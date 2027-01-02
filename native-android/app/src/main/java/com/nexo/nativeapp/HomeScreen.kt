@@ -466,8 +466,8 @@ internal fun HomeScreen(
                     summary = summaries[profile.id],
                     selected = profile.id == selectedId,
                     latencyMillis = latencies[profile.id],
-                    latencyLabel = if (summary?.protocol == "MasterDNS") "Resolver RTT" else "Ping",
-                    detail = if (summary?.protocol == "MasterDNS" && profile.id in latencies) "Resolver RTT" else null,
+                    latencyLabel = if (summaries[profile.id]?.protocol == "MasterDNS") "Resolver RTT" else "Ping",
+                    detail = if (summaries[profile.id]?.protocol == "MasterDNS" && profile.id in latencies) "Resolver RTT" else null,
                     // Switching servers while a tunnel is up would not affect it, so it is blocked.
                     reduceMotion = reduceMotion,
                     selectionMode = selecting,
