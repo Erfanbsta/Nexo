@@ -13,11 +13,11 @@ import org.json.JSONObject
  * runs beside Xray and offers a local SOCKS5 port that the Xray outbound points at.
  */
 data class NativeMasterDnsTuning(
-    val minUploadMtu: Int = 38, val minDownloadMtu: Int = 100,
-    val maxUploadMtu: Int = 150, val maxDownloadMtu: Int = 4000,
-    val mtuTestRetries: Int = 2, val mtuTestTimeoutSeconds: Double = 2.0,
-    val mtuTestParallelism: Int = 8, val autoRemoveLowMtuResolvers: Boolean = true,
-    val baseEncodeData: Boolean = false, val packetDuplicationCount: Int = 3,
+    val minUploadMtu: Int = 20, val minDownloadMtu: Int = 100,
+    val maxUploadMtu: Int = 50, val maxDownloadMtu: Int = 500,
+    val mtuTestRetries: Int = 3, val mtuTestTimeoutSeconds: Double = 2.5,
+    val mtuTestParallelism: Int = 16, val autoRemoveLowMtuResolvers: Boolean = true,
+    val baseEncodeData: Boolean = false, val packetDuplicationCount: Int = 5,
     val setupPacketDuplicationCount: Int = 4, val recheckInactiveResolversEnabled: Boolean = true,
     val autoSaveRankedResolvers: Boolean = true,
 ) {
@@ -27,7 +27,7 @@ data class NativeMasterDnsTuning(
         require(mtuTestRetries in 1..10) { "MasterDNS MTU retries must be from 1 to 10." }
         require(mtuTestTimeoutSeconds.isFinite() && mtuTestTimeoutSeconds in 0.1..30.0) { "MasterDNS MTU timeout must be from 0.1 to 30 seconds." }
         require(mtuTestParallelism in 1..16) { "MasterDNS MTU parallelism must be from 1 to 16 on Android." }
-        require(packetDuplicationCount in 1..12 && setupPacketDuplicationCount in 1..12) { "MasterDNS packet duplication must be from 1 to 12." }
+        require(packetDuplicationCount in 1..8 && setupPacketDuplicationCount in 1..8) { "MasterDNS packet duplication must be from 1 to 12." }
     }
     fun toJson(): JSONObject = JSONObject()
         .put("min_upload_mtu", minUploadMtu).put("min_download_mtu", minDownloadMtu)
@@ -52,8 +52,8 @@ data class NativeMasterDnsTuning(
                 mtuTestParallelism=json.optInt("mtu_test_parallelism", d.mtuTestParallelism).coerceAtMost(16),
                 autoRemoveLowMtuResolvers=json.optBoolean("auto_remove_low_mtu_resolvers", d.autoRemoveLowMtuResolvers),
                 baseEncodeData=json.optBoolean("base_encode_data", d.baseEncodeData),
-                packetDuplicationCount=json.optInt("packet_duplication_count", d.packetDuplicationCount),
-                setupPacketDuplicationCount=json.optInt("setup_packet_duplication_count", d.setupPacketDuplicationCount),
+                packetDuplicationCount=json.optInt("packet_duplication_count", d.packetDuplicationCount).coerceIn(1, 8),
+                setupPacketDuplicationCount=json.optInt("setup_packet_duplication_count", d.setupPacketDuplicationCount).coerceIn(1, 8),
                 recheckInactiveResolversEnabled=json.optBoolean("recheck_inactive_resolvers_enabled", d.recheckInactiveResolversEnabled),
                 autoSaveRankedResolvers=json.optBoolean("auto_save_ranked_resolvers", d.autoSaveRankedResolvers),
             )
@@ -273,7 +273,9 @@ class NativeMasterDnsSession(
         appendLine("LOCAL_DNS_ENABLED = false")
         // A leading @ selects the Linux abstract socket namespace.
         appendLine("FD_CONTROL_UNIX_SOCKET = ${toml("@$protectSocketName")}")
-        appendLine("RESOLVER_BALANCING_STRATEGY = 9")
+        appendLine("RESOLVER_BALANCING_STRATEGY = 3")
+        appendLine("UPLOAD_COMPRESSION_TYPE = 2")
+        appendLine("DOWNLOAD_COMPRESSION_TYPE = 2")
         appendLine("PACKET_DUPLICATION_COUNT = ${profile.tuning.packetDuplicationCount}")
         appendLine("SETUP_PACKET_DUPLICATION_COUNT = ${profile.tuning.setupPacketDuplicationCount}")
         appendLine("MIN_UPLOAD_MTU = ${profile.tuning.minUploadMtu}")
@@ -287,6 +289,19 @@ class NativeMasterDnsSession(
         appendLine("BASE_ENCODE_DATA = ${profile.tuning.baseEncodeData}")
         appendLine("RECHECK_INACTIVE_SERVERS_ENABLED = ${profile.tuning.recheckInactiveResolversEnabled}")
         appendLine("AUTO_SAVE_RANKED_RESOLVERS = ${profile.tuning.autoSaveRankedResolvers}")
+        appendLine("RX_TX_WORKERS = 6")
+        appendLine("TUNNEL_PROCESS_WORKERS = 6")
+        appendLine("TUNNEL_PACKET_TIMEOUT_SECONDS = 10.0")
+        appendLine("DISPATCHER_IDLE_POLL_INTERVAL_SECONDS = 0.02")
+        appendLine("RX_CHANNEL_SIZE = 2048")
+        appendLine("SOCKS_UDP_ASSOCIATE_READ_TIMEOUT_SECONDS = 30.0")
+        appendLine("CLIENT_TERMINAL_STREAM_RETENTION_SECONDS = 45.0")
+        appendLine("CLIENT_CANCELLED_SETUP_RETENTION_SECONDS = 120.0")
+        appendLine("SESSION_INIT_RETRY_BASE_SECONDS = 1.0")
+        appendLine("SESSION_INIT_RETRY_STEP_SECONDS = 1.0")
+        appendLine("SESSION_INIT_RETRY_LINEAR_AFTER = 5")
+        appendLine("SESSION_INIT_RETRY_MAX_SECONDS = 60.0")
+        appendLine("SESSION_INIT_BUSY_RETRY_INTERVAL_SECONDS = 60.0")
         appendLine("MICRO_BURST_PARALLELISM = 8")
         appendLine("LOG_LEVEL = \"INFO\"")
     }

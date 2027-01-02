@@ -90,15 +90,15 @@ internal fun NativeProfileEditScreen(
     var masterDnsKey by remember(initialPayload) { mutableStateOf(initialMasterDns?.encryptionKey.orEmpty()) }
     var masterDnsMethod by remember(initialPayload) { mutableStateOf(initialMasterDns?.encryptionMethod ?: 1) }
     var masterDnsResolvers by remember(initialPayload) { mutableStateOf(initialMasterDns?.resolvers?.joinToString("\n").orEmpty()) }
-    var masterDnsMinUpload by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.minUploadMtu ?: 38).toString()) }
+    var masterDnsMinUpload by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.minUploadMtu ?: 20).toString()) }
     var masterDnsMinDownload by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.minDownloadMtu ?: 100).toString()) }
-    var masterDnsMaxUpload by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.maxUploadMtu ?: 150).toString()) }
-    var masterDnsMaxDownload by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.maxDownloadMtu ?: 4000).toString()) }
-    var masterDnsMtuRetries by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.mtuTestRetries ?: 2).toString()) }
-    var masterDnsMtuTimeout by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.mtuTestTimeoutSeconds ?: 2.0).toString()) }
-    var masterDnsMtuParallelism by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.mtuTestParallelism ?: 8).toString()) }
+    var masterDnsMaxUpload by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.maxUploadMtu ?: 50).toString()) }
+    var masterDnsMaxDownload by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.maxDownloadMtu ?: 500).toString()) }
+    var masterDnsMtuRetries by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.mtuTestRetries ?: 3).toString()) }
+    var masterDnsMtuTimeout by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.mtuTestTimeoutSeconds ?: 2.5).toString()) }
+    var masterDnsMtuParallelism by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.mtuTestParallelism ?: 16).toString()) }
     var masterDnsBaseEncode by remember(initialPayload) { mutableStateOf(initialMasterDns?.tuning?.baseEncodeData ?: false) }
-    var masterDnsPacketDuplication by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.packetDuplicationCount ?: 3).toString()) }
+    var masterDnsPacketDuplication by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.packetDuplicationCount ?: 5).toString()) }
     var masterDnsSetupDuplication by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.setupPacketDuplicationCount ?: 4).toString()) }
     var masterDnsAutoRemove by remember(initialPayload) { mutableStateOf(initialMasterDns?.tuning?.autoRemoveLowMtuResolvers ?: true) }
     var masterDnsRecheck by remember(initialPayload) { mutableStateOf(initialMasterDns?.tuning?.recheckInactiveResolversEnabled ?: true) }
@@ -256,8 +256,8 @@ internal fun NativeProfileEditScreen(
                 NexoTextField(masterDnsMtuTimeout, { masterDnsMtuTimeout = it.filter { c -> c.isDigit() || c == '.' }.take(5); error = null }, "MTU test timeout (seconds)", enabled = !busy)
                 NexoTextField(masterDnsMtuParallelism, { masterDnsMtuParallelism = it.filter(Char::isDigit).take(2); error = null }, "MTU test parallelism (1–16)", enabled = !busy)
                 CheckRow("Base64 DNS answers", null, selected = masterDnsBaseEncode, enabled = !busy) { masterDnsBaseEncode = !masterDnsBaseEncode }
-                NexoTextField(masterDnsPacketDuplication, { masterDnsPacketDuplication = it.filter(Char::isDigit).take(2); error = null }, "Packet duplication (1–12)", enabled = !busy)
-                NexoTextField(masterDnsSetupDuplication, { masterDnsSetupDuplication = it.filter(Char::isDigit).take(2); error = null }, "Setup packet duplication (1–12)", enabled = !busy)
+                NexoTextField(masterDnsPacketDuplication, { masterDnsPacketDuplication = it.filter(Char::isDigit).take(2); error = null }, "Packet duplication (1–8)", enabled = !busy)
+                NexoTextField(masterDnsSetupDuplication, { masterDnsSetupDuplication = it.filter(Char::isDigit).take(2); error = null }, "Setup packet duplication (1–8)", enabled = !busy)
                 CheckRow("Automatically remove low-MTU resolvers", null, selected = masterDnsAutoRemove, enabled = !busy) { masterDnsAutoRemove = !masterDnsAutoRemove }
                 CheckRow("Recheck inactive resolvers", null, selected = masterDnsRecheck, enabled = !busy) { masterDnsRecheck = !masterDnsRecheck }
                 CheckRow("Save ranked resolvers for faster next startup", null, selected = masterDnsAutoSave, enabled = !busy) { masterDnsAutoSave = !masterDnsAutoSave }
