@@ -99,7 +99,7 @@ internal fun NativeProfileEditScreen(
     var masterDnsMtuParallelism by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.mtuTestParallelism ?: 16).toString()) }
     var masterDnsBaseEncode by remember(initialPayload) { mutableStateOf(initialMasterDns?.tuning?.baseEncodeData ?: false) }
     var masterDnsPacketDuplication by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.packetDuplicationCount ?: 5).toString()) }
-    var masterDnsSetupDuplication by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.setupPacketDuplicationCount ?: 4).toString()) }
+    var masterDnsSetupDuplication by remember(initialPayload) { mutableStateOf((initialMasterDns?.tuning?.setupPacketDuplicationCount ?: 5).toString()) }
     var masterDnsAutoRemove by remember(initialPayload) { mutableStateOf(initialMasterDns?.tuning?.autoRemoveLowMtuResolvers ?: true) }
     var masterDnsRecheck by remember(initialPayload) { mutableStateOf(initialMasterDns?.tuning?.recheckInactiveResolversEnabled ?: true) }
     var masterDnsAutoSave by remember(initialPayload) { mutableStateOf(initialMasterDns?.tuning?.autoSaveRankedResolvers ?: true) }

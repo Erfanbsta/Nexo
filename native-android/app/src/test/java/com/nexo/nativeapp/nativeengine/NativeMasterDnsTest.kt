@@ -168,7 +168,7 @@ class NativeMasterDnsTest {
         assertTrue(config.contains("UPLOAD_COMPRESSION_TYPE = 2"))
         assertTrue(config.contains("DOWNLOAD_COMPRESSION_TYPE = 2"))
         assertTrue(config.contains("PACKET_DUPLICATION_COUNT = 5"))
-        assertTrue(config.contains("SETUP_PACKET_DUPLICATION_COUNT = 4"))
+        assertTrue(config.contains("SETUP_PACKET_DUPLICATION_COUNT = 5"))
         assertTrue(config.contains("AUTO_SAVE_RANKED_RESOLVERS = true"))
         assertTrue(config.contains("MIN_UPLOAD_MTU = 20"))
         assertTrue(config.contains("MIN_DOWNLOAD_MTU = 100"))

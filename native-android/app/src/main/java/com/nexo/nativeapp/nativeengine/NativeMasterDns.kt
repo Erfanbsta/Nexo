@@ -18,7 +18,7 @@ data class NativeMasterDnsTuning(
     val mtuTestRetries: Int = 3, val mtuTestTimeoutSeconds: Double = 2.5,
     val mtuTestParallelism: Int = 16, val autoRemoveLowMtuResolvers: Boolean = true,
     val baseEncodeData: Boolean = false, val packetDuplicationCount: Int = 5,
-    val setupPacketDuplicationCount: Int = 4, val recheckInactiveResolversEnabled: Boolean = true,
+    val setupPacketDuplicationCount: Int = 5, val recheckInactiveResolversEnabled: Boolean = true,
     val autoSaveRankedResolvers: Boolean = true,
 ) {
     init {
@@ -277,7 +277,7 @@ class NativeMasterDnsSession(
         appendLine("UPLOAD_COMPRESSION_TYPE = 2")
         appendLine("DOWNLOAD_COMPRESSION_TYPE = 2")
         appendLine("PACKET_DUPLICATION_COUNT = ${profile.tuning.packetDuplicationCount}")
-        appendLine("SETUP_PACKET_DUPLICATION_COUNT = ${profile.tuning.setupPacketDuplicationCount}")
+        appendLine("SETUP_PACKET_DUPLICATION_COUNT = ${maxOf(profile.tuning.setupPacketDuplicationCount, profile.tuning.packetDuplicationCount)}")
         appendLine("MIN_UPLOAD_MTU = ${profile.tuning.minUploadMtu}")
         appendLine("MIN_DOWNLOAD_MTU = ${profile.tuning.minDownloadMtu}")
         appendLine("MAX_UPLOAD_MTU = ${profile.tuning.maxUploadMtu}")

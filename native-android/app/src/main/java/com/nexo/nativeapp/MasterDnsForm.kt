@@ -45,7 +45,7 @@ internal fun MasterDnsForm(importer: NativeProfileImporter, onSaved: () -> Unit)
     var mtuParallelism by remember { mutableStateOf("16") }
     var baseEncode by remember { mutableStateOf(false) }
     var packetDuplication by remember { mutableStateOf("5") }
-    var setupDuplication by remember { mutableStateOf("4") }
+    var setupDuplication by remember { mutableStateOf("5") }
     var autoRemoveLowMtu by remember { mutableStateOf(true) }
     var recheckInactive by remember { mutableStateOf(true) }
     var autoSaveRanked by remember { mutableStateOf(true) }
