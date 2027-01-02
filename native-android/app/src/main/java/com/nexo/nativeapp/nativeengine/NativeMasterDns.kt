@@ -27,7 +27,7 @@ data class NativeMasterDnsTuning(
         require(mtuTestRetries in 1..10) { "MasterDNS MTU retries must be from 1 to 10." }
         require(mtuTestTimeoutSeconds.isFinite() && mtuTestTimeoutSeconds in 0.1..30.0) { "MasterDNS MTU timeout must be from 0.1 to 30 seconds." }
         require(mtuTestParallelism in 1..16) { "MasterDNS MTU parallelism must be from 1 to 16 on Android." }
-        require(packetDuplicationCount in 1..8 && setupPacketDuplicationCount in 1..8) { "MasterDNS packet duplication must be from 1 to 12." }
+        require(packetDuplicationCount in 1..8 && setupPacketDuplicationCount in 1..8) { "MasterDNS packet duplication must be from 1 to 8." }
     }
     fun toJson(): JSONObject = JSONObject()
         .put("min_upload_mtu", minUploadMtu).put("min_download_mtu", minDownloadMtu)

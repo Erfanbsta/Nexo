@@ -40,7 +40,7 @@ internal fun MasterDnsForm(importer: NativeProfileImporter, onSaved: () -> Unit)
     var minDownloadMtu by remember { mutableStateOf("100") }
     var maxUploadMtu by remember { mutableStateOf("50") }
     var maxDownloadMtu by remember { mutableStateOf("500") }
-    var mtuRetries by remember { mutableStateOf("5") }
+    var mtuRetries by remember { mutableStateOf("3") }
     var mtuTimeout by remember { mutableStateOf("2.5") }
     var mtuParallelism by remember { mutableStateOf("16") }
     var baseEncode by remember { mutableStateOf(false) }
