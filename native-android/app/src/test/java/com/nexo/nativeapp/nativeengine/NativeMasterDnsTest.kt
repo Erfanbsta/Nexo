@@ -43,7 +43,7 @@ class NativeMasterDnsTest {
                 (1..16).map { "d$it.example.com" },
                 "k",
                 1,
-                (1..9).map { "192.0.2.$it" },
+                (1..65).map { "192.0.2.$it" },
             )
         }
     }
