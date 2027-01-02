@@ -111,7 +111,6 @@ class NativeVpnSessionPreparationUseCase(
             NativeDiagnosticsLogStore.warnFailure("Selected profile resolution", failure)
             return Outcome.ProfileResolutionFailed(NativeProfileResolutionFailure.INTERNAL_ERROR)
         }
-        if (preferenceSnapshot.proxyOnlyMode && resolved.masterDns != null) return Outcome.ProxyOnlyUnsupportedProfile
         val rawConfig = resolved.configJson
         NativeDiagnosticsLogStore.info("Selected profile resolved (configBytes=${rawConfig.toByteArray(Charsets.UTF_8).size}, outboundProtocols=${safeOutboundProtocolSummary(rawConfig)}).")
 
@@ -180,7 +179,6 @@ class NativeVpnSessionPreparationUseCase(
         data object PreferenceReadFailed : Outcome
         data object NoProfileSelected : Outcome
         data object InvalidSplitTunnelPolicy : Outcome
-        data object ProxyOnlyUnsupportedProfile : Outcome
         data object InvalidDnsPolicy : Outcome
         data object InvalidRoutingPolicy : Outcome
         data class ProfileResolutionFailed(val failure: NativeProfileResolutionFailure) : Outcome

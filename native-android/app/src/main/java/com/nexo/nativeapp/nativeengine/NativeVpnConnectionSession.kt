@@ -343,8 +343,6 @@ class NativeVpnConnectionSession(
             "Select a Native profile before connecting."
         NativeVpnSessionPreparationUseCase.Outcome.InvalidSplitTunnelPolicy ->
             "The saved split-tunnel policy is invalid."
-        NativeVpnSessionPreparationUseCase.Outcome.ProxyOnlyUnsupportedProfile ->
-            "Proxy Only cannot be used with MasterDNS profiles."
         NativeVpnSessionPreparationUseCase.Outcome.InvalidDnsPolicy ->
             "The saved DNS resolver settings are invalid."
         NativeVpnSessionPreparationUseCase.Outcome.InvalidRoutingPolicy ->

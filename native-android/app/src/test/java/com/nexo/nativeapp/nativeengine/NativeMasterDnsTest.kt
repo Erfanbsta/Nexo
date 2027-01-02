@@ -90,6 +90,66 @@ class NativeMasterDnsTest {
     }
 
     @Test
+    fun tuningSettingsRoundTripAndReachTheUpstreamToml() {
+        val tuned = NativeMasterDnsProfile(
+            "Tuned", listOf("v.example.com"), "fake-key", 1, listOf("192.0.2.1"),
+            tuning = NativeMasterDnsTuning(
+                minUploadMtu = 42, minDownloadMtu = 120, maxUploadMtu = 180,
+                maxDownloadMtu = 1800, mtuTestRetries = 3, mtuTestTimeoutSeconds = 1.5,
+                mtuTestParallelism = 6, baseEncodeData = true,
+                packetDuplicationCount = 5, setupPacketDuplicationCount = 6,
+            ),
+        )
+        val decoded = NativeMasterDnsLink.decode(NativeMasterDnsLink.encode(tuned))
+        assertEquals(tuned.tuning, decoded.tuning)
+        val toml = NativeMasterDnsSession(tuned, 18000, "user", "pass").clientToml("protect")
+        assertTrue(toml.contains("MIN_UPLOAD_MTU = 42"))
+        assertTrue(toml.contains("MAX_DOWNLOAD_MTU = 1800"))
+        assertTrue(toml.contains("MTU_TEST_PARALLELISM = 6"))
+        assertTrue(toml.contains("BASE_ENCODE_DATA = true"))
+        assertTrue(toml.contains("PACKET_DUPLICATION_COUNT = 5"))
+        assertTrue(toml.contains("SETUP_PACKET_DUPLICATION_COUNT = 6"))
+        assertEquals(1, toml.lineSequence().count { it.startsWith("PACKET_DUPLICATION_COUNT =") })
+        assertEquals(1, toml.lineSequence().count { it.startsWith("SETUP_PACKET_DUPLICATION_COUNT =") })
+    }
+
+    @Test
+    fun importsWhiteDnsMasterDnsProfileLinks() {
+        val root = org.json.JSONObject()
+            .put("schema", "whitedns.profile")
+            .put("version", 1)
+            .put("profile", org.json.JSONObject()
+                .put("name", "WhiteDNS")
+                .put("server", org.json.JSONObject()
+                    .put("domain", "v.example.com")
+                    .put("encryption_key", "white-key")
+                    .put("encryption_method", 5)))
+        val payload = java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(root.toString().toByteArray(Charsets.UTF_8))
+        val decoded = NativeMasterDnsLink.decode("masterdns://$payload")
+        assertEquals("WhiteDNS", decoded.name)
+        assertEquals("white-key", decoded.encryptionKey)
+        assertEquals("whitedns.profile", decoded.linkSchema)
+        assertEquals(NativeMasterDnsProfile.DEFAULT_RESOLVERS, decoded.resolvers)
+        assertEquals("whitedns.profile", NativeMasterDnsLink.decode(NativeMasterDnsLink.encode(decoded)).linkSchema)
+    }
+
+    @Test
+    fun acceptsZeroMtuBoundsAsUpstreamNoBoundValues() {
+        NativeMasterDnsTuning(minUploadMtu = 0, maxUploadMtu = 0, minDownloadMtu = 0, maxDownloadMtu = 0)
+    }
+
+    @Test
+    fun rejectsUnsafeMtuTuning() {
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasterDnsTuning(minUploadMtu = 200, maxUploadMtu = 100)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            NativeMasterDnsTuning(mtuTestParallelism = 17)
+        }
+    }
+
+    @Test
     fun encryptionMethodNoneDoesNotRequireAKey() {
         val noEncryption = NativeMasterDnsProfile("No encryption", listOf("v.example.com"), "", 0, listOf("192.0.2.1"))
         val decoded = NativeMasterDnsLink.decode(NativeMasterDnsLink.encode(noEncryption))
@@ -104,12 +164,23 @@ class NativeMasterDnsTest {
     fun generatedClientConfigUsesCurrentUpstreamResolverDefaults() {
         val session = NativeMasterDnsSession(profile, 18000, "user", "pass")
         val config = session.clientToml("name")
-        assertTrue(config.contains("RESOLVER_BALANCING_STRATEGY = 9"))
-        assertTrue(config.contains("PACKET_DUPLICATION_COUNT = 3"))
-        assertTrue(config.contains("SETUP_PACKET_DUPLICATION_COUNT = 4"))
+        assertTrue(config.contains("RESOLVER_BALANCING_STRATEGY = 3"))
+        assertTrue(config.contains("UPLOAD_COMPRESSION_TYPE = 2"))
+        assertTrue(config.contains("DOWNLOAD_COMPRESSION_TYPE = 2"))
+        assertTrue(config.contains("PACKET_DUPLICATION_COUNT = 5"))
+        assertTrue(config.contains("SETUP_PACKET_DUPLICATION_COUNT = 5"))
         assertTrue(config.contains("AUTO_SAVE_RANKED_RESOLVERS = true"))
+        assertTrue(config.contains("MIN_UPLOAD_MTU = 20"))
         assertTrue(config.contains("MIN_DOWNLOAD_MTU = 100"))
-        assertTrue(config.contains("MTU_TEST_PARALLELISM = 8"))
+        assertTrue(config.contains("MAX_UPLOAD_MTU = 50"))
+        assertTrue(config.contains("MAX_DOWNLOAD_MTU = 500"))
+        assertTrue(config.contains("MTU_TEST_RETRIES = 3"))
+        assertTrue(config.contains("MTU_TEST_TIMEOUT = 2.5"))
+        assertTrue(config.contains("MTU_TEST_PARALLELISM = 16"))
+        assertTrue(config.contains("RX_TX_WORKERS = 6"))
+        assertTrue(config.contains("TUNNEL_PROCESS_WORKERS = 6"))
+        assertTrue(config.contains("RX_CHANNEL_SIZE = 2048"))
+        assertTrue(config.contains("SESSION_INIT_RETRY_MAX_SECONDS = 60.0"))
         val same = NativeMasterDnsSession(profile, 18001, "different-user", "different-pass")
         assertEquals(session.resolverCacheFileName(), same.resolverCacheFileName())
         val other = NativeMasterDnsSession(

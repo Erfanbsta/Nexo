@@ -318,9 +318,9 @@ class NativeVpnSessionCoordinator(
                     // or disconnect to perform the serialized cleanup.
                     runCatching { engine.markSessionUnhealthy() }
                         .onFailure { NativeDiagnosticsLogStore.warnFailure("Marking VPN session unhealthy", it) }
+                    val proxyOnly = activeStartRequest?.preparedSession?.proxyOnlyMode == true
                     clearActiveConfigFingerprint()
                     clearActiveStartRequest()
-                    val proxyOnly = activeStartRequest?.preparedSession?.proxyOnlyMode == true
                     mutableState.value = SessionState.Failed(
                         if (proxyOnly) "Local proxy was interrupted. Reconnect to restore the listener."
                         else "VPN connection was interrupted. Reconnect to restore service.",
