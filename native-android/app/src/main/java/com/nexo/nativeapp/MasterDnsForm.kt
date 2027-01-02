@@ -82,8 +82,8 @@ internal fun MasterDnsForm(importer: NativeProfileImporter, onSaved: () -> Unit)
                 NexoTextField(mtuTimeout, { mtuTimeout = it.filter { c -> c.isDigit() || c == '.' }.take(5); error = null }, "MTU test timeout (seconds)", enabled = !saving)
                 NexoTextField(mtuParallelism, { mtuParallelism = it.filter(Char::isDigit).take(2); error = null }, "MTU test parallelism (1–16)", enabled = !saving)
                 CheckRow("Base64 DNS answers (for resolvers that alter binary data)", null, selected = baseEncode, enabled = !saving) { baseEncode = !baseEncode }
-                NexoTextField(packetDuplication, { packetDuplication = it.filter(Char::isDigit).take(2) }, "Packet duplication (1–8)", enabled = !saving)
-                NexoTextField(setupDuplication, { setupDuplication = it.filter(Char::isDigit).take(2) }, "Setup packet duplication (1–8)", enabled = !saving)
+                NexoTextField(packetDuplication, { packetDuplication = it.filter(Char::isDigit).take(2) }, "Packet duplication (1–10)", enabled = !saving)
+                NexoTextField(setupDuplication, { setupDuplication = it.filter(Char::isDigit).take(2) }, "Setup packet duplication (1–12)", enabled = !saving)
                 CheckRow("Automatically remove low-MTU resolvers", null, selected = autoRemoveLowMtu, enabled = !saving) { autoRemoveLowMtu = !autoRemoveLowMtu }
                 CheckRow("Recheck inactive resolvers", null, selected = recheckInactive, enabled = !saving) { recheckInactive = !recheckInactive }
                 CheckRow("Save ranked resolvers for faster next startup", null, selected = autoSaveRanked, enabled = !saving) { autoSaveRanked = !autoSaveRanked }

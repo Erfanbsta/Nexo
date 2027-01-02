@@ -147,6 +147,10 @@ class NativeMasterDnsTest {
         assertThrows(IllegalArgumentException::class.java) {
             NativeMasterDnsTuning(mtuTestParallelism = 17)
         }
+        // Match the pinned upstream client limits.
+        NativeMasterDnsTuning(packetDuplicationCount = 10, setupPacketDuplicationCount = 12)
+        assertThrows(IllegalArgumentException::class.java) { NativeMasterDnsTuning(packetDuplicationCount = 11) }
+        assertThrows(IllegalArgumentException::class.java) { NativeMasterDnsTuning(setupPacketDuplicationCount = 13) }
     }
 
     @Test

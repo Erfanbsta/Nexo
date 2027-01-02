@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 6.3.0-beta.7
+
+### MasterDNS
+- Add MasterDNS support to Proxy Only mode without creating an Android TUN.
+- Expose mobile-safe MTU discovery and resolver tuning defaults in new and edited profiles.
+- Enable LZ4 compression and the selected resolver-balancing strategy; improve privacy-safe accepted/rejected resolver diagnostics.
+- Accept WhiteDNS `whitedns.profile` links while preserving their schema.
+
+### Fixes
+- Match packet-duplication input limits to the pinned upstream client (normal packets: 1–10; setup packets: 1–12).
+- Keep MasterDNS SOCKS listener credentials and ports managed by Nexo.
+
 ## 6.3.0-beta.6
 
 ### MasterDNS

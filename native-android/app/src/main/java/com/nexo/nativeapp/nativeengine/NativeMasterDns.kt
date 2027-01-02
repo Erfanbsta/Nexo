@@ -27,7 +27,8 @@ data class NativeMasterDnsTuning(
         require(mtuTestRetries in 1..10) { "MasterDNS MTU retries must be from 1 to 10." }
         require(mtuTestTimeoutSeconds.isFinite() && mtuTestTimeoutSeconds in 0.1..30.0) { "MasterDNS MTU timeout must be from 0.1 to 30 seconds." }
         require(mtuTestParallelism in 1..16) { "MasterDNS MTU parallelism must be from 1 to 16 on Android." }
-        require(packetDuplicationCount in 1..8 && setupPacketDuplicationCount in 1..8) { "MasterDNS packet duplication must be from 1 to 8." }
+        require(packetDuplicationCount in 1..10) { "MasterDNS packet duplication must be from 1 to 10." }
+        require(setupPacketDuplicationCount in 1..12) { "MasterDNS setup packet duplication must be from 1 to 12." }
     }
     fun toJson(): JSONObject = JSONObject()
         .put("min_upload_mtu", minUploadMtu).put("min_download_mtu", minDownloadMtu)
@@ -52,8 +53,8 @@ data class NativeMasterDnsTuning(
                 mtuTestParallelism=json.optInt("mtu_test_parallelism", d.mtuTestParallelism).coerceAtMost(16),
                 autoRemoveLowMtuResolvers=json.optBoolean("auto_remove_low_mtu_resolvers", d.autoRemoveLowMtuResolvers),
                 baseEncodeData=json.optBoolean("base_encode_data", d.baseEncodeData),
-                packetDuplicationCount=json.optInt("packet_duplication_count", d.packetDuplicationCount).coerceIn(1, 8),
-                setupPacketDuplicationCount=json.optInt("setup_packet_duplication_count", d.setupPacketDuplicationCount).coerceIn(1, 8),
+                packetDuplicationCount=json.optInt("packet_duplication_count", d.packetDuplicationCount).coerceIn(1, 10),
+                setupPacketDuplicationCount=json.optInt("setup_packet_duplication_count", d.setupPacketDuplicationCount).coerceIn(1, 12),
                 recheckInactiveResolversEnabled=json.optBoolean("recheck_inactive_resolvers_enabled", d.recheckInactiveResolversEnabled),
                 autoSaveRankedResolvers=json.optBoolean("auto_save_ranked_resolvers", d.autoSaveRankedResolvers),
             )
