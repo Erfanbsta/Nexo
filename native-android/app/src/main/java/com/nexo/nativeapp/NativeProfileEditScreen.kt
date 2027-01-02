@@ -256,8 +256,8 @@ internal fun NativeProfileEditScreen(
                 NexoTextField(masterDnsMtuTimeout, { masterDnsMtuTimeout = it.filter { c -> c.isDigit() || c == '.' }.take(5); error = null }, "MTU test timeout (seconds)", enabled = !busy)
                 NexoTextField(masterDnsMtuParallelism, { masterDnsMtuParallelism = it.filter(Char::isDigit).take(2); error = null }, "MTU test parallelism (1–16)", enabled = !busy)
                 CheckRow("Base64 DNS answers", null, selected = masterDnsBaseEncode, enabled = !busy) { masterDnsBaseEncode = !masterDnsBaseEncode }
-                NexoTextField(masterDnsPacketDuplication, { masterDnsPacketDuplication = it.filter(Char::isDigit).take(2); error = null }, "Packet duplication (1–8)", enabled = !busy)
-                NexoTextField(masterDnsSetupDuplication, { masterDnsSetupDuplication = it.filter(Char::isDigit).take(2); error = null }, "Setup packet duplication (1–8)", enabled = !busy)
+                NexoTextField(masterDnsPacketDuplication, { masterDnsPacketDuplication = it.filter(Char::isDigit).take(2); error = null }, "Packet duplication (1–10)", enabled = !busy)
+                NexoTextField(masterDnsSetupDuplication, { masterDnsSetupDuplication = it.filter(Char::isDigit).take(2); error = null }, "Setup packet duplication (1–12)", enabled = !busy)
                 CheckRow("Automatically remove low-MTU resolvers", null, selected = masterDnsAutoRemove, enabled = !busy) { masterDnsAutoRemove = !masterDnsAutoRemove }
                 CheckRow("Recheck inactive resolvers", null, selected = masterDnsRecheck, enabled = !busy) { masterDnsRecheck = !masterDnsRecheck }
                 CheckRow("Save ranked resolvers for faster next startup", null, selected = masterDnsAutoSave, enabled = !busy) { masterDnsAutoSave = !masterDnsAutoSave }
