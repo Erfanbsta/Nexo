@@ -12,12 +12,61 @@ import org.json.JSONObject
  * One MasterDnsVPN server (DNS tunnel). It is not an Xray protocol: the official upstream client
  * runs beside Xray and offers a local SOCKS5 port that the Xray outbound points at.
  */
+data class NativeMasterDnsTuning(
+    val minUploadMtu: Int = 38, val minDownloadMtu: Int = 100,
+    val maxUploadMtu: Int = 150, val maxDownloadMtu: Int = 4000,
+    val mtuTestRetries: Int = 2, val mtuTestTimeoutSeconds: Double = 2.0,
+    val mtuTestParallelism: Int = 8, val autoRemoveLowMtuResolvers: Boolean = true,
+    val baseEncodeData: Boolean = false, val packetDuplicationCount: Int = 3,
+    val setupPacketDuplicationCount: Int = 4, val recheckInactiveResolversEnabled: Boolean = true,
+    val autoSaveRankedResolvers: Boolean = true,
+) {
+    init {
+        require(minUploadMtu in 0..4096 && maxUploadMtu in 0..4096 && (minUploadMtu == 0 || maxUploadMtu == 0 || maxUploadMtu >= minUploadMtu)) { "MasterDNS upload MTU bounds are invalid." }
+        require(minDownloadMtu in 0..4096 && maxDownloadMtu in 0..4096 && (minDownloadMtu == 0 || maxDownloadMtu == 0 || maxDownloadMtu >= minDownloadMtu)) { "MasterDNS download MTU bounds are invalid." }
+        require(mtuTestRetries in 1..10) { "MasterDNS MTU retries must be from 1 to 10." }
+        require(mtuTestTimeoutSeconds.isFinite() && mtuTestTimeoutSeconds in 0.1..30.0) { "MasterDNS MTU timeout must be from 0.1 to 30 seconds." }
+        require(mtuTestParallelism in 1..16) { "MasterDNS MTU parallelism must be from 1 to 16 on Android." }
+        require(packetDuplicationCount in 1..12 && setupPacketDuplicationCount in 1..12) { "MasterDNS packet duplication must be from 1 to 12." }
+    }
+    fun toJson(): JSONObject = JSONObject()
+        .put("min_upload_mtu", minUploadMtu).put("min_download_mtu", minDownloadMtu)
+        .put("max_upload_mtu", maxUploadMtu).put("max_download_mtu", maxDownloadMtu)
+        .put("mtu_test_retries", mtuTestRetries).put("mtu_test_timeout", mtuTestTimeoutSeconds)
+        .put("mtu_test_parallelism", mtuTestParallelism).put("auto_remove_low_mtu_resolvers", autoRemoveLowMtuResolvers)
+        .put("base_encode_data", baseEncodeData).put("packet_duplication_count", packetDuplicationCount)
+        .put("setup_packet_duplication_count", setupPacketDuplicationCount)
+        .put("recheck_inactive_resolvers_enabled", recheckInactiveResolversEnabled)
+        .put("auto_save_ranked_resolvers", autoSaveRankedResolvers)
+    companion object {
+        fun fromJson(json: JSONObject?): NativeMasterDnsTuning {
+            if (json == null) return NativeMasterDnsTuning()
+            val d = NativeMasterDnsTuning()
+            return NativeMasterDnsTuning(
+                minUploadMtu=json.optInt("min_upload_mtu", d.minUploadMtu),
+                minDownloadMtu=json.optInt("min_download_mtu", d.minDownloadMtu),
+                maxUploadMtu=json.optInt("max_upload_mtu", d.maxUploadMtu),
+                maxDownloadMtu=json.optInt("max_download_mtu", d.maxDownloadMtu),
+                mtuTestRetries=json.optInt("mtu_test_retries", d.mtuTestRetries),
+                mtuTestTimeoutSeconds=json.optDouble("mtu_test_timeout", d.mtuTestTimeoutSeconds),
+                mtuTestParallelism=json.optInt("mtu_test_parallelism", d.mtuTestParallelism).coerceAtMost(16),
+                autoRemoveLowMtuResolvers=json.optBoolean("auto_remove_low_mtu_resolvers", d.autoRemoveLowMtuResolvers),
+                baseEncodeData=json.optBoolean("base_encode_data", d.baseEncodeData),
+                packetDuplicationCount=json.optInt("packet_duplication_count", d.packetDuplicationCount),
+                setupPacketDuplicationCount=json.optInt("setup_packet_duplication_count", d.setupPacketDuplicationCount),
+                recheckInactiveResolversEnabled=json.optBoolean("recheck_inactive_resolvers_enabled", d.recheckInactiveResolversEnabled),
+                autoSaveRankedResolvers=json.optBoolean("auto_save_ranked_resolvers", d.autoSaveRankedResolvers),
+            )
+        }
+    }
+}
+
+/** A MasterDnsVPN server profile; the tunnel is managed beside Xray. */
 class NativeMasterDnsProfile(
-    val name: String,
-    val domains: List<String>,
-    val encryptionKey: String,
-    val encryptionMethod: Int,
-    val resolvers: List<String>,
+    val name: String, val domains: List<String>, val encryptionKey: String,
+    val encryptionMethod: Int, val resolvers: List<String>,
+    val tuning: NativeMasterDnsTuning = NativeMasterDnsTuning(),
+    val linkSchema: String = "masterdns.profile",
 ) {
     init {
         require(name.length <= 120) { "MasterDNS profile name is too long." }
@@ -29,6 +78,7 @@ class NativeMasterDnsProfile(
                 (encryptionMethod != 0 && encryptionKey.length in 1..256),
         ) { "MasterDNS requires a key unless encryption method is None; keys are limited to 256 characters." }
         require(encryptionKey.none(Char::isISOControl)) { "MasterDNS encryption key contains invalid control characters." }
+        require(linkSchema in setOf("masterdns.profile", "whitedns.profile")) { "MasterDNS profile schema is unsupported." }
         require(resolvers.size in 1..MAX_RESOLVERS) { "MasterDNS needs 1 to $MAX_RESOLVERS DNS resolvers." }
         require(resolvers.all(::isResolver)) {
             "A MasterDNS resolver must be an IP, IP:port or a bounded CIDR range with an optional port."
@@ -106,6 +156,7 @@ class NativeMasterDnsProfile(
 object NativeMasterDnsLink {
     const val PREFIX = "masterdns://"
     private const val SCHEMA = "masterdns.profile"
+    private const val WHITE_DNS_SCHEMA = "whitedns.profile"
     private const val MAX_LINK_LENGTH = 64 * 1024
 
     fun isLink(value: String): Boolean = value.trim().startsWith(PREFIX, ignoreCase = true)
@@ -121,7 +172,8 @@ object NativeMasterDnsLink {
             // The cause could quote the decoded text, which contains the key.
             throw IllegalArgumentException("MasterDNS link is not valid Base64 JSON.")
         }
-        require(root.optString("schema") == SCHEMA) { "Unsupported MasterDNS link schema." }
+        val schema = root.optString("schema")
+        require(schema == SCHEMA || schema == WHITE_DNS_SCHEMA) { "Unsupported MasterDNS link schema." }
         val profile = root.optJSONObject("profile")
         val server = profile?.optJSONObject("server")
         require(profile != null && server != null) { "MasterDNS link has no server." }
@@ -136,6 +188,8 @@ object NativeMasterDnsLink {
             encryptionKey = server.optString("encryption_key").trim(),
             encryptionMethod = server.optInt("encryption_method", 1),
             resolvers = resolvers.ifEmpty { NativeMasterDnsProfile.DEFAULT_RESOLVERS },
+            tuning = NativeMasterDnsTuning.fromJson(profile.optJSONObject("settings") ?: profile),
+            linkSchema = schema,
         )
     }
 
@@ -146,12 +200,13 @@ object NativeMasterDnsLink {
             .put("encryption_key", profile.encryptionKey)
             .put("encryption_method", profile.encryptionMethod)
         val root = JSONObject()
-            .put("schema", SCHEMA)
+            .put("schema", profile.linkSchema)
             .put("version", 1)
             .put(
                 "profile",
                 JSONObject().put("name", profile.name).put("server", server)
-                    .put("resolvers", JSONArray(profile.resolvers)),
+                    .put("resolvers", JSONArray(profile.resolvers))
+                    .put("settings", profile.tuning.toJson()),
             )
         return PREFIX + Base64.getUrlEncoder().withoutPadding()
             .encodeToString(root.toString().toByteArray(Charsets.UTF_8))
@@ -219,17 +274,19 @@ class NativeMasterDnsSession(
         // A leading @ selects the Linux abstract socket namespace.
         appendLine("FD_CONTROL_UNIX_SOCKET = ${toml("@$protectSocketName")}")
         appendLine("RESOLVER_BALANCING_STRATEGY = 9")
-        appendLine("PACKET_DUPLICATION_COUNT = 3")
-        appendLine("SETUP_PACKET_DUPLICATION_COUNT = 4")
-        appendLine("MIN_UPLOAD_MTU = 38")
-        appendLine("MIN_DOWNLOAD_MTU = 100")
-        appendLine("MAX_UPLOAD_MTU = 150")
-        appendLine("MAX_DOWNLOAD_MTU = 4000")
-        appendLine("MTU_TEST_RETRIES = 2")
-        appendLine("MTU_TEST_TIMEOUT = 2.0")
-        appendLine("MTU_TEST_PARALLELISM = 8")
-        appendLine("RECHECK_INACTIVE_SERVERS_ENABLED = true")
-        appendLine("AUTO_SAVE_RANKED_RESOLVERS = true")
+        appendLine("PACKET_DUPLICATION_COUNT = ${profile.tuning.packetDuplicationCount}")
+        appendLine("SETUP_PACKET_DUPLICATION_COUNT = ${profile.tuning.setupPacketDuplicationCount}")
+        appendLine("MIN_UPLOAD_MTU = ${profile.tuning.minUploadMtu}")
+        appendLine("MIN_DOWNLOAD_MTU = ${profile.tuning.minDownloadMtu}")
+        appendLine("MAX_UPLOAD_MTU = ${profile.tuning.maxUploadMtu}")
+        appendLine("MAX_DOWNLOAD_MTU = ${profile.tuning.maxDownloadMtu}")
+        appendLine("MTU_TEST_RETRIES = ${profile.tuning.mtuTestRetries}")
+        appendLine("MTU_TEST_TIMEOUT = ${profile.tuning.mtuTestTimeoutSeconds}")
+        appendLine("MTU_TEST_PARALLELISM = ${profile.tuning.mtuTestParallelism}")
+        appendLine("AUTO_REMOVE_LOW_MTU_SERVERS = ${profile.tuning.autoRemoveLowMtuResolvers}")
+        appendLine("BASE_ENCODE_DATA = ${profile.tuning.baseEncodeData}")
+        appendLine("RECHECK_INACTIVE_SERVERS_ENABLED = ${profile.tuning.recheckInactiveResolversEnabled}")
+        appendLine("AUTO_SAVE_RANKED_RESOLVERS = ${profile.tuning.autoSaveRankedResolvers}")
         appendLine("MICRO_BURST_PARALLELISM = 8")
         appendLine("LOG_LEVEL = \"INFO\"")
     }

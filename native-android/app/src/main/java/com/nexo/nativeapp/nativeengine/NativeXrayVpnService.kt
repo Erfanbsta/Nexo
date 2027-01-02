@@ -448,13 +448,22 @@ class NativeXrayVpnService : VpnService() {
         prepared: NativeVpnSessionPreparationUseCase.Outcome.ReadyForRuntime,
         libXray: NativeLibXrayApi,
     ): NativeVpnEngine.StartResult {
-        require(prepared.proxyOnlyMode && prepared.masterDns == null)
+        require(prepared.proxyOnlyMode)
         val port = prepared.proxyPort
         require(port in 1024..65535)
         try {
             withContext(Dispatchers.IO) {
                 val group = beginProxyOnlyResourceGroup()
                 check(group.add(NativeLibXrayStandaloneSocketProtectionResource(libXray)))
+                // Proxy Only can use MasterDNS as its upstream SOCKS outbound too.
+                // No TUN is created; resolver sockets are still protected onto the physical underlay.
+                prepared.masterDns?.let { session ->
+                    NativeDiagnosticsLogStore.info("Starting MasterDNS companion for local Proxy Only mode.")
+                    val tunnelClient = NativeMasterDnsResource(this@NativeXrayVpnService, session)
+                    check(group.add(tunnelClient))
+                    tunnelClient.start()
+                    runtimeMasterDns = tunnelClient
+                }
                 val assets = NativeXrayAssetInstaller(this@NativeXrayVpnService, filesDir).ensureInstalled().absolutePath
                 val config = prepared.sessionConfig.libXrayProxyOnlyJson(port, assets)
                 libXray.testXray(config)
@@ -493,9 +502,9 @@ class NativeXrayVpnService : VpnService() {
             output.write(byteArrayOf(5, 1, 0))
             output.flush()
             check(input.readUnsignedByte() == 5 && input.readUnsignedByte() == 0)
-            val host = PROXY_PATH_PROBE_HOST.toByteArray(Charsets.US_ASCII)
-            output.write(byteArrayOf(5, 1, 0, 3, host.size.toByte()))
-            output.write(host)
+            // Use a numeric IPv4 target so readiness does not depend on Xray's
+            // DNS bootstrap path (which may itself be blocked on restricted networks).
+            output.write(byteArrayOf(5, 1, 0, 1, 1, 1, 1, 1))
             output.writeShort(PROXY_PATH_PROBE_PORT)
             output.flush()
             check(input.readUnsignedByte() == 5 && input.readUnsignedByte() == 0)
@@ -1074,7 +1083,6 @@ class NativeXrayVpnService : VpnService() {
         private const val PHYSICAL_UNDERLAY_POLL_INTERVAL_MILLIS = 250L
         private const val NOTIFICATION_ID = 4_201
         private const val PROXY_PATH_PROBE_TIMEOUT_MILLIS = 5_000
-        private const val PROXY_PATH_PROBE_HOST = "www.google.com"
         private const val PROXY_PATH_PROBE_PORT = 443
     }
 }

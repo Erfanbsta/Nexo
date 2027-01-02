@@ -91,6 +91,25 @@ class NativeXrayConfigAssemblerTest {
     }
 
     @Test
+    fun proxyOnlyCanRouteThroughMasterDnsCompanionOutboundWithoutCreatingTun() {
+        val masterDns = NativeMasterDnsSession(
+            NativeMasterDnsProfile("DNS tunnel", listOf("v.example.com"), "key", 1, listOf("8.8.8.8")),
+            18000, "user", "pass",
+        )
+        val assembled = NativeXrayConfigAssembler().assemble(masterDns.xrayConfig())
+        val config = JSONObject(assembled.libXrayProxyOnlyJson(10808, "/private/xray-assets"))
+        val inbound = config.getJSONArray("inbounds").getJSONObject(0)
+        val rules = config.getJSONObject("routing").getJSONArray("rules")
+        assertEquals("socks", inbound.getString("protocol"))
+        assertEquals("nexo-local-proxy", rules.getJSONObject(rules.length() - 1)
+            .getJSONArray("inboundTag").getString(0))
+        assertEquals("proxy", rules.getJSONObject(rules.length() - 1).getString("outboundTag"))
+        assertFalse((0 until config.getJSONArray("inbounds").length()).any {
+            config.getJSONArray("inbounds").getJSONObject(it).optString("protocol") == "tun"
+        })
+    }
+
+    @Test
     fun rejectsInvalidProxyOnlyPorts() {
         val assembled = NativeXrayConfigAssembler().assemble(
             """{"outbounds":[{"tag":"proxy","protocol":"vless"}]}""",
